@@ -1,9 +1,10 @@
 // A list of songs opened from a tab: a playlist, an artist, a folder, or every song. The header
 // (Back on narrower shells, the title, the count and length), Play and Shuffle, the sort order, Select;
-// then the songs. While songs are selected the selection bar replaces the header on narrower shells
-// and sits above the list on the desktop. The search field (here on the phone, in the sidebar on the
-// desktop) filters this list while it is open.
-import type { RefObject } from "react";
+// then the songs. In Select mode, and while two or more songs are chosen, the selection bar replaces
+// the header on narrower shells and sits above the list on the desktop. One song chosen shows no bar:
+// it would move the list under the second press of a double click or tap. The search field (here on
+// the phone, in the sidebar on the desktop) filters this list while it is open.
+import { useEffect, useState, type RefObject } from "react";
 import {
   Badge,
   Button,
@@ -39,7 +40,7 @@ function SelectionBar({ detail }: { detail: Detail }) {
   const chosen = sel.selectedTracks;
   const pl = detail.kind === "playlist" ? lib.currentPlaylistFile : null;
   const exit = () => {
-    sel.setSelectedPaths(new Set());
+    sel.clear();
     phone.setMSelectMode(false);
   };
 
@@ -94,13 +95,34 @@ function SelectionBar({ detail }: { detail: Detail }) {
   );
 }
 
+/** How long the bar stays after a plain press left one song chosen of several: longer than a double click. */
+const BAR_STAYS_MS = 1000;
+
+/**
+ * True while `on`, and for BAR_STAYS_MS after it ended with `one` song left: the press on that song
+ * may be the first of a double one, and the list must not move under the second.
+ */
+function useStays(on: boolean, one: boolean): boolean {
+  const [staying, setStaying] = useState(on);
+  const keep = on || (one && staying);
+  // Adjusted while rendering, so no frame shows the bar gone and back.
+  if (staying !== keep) setStaying(keep);
+  useEffect(() => {
+    if (on || !keep) return;
+    const t = setTimeout(() => setStaying(false), BAR_STAYS_MS);
+    return () => clearTimeout(t);
+  }, [on, keep]);
+  return keep;
+}
+
 export function TrackListScreen({ detail, scroller }: { detail: Detail; scroller: RefObject<HTMLElement | null> }) {
   const { lib, nav, sel, phone, dialogs, actions } = useApp();
   const play = usePlayActions();
   const tracks = lib.filteredTracks;
   const title = detailTitle(detail);
   const filtering = !!nav.query.trim();
-  const selecting = phone.mSelectMode || sel.selectedPaths.size > 0;
+  const chosen = sel.selectedTracks.length;
+  const selecting = useStays(phone.mSelectMode || chosen > 1, chosen === 1);
 
   const meta = filtering ? `${tracks.length} found` : songsMeta(tracks);
   const empty =
@@ -153,7 +175,7 @@ export function TrackListScreen({ detail, scroller }: { detail: Detail; scroller
             icon="select"
             disabled={!tracks.length}
             onClick={() => {
-              sel.setSelectedPaths(new Set());
+              sel.clear();
               phone.setMSelectMode(true);
             }}
           >

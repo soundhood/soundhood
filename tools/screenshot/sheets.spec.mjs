@@ -9,7 +9,7 @@
 // sheet too; "Where should this go?" over Settings also at the desktop sizes. Then, at every size,
 // that the focus stays where the user put it (the second part of this file).
 import { expect, test } from "./harness.mjs";
-import { goTo, openPlaylist, openSettings, playSong, row } from "./ui.mjs";
+import { goTo, openPlaylist, openSettings, playSong, row, tickSongs } from "./ui.mjs";
 
 const VIDEO = "https://www.youtube.com/watch?v=dQw4w9WgXcQ";
 
@@ -359,14 +359,11 @@ for (const [size, resize] of SIZES) {
       await expectOnTop(page, "Settings");
     });
 
-    test("the delete report closed after its opener went: the focus goes to the main area, not the page", async ({ app, page }, testInfo) => {
+    test("the delete report closed after its opener went: the focus goes to the main area, not the page", async ({ app, page }) => {
       await app.open();
       await goTo(page, "Folders");
       await page.locator(".ListRow").filter({ visible: true }).filter({ hasText: "Evenings" }).first().click();
-      if (testInfo.project.use.hasTouch) {
-        await page.getByRole("button", { name: "Select", exact: true }).filter({ visible: true }).click();
-        await row(page, "Static Tide").click();
-      } else await row(page, "Static Tide").click({ modifiers: ["Control"] });
+      await tickSongs(page, "Static Tide");
       await page.getByRole("toolbar", { name: "Selection" }).getByRole("button", { name: "More actions" }).filter({ visible: true }).click();
       await page.getByRole("menuitem", { name: "Delete song" }).click();
       await dialog(page, "Delete this song?").getByRole("button", { name: "Delete", exact: true }).click();

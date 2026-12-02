@@ -1,11 +1,12 @@
 // The Playlists tab: a card per playlist file (a mosaic of its first four different covers, the
 // name, the count and length; the playing one in aqua), each with Play, Shuffle and Delete in its
-// menu. With no playlist files yet, the one action that helps: make one per folder.
+// menu. A tap or a click opens one; a double click with a mouse also plays it (useOpenPlaylist). With no playlist files yet, the one action that helps: make one per folder.
 import { CardGrid, EmptyState, MenuButton, PlaylistCard } from "../../design";
 import { useApp } from "../../app/context";
 import { useMosaics } from "../../hooks/useCovers";
 import { usePlayActions } from "../player/usePlayActions";
 import { songsMeta } from "../library/trackInfo";
+import { useOpenPlaylist } from "./useOpenPlaylist";
 
 export function playlistsMeta(n: number): string {
   return `${n} ${n === 1 ? "playlist" : "playlists"}`;
@@ -14,6 +15,7 @@ export function playlistsMeta(n: number): string {
 export function PlaylistsBody() {
   const { lib, nav, player, playlists, dialogs, actions } = useApp();
   const play = usePlayActions();
+  const open = useOpenPlaylist();
   const lists = lib.playlistFiles.map((p) => ({ file: p, tracks: lib.tracksOfPlaylist.get(p.name) ?? [] }));
   const covers = useMosaics(lists.map((l) => l.tracks.map((t) => t.path)));
 
@@ -55,7 +57,7 @@ export function PlaylistsBody() {
             covers={covers[i]}
             playing={isPlaying}
             paused={isPlaying && !player.isPlaying}
-            onOpen={() => nav.openDetail(source)}
+            onOpen={(e) => open(file.name, e)}
             more={
               <MenuButton
                 label={`More for ${file.name}`}

@@ -181,7 +181,7 @@ function AppRoot() {
     lib,
     hasTrack: !!player.currentPath,
     onListChange: () => {
-      sel.setSelectedPaths(new Set());
+      sel.clear();
       phone.setMSelectMode(false);
     },
   });

@@ -27,15 +27,17 @@ a control (a sheet, a list or menu, Select mode, the queue, Playing) gives the f
 rule when it closes: opened and closed with the keyboard, it goes back to what opened it; opened or
 closed with a click or a tap (even on a button the keyboard had reached, or on the button that
 closes it), the focus goes to the heading under it (to the sheet, for what opened in a sheet), so
-Space plays and pauses and never opens it again. A song row you chose with a click (Ctrl+click,
-Shift+click, a tick in Select mode) keeps the focus, so the arrows go on from it. A sidebar item you
-reached with the keyboard keeps the focus, and so does the search field you type in. The
-first-launch setup keeps Tab inside it, as a sheet does. On the phone there is no keyboard layer: a
-tap plays, and there is no double-tap.
+Space plays and pauses and never opens it again. A song row you chose with the mouse or a
+finger (a click, Ctrl+click, Shift+click, a tick in Select mode) keeps the focus, so the arrows go on from
+it. A sidebar item you reached with the keyboard keeps the focus, and so does the search field you type
+in. The first-launch setup keeps Tab inside it, as a sheet does. On the phone there is no keyboard
+layer: a tap chooses a song, a double tap plays it.
 
-"The selection" means the songs you have chosen (Ctrl+click, Shift+click, or Select mode), or else
-the row that has the keyboard focus because you moved it there (the arrows, Tab, a click); after a
-change of screen no row has it.
+"The selection" means the songs you have chosen (a click, Ctrl+click, Shift+click, or Select mode),
+or else the row that has the keyboard focus because you moved it there (the arrows, Tab). While one
+song is chosen, moving the focus to another row chooses that one instead; a choice of several stays.
+After a change of screen nothing is chosen and no row has the focus; while Playing is open, what is
+chosen in the list under it waits there, and no key acts on it.
 
 ## Playback
 
@@ -63,22 +65,36 @@ Ctrl+arrows also work while a slider has the focus.
 | Keys | Action |
 |---|---|
 | Up, Down, Home, End, Page Up, Page Down | Move through the list |
-| Click | Play the song |
-| Ctrl+click, Shift+click | Choose a song without playing it, choose a range |
+| Click | Choose the song (that one alone) |
+| Double click | Play the song |
+| Ctrl+click, Shift+click | Choose one more song (or leave it out again), choose a range |
 | Ctrl+A | Choose every listed song |
-| Enter | Play the selection |
+| Enter | Play the selection: one song in the order of its list, several by themselves |
 | A | Add the selection to the queue (after the songs already added) |
 | Shift+A | Play the selection next |
 | Del | Remove from the playlist being shown; elsewhere, from the queue (a toast offers Undo) |
 | Ctrl+E | Edit tags (one song; with nothing chosen, the playing song) |
 | Ctrl+S | Save the selection as a playlist |
-| Context menu key, Shift+F10 | The song's menu (also a right click) |
+| Context menu key, Shift+F10 | The song's menu (also a right click); its first item is Play |
+
+The second click counts as a double click within Windows' own double-click time; on touch, two taps on
+the same song within 0.4 s.
+
+## Playlists
+
+| Keys | Action |
+|---|---|
+| Click, Enter | Open the playlist (its card, its sidebar item, a search result) |
+| Double click | Open it and play it from its first song, with Shuffle as it is set |
+
+On touch a tap opens a playlist, and a double tap does no more than that.
 
 ## Queue
 
 | Keys | Action |
 |---|---|
-| Enter | Play the focused song |
+| Click | Pick the song (a highlight) |
+| Enter, double click | Play the focused song |
 | X, Del | Remove it from the queue (a toast offers Undo) |
 | Alt+Up, Alt+Down | Move it up or down |
 | Ctrl+L | Clear the queue (asks first; the playing song stays) |

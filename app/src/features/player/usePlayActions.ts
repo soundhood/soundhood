@@ -40,6 +40,13 @@ export function usePlayActions() {
       nav.setSource(source);
       player.playList(sortTracks([...tracks], lib.sortMode), null, shuffle);
     },
+    /** Plays a playlist from its first song (a double click on it), with Shuffle as it is set. */
+    playPlaylist(name: string) {
+      const songs = sortTracks([...(lib.tracksOfPlaylist.get(name) ?? [])], lib.sortMode);
+      if (songs.length === 0) return;
+      nav.setSource({ kind: "playlist", name });
+      player.playList(songs, songs[0]);
+    },
     /** Plays the chosen songs (Enter on a selection), in list order, from the first. */
     playSelection(tracks: readonly Track[], source: Detail) {
       if (tracks.length === 0) return;

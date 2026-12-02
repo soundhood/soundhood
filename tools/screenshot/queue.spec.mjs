@@ -94,8 +94,8 @@ test.describe("queue", { tag: ["@desktop", "@phone"] }, () => {
     await page.locator(".FullPlayer").getByRole("button", { name: "Queue", exact: true }).filter({ visible: true }).click();
     await expect(page.locator(".QueueSheet")).toBeVisible();
     expect(await titlesIn(page, "Next in queue")).toEqual(["Glass Engine", "Amber Comets"]);
-    // A tap on a row plays it.
-    await queue(page).getByRole("listbox", { name: "Next in queue" }).locator(".TrackRow", { hasText: "Amber Comets" }).click();
+    // A double click on a row plays it (rows.spec.mjs has the taps).
+    await queue(page).getByRole("listbox", { name: "Next in queue" }).locator(".TrackRow", { hasText: "Amber Comets" }).dblclick();
     await expect(page.locator(".FullPlayer-title, .FullPlayer-desk h1").filter({ visible: true })).toHaveText("Amber Comets");
     expect(await titlesIn(page, "Next in queue")).toEqual([]);
   });
@@ -115,8 +115,8 @@ test.describe("desktop layout (platform windows)", { tag: "@desktop" }, () => {
     await expect(toastText(page)).toHaveText(/Removed Amber Comets from the queue/);
     await toast(page).last().getByRole("button", { name: "Undo" }).click();
     expect(await titlesIn(page, "Next in queue")).toEqual(["Amber Comets", "Glass Engine"]);
-    // A click on a row of the list's rest plays it; the rows above it are skipped.
-    await queue(page).getByRole("listbox", { name: `Next from ${PLAYLIST}` }).locator(".TrackRow", { hasText: "Neon Bloom" }).click();
+    // A double click on a row of the list's rest plays it; the rows above it are skipped.
+    await queue(page).getByRole("listbox", { name: `Next from ${PLAYLIST}` }).locator(".TrackRow", { hasText: "Neon Bloom" }).dblclick();
     await expect(nowTitle(page)).toHaveText("Neon Bloom");
     expect((await titlesIn(page, `Next from ${PLAYLIST}`))[0]).toBe("Glass Engine");
     expect(await titlesIn(page, "Next in queue")).toEqual(["Amber Comets", "Glass Engine"]);

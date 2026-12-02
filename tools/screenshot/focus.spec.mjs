@@ -163,7 +163,10 @@ for (const tag of ["@desktop", "@phone"]) {
       if (tag === "@phone") {
         await page.getByRole("button", { name: "Select", exact: true }).filter({ visible: true }).first().click();
         await row(page, "Paper Bloom").click();
-      } else await row(page, "Paper Bloom").click({ modifiers: ["Control"] });
+      } else {
+        await row(page, "Quiet Bloom").click();
+        await row(page, "Paper Bloom").click({ modifiers: ["Control"] });
+      }
       await more.click();
       await expect(page.getByRole("menu")).toBeVisible();
       await page.keyboard.press("Escape");
@@ -280,7 +283,7 @@ test.describe("a song's row menu and the focus", { tag: "@desktop" }, () => {
     });
   }
 
-  test("at 760x520 a right-click near the middle shows the 7-item menu whole, and a wheel over it leaves it open", async ({ app, page }) => {
+  test("at 760x520 a right-click near the middle shows the 8-item menu whole, and a wheel over it leaves it open", async ({ app, page }) => {
     await page.setViewportSize({ width: 760, height: 520 });
     await app.open();
     await openPlaylist(page, "Late Night");
@@ -290,7 +293,7 @@ test.describe("a song's row menu and the focus", { tag: "@desktop" }, () => {
       await page.mouse.click(300, y, { button: "right" });
       await expect(menu).toBeVisible();
       const m = await menuFacts(page);
-      expect(m.items, `y=${y}`).toBe(7);
+      expect(m.items, `y=${y}`).toBe(8);
       expect(m.client, `y=${y}: the whole menu shows, not capped`).toBe(m.content);
       expect(m.top, `y=${y}`).toBeGreaterThanOrEqual(8);
       expect(m.bottom, `y=${y}`).toBeLessThanOrEqual(520 - 8);

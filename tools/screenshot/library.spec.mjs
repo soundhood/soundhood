@@ -4,7 +4,7 @@
 // the toast's Undo), the sort order, a new playlist, search and filtering an open list, the Playing
 // tab, the sidebar's remembered width and fold, the test library label.
 import { expect, test } from "./harness.mjs";
-import { closeSettings, goTo, openPlaylist, openSettings, playSong, row, searchField, settingRow, status } from "./ui.mjs";
+import { closeSettings, goTo, openPlaylist, openSettings, playSong, row, searchField, settingRow, status, tickSongs } from "./ui.mjs";
 
 /** The settings store as the mock holds it. */
 const storeOf = (page) => page.evaluate(() => Object.fromEntries(window.__soundhoodMock.store));
@@ -144,13 +144,14 @@ test.describe("both layouts", { tag: ["@desktop", "@phone"] }, () => {
 });
 
 test.describe("mouse and keyboard (platform windows)", { tag: "@desktop" }, () => {
-  test("a click plays; Ctrl+click and Shift+click select without playing; Esc clears", async ({ app, page }) => {
+  test("a double click plays; Ctrl+click and Shift+click choose more without playing; Esc clears", async ({ app, page }) => {
     await app.open();
     await openPlaylist(page, "Late Night");
     await playSong(app, page, "Paper Bloom");
     await row(page, "Silver Garden").click({ modifiers: ["Control"] });
     await row(page, "Hollow Garden").click({ modifiers: ["Control"] });
-    await expect(page.getByRole("toolbar", { name: "Selection" })).toContainText("2 chosen");
+    // The song played stays chosen, as it was by the first click.
+    await expect(page.getByRole("toolbar", { name: "Selection" })).toContainText("3 chosen");
     await expect(row(page, "Paper Bloom")).toHaveClass(/is-playing/);
     await expect(row(page, "Silver Garden")).toHaveAttribute("aria-selected", "true");
     // Shift+click: the range from the last one clicked.
@@ -159,8 +160,8 @@ test.describe("mouse and keyboard (platform windows)", { tag: "@desktop" }, () =
     await page.keyboard.press("Escape");
     await expect(page.getByRole("toolbar", { name: "Selection" })).toHaveCount(0);
     await expect(page.locator('.TrackRow[aria-selected="true"]')).toHaveCount(0);
-    // A plain click on another song plays it.
-    await row(page, "Velvet Bloom").click();
+    // A double click on another song plays it.
+    await row(page, "Velvet Bloom").dblclick();
     await expect(row(page, "Velvet Bloom")).toHaveClass(/is-playing/);
   });
 
@@ -188,7 +189,7 @@ test.describe("mouse and keyboard (platform windows)", { tag: "@desktop" }, () =
     await app.open();
     await openPlaylist(page, "Focus");
     const first = (await titles(page))[0];
-    await row(page, first).click({ modifiers: ["Control"] });
+    await tickSongs(page, first);
     // Remove from the playlist and Leave Select mode are two different glyphs.
     const glyph = (name) => page.getByRole("toolbar", { name: "Selection" }).getByRole("button", { name }).locator("svg").innerHTML();
     expect(await glyph("Remove from Focus")).not.toBe(await glyph("Leave Select mode"));
@@ -250,7 +251,8 @@ test.describe("touch (platform android)", { tag: "@phone" }, () => {
     await expect(toast(page)).toContainText("Added 2 songs to Focus");
     await bar.getByRole("button", { name: "Leave Select mode" }).tap();
     await expect(bar).toHaveCount(0);
-    // Out of Select mode a tap plays again.
+    // Out of Select mode a double tap plays again.
+    await row(page, "Amber Comets").tap();
     await row(page, "Amber Comets").tap();
     await expect(row(page, "Amber Comets")).toHaveClass(/is-playing/);
     await goTo(page, "Playlists");

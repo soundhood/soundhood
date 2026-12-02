@@ -2,7 +2,7 @@
 // (body-sm) under it; the playing playlist's name is aqua with the equaliser. The name is the
 // card's button and covers the whole card (lists.css), so the "more" button can sit beside it
 // without a button inside a button. Cards fill a grid of columns at least 150 px wide.
-import type { ReactNode } from "react";
+import type { MouseEvent, ReactNode } from "react";
 import { cx } from "../lib/cx";
 import { Equaliser } from "./Equaliser";
 import { Mosaic } from "./Thumb";
@@ -14,7 +14,7 @@ export interface PlaylistCardProps {
   covers: readonly (string | null | undefined)[];
   playing?: boolean;
   paused?: boolean;
-  onOpen?: () => void;
+  onOpen?: (e: MouseEvent<HTMLElement>) => void;
   /** The card's menu (Play, Shuffle, Delete playlist), usually a MenuButton. */
   more?: ReactNode;
   className?: string;

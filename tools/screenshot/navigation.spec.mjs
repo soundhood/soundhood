@@ -556,7 +556,7 @@ test.describe("the focus rule, by how a surface opened and closed @desktop", { t
 
   for (const size of SIZES) {
     const label = size ? ` (${size.width}x${size.height})` : "";
-    test(`Ctrl+click a song row, then Esc or Ctrl+click it again: the focus stays on the row and the arrows go on${label}`, async ({ app, page }, testInfo) => {
+    test(`Ctrl+click a second song row, then Esc or Ctrl+click it again: the focus stays on the row and the arrows go on${label}`, async ({ app, page }, testInfo) => {
       test.skip(testInfo.project.name === "desktop-1920x1080", "1280x800 stands for the desktop");
       test.skip(!!size && testInfo.project.name !== "desktop-1280x800", "1080 and 760 wide from the 1280x800 project");
       if (size) await page.setViewportSize(size);
@@ -569,6 +569,7 @@ test.describe("the focus rule, by how a surface opened and closed @desktop", { t
       ]) {
         const name = titles[2];
         const r = row(page, name).first();
+        await row(page, titles[1]).first().click();
         await r.click({ modifiers: ["Control"] });
         await expect(bar(page)).toBeVisible();
         expect(await focusedRow(page), "Ctrl+click: the row").toBe(name);
@@ -690,7 +691,7 @@ test.describe("the queue pane and the focus @desktop", { tag: "@desktop" }, () =
       await openPlaylist(page, "Late Night");
       // The song in the list (the pane lists it too once it plays).
       const song = page.locator(".Shell-main .TrackRow", { hasText: "Lunar Comets" });
-      await song.click();
+      await song.dblclick();
       await expect(song).toHaveClass(/is-playing/);
       await app.settled("cover_art");
       await expect(pane(page)).toBeVisible();

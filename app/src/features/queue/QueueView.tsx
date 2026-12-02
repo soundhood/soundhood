@@ -1,6 +1,6 @@
 // The play queue on screen (the design system's Queue over the player's queue): the playing song,
-// "Next in queue" (Play next and Add to queue) and "Next from <source>". A tap or Enter plays a row,
-// rows drag to reorder (Alt+Up and Alt+Down with a keyboard), swipe left or Delete and X take one
+// "Next in queue" (Play next and Add to queue) and "Next from <source>". A click or a tap picks a row,
+// a double one or Enter plays it, rows drag to reorder (Alt+Up and Alt+Down with a keyboard), swipe left or Delete and X take one
 // out (with Undo), and the footer saves the queue as a playlist or clears it (asking first).
 // QueuePane is the right pane's content; QueueOverlays holds the sheet (narrower shells) and the
 // "Clear the queue?" sheet Ctrl+L opens.

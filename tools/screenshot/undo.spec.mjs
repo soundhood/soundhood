@@ -21,10 +21,10 @@ const developer = (page) => sheet(page).locator("section", { has: page.locator("
 const toast = (page, text) => page.locator(".Toast").filter({ hasText: text }).last();
 const history = (page) => page.evaluate(() => window.__soundhoodMock.history.map((h) => h.summary.label));
 
-/** Edits one song's title in the open list through the selection's Edit tags, and closes the report. */
+/** Edits one song's title in the open list (chosen with a click, then Ctrl+E), and closes the report. */
 async function editTitle(page, from, to) {
-  await row(page, from).click({ modifiers: ["Control"] });
-  await page.getByRole("toolbar", { name: "Selection" }).getByRole("button", { name: "Edit tags" }).click();
+  await row(page, from).click();
+  await page.keyboard.press("Control+e");
   const dialog = page.getByRole("dialog", { name: "Edit tags" });
   await dialog.getByRole("textbox", { name: "Title" }).fill(to);
   await dialog.getByRole("button", { name: "Save" }).click();
@@ -92,8 +92,8 @@ test.describe("desktop layout (platform windows)", { tag: "@desktop" }, () => {
   test("a tag edit ends in a report; Undo then names it and undoes it", async ({ app, page }) => {
     await app.open();
     await openPlaylist(page, PLAYLIST);
-    await row(page, "Quiet Bloom").click({ modifiers: ["Control"] });
-    await page.getByRole("toolbar", { name: "Selection" }).getByRole("button", { name: "Edit tags" }).click();
+    await row(page, "Quiet Bloom").click();
+    await page.keyboard.press("Control+e");
     const dialog = page.getByRole("dialog", { name: "Edit tags" });
     const title = dialog.getByRole("textbox", { name: "Title" });
     await expect(title).toHaveValue("Quiet Bloom");
@@ -135,8 +135,8 @@ test.describe("desktop layout (platform windows)", { tag: "@desktop" }, () => {
     await closeSettings(page);
     await goTo(page, "Playlists");
     await openPlaylist(page, PLAYLIST);
-    await row(page, "Quiet Bloom").click({ modifiers: ["Control"] });
-    await page.getByRole("toolbar", { name: "Selection" }).getByRole("button", { name: "Edit tags" }).click();
+    await row(page, "Quiet Bloom").click();
+    await page.keyboard.press("Control+e");
     await expect(page.getByRole("dialog", { name: "Edit tags" }).getByRole("textbox", { name: "Title" })).toHaveValue("Quiet Bloom");
     await page.getByRole("dialog", { name: "Edit tags" }).getByRole("button", { name: "Cancel" }).click();
     await expect(page.getByRole("dialog", { name: "Edit tags" })).toHaveCount(0);
@@ -249,8 +249,8 @@ test.describe("desktop layout (platform windows)", { tag: "@desktop" }, () => {
   test("a refused tag write keeps the dialog open with the reason", async ({ app, page }) => {
     await app.open();
     await openPlaylist(page, PLAYLIST);
-    await row(page, "Quiet Bloom").click({ modifiers: ["Control"] });
-    await page.getByRole("toolbar", { name: "Selection" }).getByRole("button", { name: "Edit tags" }).click();
+    await row(page, "Quiet Bloom").click();
+    await page.keyboard.press("Control+e");
     const dialog = page.getByRole("dialog", { name: "Edit tags" });
     // The core refuses a file a sync client rewrote a moment ago.
     await page.evaluate(() => (window.__soundhoodMock.writeTagsError = "changed a few seconds ago"));

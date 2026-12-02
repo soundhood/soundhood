@@ -1,5 +1,6 @@
-// A song row's menu: Play next, Add to queue, Add to playlist, Go to artist, Edit tags, Remove from
-// the playlist being shown, Delete. It opens from the row's "more" button, the ContextMenu key or
+// A song row's menu: Play, Play next, Add to queue, Add to playlist, Go to artist, Edit tags, Remove
+// from the playlist being shown, Delete. Play comes first: a screen reader's double tap arrives as
+// one click, which only chooses the row. It opens from the row's "more" button, the ContextMenu key or
 // Shift+F10 on the row, and a right click (or a long press on touch). It acts on the row's song,
 // or on the whole selection when the row is part of it. The existing actions and dialogs do the work.
 // The full player's "more" (PlayerSurfaces) offers the same items for the playing song, less the
@@ -38,17 +39,21 @@ export interface RowMenuState {
   from: HTMLElement | null;
 }
 
+/** Plays the songs the menu acts on, as its list does: one in the list's order, several by themselves. */
+export type PlaySongs = (songs: readonly Track[]) => void;
+
 /**
  * The actions for a song (or the selection it is part of). With `player` (the full player's menu)
  * they act on the playing song alone and leave out Play next and Add to queue, which make no sense
  * for the song already playing; Remove from a playlist never applies there (the Playing screen is
- * not a playlist's list).
+ * not a playlist's list). Play is there when `onPlay` is.
  */
-export function useSongMenuItems(track: Track, player = false): MenuItem[] {
+export function useSongMenuItems(track: Track, player = false, onPlay?: PlaySongs): MenuItem[] {
   const { lib, nav, sel, dialogs, edits, actions } = useApp();
   const queue = useQueueEdits();
   const playlistEdits = usePlaylistEdits();
-  const chosen = !player && sel.selectedPaths.has(track.path) && sel.selectedTracks.length > 1 ? sel.selectedTracks : [track];
+  const inList = !player && nav.screen === "detail";
+  const chosen = inList && sel.selectedPaths.has(track.path) && sel.selectedTracks.length > 1 ? sel.selectedTracks : [track];
   const many = chosen.length > 1;
   const pl = nav.screen === "detail" && nav.detail?.kind === "playlist" ? lib.currentPlaylistFile : null;
   const inPl = pl ? chosen.filter((t) => lib.inPlaylist(pl, t)) : [];
@@ -56,6 +61,7 @@ export function useSongMenuItems(track: Track, player = false): MenuItem[] {
   const atArtist = nav.screen === "detail" && nav.detail?.kind === "artist" && nav.detail.name === artist;
 
   const items: MenuItem[] = [];
+  if (onPlay) items.push({ id: "play", label: many ? `Play ${songCount(chosen.length)}` : "Play", icon: "play", onSelect: () => onPlay(chosen) });
   if (!player) {
     items.push({ id: "next", label: many ? `Play ${songCount(chosen.length)} next` : "Play next", icon: "next", onSelect: () => queue.playNext(chosen) });
     items.push({ id: "queue", label: many ? `Add ${songCount(chosen.length)} to queue` : "Add to queue", icon: "queue", onSelect: () => queue.add(chosen) });
@@ -78,8 +84,8 @@ export function useSongMenuItems(track: Track, player = false): MenuItem[] {
   return items;
 }
 
-export function RowMenu({ state, onClose }: { state: RowMenuState; onClose: () => void }) {
-  const items = useSongMenuItems(state.track);
+export function RowMenu({ state, onPlay, onClose }: { state: RowMenuState; onPlay: PlaySongs; onClose: () => void }) {
+  const items = useSongMenuItems(state.track, false, onPlay);
   const host = useOverlayLayer();
   if (!host) return null;
   return createPortal(<RowMenuPopover state={state} items={items} onClose={onClose} />, host);

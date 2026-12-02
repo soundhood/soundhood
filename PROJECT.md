@@ -20,7 +20,7 @@ files, played and edited the same way on the PC and the phone.
 - **PC and phone at parity.** One component set, one look; differences come only from screen size and
   pointer type.
 - **Keyboard-first on the PC, touch-first on the phone.** Shortcuts are documented, never shown as
-  on-screen legends; a tap plays.
+  on-screen legends; a tap chooses a song, a double tap plays it.
 - **Transparent tooling.** Plain file formats, documented ([LIBRARY_FORMAT](docs/LIBRARY_FORMAT.md)),
   readable by other players and tools.
 

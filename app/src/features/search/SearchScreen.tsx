@@ -1,6 +1,7 @@
 // The Search screen (the search field has text and no list is open). Results come in groups, Artists,
 // Songs, Playlists, Folders, each with its first few and "Show all"; the chips narrow them to one
-// group, shown in full. A song plays in the order of the whole library; the rest open their list.
+// group, shown in full. A song is picked and played as in any list (TrackList), in the order of the
+// whole library; the rest open their list (a double click on a playlist also plays it).
 import { useMemo, type ReactNode, type RefObject } from "react";
 import { Chip, ChipRow, EmptyState, ListRow, Mosaic, SectionHeader, Thumb, VirtualList, type VirtualRowProps } from "../../design";
 import { useApp } from "../../app/context";
@@ -11,6 +12,7 @@ import { folderDetail, useFolderCounts } from "../folders/FoldersScreen";
 import { TrackList } from "../library/TrackList";
 import { folderLabel, songCount, songsMeta } from "../library/trackInfo";
 import { usePlayActions } from "../player/usePlayActions";
+import { useOpenPlaylist } from "../playlists/useOpenPlaylist";
 import { searchLibrary, type SearchKind, type SearchResults } from "./searchModel";
 
 const CHIPS: { id: SearchKind; label: string }[] = [
@@ -77,6 +79,7 @@ function OpenList<T>({ items, label, getKey, scroller, onOpen, render }: {
 export function SearchBody({ chip, onChip, scroller }: { chip: SearchKind; onChip: (c: SearchKind) => void; scroller: RefObject<HTMLElement | null> }) {
   const { lib, nav } = useApp();
   const play = usePlayActions();
+  const openPlaylist = useOpenPlaylist();
   const results = useSearchResults();
   const first = useFirstSongsOfArtist();
   const counts = useFolderCounts();
@@ -139,7 +142,7 @@ export function SearchBody({ chip, onChip, scroller }: { chip: SearchKind; onChi
             label="Playlists found"
             getKey={(p) => p.name}
             scroller={scroller}
-            onOpen={(p) => nav.openDetail({ kind: "playlist", name: p.name })}
+            onOpen={(p) => openPlaylist(p.name)}
             render={(p, row) => {
               const i = playlistIndex.get(p.name) ?? 0;
               return (
@@ -149,7 +152,7 @@ export function SearchBody({ chip, onChip, scroller }: { chip: SearchKind; onChi
                   name={p.name}
                   meta={`Playlist, ${songsMeta(plTracks[i] ?? [])}`}
                   chevron
-                  onClick={() => nav.openDetail({ kind: "playlist", name: p.name })}
+                  onClick={(e) => openPlaylist(p.name, e)}
                 />
               );
             }}

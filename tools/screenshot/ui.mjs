@@ -20,11 +20,18 @@ export async function openPlaylist(page, name) {
 /** A song row in the list on screen. */
 export const row = (page, title) => shown(page.locator(".TrackRow", { hasText: title }));
 
-/** Taps or clicks a song, which plays it; waits for its cover. */
+/** Double clicks a song, which plays it (and leaves it chosen); waits for its cover. */
 export async function playSong(app, page, title) {
-  await row(page, title).click();
+  await row(page, title).dblclick();
   await expect(row(page, title)).toHaveClass(/is-playing/);
   await app.settled("cover_art");
+}
+
+/** Turns Select mode on and ticks songs: the selection bar shows, for one song too. */
+export async function tickSongs(page, ...titles) {
+  await shown(page.getByRole("button", { name: "Select", exact: true })).first().click();
+  for (const t of titles) await row(page, t).click();
+  await expect(page.getByRole("toolbar", { name: "Selection" })).toContainText(`${titles.length} chosen`);
 }
 
 /** The search field on screen (under the title on a phone, in the sidebar on a desktop). */
