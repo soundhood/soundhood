@@ -1,6 +1,6 @@
 // "Enrich songs", a sheet over Settings, the same on the phone and the PC: what to look up (with how many
 // songs lack it and how long that takes), the lookup with Stop, its results (EnrichResults), the writes with
-// Stop. Online lookups off: it says so and has the switch. Closing the sheet leaves a lookup running. The state
+// Stop. The first page has the Online lookups switch, on or off, always in its place. Closing the sheet leaves a lookup running. The state
 // lives in useEnrich, so nothing depends on what is on screen.
 import type { ReactNode } from "react";
 import { Button, ErrorRow, SettingRow, Sheet, SwitchRow } from "../../design";
@@ -26,15 +26,17 @@ function Counting() {
   );
 }
 
-/** The switch, for a user who came here first. */
-function OffNote() {
+/** The same switch as in Settings. It stays where it is when pressed, so it can be pressed back. */
+function LookupsSwitch() {
   const { prefs } = useApp();
   return (
     <>
-      <p className="SheetNote" role="status">
-        Online lookups are off, so nothing can be looked up. Turn them on here or in Settings.
-      </p>
       <SwitchRow label="Online lookups" help={WHAT_IS_SENT} checked={prefs.lookups} onChange={prefs.setLookups} />
+      <p className="SheetNote" role="status">
+        {prefs.lookups
+          ? "Online lookups are on. You can turn them off here or in Settings."
+          : "Online lookups are off, so nothing can be looked up. Turn them on here or in Settings."}
+      </p>
     </>
   );
 }
@@ -56,7 +58,7 @@ function StartPage() {
           The test library is shown. Its songs are made up, so nothing is looked up for them.
         </p>
       ) : (
-        !prefs.lookups && <OffNote />
+        <LookupsSwitch />
       )}
       <div className="EnrichChoice" role="group" aria-label="What to look up">
         <TickRow

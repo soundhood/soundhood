@@ -9,6 +9,7 @@ phase's number, and only Phase 7 sets 1.0.0 ([DEV](docs/DEV.md#versions-and-rele
 
 | Version | Phase | Tagged |
 |---|---|---|
+| 0.3.5 | fix in Enrich songs | not tagged yet |
 | 0.3.4 | Enrich songs, after Phase 1 | not tagged yet |
 | 0.3.3 | first round of owner requests, after Phase 1 | not tagged yet |
 | 0.3.2 | media controls on the phone, after Phase 1 | not tagged yet |
@@ -19,6 +20,12 @@ phase's number, and only Phase 7 sets 1.0.0 ([DEV](docs/DEV.md#versions-and-rele
 | 0.1.0 | the app before the rebuild | never tagged |
 
 ## [Unreleased]
+
+## [0.3.5]
+
+### Fixed
+
+- Enrich songs: the Online lookups switch no longer disappears when it is turned on. It stays in its place, so it can be turned off there again.
 
 ## [0.3.4]
 

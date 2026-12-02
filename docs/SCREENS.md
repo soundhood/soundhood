@@ -371,8 +371,8 @@ phone and the PC. It looks up what songs lack and shows it; nothing is changed u
   and albums, 1 to 2 for lyrics), counted from the ticks. That a year of 1900 or older, or one that has not come yet,
   counts as missing, and that the year of a download (a date of eight digits and a link as the comment) is looked up too.
   A year or album the app cannot read whole counts as there. **Last time** (how many songs, when) with **Undo**, as long as any of its songs can still be put
-  back, also after a restart. With Online lookups off it says so and has the switch; a service that is off disables its
-  tick. While the test library is shown it says that nothing is looked up for its made-up songs, and **Start** is off.
+  back, also after a restart. The **Online lookups** switch is on this page too, on or off, always in the same place, and a
+  line under it says which; a service that is off disables its tick. While the test library is shown it says that nothing is looked up for its made-up songs, and **Start** is off.
 - **The lookup** shows how far it is, what it found so far, and **Stop**. Closing the sheet leaves it running: a toast
   says so, and another one when it is done, with **Show**. One lookup at a time; anything else may go on beside it. Its
   Stop leaves writes alone. Opening another library ends it; its results wait in the library they are of.

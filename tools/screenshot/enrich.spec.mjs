@@ -135,6 +135,28 @@ test.describe("both layouts", { tag: ["@desktop", "@phone"] }, () => {
     expect(await state(page, "starts")).toHaveLength(1);
   });
 
+  // Owner, 2026-12-02: once on, the switch was gone from the sheet, also after Cancel.
+  test("the switch stays in its place and can be turned off again, also after Cancel and coming back", async ({ app, page }) => {
+    await app.open();
+    await openEnrich(app, page);
+    const here = sheet(page).getByRole("switch", { name: "Online lookups" });
+    // The sheet has come up: measured while it still moves, the place would differ.
+    await page.waitForFunction(() => !document.getAnimations().some((x) => x.playState === "running" && x.effect?.getComputedTiming().endTime < Infinity));
+    const place = await here.boundingBox();
+    await here.click();
+    await expect(here).toHaveAttribute("aria-checked", "true");
+    await expect(sheet(page)).toContainText("Online lookups are on. You can turn them off here or in Settings.");
+    expect(await here.boundingBox()).toEqual(place);
+    await button(page, "Cancel").click();
+    await settingRow(page, "Enrich songs").getByRole("button", { name: "Open" }).click();
+    await expect(here).toHaveAttribute("aria-checked", "true");
+    await here.click();
+    await expect(here).toHaveAttribute("aria-checked", "false");
+    await expect(button(page, "Start")).toBeDisabled();
+    expect((await storeOf(page)).online_lookups).toBe(false);
+    expect(await state(page, "starts")).toEqual([]);
+  });
+
   test("the switches in Settings: all off on a new install, the services under the main one", async ({ app, page }) => {
     await app.open();
     await openSettings(app, page);
@@ -858,6 +880,8 @@ test.describe("desktop layout (platform windows)", { tag: "@desktop" }, () => {
     await app.settled();
     await page.keyboard.press("Tab");
     await expect(sheet(page).getByRole("button", { name: "Close", exact: true })).toBeFocused();
+    await page.keyboard.press("Tab");
+    await expect(sheet(page).getByRole("switch", { name: "Online lookups" })).toBeFocused();
     await page.keyboard.press("Tab");
     await expect(tick(page, "Release year")).toBeFocused();
     await page.keyboard.press("Space");

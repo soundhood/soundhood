@@ -188,7 +188,8 @@ For the first try, copy a few songs to a folder of their own and open that folde
 
 27. **Off at first.** Settings, Online lookups. Then Tools, Enrich songs.
     *Expected:* every switch is off, the sheet says lookups are off, and Start cannot be pressed. After you
-    turn the switch on, the number of songs and the time appear.
+    turn the switch on, the number of songs and the time appear, and the same switch is still there to turn
+    it off.
 
 28. **A lookup.** Tick Years, Albums and Lyrics, press Start, close the sheet. When the message says it is
     done, press Show and read the lists. Press Enrich, look at the songs, then Undo this batch.
