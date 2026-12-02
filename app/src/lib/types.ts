@@ -16,6 +16,8 @@ export type Track = {
   added_at?: number;
   /** The year it came out, when its tags say. */
   year?: number | null;
+  /** The genres its tags name (core/src/genres.rs, lib/genres.ts); none from an older host. */
+  genres?: string[];
 };
 
 /** A playlist file (.m3u8 in _Playlists): its name and its entries, relative to the Music root. */

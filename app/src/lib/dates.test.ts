@@ -2,7 +2,7 @@
 // without a date, and days that are right in any time zone and around a clock change.
 // @ts-expect-error vitest is installed in tools/, not in app/: tools/ runs this file.
 import { afterEach, describe, expect, it } from "vitest";
-import { addedDay, compareDates, datesLine, releaseYear, sortNote, withDates } from "./dates";
+import { addedDay, compareDates, datesLine, releaseYear, sortNote } from "./dates";
 import { SORT_MODES, sortTracks, type SortMode } from "./tracks";
 import type { Track } from "./types";
 import { SORT_OPTIONS } from "../features/library/trackInfo";
@@ -146,23 +146,5 @@ describe("time zones and clock changes", () => {
       process.env.TZ = tz;
       expect(titles(twice, "Oldest added")).toEqual(["first 2:30", "second 2:30"]);
     }
-  });
-});
-
-describe("dates that arrive later", () => {
-  const list = [song("A", 1_700_000_000, null), song("B", 1_700_000_001, 2020)];
-
-  it("only the dates are taken over, and a song that has them already keeps its object", () => {
-    const found = [{ ...list[0], title: "An older title", year: 2015 }, { ...list[1] }, song("Deleted meanwhile", 1, 1999)];
-    const out = withDates(list, found);
-    expect(out.map((t) => [t.title, t.year])).toEqual([["A", 2015], ["B", 2020]]);
-    expect(out[1]).toBe(list[1]);
-  });
-
-  it("nothing new: the same list, so nothing is drawn again", () => {
-    expect(withDates(list, [{ ...list[0] }, { ...list[1] }])).toBe(list);
-    expect(withDates(list, [])).toBe(list);
-    const plain = [song("C")];
-    expect(withDates(plain, [{ ...plain[0], year: null }])).toBe(plain);
   });
 });

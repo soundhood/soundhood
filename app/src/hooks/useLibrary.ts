@@ -5,12 +5,14 @@ import { invoke } from "@tauri-apps/api/core";
 import { open } from "@tauri-apps/plugin-dialog";
 import type { ChangeSummary } from "../coreIpc";
 import { isTestLibrary } from "../testLibrary";
+import { genreChoicesOf, genreName, genreNames, hasGenre } from "../lib/genres";
+import { filterSongs } from "../lib/songFilter";
 import { KEY_LIBRARY_DIR, KEY_SORT, storePromise } from "../lib/store";
 import { UNTAGGED, relKey, sortTracks, splitArtists } from "../lib/tracks";
 import type { SortMode } from "../lib/tracks";
 import type { PlaylistFile, Setter, Track } from "../lib/types";
 import { songCount } from "../features/library/trackInfo";
-import { useSongDates } from "./useSongDates";
+import { useSongDetails } from "./useSongDetails";
 
 export type Library = ReturnType<typeof useLibrary>;
 
@@ -28,6 +30,8 @@ export function useLibrary({ setStatus }: { setStatus: Setter<string> }) {
   const [playlistFiles, setPlaylistFiles] = useState<PlaylistFile[]>([]);
   // Filters the open list (the search field while a list is open).
   const [query, setQuery] = useState<string>("");
+  // The genres the open list is filtered by (their keys, lib/genres.ts). Never saved.
+  const [genres, setGenres] = useState<string[]>([]);
   const [sortMode, setSortMode] = useState<SortMode>("Natural order");
 
   // IMPORTANT: avoid duplicate ytdlp listeners in dev/hmr by using a ref for latest folder.
@@ -36,7 +40,7 @@ export function useLibrary({ setStatus }: { setStatus: Setter<string> }) {
   useEffect(() => {
     folderRef.current = folder;
   }, [folder]);
-  useSongDates({ folderRef, setAllTracks });
+  useSongDetails({ folderRef, setAllTracks });
 
   // The fixture root the host returned (remembered); the test library is shown when the current
   // library is that folder.
@@ -109,10 +113,8 @@ export function useLibrary({ setStatus }: { setStatus: Setter<string> }) {
     [playlistFiles, plView]
   );
 
-  const filteredTracks = useMemo(() => {
-    const q = query.trim().toLowerCase();
-    const matches = (t: Track) => !q || t.name.toLowerCase().includes(q) || t.artist.toLowerCase().includes(q);
-
+  // Every song of the open list, before the search field and the genres.
+  const listTracks = useMemo(() => {
     if (plView) {
       // playlist FILE: entries in their own order; entries whose file is gone are skipped
       const pl = currentPlaylistFile;
@@ -120,21 +122,34 @@ export function useLibrary({ setStatus }: { setStatus: Setter<string> }) {
       const out: Track[] = [];
       for (const e of pl.entries) {
         const t = tracksByKey.get(e.toLowerCase());
-        if (t && matches(t)) out.push(t);
+        if (t) out.push(t);
       }
-      return sortTracks(out, sortMode);
+      return out;
     }
-    const out = allTracks.filter((t) => {
-      if (artistView) {
-        // virtual playlist: every track by this artist, whatever folder it lives in
-        if (!splitArtists(t.artist).includes(artistView)) return false;
-      } else if (playlist !== "(all)" && (t.playlist || "(root)") !== playlist) {
-        return false;
-      }
-      return matches(t);
+    return allTracks.filter((t) => {
+      // virtual playlist: every track by this artist, whatever folder it lives in
+      if (artistView) return splitArtists(t.artist).includes(artistView);
+      return playlist === "(all)" || (t.playlist || "(root)") === playlist;
     });
-    return sortTracks(out, sortMode);
-  }, [allTracks, playlist, artistView, plView, currentPlaylistFile, tracksByKey, query, sortMode]);
+  }, [allTracks, playlist, artistView, plView, currentPlaylistFile, tracksByKey]);
+  // Those the search field leaves: the genres are counted over them, so choosing one changes no count.
+  const foundTracks = useMemo(() => filterSongs(listTracks, { text: query, genres: [] }), [listTracks, query]);
+  const filteredTracks = useMemo(
+    () => sortTracks(filterSongs(foundTracks, { text: "", genres }), sortMode),
+    [foundTracks, genres, sortMode]
+  );
+
+  // The Genre list of the open list. A genre has one name in the whole library.
+  const names = useMemo(() => genreNames(allTracks), [allTracks]);
+  const genreChoices = useMemo(() => genreChoicesOf(foundTracks, genres, names), [foundTracks, genres, names]);
+  const listHasGenres = useMemo(() => listTracks.some(hasGenre), [listTracks]);
+  const chosenGenres = useMemo(() => genres.map((k) => genreName(k, names)), [genres, names]);
+
+  /** The open list is left: nothing filters the next one. */
+  function clearFilters() {
+    setQuery("");
+    setGenres((g) => (g.length ? [] : g));
+  }
 
   async function chooseSort(mode: SortMode) {
     setSortMode(mode);
@@ -201,7 +216,7 @@ export function useLibrary({ setStatus }: { setStatus: Setter<string> }) {
       setPlaylist("(all)");
       setPlView("");
       setArtistView("");
-      setQuery("");
+      clearFilters();
       setStatus(`Found ${songCount(found.length)}`);
       await loadPlaylists(dir);
     } catch (err) {
@@ -229,7 +244,7 @@ export function useLibrary({ setStatus }: { setStatus: Setter<string> }) {
       setPlaylist("(all)");
       setPlView("");
       setArtistView("");
-      setQuery("");
+      clearFilters();
       setStatus(`Found ${songCount(found.length)}`);
       await loadPlaylists(picked);
       await refreshLastChange(picked);
@@ -256,6 +271,15 @@ export function useLibrary({ setStatus }: { setStatus: Setter<string> }) {
     setPlaylistFiles,
     query,
     setQuery,
+    genres,
+    setGenres,
+    /** The genres of the open list with their counts (after the search field, before the genres). */
+    genreChoices,
+    /** Some song of the open list has a genre. */
+    listHasGenres,
+    /** The names of the genres chosen. */
+    chosenGenres,
+    clearFilters,
     sortMode,
     setSortMode,
     fixtureRoot,
@@ -270,6 +294,8 @@ export function useLibrary({ setStatus }: { setStatus: Setter<string> }) {
     tracksByKey,
     tracksOfPlaylist,
     currentPlaylistFile,
+    /** The songs of the open list the search field leaves, before the genres. */
+    foundTracks,
     filteredTracks,
     chooseSort,
     inPlaylist,

@@ -20,6 +20,8 @@ import { Icon } from "./Icon";
 export interface DropdownOption<V extends string = string> {
   value: V;
   label: string;
+  /** A short fact at the option's end ("12 songs"). */
+  meta?: string;
   disabled?: boolean;
 }
 
@@ -27,6 +29,7 @@ interface ListboxProps {
   /** Name of the control, for assistive tech (the settings row label). */
   label: string;
   labels: readonly string[];
+  metaAt: (i: number) => string | undefined;
   disabledAt: (i: number) => boolean;
   selectedAt: (i: number) => boolean;
   firstSelected: number;
@@ -41,6 +44,7 @@ interface ListboxProps {
 function Listbox({
   label,
   labels,
+  metaAt,
   disabledAt,
   selectedAt,
   firstSelected,
@@ -161,6 +165,7 @@ function Listbox({
                 key={i}
                 id={optionId(i)}
                 role="option"
+                aria-label={metaAt(i) ? `${l}, ${metaAt(i)}` : undefined}
                 aria-selected={selectedAt(i)}
                 aria-disabled={disabledAt(i) || undefined}
                 className={cx("Option", i === active && "is-active")}
@@ -169,6 +174,7 @@ function Listbox({
               >
                 <Icon name="check" size={18} />
                 <span className="Option-label">{l}</span>
+                {metaAt(i) && <span className="Option-meta">{metaAt(i)}</span>}
               </div>
             ))}
           </div>,
@@ -194,6 +200,7 @@ export function Dropdown<V extends string>({ options, value, onChange, ...rest }
     <Listbox
       {...rest}
       labels={options.map((o) => o.label)}
+      metaAt={(i) => options[i].meta}
       disabledAt={(i) => !!options[i].disabled}
       selectedAt={(i) => i === selected}
       firstSelected={selected}
@@ -229,6 +236,7 @@ export function MultiSelect<V extends string>({
     <Listbox
       {...rest}
       labels={options.map((o) => o.label)}
+      metaAt={(i) => options[i].meta}
       disabledAt={(i) => !!options[i].disabled}
       selectedAt={(i) => values.includes(options[i].value)}
       firstSelected={options.findIndex((o) => values.includes(o.value))}

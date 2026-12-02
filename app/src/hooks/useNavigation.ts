@@ -13,14 +13,15 @@
 // playing playlist.
 //
 // Search: with no list open, text in the field shows the Search screen. With a list open, the same
-// field filters that list (the library's query). Opening a result remembers the search, and Back
-// returns to it.
+// field filters that list (the library's query), and so do the genres chosen in its Genre list; leaving
+// the list clears both. Opening a result remembers the search, and Back returns to it.
 import { useEffect, useState } from "react";
 import type { Library } from "./useLibrary";
 
 export type TopTab = "playlists" | "artists" | "folders";
 export type DetailKind = "playlist" | "artist" | "folder" | "all";
-export type Detail = { kind: DetailKind; name: string };
+/** A list of songs; `genres`: the names of the genres it is filtered by, where playing starts from it. */
+export type Detail = { kind: DetailKind; name: string; genres?: string[] };
 /** What the main area shows. */
 export type Screen = TopTab | "detail" | "search" | "playing";
 
@@ -28,12 +29,16 @@ export type Navigation = ReturnType<typeof useNavigation>;
 
 const TAB_OF: Record<DetailKind, TopTab> = { playlist: "playlists", artist: "artists", folder: "folders", all: "folders" };
 
-/** The list the library's view shows now (what Next and Previous step through). */
-export function libraryView(lib: Pick<Library, "plView" | "artistView" | "playlist">): Detail {
-  if (lib.plView) return { kind: "playlist", name: lib.plView };
-  if (lib.artistView) return { kind: "artist", name: lib.artistView };
-  return lib.playlist === "(all)" ? { kind: "all", name: "(all)" } : { kind: "folder", name: lib.playlist };
+/** The list the library's view shows now (what Next and Previous step through), with its genres. */
+export function libraryView(lib: Pick<Library, "plView" | "artistView" | "playlist" | "chosenGenres">): Detail {
+  const view = (kind: DetailKind, name: string): Detail => (lib.chosenGenres.length ? { kind, name, genres: lib.chosenGenres } : { kind, name });
+  if (lib.plView) return view("playlist", lib.plView);
+  if (lib.artistView) return view("artist", lib.artistView);
+  return lib.playlist === "(all)" ? view("all", "(all)") : view("folder", lib.playlist);
 }
+
+/** True when both are the same list, whatever filters it. */
+export const sameList = (a: Detail, b: Detail) => a.kind === b.kind && a.name === b.name;
 
 /** True while the library's view is `d`. */
 function libraryShows(d: Detail, lib: Pick<Library, "plView" | "artistView" | "playlist">): boolean {
@@ -79,7 +84,7 @@ export function useNavigation({ lib, hasTrack, onListChange }: NavigationArgs) {
 
   function openDetail(d: Detail) {
     showInLibrary(d);
-    lib.setQuery("");
+    lib.clearFilters();
     if (!detail) setReturnTo(query.trim() ? { query, tab } : null);
     setQueryText("");
     setDetail(d);
@@ -89,7 +94,7 @@ export function useNavigation({ lib, hasTrack, onListChange }: NavigationArgs) {
   }
 
   function back() {
-    lib.setQuery("");
+    lib.clearFilters();
     setQueryText(returnTo?.query ?? "");
     if (returnTo) setTab(returnTo.tab);
     setReturnTo(null);
@@ -110,7 +115,7 @@ export function useNavigation({ lib, hasTrack, onListChange }: NavigationArgs) {
       setPlaying(false);
       return;
     }
-    if (detail || query) lib.setQuery("");
+    if (detail || query) lib.clearFilters();
     setTab(id);
     setDetail(null);
     setReturnTo(null);
@@ -132,7 +137,7 @@ export function useNavigation({ lib, hasTrack, onListChange }: NavigationArgs) {
     setDetail(null);
     setReturnTo(null);
     setQueryText("");
-    lib.setQuery("");
+    lib.clearFilters();
     onListChange();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [shown]);

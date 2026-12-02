@@ -30,6 +30,7 @@ type DevModeArgs = {
   setPlaylist: Setter<string>;
   setPlView: Setter<string>;
   setArtistView: Setter<string>;
+  clearFilters: () => void;
   setLastChange: Setter<ChangeSummary | null>;
   currentPathRef: MutableRefObject<string>;
   stopPlayer: () => void;
@@ -51,6 +52,7 @@ export function useDevMode({
   setPlaylist,
   setPlView,
   setArtistView,
+  clearFilters,
   setLastChange,
   currentPathRef,
   stopPlayer,
@@ -135,6 +137,7 @@ export function useDevMode({
     setPlaylist("(all)");
     setPlView("");
     setArtistView("");
+    clearFilters();
     setLastChange(null);
     notify({ text: message });
     try {

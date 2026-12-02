@@ -9,6 +9,7 @@
 
 use super::artists::{artist_from_filename, legacy_split};
 use crate::error::Result;
+use crate::genres::split_genres;
 use crate::model::{path_key, Library, RelPath, Track};
 use rusqlite::{Connection, OptionalExtension};
 use std::collections::HashSet;
@@ -23,19 +24,36 @@ struct Row {
   duration_ms: i64,
   added_at: i64,
   year: Option<i64>,
+  genre: String,
 }
 
-const SELECT: &str = "SELECT rel_path, title, artist, duration_ms, added_at, year FROM tracks";
+const SELECT: &str = "SELECT rel_path, title, artist, duration_ms, added_at, year, genre FROM tracks";
 
 /// One `SELECT` row before validation.
-type Raw = (String, Option<String>, Option<String>, Option<i64>, i64, Option<i64>);
+type Raw = (
+  String,
+  Option<String>,
+  Option<String>,
+  Option<i64>,
+  i64,
+  Option<i64>,
+  Option<String>,
+);
 
 fn row(r: &rusqlite::Row<'_>) -> rusqlite::Result<Raw> {
-  Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?, r.get(4)?, r.get(5)?))
+  Ok((
+    r.get(0)?,
+    r.get(1)?,
+    r.get(2)?,
+    r.get(3)?,
+    r.get(4)?,
+    r.get(5)?,
+    r.get(6)?,
+  ))
 }
 
 fn to_row(raw: Raw) -> Result<Row> {
-  let (rel, title, artist, duration_ms, added_at, year) = raw;
+  let (rel, title, artist, duration_ms, added_at, year, genre) = raw;
   Ok(Row {
     rel: RelPath::new(&rel)?,
     title: title.unwrap_or_default(),
@@ -43,6 +61,7 @@ fn to_row(raw: Raw) -> Result<Row> {
     duration_ms: duration_ms.unwrap_or(0),
     added_at,
     year,
+    genre: genre.unwrap_or_default(),
   })
 }
 
@@ -129,5 +148,6 @@ fn to_track(lib: &Library, r: &Row, known: &HashSet<String>) -> Track {
     duration_secs: u64::try_from(r.duration_ms).unwrap_or(0) / 1000,
     added_at: r.added_at,
     year: r.year,
+    genres: split_genres(&r.genre),
   }
 }

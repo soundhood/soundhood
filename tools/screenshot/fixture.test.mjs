@@ -50,7 +50,7 @@ describe("fixture library", () => {
     expect(scanned.playlist).toBe(nested.folder.split("/")[0]);
     const keys = tracks.map((t) => `${t.playlist}\0${t.name}`);
     expect([...keys].sort()).toEqual(keys);
-    expect(Object.keys(tracks[0]).sort()).toEqual(["added_at", "artist", "duration_secs", "name", "path", "playlist", "title", "year"]);
+    expect(Object.keys(tracks[0]).sort()).toEqual(["added_at", "artist", "duration_secs", "genres", "name", "path", "playlist", "title", "year"]);
   });
 
   it("returns playlists sorted by lower-cased name", () => {

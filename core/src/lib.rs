@@ -10,6 +10,7 @@ mod base64;
 pub mod error;
 pub mod fixtures;
 pub mod fs;
+pub mod genres;
 pub mod index;
 pub mod ingest;
 pub mod lyrics;

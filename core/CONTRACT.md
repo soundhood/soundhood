@@ -24,8 +24,28 @@ Conventions for every module:
 ## model (lead): `src/model.rs`
 
 `RelPath`, `DeviceId`, `Platform`, `Library { root, device, platform }`, `Track` (the UI's wire
-shape; `added_at` unix seconds and `year` number or null, both optional for a reader), `PlaylistFile { name, entries }`, `TagSet` (Option fields; `None` = untouched,
-`Some("")` = clear).
+shape; `added_at` unix seconds, `year` number or null and `genres` array of strings, empty when there are
+none; all three optional for a reader), `PlaylistFile { name, entries }`, `TagSet` (Option fields; `None` =
+untouched, `Some("")` = clear).
+
+## genres: `src/genres.rs`
+
+```rust
+pub const VIDEO_CATEGORIES: [&str; 14];                   // YouTube upload categories, no music genre
+pub fn is_video_category(genre: &str) -> bool;            // what the clean-up may take out, nothing more
+pub fn is_placeholder(genre: &str) -> bool;               // a video category, Unknown, <unknown>, n/a, None, ""
+pub fn split_genres(raw: &str) -> Vec<String>;            // the genres a tag's text names, each once
+pub fn genre_name(genre: &str) -> String;                 // one genre as the app writes it
+pub fn genre_key(genre: &str) -> String;                  // two spellings are one genre: equal keys
+```
+
+The one place for genre text: the list of songs (`Track.genres`), the clean-up and whatever reads or proposes
+genres later ask here. `;` and NUL separate the values of a tag; inside one, `,` and a `/` with spaces around
+it separate genres; a tight `/` and `&` never do, and a value with a piece that starts with `&` is one genre.
+ID3 codes (`17`, `(17)`, `RX`, `CR`) become names. Keys ignore case, accents, spaces, hyphens and underscores;
+a small table joins other spellings of one genre (`Hip-Hop/Rap` = `Hip-Hop`, `R&B/Soul` = `Soul & R&B`), never a
+genre with a broader one. Nothing here changes a file. The UI's `genreKey` (`app/src/lib/genres.ts`) is a port of
+the key for names this module gives, held to the same vectors (`tools/screenshot/genre-keys.json`).
 
 ## fs: `src/fs/` (zone: core-foundation)
 
@@ -83,7 +103,8 @@ audio in `core/fixtures/audio/`.
 ```rust
 #[derive(Serialize, Deserialize, Clone, Debug, Default, PartialEq)]
 pub struct TagRead { pub title: String, pub artist: String, pub album: String, pub album_artist: String,
-  pub genre: String, pub year: String, pub comment: String, pub duration_ms: u64, pub codec: String,
+  pub genre: String /*the first one*/, pub genres: Vec<String> /*every value, as written*/,
+  pub year: String, pub comment: String, pub duration_ms: u64, pub codec: String,
   pub bitrate: Option<u32>, pub sample_rate: Option<u32>, pub has_art: bool,
   pub art_hash: Option<String> /*blake3 hex of the chosen picture bytes*/ }
 pub fn read(abs: &Path) -> Result<TagRead>;               // primary tag, else first tag; trims; never panics
@@ -109,8 +130,8 @@ pub(crate) mod clean { plan(path, kinds) -> Option<Plan { recipe, back, extras, 
 
 What is an extra is decided by the explicit lists in `clean/rules.rs`; an item no list names is kept and
 reported, except a freeform one (an MP4 `----` atom, TXXX, a Vorbis comment), which is `Other`. A
-genre goes only when every genre in the file is a YouTube upload category (Comedy is a real genre and
-stays). Always kept: title, artist, album, album artist, date, track and disc numbers, front cover, real
+genre goes only when every genre in the file is a YouTube upload category (`genres::is_video_category`;
+Comedy is a real genre and stays). Always kept: title, artist, album, album artist, date, track and disc numbers, front cover, real
 genres, lyrics, ReplayGain / R128 / iTunNORM, iTunSMPB and the LAME/Xing frame, MusicBrainz / AcoustID /
 Discogs ids, compilation and gapless flags, chapters, sort names, credits, DJ programs' data, and the
 audio. The file is changed in place by a byte recipe, never re-encoded, and keeps its size (the room
@@ -297,6 +318,9 @@ Dates (`index/dates.rs`; docs/LIBRARY_FORMAT.md, Dates): `added_at` is the earli
 own, the file's creation and its modification time, checked at every refresh, and never moves forward;
 `removed_dates` (migration 0002) keeps it for a file that left. `year` comes from the release date tag.
 
+`tracks.genre` holds every genre value of the tag, joined with `; ` as written (NULL in a row not read yet);
+`Track.genres` is `genres::split_genres` of it.
+
 "Analyse library" (audio hash, fingerprint, loudness) is a separate job and is NOT part of refresh.
 
 ## manifest: `src/manifest.rs` (zone: tools)
@@ -389,7 +413,8 @@ New:
 - `list_tracks {dir}` → `Track[]`: the index as it is, no disk walk. After `scan_music_folder` the host reads the
   details of seeded rows on a thread of its own (one run per library) and emits `core:details {dir, read, left}`
   when some were read, at most every 15 s and at the run's end; `dir` is the folder as the UI passed it. The UI
-  then asks `list_tracks` and takes over the dates only (`added_at`, `year`), matched by path.
+  then asks `list_tracks` and takes over, matched by path, the dates (`added_at`, `year`), and `genres` for a song
+  that has none yet, and nothing else.
 - `last_change {libraryDir}` → `{batch, ts, label, count} | null`
 - `undo_last {libraryDir}` → `BatchReport {batch, applied:[{label, path_before, path_after}], skipped:[{path, reason}], failed:[{path, error}], aborted}`
 - `undo_batch {libraryDir, batch}` → `BatchReport` (Phase 1): undoes the change with that batch id (the `batch` of the

@@ -194,7 +194,8 @@ impl Library {
 /// The track shape the current UI consumes (`scan_music_folder`, `move_track`, `write_tags`).
 /// `path` is absolute, `name` the file name with extension, `playlist` the first-level folder or
 /// `"(root)"`, `duration_secs` and `added_at` snake_case on the wire. A reader that does not know the
-/// dates leaves them out, and a value written without them reads as 0 and no year.
+/// dates and the genres leaves them out, and a value written without them reads as 0, no year and no
+/// genre.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct Track {
   pub path: String,
@@ -209,6 +210,10 @@ pub struct Track {
   /// The year of its release date tag, if it has one.
   #[serde(default)]
   pub year: Option<i64>,
+  /// The genres its tags name (`genres::split_genres`); empty when they name none, and while the
+  /// file was not read yet.
+  #[serde(default)]
+  pub genres: Vec<String>,
 }
 
 /// The playlist shape the current UI consumes: entries are root-relative, forward slashes, in order.
@@ -264,12 +269,14 @@ mod tests {
   }
 
   #[test]
-  fn a_track_without_dates_still_reads() {
+  fn a_track_without_dates_and_genres_still_reads() {
     let old = r#"{"path":"/m/a.mp3","name":"a.mp3","playlist":"(root)","title":"A","artist":"B","duration_secs":3}"#;
     let t: Track = serde_json::from_str(old).unwrap();
     assert_eq!((t.added_at, t.year), (0, None));
+    assert!(t.genres.is_empty());
     let json = serde_json::to_value(&t).unwrap();
     assert_eq!((json["added_at"].as_i64(), json["year"].is_null()), (Some(0), true));
+    assert_eq!(json["genres"], serde_json::json!([]));
   }
 
   #[test]

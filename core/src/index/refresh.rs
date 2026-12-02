@@ -57,7 +57,8 @@ impl From<TagRead> for Fields {
       artist: t.artist,
       album: Some(t.album),
       album_artist: Some(t.album_artist),
-      genre: Some(t.genre),
+      // Every value: `genres::split_genres` takes them apart again.
+      genre: Some(t.genres.join("; ")),
       year,
       release_date,
       duration_ms: clamp_i64(t.duration_ms),
