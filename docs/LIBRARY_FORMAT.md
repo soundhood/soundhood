@@ -122,7 +122,7 @@ a reinstall creates a new one.
 | `smart/<name>.json` | rules of a saved smart playlist | planned, Phase 4 |
 | `rules/junk.txt` | "Words to strip": literal strings, one per line | planned, Phase 2 |
 | `device-<device-id>.json` | last played track and position | planned, Phase 3 |
-| `removed/<device-id>/<entry id>.bin` | what a clean-up took out of a song when it is more than about 1 KB, kept for its undo ([Clean-ups](#clean-ups)) | after 0.3.2 |
+| `removed/<device-id>/<entry id>.bin` | what a clean-up took out of a song when it is more than about 1 KB, kept for its undo ([Clean-ups](#clean-ups)) | 0.3.3 on |
 | `conflicts/<device-id>/<rel path>` | remote copies captured by sync, never auto-resolved | planned, Phase 6 |
 
 `.bin/`, `conflicts/` and `snapshots/` never take part in sync. The phone's sync sends its own

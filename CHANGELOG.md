@@ -9,6 +9,7 @@ phase's number, and only Phase 7 sets 1.0.0 ([DEV](docs/DEV.md#versions-and-rele
 
 | Version | Phase | Tagged |
 |---|---|---|
+| 0.3.3 | first round of owner requests, after Phase 1 | not tagged yet |
 | 0.3.2 | media controls on the phone, after Phase 1 | not tagged yet |
 | 0.3.1 | fix after Phase 1 | not tagged yet |
 | 0.3.0 | Phase 1: design system and PC/phone parity | not tagged yet |
@@ -17,6 +18,46 @@ phase's number, and only Phase 7 sets 1.0.0 ([DEV](docs/DEV.md#versions-and-rele
 | 0.1.0 | the app before the rebuild | never tagged |
 
 ## [Unreleased]
+
+## [0.3.3]
+
+### Added
+
+- PC: a double click on a playlist (in the sidebar, on its card or in the search results) opens it and plays it from its first song, with Shuffle as it is set. A single click still only opens it.
+- A song's menu starts with Play (Play N songs for a selection).
+- Lyrics on the Playing screen, on the PC and the phone: the app reads a `.lrc` file beside the song, else a `.txt`, else the lyrics in its tags. Nothing is looked up online and no file is changed. Lyrics with times follow the song, a tap or click on a line plays from there, and scrolling them yourself pauses the following for a few seconds. Lyrics made by a speech recogniser carry a "Generated" badge.
+- A Lyrics button where the lyrics have no column of their own (the phone, small windows): it swaps the artwork for the lyrics and back. The phone also shows the current line and the next under the artwork when there is room.
+- Songs can be sorted by date: Newest added, Oldest added, Newest release and Oldest release in the Sort list. Each row then shows the date it is sorted by. The added date is the earliest one the file or the app knows (normally the day it was downloaded). The year comes from the file's tags; a song without one is sorted by the year it was added. Nothing is looked up online.
+- Edit tags shows the song's year and the day it was added.
+- Genre list in every open list of songs (All songs, a folder, an artist, a playlist): tick one or several genres to see only those songs. Play, Shuffle, Next, Ctrl+A, Select all and Save as playlist then act on what is shown. "Clear" shows every song again, and leaving the list clears it.
+- Songs without a genre are together under "No genre yet". Video categories such as "Music" do not count as a genre, and different spellings of one genre (Hip-Hop, hip hop, Hip-Hop/Rap) are one entry.
+- Settings, Tools, **Clean up song files**: takes out the extra data downloads leave inside song files (comments with the link, descriptions, web links, the encoder's name, copyright and purchase info, a genre that is only a video category such as "Music", extra pictures, unknown fields). **Check files** only looks; you then choose what goes, read a warning and confirm. Title, artist, album, date, track numbers, front cover, real genres, lyrics, chapters, loudness and gapless info and the sound itself stay exactly as they are. Works on m4a, mp3, FLAC, Ogg and Opus files; the files keep their size. It can be stopped at any time and run again for the rest.
+- A clean-up is one change: **Undo this batch** in its report puts every file back byte for byte, and **Last clean-up** offers the same later, also after a restart. A song changed since is left alone and named.
+
+### Changed
+
+- A click or a tap on a song now only chooses it; a double click or a double tap plays it. The same in the search results and in the queue. Enter plays the chosen song, and A, Shift+A, Delete, Ctrl+E and Ctrl+S act on it.
+- The selection bar shows in Select mode or when two or more songs are chosen, not for a single one.
+- Enter on one chosen song plays it in the order of its list, instead of by itself.
+- Playing uses the whole window. On the PC the artwork and the text grow with it, the background reaches both edges, and lyrics fill a column. On the phone the artwork takes the room there is and the buttons sit at the bottom.
+- The phone keeps its bottom tabs on Playing; the mini player is hidden there.
+- After the update the app reads the years of songs it has never opened, in the background and only once; the list appears as fast as before. On the PC, songs that are only online in the cloud are skipped until they are on the PC.
+- A tag edit on the PC keeps the file's creation date.
+- The Sort list shows all its choices at once, and a newly sorted list starts at its first songs.
+- In an open list, Select is now beside Shuffle. On the phone, Genre and Sort have a row of their own.
+- The undo of a clean-up that was cut short (a crash, a file in use) can be run again and does the rest.
+- A double tap on a playlist on the phone opens it and plays it.
+
+### Fixed
+
+- PC: the background behind a playlist in the sidebar takes the whole width of the list; long names end in an ellipsis and the list no longer scrolls sideways.
+- Songs chosen in a list are no longer acted on by keys pressed on the Playing screen, and Shift+click no longer starts a range from a song clicked in another list.
+- Playing is no longer cropped in a small window (760 x 520 and up): the artwork follows the height, long titles wrap, and the buttons stay in reach.
+- A window 600 to 719 px wide had no playback buttons on Playing, and a narrow main area on a wide window (with the queue open) showed them twice.
+- A release date written as eight digits (20190301, as YouTube downloads have it) gave no year.
+- A song that was moved, or deleted and brought back, counted as added that day.
+- The phone's sync no longer puts an older list of changes over a newer one: each device sends only its own.
+- A date such as 01/03/2019 or 1 Mar 2019 in a song's tags gives a year.
 
 ## [0.3.2]
 
