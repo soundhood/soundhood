@@ -141,6 +141,14 @@
   color: var(--fg-1);
 }
 
+/* Off while a folder is read, but able to keep the focus. */
+.FolderPath .Button[aria-disabled="true"],
+.OnboardingStep-control .Button[aria-disabled="true"] {
+  background: var(--bg-2);
+  color: var(--fg-disabled);
+  transform: none;
+}
+
 .SettingGroup .FolderPath-ask {
   grid-column: 1 / -1;
   justify-self: start;
@@ -169,6 +177,8 @@
 
 .Onboarding-progress {
   margin: 0;
+  max-width: 100%;
   font: var(--t-body-sm);
   color: var(--fg-1);
+  overflow-wrap: anywhere;
 }

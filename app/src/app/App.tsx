@@ -55,7 +55,7 @@ function AppRoot() {
   // The download or the sync an undo of many files waits for, "" when none runs.
   const goingRef = useRef<() => string>(() => "");
 
-  // Library first: its effect keeps folderRef current, which every later hook reads.
+  // Library first: every later hook reads its folderRef.
   const lib = useLibrary({ isMobile, setStatus, notify: notices.notify });
   const log = useLog({ folderRef: lib.folderRef, isMobile, platform, notices });
   // The player's effects (volume, autoplay, audio listeners, cover, Media Session) keep their own order.
@@ -231,6 +231,7 @@ function AppRoot() {
     setDevMode: dev.setDevMode,
     setFixtureRoot: lib.setFixtureRoot,
     setFolder: lib.setFolder,
+    folderRef: lib.folderRef,
     setAllTracks: lib.setAllTracks,
     setPlaylist: lib.setPlaylist,
     clearFilters: lib.clearFilters,

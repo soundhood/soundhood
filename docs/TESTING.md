@@ -132,8 +132,8 @@ It has three parts, all in `tools/screenshot/` (the spec table is in
   its tests hold them word for word, with the files each direction may and may not carry: above all no
   journal over another. rclone itself is not run by a test.
 - **Choosing the music folder.** `folder.spec.mjs` runs both screens on every size over a mocked picker (picked,
-  closed, refused, missing, the path typed, keyboard and focus, a read or a sync that ends late, the PC as it
-  was). What Android's answer becomes, with every refusal, is tested in `plugins/soundhood-ytdl/src/folder.rs`;
+  closed, refused, missing, the path typed, keyboard and focus, a folder that cannot be read, a read or a sync that
+  ends late, the PC as it was). What Android's answer becomes, with every refusal, is tested in `plugins/soundhood-ytdl/src/folder.rs`;
   `tools/lint/folder-picker.test.mjs` holds Kotlin, Rust and the permissions together. Android's picker itself
   is opened by no test.
 - **Keyboard focus and scrollbars.** `focus.spec.mjs` tabs through the main screens and Settings at

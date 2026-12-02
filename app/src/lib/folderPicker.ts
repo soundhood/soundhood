@@ -6,6 +6,9 @@ import { open } from "@tauri-apps/plugin-dialog";
 /** The phone's standard Music folder: where its picker opens, and what the path field holds, until one is chosen. */
 export const PHONE_MUSIC = "/storage/emulated/0/Music";
 
+/** The app trims a folder's path: one that ends with a space would become another (folder.rs says the same). */
+const BLANK_AT_END = "The folder's name ends with a space. Rename it, then choose it again.";
+
 /** How the picker ended. `typePath`: the folder's path, typed, would work. */
 export type Asked =
   | { end: "picked"; path: string }
@@ -23,5 +26,7 @@ export async function askForFolder(isMobile: boolean, startAt: string): Promise<
     }
   }
   const picked = await open({ directory: true, multiple: false, defaultPath: startAt || undefined });
-  return typeof picked === "string" && picked ? { end: "picked", path: picked } : { end: "closed" };
+  if (typeof picked !== "string" || !picked) return { end: "closed" };
+  if (picked !== picked.trim()) return { end: "refused", why: BLANK_AT_END, typePath: false };
+  return { end: "picked", path: picked };
 }

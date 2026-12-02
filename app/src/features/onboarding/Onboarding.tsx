@@ -3,7 +3,8 @@
 // when no folder is set).
 //   1. Library: the folder picker (on the phone Android's, open at the standard Music folder, with the
 //      folder's path, typed, as the other way). Android asks for All-files access when the app starts.
-//      The index builds behind a progress row; Next does not wait for it.
+//      The folder is read behind a progress row; Next does not wait for it. One that cannot be read is
+//      not taken, and Next is off again.
 //   2. Online lookups: one switch, off, and what it sends. Settings has the same switch.
 //   3. YouTube helper: Enable downloader (off) and Keep download helper updated (off). The first
 //      shows or hides the download UI; the second is stored for the helper manager.
@@ -39,11 +40,11 @@ function LibraryStep({ step, total, onNext, nextLabel }: { step: number; total: 
   }, []);
 
   const choice = useFolderChoice(earlier);
-  const found = lib.folder
-    ? choice.reading
-      ? `Reading ${shownFolder(lib.folder, lib.fixtureRoot)}`
-      : `${lib.allTracks.length} songs in ${shownFolder(lib.folder, lib.fixtureRoot)}`
-    : "";
+  const found = choice.reading
+    ? `Reading ${choice.reading}`
+    : lib.folder
+      ? `${lib.allTracks.length} songs in ${shownFolder(lib.folder, lib.fixtureRoot)}`
+      : "";
 
   return (
     <OnboardingStep
@@ -59,9 +60,10 @@ function LibraryStep({ step, total, onNext, nextLabel }: { step: number; total: 
       onSkip={onNext}
       onNext={onNext}
       nextLabel={nextLabel}
-      nextDisabled={!lib.folder}
+      nextDisabled={!lib.folder && !choice.reading}
     >
-      <Button icon="folders" onClick={() => void choice.pick()} disabled={choice.reading}>
+      {/* Not disabled while a folder is read: the keyboard would lose its place. */}
+      <Button icon="folders" onClick={() => void (choice.reading || choice.pick())} aria-disabled={choice.reading ? true : undefined}>
         {lib.folder ? "Choose another folder" : "Choose folder"}
       </Button>
       {isMobile && <FolderPath choice={choice} />}

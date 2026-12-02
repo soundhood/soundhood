@@ -112,11 +112,13 @@ journal says which.
   engine kept as a fallback.
 - **Android (Tauri + Kotlin plugins)**: `soundhood-ytdl` runs yt-dlp (youtubedl-android), the in-app
   relay proxy and rclone for Proton Drive; from Phase 3 `soundhood-player` hosts a Media3
-  `MediaLibraryService` and the webview becomes a remote control. Its `pick_folder` command opens Android's
-  folder picker: Kotlin (`FolderPicker.kt`) hands over the provider and the folder's id there, and Rust
+  `MediaLibraryService` and the webview becomes a remote control. `soundhood-ytdl`'s `pick_folder` command opens
+  Android's folder picker: Kotlin (`FolderPicker.kt`) hands over the provider and the folder's id there, and Rust
   (`src/folder.rs`) turns them into a path or refuses. Nothing keeps Android's own right to the folder: the app
   works on paths, with all-files access. On the PC the command answers with an error and the dialog plugin's
-  picker is used; the page calls either through `askForFolder` (`app/src/lib/folderPicker.ts`).
+  picker is used; the page calls either through `askForFolder` (`app/src/lib/folderPicker.ts`). One function opens
+  whatever was chosen (`importFolderPath`, `app/src/hooks/useLibrary.ts`): it reads the folder first and changes and
+  stores the music folder only when that worked. Every other read asks `folderRef` before it shows what it found.
 
 ## Shared state between devices
 

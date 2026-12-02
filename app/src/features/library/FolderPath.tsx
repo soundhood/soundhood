@@ -11,9 +11,12 @@ function PathField({ choice }: { choice: FolderChoice }) {
   const help = useId();
   const field = useRef<HTMLInputElement>(null);
   // The test library's path is never shown.
-  const [path, setPath] = useState(lib.folder && !lib.fixtureOn ? lib.folder : PHONE_MUSIC);
-  // The button that asked for the field is gone: the focus must not be.
-  useLayoutEffect(() => field.current?.focus(), []);
+  const inUse = lib.folder && !lib.fixtureOn ? lib.folder : PHONE_MUSIC;
+  // What was typed over the folder in use. Another one was chosen since: Use must not go back.
+  const [typed, setTyped] = useState({ over: inUse, path: inUse });
+  const path = typed.over === inUse ? typed.path : inUse;
+  // The button that asked for the field is gone, or another press found that only the path works.
+  useLayoutEffect(() => field.current?.focus(), [choice.asked]);
 
   return (
     <div className="FolderPath">
@@ -24,24 +27,25 @@ function PathField({ choice }: { choice: FolderChoice }) {
           aria-describedby={help}
           placeholder={PHONE_MUSIC}
           value={path}
-          onChange={(e) => setPath(e.currentTarget.value)}
+          onChange={(e) => setTyped({ over: inUse, path: e.currentTarget.value })}
           onKeyDown={(e) => {
             if (e.key === "Enter") void choice.use(path);
           }}
         />
-        <Button small onClick={() => void choice.use(path)} disabled={!path.trim() || choice.reading}>
+        {/* Not disabled while a folder is read: the keyboard would lose its place. */}
+        <Button small onClick={() => void choice.use(path)} disabled={!path.trim()} aria-disabled={choice.reading ? true : undefined}>
           Use
         </Button>
       </div>
       <p className="FolderPath-help" id={help}>
-        Android does not let you pick the top of the storage or the Download folder. Type the path of those here.
+        {choice.why || "Android does not let you pick the top of the storage or the Download folder. Type the path of those here."}
       </p>
     </div>
   );
 }
 
 export function FolderPath({ choice }: { choice: FolderChoice }) {
-  if (choice.typing) return <PathField choice={choice} />;
+  if (choice.asked) return <PathField choice={choice} />;
   return (
     <Button small variant="text" className="FolderPath-ask" onClick={choice.showField}>
       Type the path instead

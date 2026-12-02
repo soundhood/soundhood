@@ -20,11 +20,21 @@ function normalise(p: string): string {
   return s || (String(p ?? "").trim() ? "/" : "");
 }
 
-/** Same folder, whatever the slash style or a trailing separator; Windows paths ignore letter case. */
+// Android: other names of the storage of the one who uses the phone (/storage/emulated/<number>).
+const OWN_STORAGE = /^\/(?:sdcard|storage\/self\/primary)(?=\/|$)/;
+const NUMBERED_STORAGE = /^\/storage\/emulated\/\d+(?=\/|$)/;
+
+/**
+ * Same folder, whatever the slash style or a trailing separator; Windows paths ignore letter case, and
+ * Android's other names of the phone's storage count as one.
+ */
 export function sameFolder(a: string, b: string): boolean {
-  const x = normalise(a);
-  const y = normalise(b);
+  let x = normalise(a);
+  let y = normalise(b);
   if (!x || !y) return false;
+  if (OWN_STORAGE.test(x) || OWN_STORAGE.test(y)) {
+    [x, y] = [x, y].map((p) => p.replace(NUMBERED_STORAGE, "/sdcard").replace(OWN_STORAGE, "/sdcard"));
+  }
   return WINDOWS_PATH.test(x) || WINDOWS_PATH.test(y) ? x.toLowerCase() === y.toLowerCase() : x === y;
 }
 

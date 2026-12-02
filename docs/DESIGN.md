@@ -585,8 +585,9 @@ sent otherwise), YouTube helper (Enable downloader, off; "Keep download helper u
 mark on the first step, no illustrations; EmptyState styling. Skipped by the upgrade rule when an
 existing install is found ([DECISIONS](DECISIONS.md)), except that an existing install with no music
 folder set is shown the Library step alone. On the phone a small text button under the folder button,
-"Type the path instead", becomes a path field with Use and one help line; Settings has the same under its
-Music folder row. Android's All-files permission is asked when the app starts. Tab
+"Type the path instead", becomes a path field with Use and one help line (the reason, when it opened by itself);
+Settings has the same under its Music folder row. While a folder is read, Use and the folder button look off but
+keep the focus. Android's All-files permission is asked when the app starts. Tab
 stays inside it, as in a sheet. When it ends (Done, Skip on its last step) the focus goes to the main
 area.
 

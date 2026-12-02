@@ -15,7 +15,8 @@ export function LibraryGroup() {
   const choice = useFolderChoice();
   // An undo waits while a download or a sync runs: either may be journaling changes of its own.
   const undoBlocked = edits.undoBusy || dl.dlBusy || proton.protonBusy !== "";
-  const folderLine = lib.folder ? shownFolder(lib.folder, lib.fixtureRoot) : "None chosen yet";
+  const inUse = lib.folder ? shownFolder(lib.folder, lib.fixtureRoot) : "None chosen yet";
+  const folderLine = choice.reading ? `Reading ${choice.reading}` : inUse;
 
   return (
     <SettingGroup title="Library">

@@ -123,7 +123,7 @@ export function useProton({
     }
     syncing.current = false;
     setProtonBusy("");
-    await refreshLastChange(folderRef.current);
+    await refreshLastChange(lib);
   }
   async function netcheck() {
     setYtdlpBusy(true);

@@ -48,7 +48,8 @@ type StartupArgs = {
   settingsLoadedRef: MutableRefObject<boolean>;
   setDevMode: Setter<boolean>;
   setFixtureRoot: Setter<string>;
-  setFolder: Setter<string>;
+  setFolder: (dir: string) => void;
+  folderRef: MutableRefObject<string>;
   setAllTracks: Setter<Track[]>;
   setPlaylist: Setter<string>;
   clearFilters: () => void;
@@ -70,6 +71,7 @@ export function useStartup({
   setDevMode,
   setFixtureRoot,
   setFolder,
+  folderRef,
   setAllTracks,
   setPlaylist,
   clearFilters,
@@ -88,6 +90,8 @@ export function useStartup({
     (async () => {
       // Until the settings are read, a failure is the store's: the downloader then stays off.
       let prefsRead = false;
+      // The folder read here, unless another is chosen before that ends.
+      let reading = "";
       try {
         const store = await storePromise;
 
@@ -174,9 +178,11 @@ export function useStartup({
         if (!saved || typeof saved !== "string") return;
 
         setFolder(saved);
+        reading = saved;
         setStatus("Scanning…");
 
         const found = await invoke<Track[]>("scan_music_folder", { dir: saved });
+        if (folderRef.current !== saved) return;
 
         setAllTracks(found);
         setPlaylist("(all)");
@@ -192,7 +198,7 @@ export function useStartup({
           setStatus(`${SETTINGS_UNREADABLE}\n${String(err)}`);
           return;
         }
-        setStatus(`Auto-load failed: ${String(err)}`);
+        if (folderRef.current === reading) setStatus(`Auto-load failed: ${String(err)}`);
       }
     })();
     // eslint-disable-next-line react-hooks/exhaustive-deps

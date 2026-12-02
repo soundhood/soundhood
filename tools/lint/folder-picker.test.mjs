@@ -57,6 +57,11 @@ describe("the phone's folder picker", () => {
     ]);
   });
 
+  it("refuses a name that ends with a space in the same words on the PC", () => {
+    const words = rust.match(/BLANK_AT_END: &str = "([^"]+)"/)[1];
+    expect(read("app/src/lib/folderPicker.ts")).toContain(`BLANK_AT_END = "${words}"`);
+  });
+
   it("may be called by the page", () => {
     expect(read(`${PLUGIN}/build.rs`)).toContain('"pick_folder"');
     expect(read(`${PLUGIN}/src/lib.rs`)).toContain("commands::pick_folder");

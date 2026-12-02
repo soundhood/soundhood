@@ -2,29 +2,33 @@
 // phone its path, typed, for the folders Android's picker does not give.
 import { useState } from "react";
 import { useApp } from "../../app/context";
+import { shownFolder } from "../../testLibrary";
 
 export type FolderChoice = ReturnType<typeof useFolderChoice>;
 
 /** `startAt`: where the picker opens, "" = where it opens by itself. */
 export function useFolderChoice(startAt: string = "") {
   const { lib } = useApp();
-  // A folder was chosen and is being read.
-  const [reading, setReading] = useState(false);
-  // The path field shows (the phone).
-  const [typing, setTyping] = useState(false);
+  // How often the path field was asked for (the phone): 0 = it is hidden, each time gives it the focus.
+  const [asked, setAsked] = useState(0);
+  // Why it opened by itself.
+  const [why, setWhy] = useState("");
+  const showField = () => setAsked((n) => n + 1);
 
   async function pick() {
-    const end = await lib.pickFolder({ startAt, onPicked: () => setReading(true) });
-    if (end === "taken") setReading(false);
-    if (end === "type") setTyping(true);
+    const picked = await lib.pickFolder(startAt);
+    if (picked.end === "taken") setWhy("");
+    if (picked.end === "type") {
+      setWhy(picked.why);
+      showField();
+    }
   }
 
   async function use(path: string) {
-    if (!path.trim() || reading) return;
-    setReading(true);
-    await lib.importFolderPath(path);
-    setReading(false);
+    if (path.trim() && !lib.opening) await lib.importFolderPath(path);
   }
 
-  return { reading, typing, showField: () => setTyping(true), pick, use };
+  /** The folder chosen and being read, as the screens print it; "" = none. */
+  const reading = lib.opening && shownFolder(lib.opening, lib.fixtureRoot);
+  return { reading, asked, why, showField, pick, use };
 }

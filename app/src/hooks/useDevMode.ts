@@ -19,11 +19,11 @@ type DevModeArgs = {
   folderRef: MutableRefObject<string>;
   fixtureRoot: string;
   setFixtureRoot: Setter<string>;
-  importFolderPath: (path: string) => Promise<void>;
+  importFolderPath: (path: string) => Promise<boolean>;
   appendLog: (lines: string[]) => void;
   appendQuietLog: (lines: string[]) => void;
   // What closing the library resets.
-  setFolder: Setter<string>;
+  setFolder: (dir: string) => void;
   setAllTracks: Setter<Track[]>;
   setPlaylistFiles: Setter<PlaylistFile[]>;
   setSelectedPaths: Setter<Set<string>>;
@@ -118,8 +118,12 @@ export function useDevMode({
         await store.set(KEY_REAL_LIBRARY_DIR, "");
         await store.save();
         appendQuietLog(["[dev] test library off"]);
-        if (real) await importFolderPath(real);
-        else await closeLibrary("Test library off: choose your library folder again");
+        if (!real) await closeLibrary("Test library off: choose your library folder again");
+        else if (!(await importFolderPath(real))) {
+          // It cannot be read now (its card is out, say): the test library stays, and that folder remembered.
+          await store.set(KEY_REAL_LIBRARY_DIR, real);
+          await store.save();
+        }
       }
     } catch (e) {
       notify({ text: `Test library: ${String(e).slice(0, 120)}` });

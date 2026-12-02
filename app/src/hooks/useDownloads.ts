@@ -274,8 +274,7 @@ export function useDownloads({
   const queueRunRef = useRef<QueuedLink[]>([]);
 
   // The links queue follows the library: re-read whenever the folder changes, and every minute on
-  // the desktop (the phone may have added links to the synced file). folderRef itself is set by
-  // useLibrary's effect for the same change.
+  // the desktop (the phone may have added links to the synced file).
   useEffect(() => {
     if (folder) loadQueueFromLibrary(folder);
     if (!folder || isMobile) return;
@@ -447,7 +446,8 @@ export function useDownloads({
     let next = false;
     try {
       const found = await invoke<Track[]>("scan_music_folder", { dir: lib });
-      setAllTracks(found);
+      // Another folder chosen meanwhile keeps its songs on screen; the download is filed where it was for.
+      if (folderRef.current === lib) setAllTracks(found);
       appendLog([`Found ${songCount(found.length)}`]);
       await loadPlaylists(lib);
       const targets = active.playlists;

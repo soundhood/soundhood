@@ -262,9 +262,13 @@ order:
 
 **Choose** or **Change** in Settings, **Choose folder** or **Choose another folder** in the first-launch setup.
 On the PC it opens the system's folder picker, on the phone Android's own, open at the folder in use (the
-standard Music folder when there is none). A folder that is taken is remembered and read; the folder already in
+standard Music folder when there is none). A folder that is taken is read first ("Reading" and its path, in the
+folder's line), and takes the place of the one in use once it could be read; only then it is remembered. One that
+cannot be read, picked or typed, changes nothing: "Can't read that folder. Your music folder was not changed.", in a
+toast. Choosing again while a folder is read is possible: the last one counts. The folder already in
 use is only read again, and the open list stays open. A picker closed without a choice changes nothing and says
-nothing; a second press while it is open does nothing.
+nothing; a second press while it is open does nothing. A folder whose name ends with a space is refused, with its
+reason.
 
 On the phone:
 
@@ -272,12 +276,14 @@ On the phone:
   picker opens by itself; without it a toast says so.
 - Only a folder that is stored on the phone is taken: its storage, an SD card, the Documents folder. A cloud
   app's folder (Proton Drive's among them), a USB device or another profile is refused with "Soundhood can only
-  use a folder that is stored on this phone.", in a toast. The top of the storage, a folder that is gone and
-  one that cannot be read are refused too, each with its reason.
+  use a folder that is stored on this phone.", in a toast. A folder that is gone and one that cannot be read are
+  refused too, each with its reason.
 - **Type the path instead** shows a path field with **Use**, hidden until asked for, because Android does not
   let its picker give the top of the storage or the Download folder (the line under the field says so). It
-  opens by itself, with the keyboard in it, when only the path can work: the phone has no folder picker, or
-  the picker cannot say where the folder is.
+  opens by itself, with the keyboard in it and the reason as that line, when only the path can work: the phone
+  has no folder picker, the picker cannot say where the folder is, or the top of the storage was picked. The field
+  holds the folder in use, also after another one was picked. `/sdcard` and `/storage/emulated/0` count as one
+  name.
 
 Choosing a folder while something runs: a download goes on into the folder it started for and joins no playlist of
 the new one, a sync goes on with the folder it started for, a clean-up or a write of Enrich songs ends in the
@@ -459,7 +465,8 @@ the last):
 
 1. **Where is your music?** **Choose folder** ([above](#choosing-the-music-folder)); on the phone
    **Type the path instead** under it, the standard Music folder filled in, and Android asks once for access
-   to your files when the app starts. Once read it says how many songs it found. Next waits for a folder; Skip goes on without.
+   to your files when the app starts. Once read it says how many songs it found. Next waits for a folder to be
+   chosen, not for it to be read, and is off again when it cannot be read; Skip goes on without.
 2. **Online lookups**, one switch, off, with what it finds and what it sends (the same switch as in Settings).
 3. **YouTube helper**: **Enable downloader** (off) and **Keep download helper updated** (off). The
    downloader stays off, and the download controls hidden, until it is turned on here or in Settings.

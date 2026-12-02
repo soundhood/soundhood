@@ -128,7 +128,8 @@ Needed once, and again only if you move your music.
    picker opens by itself.
 3. Go into your music folder. On the phone press **Use this folder**, then **Allow**.
 
-You should see the folder's path under **Music folder**, and your songs. Nothing is moved or changed.
+You should see **Reading** and the folder's path under **Music folder**, then the path alone, and your songs. Nothing
+is moved or changed. If the folder cannot be read the app says so, and keeps the folder and the songs you had.
 
 Good to know, on the phone:
 
