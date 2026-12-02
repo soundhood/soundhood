@@ -277,6 +277,66 @@ messy names. Used by tests, by `soundhood-tools fixture-lib <dir>`, and by the a
 - lofty 0.25 writes ID3v2 frames from a generic `Tag` in HashMap order (bytes differ run to run): `file_hash_after`
   is not reproducible across identical writes; the fixture generator sorts frames to stay deterministic.
 
+## enrich: `src/enrich/` (zone: enrich; feature `online`)
+
+Looks up the first release year, the album and the lyrics of songs. **Proposes only**: no user file, no
+index, no library access; a proposal is applied later through `ingest`. A wrong year or wrong lyrics are
+worse than none, so a part without a certain answer carries a reason instead.
+
+```rust
+pub struct Switches { pub online_lookups: bool, pub musicbrainz: bool, pub lrclib: bool } // the user's settings
+pub struct Allowed { /* private: made only by */ }
+impl Allowed { pub fn from_switches(s: &Switches) -> Result<Allowed>; }  // Error::Refused while off
+pub struct Cache; // SQLite file `enrich-cache.sqlite`
+impl Cache {
+  pub fn open(dir: &Path, library_root: &Path) -> Result<Cache>; // app data; Error::Refused inside the library
+  pub fn in_memory() -> Result<Cache>;
+}
+pub struct SongFacts { pub id: String, pub title: String, pub artist: String, pub album: String,
+  pub duration_ms: u64, pub year: Option<i32>, pub has_lyrics: bool, pub file_name: String }
+pub struct Ask { pub years: bool, pub albums: bool, pub lyrics: bool, pub recheck_years: bool } // Ask::missing()
+pub struct Enricher;
+impl Enricher {
+  pub fn live(allowed: Allowed, app_version: &str, cache: Cache) -> Result<Enricher>;
+  pub fn with_parts(allowed: Allowed, transport: Box<dyn Transport>, clock: Arc<dyn Clock>, cache: Cache) -> Enricher; // tests
+  /// Blocking, in order, on the calling thread. `on` is called after each song that was looked up.
+  pub fn run(&self, songs: &[SongFacts], ask: &Ask, cancel: &AtomicBool,
+             on: &mut dyn FnMut(&Proposal, &Progress)) -> RunReport;
+  /// One song, e.g. just downloaded. Ok(None): it has everything asked for, or its service is switched off.
+  pub fn one(&self, song: &SongFacts, ask: &Ask, cancel: &AtomicBool) -> Result<Option<Proposal>, Stop>;
+}
+pub struct Proposal { pub id: String, pub year: Part<YearFound>, pub album: Part<String>,
+  pub lyrics: Part<Lyrics>, pub musicbrainz: Option<MbIds> }
+pub enum Part<T> { NotAsked, AlreadyRight, Found { value: T, source: Service, confidence: Confidence, why: String },
+  Nothing { reason: Reason } }           // JSON: tagged by "state"
+pub struct YearFound { pub year: i32, pub differs: bool, pub had: Option<i32> } // differs: never applied silently
+pub enum Lyrics { Timed { lrc: String }, Plain { text: String }, Instrumental } // JSON: tagged by "kind"
+pub struct RunReport { pub progress: Progress, pub complete: usize, pub service_off: usize,
+  pub not_reached: usize, pub from_cache: usize, pub stopped: Option<Stop>, pub notes: Vec<String> }
+pub fn year_of(text: &str) -> Option<i32>; // "1975-11-21" -> 1975, for a caller's year tag
+```
+
+- **Same song** means: the title without its extras, the artist, the version and the length agree. Remaster,
+  edition, edit and video words in brackets or after a dash are ignored; live, remix, acoustic, demo, karaoke,
+  sped up, re-recorded, language and similar words make a recording of its own. The file name and the album
+  can add such a word, never remove one. Length: 5 s (`LENGTH_TOLERANCE_MS`), versions and lyrics 2 s.
+- **Year**: the earliest dated official album, single, EP or soundtrack among the matching recordings.
+  Compilations, live, remix and DJ mix releases never give it. No year when only compilations are known; when a
+  compilation, or a recording of the song up to 30 s longer or shorter, is two or more years older; when
+  two artists share the name; when a title many songs have ("Intro") comes without its album; when several live
+  recordings or remixes fit with different years; when the only album behind the year first came out earlier.
+- **Album**: the earliest album or EP with the song, at most two years after the song, when it is the only one.
+- **Lyrics**: `/api/get`, then one `/api/search`. Timed text is taken as received after a check. When answers
+  disagree on when the singing starts, only the plain words are proposed.
+- **Network**: only https to `musicbrainz.org` and `lrclib.net`; title, artist, album, length and a MusicBrainz id
+  it gave itself; no redirects; size caps; one request at a time per service for the whole process, 1 s
+  (MusicBrainz) and 0.7 s (LRCLIB) after the last answer. `Request::url` is the only place that builds an address.
+- **Trouble**: 503 and 429 wait for `Retry-After` (at least 1.5 s, doubling) and are tried 5 and 3 times; a
+  wish above 60 s, or three failed requests in a row (10 min), or a refusal like 403 (1 h) takes the service out.
+  Offline, a web page instead of data, a redirect or a broken secure connection end the run with one `Stop`.
+- **Cache**: answers 180 days, "not found" 30 days, trouble never. A second run asks only for what is new. Raise
+  `RULES` in `cache.rs` when the matching rules change.
+
 ## sync: `src/sync/` (Phase 2 stub)
 
 `SyncProvider` trait only, per the build brief §4.6.

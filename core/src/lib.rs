@@ -6,6 +6,8 @@
 //! See `core/CONTRACT.md` for the module contracts.
 
 pub mod api;
+#[cfg(feature = "online")]
+pub mod enrich;
 pub mod error;
 pub mod fixtures;
 pub mod fs;

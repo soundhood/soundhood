@@ -1,0 +1,2551 @@
+{
+ "created": "2026-12-02T14:51:10.448Z",
+ "count": 21,
+ "offset": 0,
+ "recordings": [
+  {
+   "id": "4148cce1-88ac-46af-b7e4-512d97b80d0f",
+   "score": 100,
+   "title": "Crazy in Love",
+   "length": 251000,
+   "disambiguation": "instrumental URM version",
+   "video": null,
+   "first-release-date": "2003",
+   "artist-credit": [
+    {
+     "name": "Beyonc\u00e9",
+     "artist": {
+      "id": "859d0860-d480-4efd-970c-c05d5f1776b8",
+      "name": "Beyonc\u00e9",
+      "aliases": [
+       {
+        "name": "Sasha",
+        "type": "Search hint"
+       },
+       {
+        "name": "Sasha Fierce",
+        "type": "Artist name"
+       },
+       {
+        "name": "\u78a7\u6602\u7d72",
+        "type": "Artist name"
+       },
+       {
+        "name": "Beyonc\u00e9",
+        "type": null
+       },
+       {
+        "name": "Beyonc\u00e9 Knowles-Carter",
+        "type": "Artist name"
+       },
+       {
+        "name": "\u30d3\u30e8\u30f3\u30bb",
+        "type": "Artist name"
+       }
+      ]
+     }
+    }
+   ],
+   "releases": [
+    {
+     "id": "b7391b25-f33c-490a-a503-2d2882b630bf",
+     "title": "Crazy in Love",
+     "status": "Official",
+     "date": "2003",
+     "artist-credit": [
+      {
+       "name": "Beyonc\u00e9",
+       "artist": {
+        "id": "859d0860-d480-4efd-970c-c05d5f1776b8"
+       }
+      }
+     ],
+     "release-group": {
+      "id": "689d5a05-bbe7-335f-b3e0-1adb557c2393",
+      "title": "Crazy in Love",
+      "primary-type": "Single"
+     }
+    }
+   ]
+  },
+  {
+   "id": "67e80f0e-a3e2-4fb4-bef7-b92ed88d5dd5",
+   "score": 100,
+   "title": "Crazy in Love",
+   "length": 251600,
+   "video": null,
+   "first-release-date": "2003",
+   "artist-credit": [
+    {
+     "name": "Beyonc\u00e9",
+     "artist": {
+      "id": "859d0860-d480-4efd-970c-c05d5f1776b8",
+      "name": "Beyonc\u00e9",
+      "aliases": [
+       {
+        "name": "Sasha",
+        "type": "Search hint"
+       },
+       {
+        "name": "Sasha Fierce",
+        "type": "Artist name"
+       },
+       {
+        "name": "\u78a7\u6602\u7d72",
+        "type": "Artist name"
+       },
+       {
+        "name": "Beyonc\u00e9",
+        "type": null
+       },
+       {
+        "name": "Beyonc\u00e9 Knowles-Carter",
+        "type": "Artist name"
+       },
+       {
+        "name": "\u30d3\u30e8\u30f3\u30bb",
+        "type": "Artist name"
+       }
+      ]
+     }
+    }
+   ],
+   "releases": [
+    {
+     "id": "d26cc9c6-7294-4454-a542-fa01dcf80a21",
+     "title": "Divas In Groove",
+     "status": "Official",
+     "date": "2003",
+     "artist-credit": [
+      {
+       "name": "Various Artists",
+       "artist": {
+        "id": "89ad4ac3-39f7-470e-963a-56509c546377"
+       }
+      }
+     ],
+     "release-group": {
+      "id": "952f687a-3b0f-43e1-91bc-5428aef37fc7",
+      "title": "Divas In Groove",
+      "primary-type": "Album"
+     }
+    }
+   ]
+  },
+  {
+   "id": "1c592558-c20c-4779-bfad-960163d12be7",
+   "score": 100,
+   "title": "Crazy in Love",
+   "length": 235000,
+   "disambiguation": "instrumental album version",
+   "video": null,
+   "first-release-date": "2003-07-07",
+   "artist-credit": [
+    {
+     "name": "Beyonc\u00e9",
+     "artist": {
+      "id": "859d0860-d480-4efd-970c-c05d5f1776b8",
+      "name": "Beyonc\u00e9",
+      "aliases": [
+       {
+        "name": "Sasha",
+        "type": "Search hint"
+       },
+       {
+        "name": "Sasha Fierce",
+        "type": "Artist name"
+       },
+       {
+        "name": "\u78a7\u6602\u7d72",
+        "type": "Artist name"
+       },
+       {
+        "name": "Beyonc\u00e9",
+        "type": null
+       },
+       {
+        "name": "Beyonc\u00e9 Knowles-Carter",
+        "type": "Artist name"
+       },
+       {
+        "name": "\u30d3\u30e8\u30f3\u30bb",
+        "type": "Artist name"
+       }
+      ]
+     }
+    }
+   ],
+   "releases": [
+    {
+     "id": "b7391b25-f33c-490a-a503-2d2882b630bf",
+     "title": "Crazy in Love",
+     "status": "Official",
+     "date": "2003",
+     "artist-credit": [
+      {
+       "name": "Beyonc\u00e9",
+       "artist": {
+        "id": "859d0860-d480-4efd-970c-c05d5f1776b8"
+       }
+      }
+     ],
+     "release-group": {
+      "id": "689d5a05-bbe7-335f-b3e0-1adb557c2393",
+      "title": "Crazy in Love",
+      "primary-type": "Single"
+     }
+    },
+    {
+     "id": "df390df4-51f7-4e53-ab54-eb3645650755",
+     "title": "Crazy in Love",
+     "status": "Official",
+     "date": "2003-07-07",
+     "artist-credit": [
+      {
+       "name": "Beyonc\u00e9",
+       "artist": {
+        "id": "859d0860-d480-4efd-970c-c05d5f1776b8"
+       }
+      }
+     ],
+     "release-group": {
+      "id": "689d5a05-bbe7-335f-b3e0-1adb557c2393",
+      "title": "Crazy in Love",
+      "primary-type": "Single"
+     }
+    }
+   ]
+  },
+  {
+   "id": "57f014b7-c922-4ff6-832d-5e51715b8821",
+   "score": 100,
+   "title": "Crazy in Love",
+   "length": 252000,
+   "video": null,
+   "first-release-date": "2011-02-01",
+   "artist-credit": [
+    {
+     "name": "Beyonc\u00e9",
+     "artist": {
+      "id": "859d0860-d480-4efd-970c-c05d5f1776b8",
+      "name": "Beyonc\u00e9",
+      "aliases": [
+       {
+        "name": "Sasha",
+        "type": "Search hint"
+       },
+       {
+        "name": "Sasha Fierce",
+        "type": "Artist name"
+       },
+       {
+        "name": "\u78a7\u6602\u7d72",
+        "type": "Artist name"
+       },
+       {
+        "name": "Beyonc\u00e9",
+        "type": null
+       },
+       {
+        "name": "Beyonc\u00e9 Knowles-Carter",
+        "type": "Artist name"
+       },
+       {
+        "name": "\u30d3\u30e8\u30f3\u30bb",
+        "type": "Artist name"
+       }
+      ]
+     }
+    }
+   ],
+   "releases": [
+    {
+     "id": "2fa6e735-b731-434a-8837-96cd1b655eab",
+     "title": "I Am\u2026 Tour Instrumentals",
+     "status": "Official",
+     "date": "2011-02-01",
+     "artist-credit": [
+      {
+       "name": "Beyonc\u00e9",
+       "artist": {
+        "id": "859d0860-d480-4efd-970c-c05d5f1776b8"
+       }
+      }
+     ],
+     "release-group": {
+      "id": "bcce3982-92a9-48fa-a874-c6b3844c5034",
+      "title": "I Am\u2026 Tour Instrumentals",
+      "primary-type": "Album",
+      "secondary-types": [
+       "Live"
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "id": "7b30a749-c655-474b-9572-c96298e8ad78",
+   "score": 99,
+   "title": "Crazy in Love",
+   "length": 225160,
+   "disambiguation": "no rap version",
+   "video": null,
+   "first-release-date": "2003-06-30",
+   "artist-credit": [
+    {
+     "name": "Beyonc\u00e9",
+     "artist": {
+      "id": "859d0860-d480-4efd-970c-c05d5f1776b8",
+      "name": "Beyonc\u00e9",
+      "aliases": [
+       {
+        "name": "Sasha",
+        "type": "Search hint"
+       },
+       {
+        "name": "Sasha Fierce",
+        "type": "Artist name"
+       },
+       {
+        "name": "\u78a7\u6602\u7d72",
+        "type": "Artist name"
+       },
+       {
+        "name": "Beyonc\u00e9",
+        "type": null
+       },
+       {
+        "name": "Beyonc\u00e9 Knowles-Carter",
+        "type": "Artist name"
+       },
+       {
+        "name": "\u30d3\u30e8\u30f3\u30bb",
+        "type": "Artist name"
+       }
+      ]
+     }
+    }
+   ],
+   "releases": [
+    {
+     "id": "7410cea2-0cbd-4e31-a692-f9f4c30ad084",
+     "title": "Crazy in Love",
+     "status": "Promotion",
+     "date": "2003",
+     "artist-credit": [
+      {
+       "name": "Beyonc\u00e9",
+       "artist": {
+        "id": "859d0860-d480-4efd-970c-c05d5f1776b8"
+       }
+      }
+     ],
+     "release-group": {
+      "id": "689d5a05-bbe7-335f-b3e0-1adb557c2393",
+      "title": "Crazy in Love",
+      "primary-type": "Single"
+     }
+    },
+    {
+     "id": "b7391b25-f33c-490a-a503-2d2882b630bf",
+     "title": "Crazy in Love",
+     "status": "Official",
+     "date": "2003",
+     "artist-credit": [
+      {
+       "name": "Beyonc\u00e9",
+       "artist": {
+        "id": "859d0860-d480-4efd-970c-c05d5f1776b8"
+       }
+      }
+     ],
+     "release-group": {
+      "id": "689d5a05-bbe7-335f-b3e0-1adb557c2393",
+      "title": "Crazy in Love",
+      "primary-type": "Single"
+     }
+    },
+    {
+     "id": "734c0c0f-6180-48b3-8ec6-5035a0e329fd",
+     "title": "Just the Best, Vol. 46",
+     "status": "Official",
+     "date": "2003",
+     "artist-credit": [
+      {
+       "name": "Various Artists",
+       "artist": {
+        "id": "89ad4ac3-39f7-470e-963a-56509c546377"
+       }
+      }
+     ],
+     "release-group": {
+      "id": "204acb13-08c0-494e-bff3-4a4202cfb1a7",
+      "title": "Just the Best, Vol. 46",
+      "primary-type": "Album",
+      "secondary-types": [
+       "Compilation"
+      ]
+     }
+    },
+    {
+     "id": "cef71a43-a205-4ebc-9b21-88067e01c9d0",
+     "title": "Crazy in Love",
+     "status": "Official",
+     "date": "2003-06-30",
+     "artist-credit": [
+      {
+       "name": "Beyonc\u00e9",
+       "artist": {
+        "id": "859d0860-d480-4efd-970c-c05d5f1776b8"
+       }
+      }
+     ],
+     "release-group": {
+      "id": "689d5a05-bbe7-335f-b3e0-1adb557c2393",
+      "title": "Crazy in Love",
+      "primary-type": "Single"
+     }
+    },
+    {
+     "id": "1fc65a3d-4685-46e8-a53c-e21f2729c208",
+     "title": "Just the Best, Vol. 46",
+     "status": "Official",
+     "date": "2003-07-03",
+     "artist-credit": [
+      {
+       "name": "Various Artists",
+       "artist": {
+        "id": "89ad4ac3-39f7-470e-963a-56509c546377"
+       }
+      }
+     ],
+     "release-group": {
+      "id": "204acb13-08c0-494e-bff3-4a4202cfb1a7",
+      "title": "Just the Best, Vol. 46",
+      "primary-type": "Album",
+      "secondary-types": [
+       "Compilation"
+      ]
+     }
+    },
+    {
+     "id": "b9d9056f-35ab-4be8-9590-c5ca097bedf7",
+     "title": "So You Think You Can Dance Australia",
+     "status": "Official",
+     "date": "2008",
+     "artist-credit": [
+      {
+       "name": "Various Artists",
+       "artist": {
+        "id": "89ad4ac3-39f7-470e-963a-56509c546377"
+       }
+      }
+     ],
+     "release-group": {
+      "id": "8b7bcf41-b96f-4bbb-8b7a-f44bea495796",
+      "title": "So You Think You Can Dance Australia",
+      "primary-type": "Album"
+     }
+    }
+   ]
+  },
+  {
+   "id": "c16765ca-1641-460b-983f-a27add6e0031",
+   "score": 99,
+   "title": "Crazy in Love",
+   "length": 244120,
+   "video": null,
+   "first-release-date": "2003-07",
+   "artist-credit": [
+    {
+     "name": "Beyonc\u00e9",
+     "artist": {
+      "id": "859d0860-d480-4efd-970c-c05d5f1776b8",
+      "name": "Beyonc\u00e9",
+      "aliases": [
+       {
+        "name": "Sasha",
+        "type": "Search hint"
+       },
+       {
+        "name": "Sasha Fierce",
+        "type": "Artist name"
+       },
+       {
+        "name": "\u78a7\u6602\u7d72",
+        "type": "Artist name"
+       },
+       {
+        "name": "Beyonc\u00e9",
+        "type": null
+       },
+       {
+        "name": "Beyonc\u00e9 Knowles-Carter",
+        "type": "Artist name"
+       },
+       {
+        "name": "\u30d3\u30e8\u30f3\u30bb",
+        "type": "Artist name"
+       }
+      ]
+     }
+    }
+   ],
+   "releases": [
+    {
+     "id": "f8601e9b-a9a1-4208-8789-2ea7009a8b75",
+     "title": "Top of the Pops: Winter 2003",
+     "status": "Official",
+     "date": "2003",
+     "artist-credit": [
+      {
+       "name": "Various Artists",
+       "artist": {
+        "id": "89ad4ac3-39f7-470e-963a-56509c546377"
+       }
+      }
+     ],
+     "release-group": {
+      "id": "293601f6-eefa-3cb7-b929-b2109b37e18d",
+      "title": "Top of the Pops: Winter 2003",
+      "primary-type": "Album",
+      "secondary-types": [
+       "Compilation"
+      ]
+     }
+    },
+    {
+     "id": "d71563c9-92f7-46c0-bda3-c5b6286f2445",
+     "title": "Hitbox Best of 2003",
+     "status": "Official",
+     "date": "2003",
+     "artist-credit": [
+      {
+       "name": "Various Artists",
+       "artist": {
+        "id": "89ad4ac3-39f7-470e-963a-56509c546377"
+       }
+      }
+     ],
+     "release-group": {
+      "id": "b8833a16-f4d0-3fe7-a463-f6fa5b9c3d6d",
+      "title": "Hitbox Best of 2003",
+      "primary-type": "Album",
+      "secondary-types": [
+       "Compilation"
+      ]
+     }
+    },
+    {
+     "id": "e404eb79-4e9d-49a1-b2dd-b0e77df87370",
+     "title": "Hit Explosion 2003, Volume 7",
+     "status": "Bootleg",
+     "date": "2003-07",
+     "artist-credit": [
+      {
+       "name": "Various Artists",
+       "artist": {
+        "id": "89ad4ac3-39f7-470e-963a-56509c546377"
+       }
+      }
+     ],
+     "release-group": {
+      "id": "d5e89e7d-a6a6-4742-b56e-a780ccfb959c",
+      "title": "Hit Explosion 2003, Volume 7",
+      "primary-type": "Album",
+      "secondary-types": [
+       "Compilation"
+      ]
+     }
+    },
+    {
+     "id": "54de9fea-8af1-4e09-b500-3bc46e6c6e52",
+     "title": "Mastermix 206 (disc 1)",
+     "status": "Official",
+     "date": "2003-09",
+     "artist-credit": [
+      {
+       "name": "Various Artists",
+       "artist": {
+        "id": "89ad4ac3-39f7-470e-963a-56509c546377"
+       }
+      }
+     ],
+     "release-group": {
+      "id": "0f2b04ff-c58d-315b-bfd3-047c8da4924c",
+      "title": "Mastermix 206",
+      "primary-type": "Album",
+      "secondary-types": [
+       "Remix"
+      ]
+     }
+    },
+    {
+     "id": "2db8dc5a-24cf-4793-8670-73aa7880934e",
+     "title": "The Singles Collection",
+     "status": "Bootleg",
+     "date": "2009-11-04",
+     "artist-credit": [
+      {
+       "name": "Beyonc\u00e9",
+       "artist": {
+        "id": "859d0860-d480-4efd-970c-c05d5f1776b8"
+       }
+      }
+     ],
+     "release-group": {
+      "id": "f563c31c-2f9d-4fa4-85da-75596991e316",
+      "title": "The Singles Collection",
+      "primary-type": "Album",
+      "secondary-types": [
+       "Compilation"
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "id": "755b9a8c-3475-444b-b099-e272614043b1",
+   "score": 92,
+   "title": "Crazy in Love (2014 remix)",
+   "length": 226173,
+   "video": null,
+   "first-release-date": "2015-02-09",
+   "artist-credit": [
+    {
+     "name": "Beyonc\u00e9",
+     "artist": {
+      "id": "859d0860-d480-4efd-970c-c05d5f1776b8",
+      "name": "Beyonc\u00e9",
+      "aliases": [
+       {
+        "name": "Sasha",
+        "type": "Search hint"
+       },
+       {
+        "name": "Sasha Fierce",
+        "type": "Artist name"
+       },
+       {
+        "name": "\u78a7\u6602\u7d72",
+        "type": "Artist name"
+       },
+       {
+        "name": "Beyonc\u00e9",
+        "type": null
+       },
+       {
+        "name": "Beyonc\u00e9 Knowles-Carter",
+        "type": "Artist name"
+       },
+       {
+        "name": "\u30d3\u30e8\u30f3\u30bb",
+        "type": "Artist name"
+       }
+      ]
+     }
+    }
+   ],
+   "releases": [
+    {
+     "id": "954c4b83-c7c4-4028-a063-041f0d2ad4e8",
+     "title": "Fifty Shades of Grey: Original Motion Picture Soundtrack",
+     "status": "Official",
+     "date": "2015-02-10",
+     "artist-credit": [
+      {
+       "name": "Various Artists",
+       "artist": {
+        "id": "89ad4ac3-39f7-470e-963a-56509c546377"
+       }
+      }
+     ],
+     "release-group": {
+      "id": "85852629-ce4c-4bb8-8d4a-50299d56a06c",
+      "title": "Fifty Shades of Grey: Original Motion Picture Soundtrack",
+      "primary-type": "Album",
+      "secondary-types": [
+       "Soundtrack"
+      ]
+     }
+    },
+    {
+     "id": "13a31a98-1d36-4a4a-bbcc-7d395bad5f16",
+     "title": "Fifty Shades Of Grey: Original Motion Picture Soundtrack",
+     "status": "Official",
+     "date": "2015-02-10",
+     "artist-credit": [
+      {
+       "name": "Various Artists",
+       "artist": {
+        "id": "89ad4ac3-39f7-470e-963a-56509c546377"
+       }
+      }
+     ],
+     "release-group": {
+      "id": "85852629-ce4c-4bb8-8d4a-50299d56a06c",
+      "title": "Fifty Shades of Grey: Original Motion Picture Soundtrack",
+      "primary-type": "Album",
+      "secondary-types": [
+       "Soundtrack"
+      ]
+     }
+    },
+    {
+     "id": "60f0d703-54de-4774-b217-b80c2754bacd",
+     "title": "Crazy in Love (remix)",
+     "status": "Official",
+     "date": "2015-09-04",
+     "artist-credit": [
+      {
+       "name": "Beyonc\u00e9",
+       "artist": {
+        "id": "859d0860-d480-4efd-970c-c05d5f1776b8"
+       }
+      }
+     ],
+     "release-group": {
+      "id": "fbc62bba-4548-4454-ae9b-b64542070b3f",
+      "title": "Crazy in Love (remix)",
+      "primary-type": "Single",
+      "secondary-types": [
+       "Soundtrack",
+       "Remix"
+      ]
+     }
+    },
+    {
+     "id": "4c9bd72b-dae9-44bf-a052-9b2f6c0d50de",
+     "title": "Back to Bey-Sic",
+     "status": "Bootleg",
+     "date": "2016",
+     "artist-credit": [
+      {
+       "name": "Beyonc\u00e9",
+       "artist": {
+        "id": "859d0860-d480-4efd-970c-c05d5f1776b8"
+       }
+      }
+     ],
+     "release-group": {
+      "id": "907ad09b-014d-47e3-9700-551598b8158b",
+      "title": "Back to Bey-Sic",
+      "primary-type": "Album",
+      "secondary-types": [
+       "Compilation"
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "id": "d311d73c-94e8-47a5-a2e1-559de72b47ee",
+   "score": 90,
+   "title": "Crazy in Love (Protean Sound Edit)",
+   "length": 206613,
+   "video": null,
+   "first-release-date": "2022-12-02",
+   "artist-credit": [
+    {
+     "name": "Beyonc\u00e9",
+     "artist": {
+      "id": "859d0860-d480-4efd-970c-c05d5f1776b8",
+      "name": "Beyonc\u00e9",
+      "aliases": [
+       {
+        "name": "Sasha",
+        "type": "Search hint"
+       },
+       {
+        "name": "Sasha Fierce",
+        "type": "Artist name"
+       },
+       {
+        "name": "\u78a7\u6602\u7d72",
+        "type": "Artist name"
+       },
+       {
+        "name": "Beyonc\u00e9",
+        "type": null
+       },
+       {
+        "name": "Beyonc\u00e9 Knowles-Carter",
+        "type": "Artist name"
+       },
+       {
+        "name": "\u30d3\u30e8\u30f3\u30bb",
+        "type": "Artist name"
+       }
+      ]
+     }
+    }
+   ],
+   "releases": [
+    {
+     "id": "bae23ba8-70e0-4f66-952a-6b1518183361",
+     "title": "Protean Sound Dubs Vol. 5 (House & Funk)",
+     "status": "Official",
+     "date": "2022-12-02",
+     "artist-credit": [
+      {
+       "name": "Protean Sound",
+       "artist": {
+        "id": "2282b189-0e71-462b-a92e-38f3aa3012e3"
+       }
+      }
+     ],
+     "release-group": {
+      "id": "8b89f6cd-ab7e-44a9-a2bf-3af63300ae71",
+      "title": "Protean Sound Dubs Vol. 5 (House & Funk)"
+     }
+    }
+   ]
+  },
+  {
+   "id": "5227b262-318f-4246-bde1-db7435ed2244",
+   "score": 88,
+   "title": "Crazy in Love (Dolphinitely in Luv Flip)",
+   "length": 224000,
+   "video": null,
+   "first-release-date": "2023-03-13",
+   "artist-credit": [
+    {
+     "name": "Beyonc\u00e9",
+     "artist": {
+      "id": "859d0860-d480-4efd-970c-c05d5f1776b8",
+      "name": "Beyonc\u00e9",
+      "aliases": [
+       {
+        "name": "Sasha",
+        "type": "Search hint"
+       },
+       {
+        "name": "Sasha Fierce",
+        "type": "Artist name"
+       },
+       {
+        "name": "\u78a7\u6602\u7d72",
+        "type": "Artist name"
+       },
+       {
+        "name": "Beyonc\u00e9",
+        "type": null
+       },
+       {
+        "name": "Beyonc\u00e9 Knowles-Carter",
+        "type": "Artist name"
+       },
+       {
+        "name": "\u30d3\u30e8\u30f3\u30bb",
+        "type": "Artist name"
+       }
+      ]
+     }
+    }
+   ],
+   "releases": [
+    {
+     "id": "c9a8516f-ab9b-4cb1-9687-df65b8e086bb",
+     "title": "Now That\u2019s What I Call Bootlegs, Volume 9",
+     "status": "Official",
+     "date": "2023-03-13",
+     "artist-credit": [
+      {
+       "name": "Various Artists",
+       "artist": {
+        "id": "89ad4ac3-39f7-470e-963a-56509c546377"
+       }
+      }
+     ],
+     "release-group": {
+      "id": "430fee13-9da7-4777-910a-c27783712b08",
+      "title": "Now That\u2019s What I Call Bootlegs, Volume 9",
+      "primary-type": "Album",
+      "secondary-types": [
+       "Compilation"
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "id": "1ee08ff9-b70a-4380-bb8e-23f99439c9ea",
+   "score": 88,
+   "title": "Crazy in Love (Maurice's Nu Soul mix)",
+   "length": 207360,
+   "disambiguation": "part of a \u201cR&B Clubmix\u201d DJ\u2010mix",
+   "video": null,
+   "first-release-date": "2006-01-16",
+   "artist-credit": [
+    {
+     "name": "Beyonc\u00e9",
+     "artist": {
+      "id": "859d0860-d480-4efd-970c-c05d5f1776b8",
+      "name": "Beyonc\u00e9",
+      "aliases": [
+       {
+        "name": "Sasha",
+        "type": "Search hint"
+       },
+       {
+        "name": "Sasha Fierce",
+        "type": "Artist name"
+       },
+       {
+        "name": "\u78a7\u6602\u7d72",
+        "type": "Artist name"
+       },
+       {
+        "name": "Beyonc\u00e9",
+        "type": null
+       },
+       {
+        "name": "Beyonc\u00e9 Knowles-Carter",
+        "type": "Artist name"
+       },
+       {
+        "name": "\u30d3\u30e8\u30f3\u30bb",
+        "type": "Artist name"
+       }
+      ]
+     }
+    }
+   ],
+   "releases": [
+    {
+     "id": "8afbfd2e-9485-4bf0-910e-85a7c3be51c3",
+     "title": "R&B Clubmix",
+     "status": "Official",
+     "date": "2006-01-16",
+     "artist-credit": [
+      {
+       "name": "Various Artists",
+       "artist": {
+        "id": "89ad4ac3-39f7-470e-963a-56509c546377"
+       }
+      }
+     ],
+     "release-group": {
+      "id": "0296addf-5767-3768-8a71-382fbe47de46",
+      "title": "R&B Clubmix",
+      "primary-type": "Album",
+      "secondary-types": [
+       "Compilation"
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "id": "2541dab1-8e47-4bdc-9aec-560ef2a1c472",
+   "score": 88,
+   "title": "(Got Me Lookin' So) Crazy in Love",
+   "length": 237000,
+   "video": null,
+   "first-release-date": "2005-01-18",
+   "artist-credit": [
+    {
+     "name": "Beyonc\u00e9",
+     "artist": {
+      "id": "859d0860-d480-4efd-970c-c05d5f1776b8",
+      "name": "Beyonc\u00e9",
+      "aliases": [
+       {
+        "name": "Sasha",
+        "type": "Search hint"
+       },
+       {
+        "name": "Sasha Fierce",
+        "type": "Artist name"
+       },
+       {
+        "name": "\u78a7\u6602\u7d72",
+        "type": "Artist name"
+       },
+       {
+        "name": "Beyonc\u00e9",
+        "type": null
+       },
+       {
+        "name": "Beyonc\u00e9 Knowles-Carter",
+        "type": "Artist name"
+       },
+       {
+        "name": "\u30d3\u30e8\u30f3\u30bb",
+        "type": "Artist name"
+       }
+      ]
+     }
+    }
+   ],
+   "releases": [
+    {
+     "id": "4960da50-1c99-466d-8842-878615c1b36c",
+     "title": "Album of the Year, Volume 1",
+     "status": "Official",
+     "date": "2005-01-18",
+     "artist-credit": [
+      {
+       "name": "Various Artists",
+       "artist": {
+        "id": "89ad4ac3-39f7-470e-963a-56509c546377"
+       }
+      }
+     ],
+     "release-group": {
+      "id": "0ecb92f6-acb3-3975-9563-107af7804b28",
+      "title": "Album of the Year, Volume 1",
+      "primary-type": "Album",
+      "secondary-types": [
+       "Compilation"
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "id": "40e4a899-86d3-4ed1-834d-271c53a01af8",
+   "score": 80,
+   "title": "Crazy in Love",
+   "length": 251240,
+   "disambiguation": "karaoke version - no vocals",
+   "video": null,
+   "first-release-date": "2005-10-24",
+   "artist-credit": [
+    {
+     "name": "Beyonc\u00e9",
+     "artist": {
+      "id": "859d0860-d480-4efd-970c-c05d5f1776b8",
+      "name": "Beyonc\u00e9",
+      "aliases": [
+       {
+        "name": "Sasha",
+        "type": "Search hint"
+       },
+       {
+        "name": "Sasha Fierce",
+        "type": "Artist name"
+       },
+       {
+        "name": "\u78a7\u6602\u7d72",
+        "type": "Artist name"
+       },
+       {
+        "name": "Beyonc\u00e9",
+        "type": null
+       },
+       {
+        "name": "Beyonc\u00e9 Knowles-Carter",
+        "type": "Artist name"
+       },
+       {
+        "name": "\u30d3\u30e8\u30f3\u30bb",
+        "type": "Artist name"
+       }
+      ]
+     },
+     "joinphrase": " feat. "
+    },
+    {
+     "name": "Jay\u2010Z",
+     "artist": {
+      "id": "f82bcf78-5b69-4622-a5ef-73800768d9ac",
+      "name": "JA\u0178-Z",
+      "aliases": [
+       {
+        "name": "JA\u0178\u2010Z",
+        "type": "Artist name"
+       },
+       {
+        "name": "JAY\u2010Z",
+        "type": "Artist name"
+       },
+       {
+        "name": "jay z",
+        "type": "Artist name"
+       },
+       {
+        "name": "Jay\u2010Z",
+        "type": "Artist name"
+       },
+       {
+        "name": "Ja\u00ff\u2010Z",
+        "type": "Artist name"
+       },
+       {
+        "name": "JAY:Z",
+        "type": "Artist name"
+       }
+      ]
+     }
+    }
+   ],
+   "releases": [
+    {
+     "id": "dcdc0623-905c-499a-8b85-d1c60ccefa96",
+     "title": "Pop Party 3",
+     "status": "Official",
+     "date": "2005-10-24",
+     "artist-credit": [
+      {
+       "name": "Various Artists",
+       "artist": {
+        "id": "89ad4ac3-39f7-470e-963a-56509c546377"
+       }
+      }
+     ],
+     "release-group": {
+      "id": "a56927dc-0430-3e1c-ab15-1fcc8c423ae3",
+      "title": "Pop Party 3",
+      "primary-type": "Album",
+      "secondary-types": [
+       "Compilation"
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "id": "125bbfbe-6a08-4ede-b69a-7c4cc0bb81f4",
+   "score": 80,
+   "title": "Crazy in Love",
+   "length": 251000,
+   "disambiguation": "URM version",
+   "video": null,
+   "first-release-date": "2003",
+   "artist-credit": [
+    {
+     "name": "Beyonc\u00e9",
+     "artist": {
+      "id": "859d0860-d480-4efd-970c-c05d5f1776b8",
+      "name": "Beyonc\u00e9",
+      "aliases": [
+       {
+        "name": "Sasha",
+        "type": "Search hint"
+       },
+       {
+        "name": "Sasha Fierce",
+        "type": "Artist name"
+       },
+       {
+        "name": "\u78a7\u6602\u7d72",
+        "type": "Artist name"
+       },
+       {
+        "name": "Beyonc\u00e9",
+        "type": null
+       },
+       {
+        "name": "Beyonc\u00e9 Knowles-Carter",
+        "type": "Artist name"
+       },
+       {
+        "name": "\u30d3\u30e8\u30f3\u30bb",
+        "type": "Artist name"
+       }
+      ]
+     },
+     "joinphrase": " feat. "
+    },
+    {
+     "name": "Jay\u2010Z",
+     "artist": {
+      "id": "f82bcf78-5b69-4622-a5ef-73800768d9ac",
+      "name": "JA\u0178-Z",
+      "aliases": [
+       {
+        "name": "JA\u0178\u2010Z",
+        "type": "Artist name"
+       },
+       {
+        "name": "JAY\u2010Z",
+        "type": "Artist name"
+       },
+       {
+        "name": "jay z",
+        "type": "Artist name"
+       },
+       {
+        "name": "Jay\u2010Z",
+        "type": "Artist name"
+       },
+       {
+        "name": "Ja\u00ff\u2010Z",
+        "type": "Artist name"
+       },
+       {
+        "name": "JAY:Z",
+        "type": "Artist name"
+       }
+      ]
+     }
+    }
+   ],
+   "releases": [
+    {
+     "id": "b7391b25-f33c-490a-a503-2d2882b630bf",
+     "title": "Crazy in Love",
+     "status": "Official",
+     "date": "2003",
+     "artist-credit": [
+      {
+       "name": "Beyonc\u00e9",
+       "artist": {
+        "id": "859d0860-d480-4efd-970c-c05d5f1776b8"
+       }
+      }
+     ],
+     "release-group": {
+      "id": "689d5a05-bbe7-335f-b3e0-1adb557c2393",
+      "title": "Crazy in Love",
+      "primary-type": "Single"
+     }
+    }
+   ]
+  },
+  {
+   "id": "f791ea5d-1ede-44ab-8ff9-8c08fe071c31",
+   "score": 80,
+   "title": "Crazy in Love",
+   "length": 238000,
+   "disambiguation": "part of \u201cMuch Dance 2004\u201d DJ\u2010mix",
+   "video": null,
+   "first-release-date": "2003",
+   "artist-credit": [
+    {
+     "name": "Beyonc\u00e9",
+     "artist": {
+      "id": "859d0860-d480-4efd-970c-c05d5f1776b8",
+      "name": "Beyonc\u00e9",
+      "aliases": [
+       {
+        "name": "Sasha",
+        "type": "Search hint"
+       },
+       {
+        "name": "Sasha Fierce",
+        "type": "Artist name"
+       },
+       {
+        "name": "\u78a7\u6602\u7d72",
+        "type": "Artist name"
+       },
+       {
+        "name": "Beyonc\u00e9",
+        "type": null
+       },
+       {
+        "name": "Beyonc\u00e9 Knowles-Carter",
+        "type": "Artist name"
+       },
+       {
+        "name": "\u30d3\u30e8\u30f3\u30bb",
+        "type": "Artist name"
+       }
+      ]
+     },
+     "joinphrase": " feat. "
+    },
+    {
+     "name": "Jay\u2010Z",
+     "artist": {
+      "id": "f82bcf78-5b69-4622-a5ef-73800768d9ac",
+      "name": "JA\u0178-Z",
+      "aliases": [
+       {
+        "name": "JA\u0178\u2010Z",
+        "type": "Artist name"
+       },
+       {
+        "name": "JAY\u2010Z",
+        "type": "Artist name"
+       },
+       {
+        "name": "jay z",
+        "type": "Artist name"
+       },
+       {
+        "name": "Jay\u2010Z",
+        "type": "Artist name"
+       },
+       {
+        "name": "Ja\u00ff\u2010Z",
+        "type": "Artist name"
+       },
+       {
+        "name": "JAY:Z",
+        "type": "Artist name"
+       }
+      ]
+     }
+    }
+   ],
+   "releases": [
+    {
+     "id": "0d5ec7d7-ed7e-42ad-8e8f-4bcb8dc16a91",
+     "title": "Much Dance 2004",
+     "status": "Official",
+     "date": "2003",
+     "artist-credit": [
+      {
+       "name": "Various Artists",
+       "artist": {
+        "id": "89ad4ac3-39f7-470e-963a-56509c546377"
+       }
+      }
+     ],
+     "release-group": {
+      "id": "0ce2c15d-ec23-38b8-ab52-1ec77fd44b20",
+      "title": "Much Dance 2004",
+      "primary-type": "Album",
+      "secondary-types": [
+       "Compilation",
+       "DJ-mix"
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "id": "1f1b23f6-3774-4f3a-9278-9d13d65bd8a8",
+   "score": 80,
+   "title": "Crazy in Love",
+   "length": 226000,
+   "disambiguation": "a cappella album version",
+   "video": null,
+   "first-release-date": "2003",
+   "artist-credit": [
+    {
+     "name": "Beyonc\u00e9",
+     "artist": {
+      "id": "859d0860-d480-4efd-970c-c05d5f1776b8",
+      "name": "Beyonc\u00e9",
+      "aliases": [
+       {
+        "name": "Sasha",
+        "type": "Search hint"
+       },
+       {
+        "name": "Sasha Fierce",
+        "type": "Artist name"
+       },
+       {
+        "name": "\u78a7\u6602\u7d72",
+        "type": "Artist name"
+       },
+       {
+        "name": "Beyonc\u00e9",
+        "type": null
+       },
+       {
+        "name": "Beyonc\u00e9 Knowles-Carter",
+        "type": "Artist name"
+       },
+       {
+        "name": "\u30d3\u30e8\u30f3\u30bb",
+        "type": "Artist name"
+       }
+      ]
+     },
+     "joinphrase": " feat. "
+    },
+    {
+     "name": "Jay\u2010Z",
+     "artist": {
+      "id": "f82bcf78-5b69-4622-a5ef-73800768d9ac",
+      "name": "JA\u0178-Z",
+      "aliases": [
+       {
+        "name": "JA\u0178\u2010Z",
+        "type": "Artist name"
+       },
+       {
+        "name": "JAY\u2010Z",
+        "type": "Artist name"
+       },
+       {
+        "name": "jay z",
+        "type": "Artist name"
+       },
+       {
+        "name": "Jay\u2010Z",
+        "type": "Artist name"
+       },
+       {
+        "name": "Ja\u00ff\u2010Z",
+        "type": "Artist name"
+       },
+       {
+        "name": "JAY:Z",
+        "type": "Artist name"
+       }
+      ]
+     }
+    }
+   ],
+   "releases": [
+    {
+     "id": "b7391b25-f33c-490a-a503-2d2882b630bf",
+     "title": "Crazy in Love",
+     "status": "Official",
+     "date": "2003",
+     "artist-credit": [
+      {
+       "name": "Beyonc\u00e9",
+       "artist": {
+        "id": "859d0860-d480-4efd-970c-c05d5f1776b8"
+       }
+      }
+     ],
+     "release-group": {
+      "id": "689d5a05-bbe7-335f-b3e0-1adb557c2393",
+      "title": "Crazy in Love",
+      "primary-type": "Single"
+     }
+    }
+   ]
+  },
+  {
+   "id": "a5a050ca-e603-4259-b2ff-ab449dc78740",
+   "score": 79,
+   "title": "Crazy in Love",
+   "length": 236000,
+   "video": true,
+   "first-release-date": "2003-05-18",
+   "artist-credit": [
+    {
+     "name": "Beyonc\u00e9",
+     "artist": {
+      "id": "859d0860-d480-4efd-970c-c05d5f1776b8",
+      "name": "Beyonc\u00e9",
+      "aliases": [
+       {
+        "name": "Sasha",
+        "type": "Search hint"
+       },
+       {
+        "name": "Sasha Fierce",
+        "type": "Artist name"
+       },
+       {
+        "name": "\u78a7\u6602\u7d72",
+        "type": "Artist name"
+       },
+       {
+        "name": "Beyonc\u00e9",
+        "type": null
+       },
+       {
+        "name": "Beyonc\u00e9 Knowles-Carter",
+        "type": "Artist name"
+       },
+       {
+        "name": "\u30d3\u30e8\u30f3\u30bb",
+        "type": "Artist name"
+       }
+      ]
+     },
+     "joinphrase": " feat. "
+    },
+    {
+     "name": "Jay\u2010Z",
+     "artist": {
+      "id": "f82bcf78-5b69-4622-a5ef-73800768d9ac",
+      "name": "JA\u0178-Z",
+      "aliases": [
+       {
+        "name": "JA\u0178\u2010Z",
+        "type": "Artist name"
+       },
+       {
+        "name": "JAY\u2010Z",
+        "type": "Artist name"
+       },
+       {
+        "name": "jay z",
+        "type": "Artist name"
+       },
+       {
+        "name": "Jay\u2010Z",
+        "type": "Artist name"
+       },
+       {
+        "name": "Ja\u00ff\u2010Z",
+        "type": "Artist name"
+       },
+       {
+        "name": "JAY:Z",
+        "type": "Artist name"
+       }
+      ]
+     }
+    }
+   ],
+   "releases": [
+    {
+     "id": "e8739e25-b2bf-4536-bad9-8150dfdce731",
+     "title": "Crazy in Love",
+     "status": "Official",
+     "date": "2003-05-18",
+     "artist-credit": [
+      {
+       "name": "Beyonc\u00e9",
+       "artist": {
+        "id": "859d0860-d480-4efd-970c-c05d5f1776b8"
+       }
+      },
+      {
+       "name": "Jay\u2010Z",
+       "artist": {
+        "id": "f82bcf78-5b69-4622-a5ef-73800768d9ac"
+       }
+      }
+     ],
+     "release-group": {
+      "id": "689d5a05-bbe7-335f-b3e0-1adb557c2393",
+      "title": "Crazy in Love",
+      "primary-type": "Single"
+     }
+    },
+    {
+     "id": "9b2cfbdb-372c-488b-9a37-6ead7511d069",
+     "title": "Crazy in Love",
+     "status": "Promotion",
+     "date": "2003-06-19",
+     "artist-credit": [
+      {
+       "name": "Beyonc\u00e9",
+       "artist": {
+        "id": "859d0860-d480-4efd-970c-c05d5f1776b8"
+       }
+      }
+     ],
+     "release-group": {
+      "id": "689d5a05-bbe7-335f-b3e0-1adb557c2393",
+      "title": "Crazy in Love",
+      "primary-type": "Single"
+     }
+    },
+    {
+     "id": "c1041c72-89ae-476e-8c1c-83d257da980a",
+     "title": "Crazy in Love",
+     "status": "Official",
+     "date": "2003-06-30",
+     "artist-credit": [
+      {
+       "name": "Beyonc\u00e9",
+       "artist": {
+        "id": "859d0860-d480-4efd-970c-c05d5f1776b8"
+       }
+      }
+     ],
+     "release-group": {
+      "id": "689d5a05-bbe7-335f-b3e0-1adb557c2393",
+      "title": "Crazy in Love",
+      "primary-type": "Single"
+     }
+    }
+   ]
+  },
+  {
+   "id": "fe664d51-b267-4e2d-8daf-d9e3f9cc8a6e",
+   "score": 79,
+   "title": "Crazy in Love",
+   "length": 249360,
+   "disambiguation": "single version",
+   "video": null,
+   "first-release-date": "2003-06-30",
+   "artist-credit": [
+    {
+     "name": "Beyonc\u00e9",
+     "artist": {
+      "id": "859d0860-d480-4efd-970c-c05d5f1776b8",
+      "name": "Beyonc\u00e9",
+      "aliases": [
+       {
+        "name": "Sasha",
+        "type": "Search hint"
+       },
+       {
+        "name": "Sasha Fierce",
+        "type": "Artist name"
+       },
+       {
+        "name": "\u78a7\u6602\u7d72",
+        "type": "Artist name"
+       },
+       {
+        "name": "Beyonc\u00e9",
+        "type": null
+       },
+       {
+        "name": "Beyonc\u00e9 Knowles-Carter",
+        "type": "Artist name"
+       },
+       {
+        "name": "\u30d3\u30e8\u30f3\u30bb",
+        "type": "Artist name"
+       }
+      ]
+     },
+     "joinphrase": " feat. "
+    },
+    {
+     "name": "Jay\u2010Z",
+     "artist": {
+      "id": "f82bcf78-5b69-4622-a5ef-73800768d9ac",
+      "name": "JA\u0178-Z",
+      "aliases": [
+       {
+        "name": "JA\u0178\u2010Z",
+        "type": "Artist name"
+       },
+       {
+        "name": "JAY\u2010Z",
+        "type": "Artist name"
+       },
+       {
+        "name": "jay z",
+        "type": "Artist name"
+       },
+       {
+        "name": "Jay\u2010Z",
+        "type": "Artist name"
+       },
+       {
+        "name": "Ja\u00ff\u2010Z",
+        "type": "Artist name"
+       },
+       {
+        "name": "JAY:Z",
+        "type": "Artist name"
+       }
+      ]
+     }
+    }
+   ],
+   "releases": [
+    {
+     "id": "7410cea2-0cbd-4e31-a692-f9f4c30ad084",
+     "title": "Crazy in Love",
+     "status": "Promotion",
+     "date": "2003",
+     "artist-credit": [
+      {
+       "name": "Beyonc\u00e9",
+       "artist": {
+        "id": "859d0860-d480-4efd-970c-c05d5f1776b8"
+       }
+      }
+     ],
+     "release-group": {
+      "id": "689d5a05-bbe7-335f-b3e0-1adb557c2393",
+      "title": "Crazy in Love",
+      "primary-type": "Single"
+     }
+    },
+    {
+     "id": "40187ddd-d647-4828-b4f4-5adc3f3c3a57",
+     "title": "Just the Best, Vol. 47",
+     "status": "Bootleg",
+     "date": "2003",
+     "artist-credit": [
+      {
+       "name": "Various Artists",
+       "artist": {
+        "id": "89ad4ac3-39f7-470e-963a-56509c546377"
+       }
+      }
+     ],
+     "release-group": {
+      "id": "273a1818-be4d-4487-bf20-28f42d2a82e0",
+      "title": "Just the Best, Vol. 47",
+      "primary-type": "Album",
+      "secondary-types": [
+       "Compilation"
+      ]
+     }
+    },
+    {
+     "id": "e66c5f38-2b0a-4e62-876d-4293452155c5",
+     "title": "Most Wanted 2003",
+     "status": "Official",
+     "date": "2003",
+     "artist-credit": [
+      {
+       "name": "Various Artists",
+       "artist": {
+        "id": "89ad4ac3-39f7-470e-963a-56509c546377"
+       }
+      }
+     ],
+     "release-group": {
+      "id": "1835025d-bb18-3661-a39c-200e4254927a",
+      "title": "Most Wanted 2003",
+      "primary-type": "Album",
+      "secondary-types": [
+       "Compilation"
+      ]
+     }
+    },
+    {
+     "id": "11852574-51ff-4b52-99f0-1847557996ed",
+     "title": "Most Wanted Hits 5",
+     "status": "Official",
+     "date": "2003",
+     "artist-credit": [
+      {
+       "name": "Various Artists",
+       "artist": {
+        "id": "89ad4ac3-39f7-470e-963a-56509c546377"
+       }
+      }
+     ],
+     "release-group": {
+      "id": "1448d456-7325-49d4-b79f-1c89fa9456df",
+      "title": "Most Wanted Hits 5",
+      "primary-type": "Album",
+      "secondary-types": [
+       "Compilation"
+      ]
+     }
+    },
+    {
+     "id": "1889f427-f42e-4e49-9081-39da868b5103",
+     "title": "Planetarthur : La Compil\u2019 le retour",
+     "status": "Official",
+     "date": "2003",
+     "artist-credit": [
+      {
+       "name": "Arthur",
+       "artist": {
+        "id": "d9b38fb9-d94a-4d47-a65c-d78a70f39320"
+       }
+      }
+     ],
+     "release-group": {
+      "id": "5df83243-33b8-4ad9-a35b-7d8a8ecdc021",
+      "title": "Planetarthur : La Compil\u2019 le retour",
+      "primary-type": "Album",
+      "secondary-types": [
+       "Compilation"
+      ]
+     }
+    },
+    {
+     "id": "415ff867-3001-48d7-9404-97cdf036f597",
+     "title": "Malha\u00e7\u00e3o Internacional 2003",
+     "status": "Official",
+     "date": "2003",
+     "artist-credit": [
+      {
+       "name": "Various Artists",
+       "artist": {
+        "id": "89ad4ac3-39f7-470e-963a-56509c546377"
+       }
+      }
+     ],
+     "release-group": {
+      "id": "ab65103a-2300-34e1-9418-6c54edc25856",
+      "title": "Malha\u00e7\u00e3o Internacional 2003",
+      "primary-type": "Album",
+      "secondary-types": [
+       "Soundtrack"
+      ]
+     }
+    },
+    {
+     "id": "cef71a43-a205-4ebc-9b21-88067e01c9d0",
+     "title": "Crazy in Love",
+     "status": "Official",
+     "date": "2003-06-30",
+     "artist-credit": [
+      {
+       "name": "Beyonc\u00e9",
+       "artist": {
+        "id": "859d0860-d480-4efd-970c-c05d5f1776b8"
+       }
+      }
+     ],
+     "release-group": {
+      "id": "689d5a05-bbe7-335f-b3e0-1adb557c2393",
+      "title": "Crazy in Love",
+      "primary-type": "Single"
+     }
+    },
+    {
+     "id": "c1041c72-89ae-476e-8c1c-83d257da980a",
+     "title": "Crazy in Love",
+     "status": "Official",
+     "date": "2003-06-30",
+     "artist-credit": [
+      {
+       "name": "Beyonc\u00e9",
+       "artist": {
+        "id": "859d0860-d480-4efd-970c-c05d5f1776b8"
+       }
+      }
+     ],
+     "release-group": {
+      "id": "689d5a05-bbe7-335f-b3e0-1adb557c2393",
+      "title": "Crazy in Love",
+      "primary-type": "Single"
+     }
+    }
+   ]
+  },
+  {
+   "id": "ce547594-5199-49a2-9cb7-ff39e64a469f",
+   "score": 79,
+   "title": "Crazy in Love",
+   "length": 235933,
+   "disambiguation": "album version",
+   "video": null,
+   "first-release-date": "2003-03-10",
+   "artist-credit": [
+    {
+     "name": "Beyonc\u00e9",
+     "artist": {
+      "id": "859d0860-d480-4efd-970c-c05d5f1776b8",
+      "name": "Beyonc\u00e9",
+      "aliases": [
+       {
+        "name": "Sasha",
+        "type": "Search hint"
+       },
+       {
+        "name": "Sasha Fierce",
+        "type": "Artist name"
+       },
+       {
+        "name": "\u78a7\u6602\u7d72",
+        "type": "Artist name"
+       },
+       {
+        "name": "Beyonc\u00e9",
+        "type": null
+       },
+       {
+        "name": "Beyonc\u00e9 Knowles-Carter",
+        "type": "Artist name"
+       },
+       {
+        "name": "\u30d3\u30e8\u30f3\u30bb",
+        "type": "Artist name"
+       }
+      ]
+     },
+     "joinphrase": " feat. "
+    },
+    {
+     "name": "Jay-Z",
+     "artist": {
+      "id": "f82bcf78-5b69-4622-a5ef-73800768d9ac",
+      "name": "JA\u0178-Z",
+      "aliases": [
+       {
+        "name": "JA\u0178\u2010Z",
+        "type": "Artist name"
+       },
+       {
+        "name": "JAY\u2010Z",
+        "type": "Artist name"
+       },
+       {
+        "name": "jay z",
+        "type": "Artist name"
+       },
+       {
+        "name": "Jay\u2010Z",
+        "type": "Artist name"
+       },
+       {
+        "name": "Ja\u00ff\u2010Z",
+        "type": "Artist name"
+       },
+       {
+        "name": "JAY:Z",
+        "type": "Artist name"
+       }
+      ]
+     }
+    }
+   ],
+   "releases": [
+    {
+     "id": "53337dd8-359e-485e-9869-0f920ec8e059",
+     "title": "Now That's What I Call Music! 2",
+     "status": "Official",
+     "date": "2003",
+     "artist-credit": [
+      {
+       "name": "Various Artists",
+       "artist": {
+        "id": "89ad4ac3-39f7-470e-963a-56509c546377"
+       }
+      }
+     ],
+     "release-group": {
+      "id": "901ae2d5-bf41-4451-aa76-e711e5e62c27",
+      "title": "Now That's What I Call Music! 2",
+      "primary-type": "Album",
+      "secondary-types": [
+       "Compilation"
+      ]
+     }
+    },
+    {
+     "id": "e9db2e46-195d-4f38-b8a8-72579b6610cf",
+     "title": "Dangerously in Love",
+     "status": "Official",
+     "date": "2003",
+     "artist-credit": [
+      {
+       "name": "Beyonc\u00e9",
+       "artist": {
+        "id": "859d0860-d480-4efd-970c-c05d5f1776b8"
+       }
+      }
+     ],
+     "release-group": {
+      "id": "f639ba46-b371-3262-b494-5f2dbee36f5c",
+      "title": "Dangerously in Love",
+      "primary-type": "Album"
+     }
+    },
+    {
+     "id": "7410cea2-0cbd-4e31-a692-f9f4c30ad084",
+     "title": "Crazy in Love",
+     "status": "Promotion",
+     "date": "2003",
+     "artist-credit": [
+      {
+       "name": "Beyonc\u00e9",
+       "artist": {
+        "id": "859d0860-d480-4efd-970c-c05d5f1776b8"
+       }
+      }
+     ],
+     "release-group": {
+      "id": "689d5a05-bbe7-335f-b3e0-1adb557c2393",
+      "title": "Crazy in Love",
+      "primary-type": "Single"
+     }
+    },
+    {
+     "id": "21559dbd-f31a-48b6-bd83-329ef25bd4fa",
+     "title": "Het beste uit De Mega Top 50: 2003",
+     "status": "Official",
+     "date": "2003",
+     "artist-credit": [
+      {
+       "name": "Various Artists",
+       "artist": {
+        "id": "89ad4ac3-39f7-470e-963a-56509c546377"
+       }
+      }
+     ],
+     "release-group": {
+      "id": "ffc78d2c-0055-44ed-b1f0-3db18d844fa4",
+      "title": "Het beste uit De Mega Top 50: 2003",
+      "primary-type": "Album",
+      "secondary-types": [
+       "Compilation"
+      ]
+     }
+    },
+    {
+     "id": "57522deb-a8ca-4561-9e89-27098bfa3527",
+     "title": "Dangerously in Love",
+     "status": "Official",
+     "date": "2003",
+     "artist-credit": [
+      {
+       "name": "Beyonc\u00e9",
+       "artist": {
+        "id": "859d0860-d480-4efd-970c-c05d5f1776b8"
+       }
+      }
+     ],
+     "release-group": {
+      "id": "f639ba46-b371-3262-b494-5f2dbee36f5c",
+      "title": "Dangerously in Love",
+      "primary-type": "Album"
+     }
+    },
+    {
+     "id": "b7391b25-f33c-490a-a503-2d2882b630bf",
+     "title": "Crazy in Love",
+     "status": "Official",
+     "date": "2003",
+     "artist-credit": [
+      {
+       "name": "Beyonc\u00e9",
+       "artist": {
+        "id": "859d0860-d480-4efd-970c-c05d5f1776b8"
+       }
+      }
+     ],
+     "release-group": {
+      "id": "689d5a05-bbe7-335f-b3e0-1adb557c2393",
+      "title": "Crazy in Love",
+      "primary-type": "Single"
+     }
+    },
+    {
+     "id": "b3089003-2fcd-480b-91e2-9ddede02a6ff",
+     "title": "Smash Hits! Karaoke: 12 Tracks to Sing Your Heart Out To",
+     "status": "Promotion",
+     "date": "2003",
+     "artist-credit": [
+      {
+       "name": "Various Artists",
+       "artist": {
+        "id": "89ad4ac3-39f7-470e-963a-56509c546377"
+       }
+      }
+     ],
+     "release-group": {
+      "id": "d0bf5ae6-0009-4e54-b7a6-4fc6eb98a2ad",
+      "title": "Smash Hits! Karaoke: 12 Tracks to Sing Your Heart Out To",
+      "primary-type": "Album"
+     }
+    },
+    {
+     "id": "e1789f68-2e8f-4bc9-b6d2-27133942198b",
+     "title": "Promo Only: Mainstream Radio, June 2003",
+     "status": "Promotion",
+     "date": "2003-05",
+     "artist-credit": [
+      {
+       "name": "Various Artists",
+       "artist": {
+        "id": "89ad4ac3-39f7-470e-963a-56509c546377"
+       }
+      }
+     ],
+     "release-group": {
+      "id": "7ce716bc-b69f-3936-a941-4d1e70260385",
+      "title": "Promo Only: Mainstream Radio, June 2003",
+      "primary-type": "Album",
+      "secondary-types": [
+       "Compilation"
+      ]
+     }
+    },
+    {
+     "id": "4fc52021-10cf-4561-93f6-b41a82e0d2bd",
+     "title": "Crazy in Love",
+     "status": "Official",
+     "date": "2003-06-30",
+     "artist-credit": [
+      {
+       "name": "Beyonc\u00e9",
+       "artist": {
+        "id": "859d0860-d480-4efd-970c-c05d5f1776b8"
+       }
+      }
+     ],
+     "release-group": {
+      "id": "689d5a05-bbe7-335f-b3e0-1adb557c2393",
+      "title": "Crazy in Love",
+      "primary-type": "Single"
+     }
+    },
+    {
+     "id": "35c832cc-1c16-469f-ba7c-382394f48d29",
+     "title": "Promo Only: Urban Radio, August 2003",
+     "status": "Promotion",
+     "date": "2003-07",
+     "artist-credit": [
+      {
+       "name": "Various Artists",
+       "artist": {
+        "id": "89ad4ac3-39f7-470e-963a-56509c546377"
+       }
+      }
+     ],
+     "release-group": {
+      "id": "9c0d051b-25f5-3a23-b83e-e2caff84b25d",
+      "title": "Promo Only: Urban Radio, August 2003",
+      "primary-type": "Album",
+      "secondary-types": [
+       "Compilation"
+      ]
+     }
+    },
+    {
+     "id": "2005d549-d1ae-4e01-9ec4-2c0f86773e77",
+     "title": "Bridget Jones : L'\u00c2ge de raison",
+     "status": "Official",
+     "date": "2004",
+     "artist-credit": [
+      {
+       "name": "Various Artists",
+       "artist": {
+        "id": "89ad4ac3-39f7-470e-963a-56509c546377"
+       }
+      }
+     ],
+     "release-group": {
+      "id": "b9520bf0-57f3-3dc9-9bde-66e1b1e182b2",
+      "title": "Bridget Jones: The Edge of Reason",
+      "primary-type": "Album",
+      "secondary-types": [
+       "Compilation",
+       "Soundtrack"
+      ]
+     }
+    },
+    {
+     "id": "ebac930d-2a1b-4b51-9929-99e2ef8be05d",
+     "title": "Bridget Jones: The Edge of Reason",
+     "status": "Official",
+     "date": "2004",
+     "artist-credit": [
+      {
+       "name": "Various Artists",
+       "artist": {
+        "id": "89ad4ac3-39f7-470e-963a-56509c546377"
+       }
+      }
+     ],
+     "release-group": {
+      "id": "b9520bf0-57f3-3dc9-9bde-66e1b1e182b2",
+      "title": "Bridget Jones: The Edge of Reason",
+      "primary-type": "Album",
+      "secondary-types": [
+       "Compilation",
+       "Soundtrack"
+      ]
+     }
+    },
+    {
+     "id": "1966a9f6-caa6-420c-851e-3fe87f901961",
+     "title": "Love Destiny: Mathew Knowles and Music World Present, Vol. 1",
+     "status": "Official",
+     "date": "2008-06-25",
+     "artist-credit": [
+      {
+       "name": "Destiny\u2019s Child",
+       "artist": {
+        "id": "a796b92e-c137-4895-9c89-10f900617a4f"
+       }
+      }
+     ],
+     "release-group": {
+      "id": "db0bf938-a37c-4d7f-9c36-1e62bba9fe29",
+      "title": "Love Destiny: Mathew Knowles and Music World Present, Vol. 1",
+      "primary-type": "Album",
+      "secondary-types": [
+       "Compilation"
+      ]
+     }
+    },
+    {
+     "id": "9e603555-3df0-48cd-976e-ca6ab759525a",
+     "title": "Greatest Hits",
+     "status": "Bootleg",
+     "date": "2009",
+     "artist-credit": [
+      {
+       "name": "Beyonc\u00e9",
+       "artist": {
+        "id": "859d0860-d480-4efd-970c-c05d5f1776b8"
+       }
+      }
+     ],
+     "release-group": {
+      "id": "466e48a8-5b1b-46c9-8e75-ca1ef0d43495",
+      "title": "Greatest Hits",
+      "primary-type": "Album",
+      "secondary-types": [
+       "Compilation"
+      ]
+     }
+    },
+    {
+     "id": "31bb4b7a-cd4d-4323-8a9c-92da223736a0",
+     "title": "NOW That\u2019s What I Call Music! Summer Games Anthems",
+     "status": "Bootleg",
+     "date": "2021-06-25",
+     "artist-credit": [
+      {
+       "name": "Various Artists",
+       "artist": {
+        "id": "89ad4ac3-39f7-470e-963a-56509c546377"
+       }
+      }
+     ],
+     "release-group": {
+      "id": "019d4e10-f21e-4751-a89f-058b9bd99a22",
+      "title": "NOW That\u2019s What I Call Music! Summer Games Anthems",
+      "primary-type": "Album",
+      "secondary-types": [
+       "Compilation"
+      ]
+     }
+    },
+    {
+     "id": "59fbda25-e960-456d-b1be-6b937dc56882",
+     "title": "Dangerously in Love",
+     "status": "Bootleg",
+     "date": "2023",
+     "artist-credit": [
+      {
+       "name": "Beyonc\u00e9",
+       "artist": {
+        "id": "859d0860-d480-4efd-970c-c05d5f1776b8"
+       }
+      }
+     ],
+     "release-group": {
+      "id": "f639ba46-b371-3262-b494-5f2dbee36f5c",
+      "title": "Dangerously in Love",
+      "primary-type": "Album"
+     }
+    },
+    {
+     "id": "393109cf-5ef7-4781-844c-ea3bbb0a08bd",
+     "title": "Hot Summer Party Mix",
+     "status": "Official",
+     "artist-credit": [
+      {
+       "name": "Summer Hits",
+       "artist": {
+        "id": "89ad4ac3-39f7-470e-963a-56509c546377"
+       }
+      }
+     ],
+     "release-group": {
+      "id": "10b89412-f61a-4dac-80b7-c46f2f9f6848",
+      "title": "Hot Summer Party Mix",
+      "primary-type": "Album",
+      "secondary-types": [
+       "Compilation"
+      ]
+     }
+    },
+    {
+     "id": "efcc73f0-1410-4476-baa1-b633cc4562ca",
+     "title": "The Official Best of Beyonc\u00e9",
+     "status": "Bootleg",
+     "artist-credit": [
+      {
+       "name": "Beyonc\u00e9",
+       "artist": {
+        "id": "859d0860-d480-4efd-970c-c05d5f1776b8"
+       }
+      }
+     ],
+     "release-group": {
+      "id": "cec450be-b203-448d-8295-9b8c61eac2d0",
+      "title": "The Official Best of Beyonc\u00e9",
+      "primary-type": "Other",
+      "secondary-types": [
+       "Compilation"
+      ]
+     }
+    },
+    {
+     "id": "6b46a008-f795-4a6e-a3b8-49818c439d35",
+     "title": "Greatest Hits, The Singles 1997-2010",
+     "status": "Bootleg",
+     "artist-credit": [
+      {
+       "name": "Beyonc\u00e9",
+       "artist": {
+        "id": "859d0860-d480-4efd-970c-c05d5f1776b8"
+       }
+      }
+     ],
+     "release-group": {
+      "id": "d614682c-8c71-41a7-8ce0-0bc8544a2b9d",
+      "title": "Greatest Hits, The Singles 1997-2010",
+      "primary-type": "Album",
+      "secondary-types": [
+       "Compilation"
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "id": "e38af07f-c0f4-4751-9962-2f31fcd1db94",
+   "score": 76,
+   "title": "Nasty Girl Is Crazy in Love",
+   "length": 245000,
+   "video": null,
+   "first-release-date": "2005",
+   "artist-credit": [
+    {
+     "name": "Beyonc\u00e9",
+     "artist": {
+      "id": "859d0860-d480-4efd-970c-c05d5f1776b8",
+      "name": "Beyonc\u00e9",
+      "aliases": [
+       {
+        "name": "Sasha",
+        "type": "Search hint"
+       },
+       {
+        "name": "Sasha Fierce",
+        "type": "Artist name"
+       },
+       {
+        "name": "\u78a7\u6602\u7d72",
+        "type": "Artist name"
+       },
+       {
+        "name": "Beyonc\u00e9",
+        "type": null
+       },
+       {
+        "name": "Beyonc\u00e9 Knowles-Carter",
+        "type": "Artist name"
+       },
+       {
+        "name": "\u30d3\u30e8\u30f3\u30bb",
+        "type": "Artist name"
+       }
+      ]
+     },
+     "joinphrase": " vs. "
+    },
+    {
+     "name": "Nitty",
+     "artist": {
+      "id": "ed5788df-e22c-43cb-8099-12edc547c412",
+      "name": "Nitty"
+     }
+    }
+   ],
+   "releases": [
+    {
+     "id": "beff70ba-1e4e-4b50-b331-c3e120f3cf2d",
+     "title": "Mastermix Mashed Up 9",
+     "status": "Official",
+     "date": "2005",
+     "artist-credit": [
+      {
+       "name": "Various Artists",
+       "artist": {
+        "id": "89ad4ac3-39f7-470e-963a-56509c546377"
+       }
+      }
+     ],
+     "release-group": {
+      "id": "07e2a8e5-efe0-4b77-aa47-8b0769d8de30",
+      "title": "Mastermix Mashed Up 9",
+      "primary-type": "Album",
+      "secondary-types": [
+       "Compilation"
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "id": "b6d15a97-ba61-4dc9-aa50-1ce6f447634d",
+   "score": 72,
+   "title": "Crazy in Love (single version)",
+   "length": 225093,
+   "disambiguation": "part of \u201cWestwood: Heat\u201d DJ\u2010mix",
+   "video": null,
+   "first-release-date": "2005-07-25",
+   "artist-credit": [
+    {
+     "name": "Beyonc\u00e9",
+     "artist": {
+      "id": "859d0860-d480-4efd-970c-c05d5f1776b8",
+      "name": "Beyonc\u00e9",
+      "aliases": [
+       {
+        "name": "Sasha",
+        "type": "Search hint"
+       },
+       {
+        "name": "Sasha Fierce",
+        "type": "Artist name"
+       },
+       {
+        "name": "\u78a7\u6602\u7d72",
+        "type": "Artist name"
+       },
+       {
+        "name": "Beyonc\u00e9",
+        "type": null
+       },
+       {
+        "name": "Beyonc\u00e9 Knowles-Carter",
+        "type": "Artist name"
+       },
+       {
+        "name": "\u30d3\u30e8\u30f3\u30bb",
+        "type": "Artist name"
+       }
+      ]
+     },
+     "joinphrase": " feat. "
+    },
+    {
+     "name": "Jay\u2010Z",
+     "artist": {
+      "id": "f82bcf78-5b69-4622-a5ef-73800768d9ac",
+      "name": "JA\u0178-Z",
+      "aliases": [
+       {
+        "name": "JA\u0178\u2010Z",
+        "type": "Artist name"
+       },
+       {
+        "name": "JAY\u2010Z",
+        "type": "Artist name"
+       },
+       {
+        "name": "jay z",
+        "type": "Artist name"
+       },
+       {
+        "name": "Jay\u2010Z",
+        "type": "Artist name"
+       },
+       {
+        "name": "Ja\u00ff\u2010Z",
+        "type": "Artist name"
+       },
+       {
+        "name": "JAY:Z",
+        "type": "Artist name"
+       }
+      ]
+     }
+    }
+   ],
+   "releases": [
+    {
+     "id": "3c593deb-1348-4493-9fef-e2cebb444983",
+     "title": "Westwood: Heat",
+     "status": "Official",
+     "date": "2005-07-25",
+     "artist-credit": [
+      {
+       "name": "Various Artists",
+       "artist": {
+        "id": "89ad4ac3-39f7-470e-963a-56509c546377"
+       }
+      }
+     ],
+     "release-group": {
+      "id": "c8a88ce5-2f24-4658-b872-9713f50f1549",
+      "title": "Westwood: Heat",
+      "primary-type": "Album",
+      "secondary-types": [
+       "Compilation",
+       "DJ-mix"
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "id": "3d324ddf-c604-4dce-be9e-d359b3e8c791",
+   "score": 72,
+   "title": "Crazy in Love (5.1 mix)",
+   "length": 236480,
+   "video": null,
+   "first-release-date": "2004-04",
+   "artist-credit": [
+    {
+     "name": "Beyonc\u00e9",
+     "artist": {
+      "id": "859d0860-d480-4efd-970c-c05d5f1776b8",
+      "name": "Beyonc\u00e9",
+      "aliases": [
+       {
+        "name": "Sasha",
+        "type": "Search hint"
+       },
+       {
+        "name": "Sasha Fierce",
+        "type": "Artist name"
+       },
+       {
+        "name": "\u78a7\u6602\u7d72",
+        "type": "Artist name"
+       },
+       {
+        "name": "Beyonc\u00e9",
+        "type": null
+       },
+       {
+        "name": "Beyonc\u00e9 Knowles-Carter",
+        "type": "Artist name"
+       },
+       {
+        "name": "\u30d3\u30e8\u30f3\u30bb",
+        "type": "Artist name"
+       }
+      ]
+     },
+     "joinphrase": " feat. "
+    },
+    {
+     "name": "Jay\u2010Z",
+     "artist": {
+      "id": "f82bcf78-5b69-4622-a5ef-73800768d9ac",
+      "name": "JA\u0178-Z",
+      "aliases": [
+       {
+        "name": "JA\u0178\u2010Z",
+        "type": "Artist name"
+       },
+       {
+        "name": "JAY\u2010Z",
+        "type": "Artist name"
+       },
+       {
+        "name": "jay z",
+        "type": "Artist name"
+       },
+       {
+        "name": "Jay\u2010Z",
+        "type": "Artist name"
+       },
+       {
+        "name": "Ja\u00ff\u2010Z",
+        "type": "Artist name"
+       },
+       {
+        "name": "JAY:Z",
+        "type": "Artist name"
+       }
+      ]
+     }
+    }
+   ],
+   "releases": [
+    {
+     "id": "3387546e-5401-4d18-ac82-95bea7c3346c",
+     "title": "Dangerously in Love",
+     "status": "Official",
+     "date": "2004-04",
+     "artist-credit": [
+      {
+       "name": "Beyonc\u00e9",
+       "artist": {
+        "id": "859d0860-d480-4efd-970c-c05d5f1776b8"
+       }
+      }
+     ],
+     "release-group": {
+      "id": "f639ba46-b371-3262-b494-5f2dbee36f5c",
+      "title": "Dangerously in Love",
+      "primary-type": "Album"
+     }
+    }
+   ]
+  }
+ ]
+}
