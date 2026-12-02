@@ -13,6 +13,15 @@ use std::path::Path;
 pub(super) const HIDDEN: u32 = 0x2;
 const NORMAL: u32 = 0x80;
 
+/// `FILE_ATTRIBUTE_OFFLINE`, `FILE_ATTRIBUTE_RECALL_ON_OPEN`, `FILE_ATTRIBUTE_RECALL_ON_DATA_ACCESS`:
+/// the file's bytes are elsewhere, and reading it brings them here first.
+const NOT_HERE: u32 = 0x1000 | 0x4_0000 | 0x40_0000;
+
+/// True for the attribute bits of a file whose bytes are not on this device (a cloud placeholder).
+pub(super) fn online_only(attributes: u32) -> bool {
+  attributes & NOT_HERE != 0
+}
+
 #[link(name = "kernel32")]
 extern "system" {
   fn SetFileAttributesW(file_name: *const u16, attributes: u32) -> i32;
@@ -76,4 +85,21 @@ pub(super) fn is_hidden(path: &Path) -> bool {
   std::fs::metadata(path)
     .map(|m| m.file_attributes() & HIDDEN != 0)
     .unwrap_or(false)
+}
+
+#[cfg(test)]
+mod tests {
+  use super::*;
+
+  #[test]
+  fn cloud_placeholders_are_told_by_their_attributes() {
+    // archive + reparse point + offline + recall on data access, as a sync client leaves them
+    assert!(online_only(0x0040_1620));
+    assert!(online_only(0x0004_0020));
+    assert!(online_only(0x1000));
+    // an ordinary file, a hidden read-only one, a pinned one that is here
+    for here in [0x20, 0x80, 0x23, 0x0008_0420] {
+      assert!(!online_only(here), "{here:#x}");
+    }
+  }
 }

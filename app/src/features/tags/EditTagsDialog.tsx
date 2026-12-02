@@ -1,9 +1,10 @@
 // "Edit tags": the title and artist of one song, typed or read from its file name ("From filename"
-// fills the fields without saving). Save writes them through the journaled tag writer and ends in
+// fills the fields without saving), under its file name, its year and the day it was added. Save writes them through the journaled tag writer and ends in
 // a report; a write the core refuses keeps the dialog open with the reason in an error row.
 import { useRef } from "react";
 import { Button, ErrorRow, SettingRow, Sheet, TextField } from "../../design";
 import { useApp } from "../../app/context";
+import { datesLine } from "../../lib/dates";
 import { titleArtistFromName } from "../../lib/tracks";
 import type { TagDraft } from "../../lib/types";
 import "../settings/settings.css";
@@ -11,6 +12,7 @@ import "../settings/settings.css";
 export function EditTagsDialog({ draft }: { draft: TagDraft }) {
   const { dialogs, edits, log } = useApp();
   const title = useRef<HTMLInputElement>(null);
+  const dates = datesLine(draft.track);
   const close = () => dialogs.setEditTags(null);
   const save = () => void edits.saveTags();
   const onEnter = (e: { key: string }) => {
@@ -37,6 +39,7 @@ export function EditTagsDialog({ draft }: { draft: TagDraft }) {
       <div className="SheetForm">
         {edits.tagError && <ErrorRow title="Not saved" detail={edits.tagError} onCopyLog={() => void log.copyLog()} onRetry={save} />}
         <p className="SheetNote">{draft.track.name}</p>
+        {dates && <p className="SheetNote">{dates}</p>}
         <SettingRow label="Title" stacked>
           <TextField
             ref={title}

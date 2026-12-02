@@ -9,7 +9,8 @@
 //   (without Ctrl, Alt or Meta, which stay the app's). The active row is always rendered, even
 //   when scrolled away, so focus never falls out of the list.
 // - When `items` changes, the row that had the keyboard keeps it (found by key), and the first row
-//   in view stays where it was on screen (rows removed or added above it shift the scroll).
+//   in view stays where it was on screen (rows removed or added above it shift the scroll). At its
+//   start the list stays at its start: a new order shows its own first rows.
 // - `ref.scrollToIndex(i, align)` and `ref.focusIndex(i)` for the owner.
 import {
   Fragment,
@@ -107,7 +108,7 @@ export function VirtualList<T>({
     const lastVisible = Math.min(n - 1, Math.ceil((top + sc.clientHeight) / rowH) - 1);
     const first = Math.max(0, firstVisible - overscan);
     const last = Math.min(n - 1, lastVisible + overscan);
-    anchor.current = n > 0 ? { key: getKey(items[firstVisible], firstVisible), index: firstVisible } : null;
+    anchor.current = n > 0 && top > 0 ? { key: getKey(items[firstVisible], firstVisible), index: firstVisible } : null;
     setWin((w) => (w.first === first && w.last === last && w.rowH === rowH ? w : { first, last, rowH }));
   });
 

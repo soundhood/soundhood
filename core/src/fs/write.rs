@@ -71,7 +71,9 @@ pub(crate) fn create_hidden(path: &Path) -> Result<File> {
 }
 
 /// Copies `src` to a hidden temp in the same folder (`.soundhood-tmp-<job>.<ext>`) and fsyncs
-/// it. The copy keeps the source's permissions on unix so the replaced file keeps its mode.
+/// it. The copy keeps the source's permissions on unix so the replaced file keeps its mode, and its
+/// creation time on Windows so a tag edit does not make the song look newly added to an index that
+/// is made afresh.
 #[allow(dead_code)] // reached from ingest::tagwrite (zone core-writepath)
 pub(crate) fn copy_to_tmp(src: &Path, job: &str) -> Result<PathBuf> {
   let dir = src
@@ -86,6 +88,8 @@ pub(crate) fn copy_to_tmp(src: &Path, job: &str) -> Result<PathBuf> {
   let mut out = create_hidden(&tmp)?;
   let copied = (|| {
     io::copy(&mut input, &mut out)?;
+    #[cfg(windows)]
+    keep_created(&input, &out);
     out.sync_all()?;
     #[cfg(unix)]
     std::fs::set_permissions(&tmp, input.metadata()?.permissions())?;
@@ -97,6 +101,15 @@ pub(crate) fn copy_to_tmp(src: &Path, job: &str) -> Result<PathBuf> {
     return Err(e.into());
   }
   Ok(tmp)
+}
+
+/// Gives `out` the creation time of `from`. Best effort: a date is never worth failing an edit for.
+#[cfg(windows)]
+fn keep_created(from: &File, out: &File) {
+  use std::os::windows::fs::FileTimesExt;
+  if let Ok(created) = from.metadata().and_then(|m| m.created()) {
+    let _ = out.set_times(std::fs::FileTimes::new().set_created(created));
+  }
 }
 
 /// Flushes `path` to stable storage. Directories are fsynced on unix (so a rename inside them is
@@ -563,6 +576,24 @@ mod tests {
     assert!(super::super::win::is_hidden(&tmp));
     fsync(&tmp).unwrap();
     fsync(d.path()).unwrap();
+  }
+
+  #[cfg(windows)]
+  #[test]
+  fn a_replaced_file_keeps_its_creation_time() {
+    use std::os::windows::fs::FileTimesExt;
+    let d = tempfile::tempdir().unwrap();
+    let src = d.path().join("a.mp3");
+    fs::write(&src, b"old").unwrap();
+    let old = std::time::UNIX_EPOCH + std::time::Duration::from_secs(1_600_000_000);
+    let f = OpenOptions::new().write(true).open(&src).unwrap();
+    f.set_times(fs::FileTimes::new().set_created(old)).unwrap();
+    drop(f);
+    let tmp = copy_to_tmp(&src, "job8").unwrap();
+    atomic_replace(&tmp, &src).unwrap();
+    let meta = fs::metadata(&src).unwrap();
+    assert_eq!(meta.created().unwrap(), old);
+    assert!(meta.modified().unwrap() > old, "the change itself shows");
   }
 
   #[test]

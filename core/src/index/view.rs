@@ -21,24 +21,28 @@ struct Row {
   title: String,
   artist: String,
   duration_ms: i64,
+  added_at: i64,
+  year: Option<i64>,
 }
 
-const SELECT: &str = "SELECT rel_path, title, artist, duration_ms FROM tracks";
+const SELECT: &str = "SELECT rel_path, title, artist, duration_ms, added_at, year FROM tracks";
 
 /// One `SELECT` row before validation.
-type Raw = (String, Option<String>, Option<String>, Option<i64>);
+type Raw = (String, Option<String>, Option<String>, Option<i64>, i64, Option<i64>);
 
 fn row(r: &rusqlite::Row<'_>) -> rusqlite::Result<Raw> {
-  Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?))
+  Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?, r.get(4)?, r.get(5)?))
 }
 
 fn to_row(raw: Raw) -> Result<Row> {
-  let (rel, title, artist, duration_ms) = raw;
+  let (rel, title, artist, duration_ms, added_at, year) = raw;
   Ok(Row {
     rel: RelPath::new(&rel)?,
     title: title.unwrap_or_default(),
     artist: artist.unwrap_or_default(),
     duration_ms: duration_ms.unwrap_or(0),
+    added_at,
+    year,
   })
 }
 
@@ -123,5 +127,7 @@ fn to_track(lib: &Library, r: &Row, known: &HashSet<String>) -> Track {
     artist,
     // truncated seconds, like the old `duration().as_secs()`
     duration_secs: u64::try_from(r.duration_ms).unwrap_or(0) / 1000,
+    added_at: r.added_at,
+    year: r.year,
   }
 }

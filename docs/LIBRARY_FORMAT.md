@@ -224,6 +224,29 @@ Two jobs, never mixed: **Rebuild index** (tags, file stamps, playlist reconcilia
 and **Analyse library** (audio hash, fingerprint, loudness; planned, Phase 2; resumable, per device).
 The 0.1.0 JSON tag cache in the app's cache folder is deleted after the first successful index build.
 
+### Dates
+
+Each row keeps two dates, both taken from the file; nothing is looked up online.
+
+- **Added** (`added_at`, unix seconds): the earliest of the date the row already has, the file's
+  creation time (where the platform tells one: Windows does, Android does not) and
+  its modification time. Times before 2000 or in the future are left out; when nothing is left it is
+  the moment the file was first seen. It is checked at every refresh and only ever moves back, so a
+  tag edit, a move, an undo, a delete brought back or a Rebuild never makes a song newer. A row whose
+  file goes away leaves its date in `removed_dates` when the file itself would tell a later one; a file
+  that comes back with the same time and size (under its own name, or as the only one with them) gets
+  it back. A tag edit on Windows keeps the file's creation time, so an index made afresh still finds
+  the date. On the phone an edited file only has its new modification time: there the date is as old
+  as the index (a deleted index forgets it).
+- **Year** (`year`, with `release_date` as written): from the release date tag: four digits, or a
+  date that has them (`20190301` as YouTube downloads carry it, `2019-03-01`, `1 Mar 2019`).
+
+Rows seeded from the 0.1.0 tag cache were never read (`codec` is NULL), so they have no year. They are
+read in the background after a scan, a few files at a time, and the first list never waits for it. What
+is read stays read, so a run that was cut off goes on at the next start. A file that is no audio file
+the app can read is marked (`codec` empty) and not tried again until it changes; one that is online
+only (a cloud placeholder: reading it would download it), in use or gone waits for the next scan.
+
 ## Manifests (snapshots)
 
 A manifest lists every user file with its size and BLAKE3 hash. It is how "nothing changed" is proven.

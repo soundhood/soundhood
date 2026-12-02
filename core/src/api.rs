@@ -2,7 +2,7 @@
 //! request. Every mutating method routes through `ingest::tagwrite` and returns its `BatchReport`.
 
 use crate::error::{Error, Result};
-use crate::index::{self, Index, RefreshReport};
+use crate::index::{self, FillCursor, FillStep, Index, RefreshReport};
 use crate::ingest::tagwrite::{self, ApplyOptions, OpResult, NOT_APPLIED};
 use crate::ingest::{journal, undo, BatchReport, ChangeSummary, Kind, Op};
 use crate::model::{Library, Platform, PlaylistFile, RelPath, TagSet, Track};
@@ -83,6 +83,29 @@ impl Core {
     drop(recovered);
     self.drop_legacy_cache();
     self.index.tracks(&self.lib)
+  }
+
+  /// The track list as the index holds it now: no disk walk, so it answers at once.
+  pub fn tracks(&self) -> Result<Vec<Track>> {
+    self.index.tracks(&self.lib)
+  }
+
+  /// One step of the background read: the details (the year among them) of up to `max` songs whose
+  /// row was seeded without opening the file. The host calls it with one cursor per run until `left`
+  /// is 0, pausing between steps. The write lock is held while one file is read and never longer, so
+  /// an edit waits for one file at most; the index is locked only to write the step down.
+  pub fn fill_details(&self, cursor: &mut FillCursor, max: usize) -> Result<FillStep> {
+    let mut rows = Vec::new();
+    for row in self.index.next_unread(cursor, max)? {
+      let guard = self.lock();
+      let detail = row.read(&self.lib);
+      drop(guard);
+      rows.push((row, detail));
+    }
+    if rows.is_empty() {
+      return Ok(FillStep::default());
+    }
+    self.index.store_details(*cursor, rows)
   }
 
   /// "Rebuild index": drop and rebuild from the files alone.

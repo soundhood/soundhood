@@ -24,7 +24,7 @@ Conventions for every module:
 ## model (lead): `src/model.rs`
 
 `RelPath`, `DeviceId`, `Platform`, `Library { root, device, platform }`, `Track` (the UI's wire
-shape, unchanged), `PlaylistFile { name, entries }`, `TagSet` (Option fields; `None` = untouched,
+shape; `added_at` unix seconds and `year` number or null, both optional for a reader), `PlaylistFile { name, entries }`, `TagSet` (Option fields; `None` = untouched,
 `Some("")` = clear).
 
 ## fs: `src/fs/` (zone: core-foundation)
@@ -35,16 +35,18 @@ pub const PLAYLISTS_DIR: &str = "_Playlists";
 pub const TMP_PREFIX: &str = ".soundhood-tmp-";
 
 pub fn is_audio_file(name: &str) -> bool;                 // same extension list as the old host
-pub struct FileStamp { pub rel: RelPath, pub mtime: i64 /*unix s*/, pub size: u64 }
+pub struct FileStamp { pub rel: RelPath, pub mtime: i64 /*unix s*/, pub created: Option<i64> /*unix s*/, pub size: u64 }
 pub fn scan(root: &Path) -> Result<Vec<FileStamp>>;       // walk; skips _Soundhood/, _Playlists/, dot-dirs,
                                                           // TMP_PREFIX files; only audio files; sorted by rel
 pub fn stamp(abs: &Path) -> Result<(i64, u64)>;
+pub fn stamp_if_local(abs: &Path) -> Result<Option<(i64, u64)>>; // None: online only (a cloud placeholder)
 pub fn file_hash(abs: &Path) -> Result<String>;           // blake3 hex of the bytes
 pub fn device_id(app_data_dir: &Path) -> Result<DeviceId>;// read or create <app data>/device-id (uuid v4),
                                                           // write-then-rename
 pub(crate) fn tmp_path(dir: &Path, job: &str, ext: &str) -> PathBuf; // <dir>/.soundhood-tmp-<job>.<ext>
 pub(crate) fn create_hidden(path: &Path) -> Result<File>; // FILE_ATTRIBUTE_HIDDEN on Windows
-pub(crate) fn copy_to_tmp(src: &Path, job: &str) -> Result<PathBuf>; // same dir, hidden, fsync'd
+pub(crate) fn copy_to_tmp(src: &Path, job: &str) -> Result<PathBuf>; // same dir, hidden, fsync'd; keeps the
+                                                          // mode (unix) or the creation time (Windows)
 pub(crate) fn fsync(path: &Path) -> Result<()>;
 /// Atomic replace of `dest` by `tmp` (same volume). On Windows sharing violations / EACCES:
 /// 3 retries, 250 ms apart, then Error::InUse.
@@ -226,10 +228,19 @@ impl Index {
   pub fn track(&self, lib: &Library, rel: &RelPath) -> Result<Option<Track>>;
   pub fn fts5_available(&self) -> Result<bool>;
 }
+/// The background read of seeded rows (codec NULL), driven by `Core::fill_details(&mut FillCursor, max)`:
+/// one cursor per run, each row visited once per run, until `left` is 0. The core's write lock is held while
+/// one file is read; the index lock only for the short transaction that ends a step.
+pub struct FillCursor; // Default
+pub struct FillStep { pub read: usize, pub unreadable: usize, pub later: usize, pub left: usize }
 pub struct RefreshReport { pub total: usize, pub read: usize, pub removed: usize, pub millis: u128 }
 /// Removes the legacy JSON tag cache <cache dir>/library-<fnv64 hex of root>.json, if present.
 pub fn remove_legacy_json_cache(cache_dir: &Path, root: &Path) -> Result<bool>;
 ```
+
+Dates (`index/dates.rs`; docs/LIBRARY_FORMAT.md, Dates): `added_at` is the earliest plausible of the row's
+own, the file's creation and its modification time, checked at every refresh, and never moves forward;
+`removed_dates` (migration 0002) keeps it for a file that left. `year` comes from the release date tag.
 
 "Analyse library" (audio hash, fingerprint, loudness) is a separate job and is NOT part of refresh.
 
@@ -320,6 +331,10 @@ Behaviour behind the same shapes:
 Removed: `fix_tags_from_filenames`.
 
 New:
+- `list_tracks {dir}` → `Track[]`: the index as it is, no disk walk. After `scan_music_folder` the host reads the
+  details of seeded rows on a thread of its own (one run per library) and emits `core:details {dir, read, left}`
+  when some were read, at most every 15 s and at the run's end; `dir` is the folder as the UI passed it. The UI
+  then asks `list_tracks` and takes over the dates only (`added_at`, `year`), matched by path.
 - `last_change {libraryDir}` → `{batch, ts, label, count} | null`
 - `undo_last {libraryDir}` → `BatchReport {batch, applied:[{label, path_before, path_after}], skipped:[{path, reason}], failed:[{path, error}], aborted}`
 - `undo_batch {libraryDir, batch}` → `BatchReport` (Phase 1): undoes the change with that batch id (the `batch` of the

@@ -47,7 +47,7 @@ bundled webpki roots, because the Android system certificate store is not readab
 | `model` | `Track`, `RelPath` (forward slashes, on-disk characters; NFC only in comparison keys), ids, shared value types |
 | `fs` | root handling, rel_path <-> absolute, scan, same-volume staging move, orphan-temp cleanup, Android bin |
 | `tags` | lofty wrapper: read, and the verified write used by `tagwrite` |
-| `index` | rusqlite (bundled, FTS5), `schema.sql` + numbered migrations, change detection, queries |
+| `index` | rusqlite (bundled, FTS5), `schema.sql` + numbered migrations, change detection, queries, dates and the background read of seeded rows ([LIBRARY_FORMAT](LIBRARY_FORMAT.md#dates)) |
 | `playlist` | m3u8 read/write (write-then-rename), membership updates on move/rename/delete, player state |
 | `ingest` | `tagwrite` (the one write path), per-device journal, undo; later the ingest state machine and normaliser |
 | `analyse` | decode, audio hash, fingerprint, loudness (Phase 2) |

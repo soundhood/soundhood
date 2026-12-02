@@ -43,6 +43,8 @@ const FIXTURE_ROOT =
  *   __soundhoodMock.pluginEvent("media", { action: "next" }) is a press on Android's media controls;
  * - `holdPhoneDownload`: the phone's download runs until `finishPhoneDownload()`; `cancels`: every
  *   cancel call; `pickFolder`: what the folder picker (plugin:dialog|open) answers, null = closed;
+ * - `tracks`: the library's songs as the mock serves them, e.g. with other dates before a core:details
+ *   event (the app then asks list_tracks);
  * - `addPlaylists(names)`: empty playlists of these names join the library (a library with many).
  * window.__soundhoodEmit(event, payload) sends a host event (ytdlp:stdout, ytdlp:done, ...).
  */
@@ -76,6 +78,7 @@ const relOf = (abs) => abs.slice(rootOf(abs).length + 1);
 const fileName = (rel) => rel.slice(rel.lastIndexOf("/") + 1);
 const tracks = fx.tracks.map((t) => ({ ...t, rel: relOf(t.path) }));
 const playlists = structuredClone(fx.playlists);
+mock.tracks = tracks;
 
 /** Track[] as scan_music_folder returns it for the folder `dir`. */
 function scanOf(dir) {
@@ -325,6 +328,8 @@ function answer(cmd, args) {
     case "plugin:store|save":
       return null;
     case "scan_music_folder":
+      return scanOf(args.dir);
+    case "list_tracks":
       return scanOf(args.dir);
     case "list_playlists":
       return structuredClone(playlists);

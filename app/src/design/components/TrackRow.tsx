@@ -22,6 +22,9 @@ export interface TrackRowProps extends Omit<HTMLAttributes<HTMLDivElement>, "tit
   /** Length as shown ("3:41"). */
   duration: string;
   folder?: string;
+  /** What the list is sorted by, when a row would not show it (a date): in the folder's place on a
+      desktop shell, at the end of the artist's line on narrower ones. */
+  note?: string;
   cover?: string | null;
   playing?: boolean;
   /** Playing but paused: the equaliser stands still. */
@@ -44,6 +47,7 @@ export function TrackRow({
   artist,
   duration,
   folder,
+  note,
   cover,
   playing,
   paused,
@@ -97,9 +101,12 @@ export function TrackRow({
           {playing && <Equaliser paused={paused} />}
           <span>{title}</span>
         </div>
-        <div className="TrackRow-artist">{missing ? "Missing file" : artist}</div>
+        <div className="TrackRow-artist">
+          <span>{missing ? "Missing file" : artist}</span>
+          {note && <span className="TrackRow-note">{note}</span>}
+        </div>
       </div>
-      <div className="TrackRow-folder">{folder}</div>
+      <div className="TrackRow-folder">{note || folder}</div>
       <div className="TrackRow-time">{duration}</div>
       {onMore && (
         <IconButton

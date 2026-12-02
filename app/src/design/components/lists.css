@@ -161,11 +161,27 @@
 }
 
 .TrackRow-artist {
+  display: flex;
+  align-items: baseline;
+  gap: var(--sp-3);
+  min-width: 0;
   font: var(--t-body-sm);
   color: var(--fg-1);
-  overflow: hidden;
   white-space: nowrap;
+}
+
+.TrackRow-artist > span:first-child {
+  overflow: hidden;
   text-overflow: ellipsis;
+}
+
+/* The date the list is sorted by (added, or released): a caption that ends its line, so the dates
+   of the rows stand under each other beside the lengths. A desktop shell has it in the folder's place. */
+.TrackRow-note {
+  flex: none;
+  margin-left: auto;
+  font: var(--t-caption);
+  font-variant-numeric: tabular-nums;
 }
 
 .TrackRow-folder {
@@ -259,6 +275,11 @@
 
   .TrackRow-folder {
     display: block;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .TrackRow-note {
+    display: none;
   }
 
   .TrackRow .IconButton {

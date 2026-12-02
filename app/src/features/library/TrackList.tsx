@@ -9,6 +9,7 @@ import { TrackRow, VirtualList, type VirtualRowProps } from "../../design";
 import { useApp } from "../../app/context";
 import { useCover } from "../../hooks/useCovers";
 import { libraryView } from "../../hooks/useNavigation";
+import { sortNote } from "../../lib/dates";
 import type { Track } from "../../lib/types";
 import { usePlayActions } from "../player/usePlayActions";
 import { RowMenu, type RowMenuState } from "./RowMenu";
@@ -40,7 +41,7 @@ interface ItemProps {
 }
 
 function TrackItem({ t, row, check, onClick, onMenu }: ItemProps) {
-  const { player, sel } = useApp();
+  const { lib, player, sel } = useApp();
   const cover = useCover(t.path);
   const playing = t.path === player.currentPath;
   return (
@@ -51,6 +52,7 @@ function TrackItem({ t, row, check, onClick, onMenu }: ItemProps) {
       artist={trackArtist(t)}
       duration={trackLength(t)}
       folder={folderLabel(t.playlist)}
+      note={sortNote(t, lib.sortMode)}
       cover={cover?.url}
       playing={playing}
       paused={playing && !player.isPlaying}

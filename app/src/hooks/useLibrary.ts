@@ -10,6 +10,7 @@ import { UNTAGGED, relKey, sortTracks, splitArtists } from "../lib/tracks";
 import type { SortMode } from "../lib/tracks";
 import type { PlaylistFile, Setter, Track } from "../lib/types";
 import { songCount } from "../features/library/trackInfo";
+import { useSongDates } from "./useSongDates";
 
 export type Library = ReturnType<typeof useLibrary>;
 
@@ -35,6 +36,7 @@ export function useLibrary({ setStatus }: { setStatus: Setter<string> }) {
   useEffect(() => {
     folderRef.current = folder;
   }, [folder]);
+  useSongDates({ folderRef, setAllTracks });
 
   // The fixture root the host returned (remembered); the test library is shown when the current
   // library is that folder.

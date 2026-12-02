@@ -8,7 +8,7 @@ use std::time::Duration;
 /// Migration N is `MIGRATIONS[N - 1]`; `schema.sql` (lead-owned) is migration 1. A later
 /// migration is a new numbered file under `migrations/`, appended here, never an edit of an
 /// earlier one.
-const MIGRATIONS: &[&str] = &[include_str!("schema.sql")];
+const MIGRATIONS: &[&str] = &[include_str!("schema.sql"), include_str!("migrations/0002_dates.sql")];
 
 /// How the artist side of a file name joins credited artists (DECISIONS, Phase 0): all of them,
 /// joined with ", ", primary first.
@@ -123,6 +123,34 @@ mod tests {
     assert_eq!(fk, 1);
     let sync: i64 = conn.query_row("PRAGMA synchronous", [], |r| r.get(0)).unwrap();
     assert_eq!(sync, 1, "NORMAL");
+  }
+
+  /// An index of the first schema gets its years: an eight-digit date was kept without one.
+  #[test]
+  fn the_dates_migration_fills_years_from_eight_digit_dates() {
+    let d = tempfile::tempdir().unwrap();
+    let path = d.path().join("i.sqlite");
+    let conn = Connection::open(&path).unwrap();
+    conn.execute_batch(MIGRATIONS[0]).unwrap();
+    set_meta(&conn, "schema_version", "1").unwrap();
+    conn
+      .execute_batch(
+        "INSERT INTO roots(id, path) VALUES (1, '/lib');
+         INSERT INTO tracks(rel_path, mtime, size, added_at, title, year, release_date) VALUES
+           ('a.m4a', 1, 1, 5, 'A', NULL, '20190301'), ('b.m4a', 1, 1, 5, 'B', 2015, '2015-02-03'),
+           ('c.m4a', 1, 1, 5, 'C', NULL, 'circa 70'), ('d.m4a', 1, 1, 5, 'D', NULL, NULL);",
+      )
+      .unwrap();
+    drop(conn);
+    let conn = open(&path, Path::new("/lib")).unwrap();
+    let mut stmt = conn.prepare("SELECT year FROM tracks ORDER BY rel_path").unwrap();
+    let years: Vec<Option<i64>> = stmt
+      .query_map([], |r| r.get(0))
+      .unwrap()
+      .collect::<rusqlite::Result<_>>()
+      .unwrap();
+    assert_eq!(years, [Some(2019), Some(2015), None, None]);
+    assert_eq!(schema_version(&conn).unwrap(), MIGRATIONS.len());
   }
 
   #[test]

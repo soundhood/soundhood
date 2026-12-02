@@ -485,7 +485,7 @@
   left: 0;
   min-width: 200px;
   max-width: min(320px, 90cqi);
-  max-height: 320px;
+  max-height: 376px; /* the ten orders of the Sort list in one view */
   overflow: auto;
   overscroll-behavior: contain;
   padding: var(--sp-1);

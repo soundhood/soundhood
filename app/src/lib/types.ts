@@ -12,6 +12,10 @@ export type Track = {
   title: string;
   artist: string;
   duration_secs: number;
+  /** When it was added, unix seconds (lib/dates.ts). */
+  added_at?: number;
+  /** The year it came out, when its tags say. */
+  year?: number | null;
 };
 
 /** A playlist file (.m3u8 in _Playlists): its name and its entries, relative to the Music root. */

@@ -288,7 +288,8 @@ under reduced motion. Marks the playing song's row, card and sidebar item.
 
 **TrackRow.** `--row-h` tall (56 phone, 48 desktop, at 100 % text). Anatomy: optional checkbox
 (Select mode) or drag handle (edit mode), thumb, title over artist, the folder name (desktop shell
-only, a storage hint), duration, a "more" icon button (revealed on hover with a mouse, always shown
+only, a storage hint), an optional note (the date the list is sorted by: in the folder's place on a
+desktop shell, else a tabular caption that ends the artist's line), duration, a "more" icon button (revealed on hover with a mouse, always shown
 on touch). States: playing (a 3 px aqua bar in the row's left padding, 13 px before the thumb at
 every size: on the row's edge where the gutter is 16 px, the phone and the queue; aqua title, the
 equaliser before the title), selected
@@ -326,7 +327,8 @@ playlist. There is no Rename: the host has no command to rename a playlist yet.
 
 **VirtualList.** Renders only the rows in view (plus a few above and below) for any list that can be
 long (the whole library is about 2,400 tracks): fixed row height from `--row-h`, keeps the keyboard
-position and the scroll position when the list changes, never animates rows in.
+position and the scroll position when the list changes (a list at its start stays at its start),
+never animates rows in.
 
 **Skeleton.** Placeholder rows (thumb and two lines on `--bg-2`) while the index builds; a slow
 opacity pulse, still under reduced motion.
