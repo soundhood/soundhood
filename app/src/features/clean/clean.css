@@ -1,0 +1,68 @@
+/* Clean up song files: rows with a tick, the progress bar, the warning. Tokens only. */
+
+/* The tick first, then the words; beside a long example the box keeps to the first line. */
+.TickRow {
+  grid-template-columns: auto minmax(0, 1fr);
+  column-gap: var(--sp-3);
+}
+
+.TickRow.has-help .Checkbox {
+  align-self: start;
+}
+
+.TickRow .SettingRow-help {
+  overflow-wrap: anywhere;
+}
+
+.CleanKinds {
+  padding-top: var(--sp-2);
+}
+
+.CleanProgress-bar {
+  height: var(--track-h);
+  margin: var(--sp-4) var(--gutter) 0;
+  border-radius: var(--r-pill);
+  overflow: hidden;
+  background: var(--line-strong);
+}
+
+.CleanProgress-bar > div {
+  height: 100%;
+  background: var(--aqua);
+  transform-origin: left;
+  transform: scaleX(var(--progress, 0));
+}
+
+.CleanProgress-count {
+  font-variant-numeric: tabular-nums;
+}
+
+.CleanWarning {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  column-gap: var(--sp-3);
+  margin: var(--sp-4) var(--gutter) var(--sp-2);
+  padding: var(--sp-3) var(--sp-4);
+  border-radius: var(--r-md);
+  background: var(--bg-2);
+}
+
+.CleanWarning > .Icon {
+  color: var(--warn);
+}
+
+.CleanWarning h3 {
+  margin: 0;
+  font: var(--t-body-strong);
+}
+
+.CleanWarning ul {
+  margin: 0;
+  padding: var(--sp-1) 0 0 var(--sp-4);
+  font: var(--t-body-sm);
+  color: var(--fg-1);
+}
+
+.CleanWarning li + li {
+  padding-top: var(--sp-1);
+}

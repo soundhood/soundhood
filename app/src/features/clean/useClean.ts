@@ -1,0 +1,244 @@
+// "Clean up song files" (Settings, Tools): the scan, the choice of kinds, the run and its report.
+// While a run goes nothing else writes: it holds the same turn as a tag edit or a delete
+// (startWriting), and `cleaningRef` keeps downloads, sync and Undo from starting (App.tsx hands it to
+// them). It does not start while one of those runs (`blocked` says which). The song that plays is
+// left for last: the player lets go of it, it is cleaned alone in the same batch, and it plays on
+// where it was. The report is the one every tier-1 write ends in, with Undo this batch.
+import { useEffect, useRef, useState } from "react";
+import type { MutableRefObject } from "react";
+import { invoke } from "@tauri-apps/api/core";
+import { listen } from "@tauri-apps/api/event";
+import { libraryKey, type ChangeSummary } from "../../coreIpc";
+import type { TrackEdits } from "../../hooks/useTrackEdits";
+import { journaled } from "../../lib/journal";
+import type { HeldPlayback } from "../../lib/types";
+import { cleanOutcome, joinReports, PLAYING_NOW, type CleanKind, type CleanReport, type CleanScan } from "./cleanWords";
+
+export type Clean = ReturnType<typeof useClean>;
+
+/** Where the sheet is: its first page, checking, the choice, cleaning. */
+export type CleanStep = "start" | "scanning" | "choose" | "cleaning";
+
+type CleanArgs = {
+  folderRef: MutableRefObject<string>;
+  /** True while a run goes (App's; downloads, sync and Undo look at it). */
+  cleaningRef: MutableRefObject<boolean>;
+  edits: TrackEdits;
+  dlBusy: boolean;
+  syncBusy: boolean;
+  devBusy: boolean;
+  currentPathRef: MutableRefObject<string>;
+  releasePlayingTrack: (path: string) => HeldPlayback | null;
+  reloadHeldTrack: (held: HeldPlayback, path: string) => Promise<void>;
+  refreshLastChange: (lib?: string) => Promise<void>;
+  appendLog: (lines: string[]) => void;
+};
+
+/** An error as one plain line. */
+const plain = (err: unknown) => String(err).split("\n")[0].slice(0, 200);
+
+export function useClean({
+  folderRef,
+  cleaningRef,
+  edits,
+  dlBusy,
+  syncBusy,
+  devBusy,
+  currentPathRef,
+  releasePlayingTrack,
+  reloadHeldTrack,
+  refreshLastChange,
+  appendLog,
+}: CleanArgs) {
+  const [open, setOpen] = useState(false);
+  const [step, setStep] = useState<CleanStep>("start");
+  const [progress, setProgress] = useState({ done: 0, total: 0 });
+  const [scan, setScan] = useState<CleanScan | null>(null);
+  const [chosen, setChosen] = useState<ReadonlySet<CleanKind>>(new Set());
+  const [agreed, setAgreed] = useState(false);
+  const [stopping, setStopping] = useState(false);
+  const [error, setError] = useState<{ title: string; detail: string } | null>(null);
+  // The newest clean-up that can still be undone, whatever came after it.
+  const [last, setLast] = useState<ChangeSummary | null>(null);
+  // Which opening a scan belongs to: one that ends after the sheet closed is nobody's.
+  const turn = useRef(0);
+  const stepRef = useRef<CleanStep>("start");
+  const stopRef = useRef(false);
+  function goTo(next: CleanStep) {
+    stepRef.current = next;
+    setStep(next);
+  }
+
+  useEffect(() => {
+    let un: (() => void) | undefined;
+    let live = true;
+    listen<{ done: number; total: number }>("clean:progress", (e) => setProgress(e.payload))
+      .then((u) => (live ? (un = u) : u()))
+      .catch(() => {});
+    return () => {
+      live = false;
+      un?.();
+    };
+  }, []);
+
+  // What "Last clean-up" offers: read when the sheet opens, and again after an undo.
+  const undoBusy = edits.undoBusy;
+  useEffect(() => {
+    const lib = folderRef.current;
+    if (!open || undoBusy || !lib) return;
+    let live = true;
+    invoke<ChangeSummary | null>("clean_last", { libraryDir: lib })
+      .then((c) => live && setLast(c))
+      .catch(() => live && setLast(null));
+    return () => {
+      live = false;
+    };
+  }, [open, undoBusy, folderRef]);
+
+  /** Why a run cannot start now; "" when it can. */
+  const blocked = dlBusy
+    ? "A download is running. Cleaning can start when it has ended."
+    : syncBusy
+      ? "A sync is running. Cleaning can start when it has ended."
+      : edits.writing || undoBusy || devBusy
+        ? "Another change is being written. Cleaning can start when it has ended."
+        : "";
+
+  function openSheet() {
+    if (!folderRef.current || stepRef.current === "cleaning") return;
+    turn.current++;
+    goTo("start");
+    setScan(null);
+    setError(null);
+    setAgreed(false);
+    setLast(null);
+    setOpen(true);
+  }
+
+  async function check() {
+    const lib = folderRef.current;
+    if (!lib || stepRef.current !== "start") return;
+    const mine = ++turn.current;
+    goTo("scanning");
+    setError(null);
+    setAgreed(false);
+    setStopping(false);
+    setProgress({ done: 0, total: 0 });
+    try {
+      const found = await invoke<CleanScan>("clean_scan", { libraryDir: lib });
+      if (turn.current !== mine) return;
+      if (found.stopped) {
+        goTo("start");
+        return;
+      }
+      setScan(found);
+      setChosen(new Set(found.kinds.map((k) => k.kind)));
+      goTo("choose");
+    } catch (err) {
+      if (turn.current !== mine) return;
+      setError({ title: "The files could not be checked", detail: plain(err) });
+      goTo("start");
+    }
+  }
+
+  function toggle(kind: CleanKind, on: boolean) {
+    setChosen((prev) => {
+      const next = new Set(prev);
+      if (on) next.add(kind);
+      else next.delete(kind);
+      return next;
+    });
+  }
+
+  function stop() {
+    stopRef.current = true;
+    setStopping(true);
+    invoke("clean_stop").catch(() => {});
+  }
+
+  /** Close, Esc: a check stops with the sheet; a run stops first and ends in its report. */
+  function close() {
+    if (stepRef.current === "cleaning") {
+      stop();
+      return;
+    }
+    if (stepRef.current === "scanning") invoke("clean_stop").catch(() => {});
+    turn.current++;
+    goTo("start");
+    setOpen(false);
+  }
+
+  async function runOn(lib: string, kinds: CleanKind[], more: Record<string, unknown>): Promise<CleanReport> {
+    const { value } = await journaled<CleanReport>("clean_run", { args: { libraryDir: lib, kinds, ...more } });
+    return value;
+  }
+
+  async function run() {
+    const lib = folderRef.current;
+    if (!lib || !scan || stepRef.current !== "choose" || !agreed || chosen.size === 0 || blocked) return;
+    if (!edits.startWriting()) return;
+    cleaningRef.current = true;
+    stopRef.current = false;
+    goTo("cleaning");
+    setError(null);
+    setStopping(false);
+    setProgress({ done: 0, total: 0 });
+    const kinds = scan.kinds.map((k) => k.kind).filter((k) => chosen.has(k));
+    const parts: CleanReport[] = [];
+    let failure = "";
+    try {
+      const playing = currentPathRef.current;
+      const first = await runOn(lib, kinds, { playing: playing || null });
+      parts.push(first);
+      // The song that played when the run came to it: now the player lets go of it for a moment.
+      const key = playing ? libraryKey(lib, playing) : "";
+      const left = key && first.skipped.some((s) => s.reason === PLAYING_NOW && libraryKey(lib, s.path) === key);
+      if (left && !first.aborted && !stopRef.current) {
+        const held = releasePlayingTrack(playing);
+        try {
+          parts.push(await runOn(lib, kinds, { only: [playing], batch: first.batch }));
+        } finally {
+          if (held) await reloadHeldTrack(held, playing);
+        }
+      }
+    } catch (err) {
+      failure = plain(err);
+    }
+    cleaningRef.current = false;
+    edits.endWriting();
+    await refreshLastChange(lib);
+    if (parts.length === 0) {
+      setError({ title: "The clean-up stopped with an error", detail: `${failure}. Check files again to see what is left to do.` });
+      goTo("start");
+      return;
+    }
+    const whole = parts.reduce(joinReports);
+    const out = cleanOutcome(whole, parts);
+    if (failure) out.reasons.push(`1 failed: ${failure}`);
+    appendLog([`[clean] ${out.title}`, ...out.reasons.map((r) => `[clean] ${r}`)]);
+    turn.current++;
+    goTo("start");
+    setOpen(false);
+    edits.showReport(out);
+  }
+
+  return {
+    open,
+    step,
+    progress,
+    scan,
+    chosen,
+    agreed,
+    stopping,
+    error,
+    last,
+    blocked,
+    openSheet,
+    close,
+    check,
+    toggle,
+    setAgreed,
+    stop,
+    run,
+  };
+}

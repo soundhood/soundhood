@@ -122,6 +122,7 @@ a reinstall creates a new one.
 | `smart/<name>.json` | rules of a saved smart playlist | planned, Phase 4 |
 | `rules/junk.txt` | "Words to strip": literal strings, one per line | planned, Phase 2 |
 | `device-<device-id>.json` | last played track and position | planned, Phase 3 |
+| `removed/<device-id>/<entry id>.bin` | large items a clean-up took out of a song, kept for its undo ([Clean-ups](#clean-ups)) | after 0.3.2 |
 | `conflicts/<device-id>/<rel path>` | remote copies captured by sync, never auto-resolved | planned, Phase 6 |
 
 `.bin/`, `conflicts/` and `snapshots/` never take part in sync.
@@ -150,7 +151,7 @@ playlists it joins. Lists are union-merged by exact URL when read, newest first.
 | `id` | string | entry id; a pre-image line and its commit line share it |
 | `ts` | integer | Unix time, milliseconds |
 | `device` | string | device id |
-| `kind` | string | `tags`, `rename`, `move`, `delete`, `playlist`, `playlist_create`, `playlist_delete`, `ingest`, `cleanup` |
+| `kind` | string | `tags`, `rename`, `move`, `delete`, `playlist`, `playlist_create`, `playlist_delete`, `ingest`, `cleanup`, `clean` |
 | `path_before`, `path_after` | string or null | root-relative paths |
 | `tags_before`, `tags_after` | object or null | `title`, `artist`, `album`, `album_artist`, `genre`, `year`, `comment`; a missing key means untouched, `""` means cleared |
 | `file_hash_before`, `file_hash_after` | string or null | BLAKE3 of the file bytes, hex |
@@ -161,11 +162,12 @@ playlists it joins. Lists are union-merged by exact URL when read, newest first.
 | `label` | string | plain words for the UI, e.g. "Edited tags of Song - Artist.m4a" |
 | `committed` | bool | `false` = pre-image (or a "not applied" closing line), `true` = done |
 | `note` | string, optional | what the record needs beyond the fields above: why a change was given up (`not applied: ...`), that startup recovery finished it, that a decode check was skipped. Never an absolute path |
+| `removed` | object, optional | only on a clean-up (`kind: clean`), on its ready and commit lines: what was taken out and how to put it back, see [Clean-ups](#clean-ups) |
 
 **Write order.** Before a user file is touched the app appends a pre-image line (`committed:false`).
-A tag edit appends one more open line right before its checked copy replaces the file: same `id`,
+A tag edit, a clean-up and a clean-up's undo append one more open line right before its checked copy replaces the file: same `id`,
 `committed:false`, `file_hash_after` = the checked copy's BLAKE3, `note: "ready: the checked copy goes
-in place next"` (startup recovery finishes a tag edit only when the file holds exactly that hash);
+in place next"` (startup recovery finishes such a change only when the file holds exactly that hash);
 once the file is in place it appends a commit line with the same `id`, `committed:true` and the after
 hashes. A change the app gives up on after the pre-image but before it changes anything (for example
 the file changed since it was read, or the rewritten copy did not check out) gets a **closing line**
@@ -176,7 +178,7 @@ with a `note` that starts with `not applied: `.
 a commit line happened; any other entry did not (a closing line says so explicitly; a bare pre-image
 is a write a crash interrupted). At the next start the app decides this device's last entry once it
 can, if it is still open (a pre-image, or a tag edit's `ready` line). It is finished only when the disk shows
-exactly what the app's change would have left: for a tag edit, the file's BLAKE3 equals the `ready`
+exactly what the app's change would have left: for a tag edit or a clean-up, the file's BLAKE3 equals the `ready`
 line's `file_hash_after`; for a move or rename, the same bytes are under the new name only (or, on
 unix, both names are one file after a crash inside the no-replace rename); for a delete of a track
 or a playlist, the same bytes are in the bin (or, on unix with the Android app bin, the file's own
@@ -206,6 +208,37 @@ has not been undone, and replays it in reverse as a new batch with `source: "und
 whose file or playlist no longer matches the journaled after-state is refused, and the report says
 which and why; nothing is forced. The journal travels with sync, and later it is also the sync
 planner's record of renames and deletes ([sync plan](#sync-plan-planned-phase-6)).
+
+### Clean-ups
+
+"Clean up song files" takes extra data out of song files (a comment with the link, descriptions, the
+encoder's name, a genre that is only a video category, extra pictures, copyright lines, unknown
+fields). A whole run is one batch, one entry per file. The file keeps its size: the rest of the tag
+closes up and the room becomes the format's own padding (an MP4 `free` box after the `ilst`, ID3v2
+padding, a FLAC PADDING block, zeros after the Ogg comments inside the same packet), so the audio and
+everything else stay where they were, byte for byte. The same file cleaned of the same kinds gives the
+same bytes on every device.
+
+The entry's `removed` object:
+
+```
+{"items":[{"kind":"comment","name":"\u00a9cmt","text":"https://...","bytes":67}],
+ "back":[{"keep":[0,812]},{"add":"<base64>"},{"keep":[812,104]}]}
+```
+
+- `items`: what went, in words. `kind` is `comment`, `description`, `link`, `encoder`, `purchase`,
+  `video_genre`, `extra_picture`, `text` or `other`.
+- `back`: the original file, built from the cleaned one: `keep` is `[offset, length]` in the cleaned
+  file, `add` the removed bytes themselves in base64, `stored` is `[offset, length]` in the stored file.
+- `stored` (optional): more than 64 KB of removed bytes (pictures) go to
+  `_Soundhood/removed/<device-id>/<entry id>.bin` instead of the line, and this names that file. It is
+  written before the entry can be committed and never changed or removed afterwards.
+
+Undo builds the original from `back` and puts it in place only when the file still has
+`file_hash_after` and the result has `file_hash_before`. Because a run can be a whole library, its undo
+may be run again: files an earlier undo of the same batch put back (a committed entry with source
+`undo:<batch>` and the same path) are left out. An app version that does not know `kind: clean` skips
+these lines, as it skips any line it cannot read.
 
 ## Bins
 

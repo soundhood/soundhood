@@ -5,6 +5,7 @@
 //! [`tagwrite::apply`]: journal pre-image first, then the change, then a commit line. Undo replays a
 //! batch in reverse through the same mechanics.
 
+mod clean;
 pub(crate) mod companions;
 mod decode;
 pub mod fault;
@@ -19,6 +20,10 @@ use crate::model::{DeviceId, RelPath, TagSet};
 use serde::{Deserialize, Serialize};
 use std::path::Path;
 
+pub use clean::{
+  clean_library, last_clean, scan_extras, CleanExample, CleanOptions, CleanReport, CleanScan, CleanedFile, KindCount,
+  KindsCount, NamedCount,
+};
 pub use tagwrite::ApplyOptions;
 
 /// One line of the journal. A pre-image line (`committed: false`) is written before a user file is
@@ -63,6 +68,35 @@ pub struct JournalEntry {
   /// startup recovery finished it. Never an absolute path.
   #[serde(default, skip_serializing_if = "Option::is_none")]
   pub note: Option<String>,
+  /// A clean-up ([`Kind::Clean`]): what was taken out of the file and how to put it back exactly.
+  #[serde(default, skip_serializing_if = "Option::is_none")]
+  pub removed: Option<Removed>,
+}
+
+/// What a clean-up took out of a file, on its ready and commit lines.
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
+pub struct Removed {
+  /// The items, in words.
+  pub items: Vec<crate::tags::Extra>,
+  /// The file as it was, built from the cleaned one: these pieces in order. The whole file's hash is
+  /// the entry's `file_hash_before`.
+  pub back: Vec<BackPiece>,
+  /// Where the removed bytes are when they are too many for a journal line: a file under
+  /// `_Soundhood/removed/<device>/`, by name.
+  #[serde(default, skip_serializing_if = "Option::is_none")]
+  pub stored: Option<String>,
+}
+
+/// One piece of a file being put back.
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
+#[serde(rename_all = "snake_case")]
+pub enum BackPiece {
+  /// This many bytes of the cleaned file, from this offset: `[offset, length]`.
+  Keep(u64, u64),
+  /// Removed bytes, base64.
+  Add(String),
+  /// Removed bytes from the stored file: `[offset, length]`.
+  Stored(u64, u64),
 }
 
 /// What an entry changed.
@@ -80,6 +114,8 @@ pub enum Kind {
   Ingest,
   /// An orphaned temp file removed at startup.
   Cleanup,
+  /// Extras taken out of a song file ("Clean up song files"), or put back by its undo.
+  Clean,
 }
 
 /// One playlist rewritten by an entry. `before`/`after` are entry lists; `None` = file absent.
@@ -404,7 +440,7 @@ fn temp_name_len(text: &str, path: &str) -> Option<usize> {
 }
 
 /// An I/O error in plain words, without the OS error number.
-fn plain_io(e: &std::io::Error) -> String {
+pub(crate) fn plain_io(e: &std::io::Error) -> String {
   use std::io::ErrorKind as K;
   match e.kind() {
     K::NotFound => "it is not there any more".into(),
@@ -602,11 +638,12 @@ mod tests {
       label: "Created playlist A".into(),
       committed: false,
       note: None,
+      removed: None,
     };
     let json = serde_json::to_string(&e).unwrap();
     assert!(json.contains("\"kind\":\"playlist_create\""), "{json}");
     assert!(json.contains("\"path_before\":null"), "{json}");
-    assert!(!json.contains("note"), "{json}");
+    assert!(!json.contains("note") && !json.contains("removed"), "{json}");
     let back: JournalEntry = serde_json::from_str(&json).unwrap();
     assert_eq!(back, e);
   }

@@ -342,5 +342,15 @@ fn guarded<T>(path: &Path, f: impl FnOnce() -> Result<T>) -> Result<T> {
 
 mod lossless;
 
+pub(crate) use lossless::clean;
+pub use lossless::clean::{Analysis, CleanKind, Extra};
+
+/// The extras a download left in the file at `abs` (see [`CleanKind`]), and the items no rule knows,
+/// which a clean-up keeps. Reads only the tag. A file the app cannot clean (a format or a kind of tag
+/// it does not change) is `Error::Refused` with a plain sentence, then a newline and the detail.
+pub fn extras(abs: &Path) -> Result<Analysis> {
+  clean::analyse(abs)
+}
+
 #[cfg(test)]
 mod tests;

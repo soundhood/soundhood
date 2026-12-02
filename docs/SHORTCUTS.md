@@ -56,7 +56,7 @@ Ctrl+arrows also work while a slider has the focus.
 |---|---|
 | 1, 2, 3, 4 | Playlists, Artists, Folders, Playing |
 | Ctrl+K or / | Focus the search field |
-| Esc | Close the open list, menu or sheet (the one on top), else clear the search. In an empty search field: close Playing if it is open, with the focus going to the heading of the screen under it; else move the focus to the screen's heading. It never leaves Select mode there or drops the songs chosen |
+| Esc | Close the open list, menu or sheet (the one on top; while song files are being cleaned up, stop after the song it is at), else clear the search. In an empty search field: close Playing if it is open, with the focus going to the heading of the screen under it; else move the focus to the screen's heading. It never leaves Select mode there or drops the songs chosen |
 | Ctrl+, | Settings |
 | Q | Show or hide the queue |
 

@@ -213,9 +213,14 @@ struct Planned {
   /// Cover inset margin in px, so covers of one colour still differ between tracks.
   inset: u32,
   tagged: bool,
+  /// Carries what a YouTube download leaves in a file (comment, descriptions, encoder, "Music").
+  youtube: bool,
   copy_of: Option<usize>,
   note: &'static str,
 }
+
+/// The tracks of a messy library with a download's leftovers in their tags: every format is there.
+const YOUTUBE_LIKE: [usize; 7] = [3, 5, 10, 14, 16, 20, 22];
 
 fn plan(spec: &FixtureSpec) -> Result<Vec<Planned>> {
   if spec.tracks == 0 || spec.tracks > 1000 {
@@ -263,6 +268,7 @@ fn plan(spec: &FixtureSpec) -> Result<Vec<Planned>> {
       cover: COVERS[i % COVERS.len()],
       inset: [12, 20, 26][i % 3],
       tagged: true,
+      youtube: spec.messy && YOUTUBE_LIKE.contains(&i),
       copy_of: None,
       note: "",
     };
@@ -456,6 +462,25 @@ fn fill_tag(tag: &mut Tag, p: &Planned) -> Result<()> {
     tag.insert_text(ItemKey::RecordingDate, p.year.clone());
   }
   tag.set_track(p.track_no);
+  if p.youtube {
+    tag.set_genre("Music".to_string());
+    tag.insert_text(
+      ItemKey::Comment,
+      format!("https://www.youtube.com/watch?v={FAKE_VIDEO_ID}"),
+    );
+    tag.insert_text(
+      ItemKey::Description,
+      format!("Provided by a made-up label. {} from {}.", p.title, p.album),
+    );
+    tag.insert_text(
+      ItemKey::PodcastDescription,
+      format!(
+        "Provided by a made-up label.\n\n{}\n\nReleased on: {}-01-01\nAuto-generated.",
+        p.title, p.year
+      ),
+    );
+    tag.insert_text(ItemKey::EncoderSoftware, "Lavf60.16.100".to_string());
+  }
   if let Some((cover, kind)) = p.cover {
     let (data, mime) = cover_bytes(cover, kind, p.inset)?;
     tag.push_picture(

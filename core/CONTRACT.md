@@ -98,7 +98,27 @@ pub(crate) fn write(path: &Path, changes: &TagSet) -> Result<()>;
 /// `changes` now has its intended value; every other field equals `before`.
 pub(crate) fn verify(tmp: &Path, before: &TagRead, changes: &TagSet) -> Result<TagRead>;
 pub fn tagset_of(r: &TagRead) -> TagSet;                  // full pre-image for the journal
+
+// Clean-ups (`tags/lossless/clean/`): the extras a download leaves in a file.
+pub enum CleanKind { Comment, Description, Link, Encoder, Purchase, VideoGenre, ExtraPicture, Text, Other }
+pub struct Extra { pub kind: CleanKind, pub name: String, pub text: String /*one line, cut*/, pub bytes: u64 }
+pub struct Analysis { pub extras: Vec<Extra>, pub kept: Vec<String> /*items no rule knows: kept*/ }
+pub fn extras(abs: &Path) -> Result<Analysis>;            // reads the tag only; Refused = cannot be cleaned
+pub(crate) mod clean { plan(path, kinds) -> Option<Plan { recipe, back, extras, .. }>; check(tmp, &plan, &before); }
 ```
+
+What is an extra is decided by the explicit lists in `clean/rules.rs`; an item no list names is kept and
+reported, except a freeform one (an MP4 `----` atom, TXXX, a Vorbis comment), which is `Other`. A
+genre goes only when every genre in the file is a YouTube upload category (Comedy is a real genre and
+stays). Always kept: title, artist, album, album artist, date, track and disc numbers, front cover, real
+genres, lyrics, ReplayGain / R128 / iTunNORM, iTunSMPB and the LAME/Xing frame, MusicBrainz / AcoustID /
+Discogs ids, compilation and gapless flags, chapters, sort names, credits, DJ programs' data, and the
+audio. The file is changed in place by a byte recipe, never re-encoded, and keeps its size (the room
+becomes padding), so no chunk offset, page or frame moves. Formats: MP4/M4A, ID3v2.3/2.4 at the start
+of MP3 and ADTS AAC, FLAC, Ogg Vorbis/Opus/Speex. ID3v1 and APE tags are kept as they are and reported.
+Refused: other formats (WAV, AIFF, WMA), ID3v2.2, unsynchronised tags, extended headers, footers, data in the
+ID3v2 padding, a tag of nothing but extras (ID3v2), more than one `moov`/`udta`/comment block, multiplexed Ogg,
+Opus data after the comments that must be kept, and whatever the item snapshot refuses.
 
 ## lyrics: `src/lyrics/`
 
@@ -159,7 +179,8 @@ pub struct JournalEntry { pub id: String, pub ts: i64 /*unix ms*/, pub device: D
   pub source: String /*"user" | "undo:<batch>" | "cleanup" | ...*/, pub batch: String,
   pub label: String /*plain words for the UI*/, pub committed: bool }
 #[serde(rename_all = "snake_case")]
-pub enum Kind { Tags, Rename, Move, Delete, Playlist, PlaylistCreate, PlaylistDelete, Ingest, Cleanup }
+pub enum Kind { Tags, Rename, Move, Delete, Playlist, PlaylistCreate, PlaylistDelete, Ingest, Cleanup, Clean }
+// JournalEntry.removed: Option<Removed { items, back: Vec<BackPiece>, stored }> (Kind::Clean only; LIBRARY_FORMAT "Clean-ups")
 pub struct PlaylistChange { pub name: String, pub before: Option<Vec<String>>, pub after: Option<Vec<String>>,
   pub before_hash: Option<String>, pub after_hash: Option<String> } // None = file absent
 
@@ -213,10 +234,27 @@ pub mod undo {
 pub struct ChangeSummary { pub batch: String, pub ts: i64, pub label: String, pub count: usize }
 ```
 
+```rust
+// "Clean up song files" (`ingest/clean.rs`)
+pub fn scan_extras(lib, progress, stop) -> Result<CleanScan>;   // reads only, several files at once
+pub struct CleanOptions { pub kinds: Vec<CleanKind>, pub protected: Vec<RelPath>, pub only: Option<Vec<RelPath>>,
+                          pub batch: Option<String> /*goes on with a clean-up of this device*/ }
+pub fn clean_library(lib, &CleanOptions, progress, stop) -> Result<CleanReport>; // one batch; stop asked before each file
+pub fn last_clean(lib) -> Result<Option<ChangeSummary>>;        // newest clean-up with files that can still go back
+```
+
+One file: analysis (nothing to remove = not opened for writing, not journaled) -> the guards of a tag edit
+(playing now, modified in the last 10 s, read-only, in use) -> hash -> plan -> pre-image -> hidden copy built by the
+recipe -> **the undo rehearsed on the copy** (it must hash to the original) -> item snapshot: only the chosen items
+gone, container and audio unchanged -> tags read back -> decode check -> ready line with `removed` -> last look ->
+rename -> commit. A refusal or an unreadable tag is a skip; a copy that does not check out is a failure and counts
+toward the three-in-a-row stop. Undo (`undo_batch`) restores the exact bytes or refuses; it may be run again for the
+rest of a clean-up batch.
+
 Fault injection (feature `fault-injection`, tests only): `ingest::fault::point(name)` calls
 `std::process::abort()` when env `SOUNDHOOD_CRASH_AT` equals `name`. Points: `after_preimage`, `after_tmp_write`, `after_verify`, `after_ready` (tag edit: ready line written,
 not yet renamed), `after_stage_copy`, `after_link` (unix no-replace rename), `after_replace`. Hooks (`fault::once_at`):
-`before_replace` (right before the last check) and `before_rename` (playlists: after that check).
+`before_replace` (right before the last check), `after_tmp` (a clean-up: its copy is built, not yet checked) and `before_rename` (playlists: after that check).
 The kill tests re-run the test binary as a child with that env set, then assert the original is intact and `cleanup_orphans` leaves
 no temp behind.
 
@@ -360,6 +398,15 @@ New:
   undone already", "no record of this change").
 - `lyrics {path, libraryDir}` → `{kind: "timed"|"plain", generated, lines: [{time: number|null, text}]} | null`: the
   track's lyrics (`lyrics::find`), null when it has none; an error for a path that is no song of that library.
+- `clean_scan {libraryDir}` → `CleanScan {total, kinds:[{kind, files, bytes, examples:[{path, name, text}]}],
+  combinations:[{kinds, files}], left:[{name, files, path}], kept:[{name, files, path}], stopped}`; writes nothing.
+- `clean_run {args:{libraryDir, kinds, playing?, only?, batch?}}` → `CleanReport`: a `BatchReport` plus
+  `cleaned:[{path, kinds}], bytes, nothing, total, stopped`. Emits `core:batch` like every mutating command. `playing`
+  is left alone ("playing now"); the UI then lets go of it and calls again with `only: [it]` and `batch` = the first
+  call's batch, so one `undo_batch` takes both back. One scan or run at a time ("a clean-up is running already").
+- `clean_stop {}`: a scan ends at once, a run after the file it is at. `clean_last {libraryDir}` → `{batch, ts, label,
+  count} | null`.
+- event `clean:progress {done, total}` during both, at most one per 100 ms.
 - `rebuild_index {libraryDir}` → `{total, read, removed, millis}`
 - `dev_fixture_root {enable}` → `{root}` (enable: generate under `<app data>/fixture-library` if absent and return its path; disable: `""`)
 - `self_test` → `{passed, failed, lines: string[]}`

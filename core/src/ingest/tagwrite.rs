@@ -63,8 +63,8 @@ pub(crate) const CHANGED_SINCE_UNDO: &str = "changed since, not undone";
 /// The file changed a few seconds ago and may still be arriving from the other device.
 pub(crate) const JUST_CHANGED: &str = "changed a few seconds ago, not changed; try again in a moment";
 const NOT_ATTEMPTED: &str = "not attempted: the batch stopped";
-const UNREADABLE_TAGS: &str = "its tags could not be read, so nothing was changed";
-const NOT_CHECKED_OUT: &str = "not changed: the rewritten copy did not check out";
+pub(crate) const UNREADABLE_TAGS: &str = "its tags could not be read, so nothing was changed";
+pub(crate) const NOT_CHECKED_OUT: &str = "not changed: the rewritten copy did not check out";
 /// Start of the note on the line that closes a pre-image the write path gave up on before
 /// changing anything, or that startup recovery found not done; recovery never looks at such an
 /// entry again.
@@ -207,7 +207,7 @@ pub(crate) enum Outcome {
 }
 
 impl Outcome {
-  fn failed(path: &str, err: Error) -> Outcome {
+  pub(crate) fn failed(path: &str, err: Error) -> Outcome {
     Outcome::Failed {
       path: path.to_string(),
       err,
@@ -215,21 +215,21 @@ impl Outcome {
     }
   }
 
-  fn skipped(path: &str, reason: &str) -> Outcome {
+  pub(crate) fn skipped(path: &str, reason: &str) -> Outcome {
     Outcome::Skipped {
       path: path.to_string(),
       reason: reason.to_string(),
     }
   }
 
-  fn no_change(path: &str, reason: &str) -> Outcome {
+  pub(crate) fn no_change(path: &str, reason: &str) -> Outcome {
     Outcome::NoChange {
       path: path.to_string(),
       reason: reason.to_string(),
     }
   }
 
-  fn done(row: Applied, path_after: Option<RelPath>, extra_failed: Vec<Failed>) -> Outcome {
+  pub(crate) fn done(row: Applied, path_after: Option<RelPath>, extra_failed: Vec<Failed>) -> Outcome {
     Outcome::Done {
       rows: vec![row],
       path_after,
@@ -295,6 +295,7 @@ impl<'a> Batch<'a> {
       label,
       committed: false,
       note: None,
+      removed: None,
     }
   }
 
@@ -518,7 +519,7 @@ fn run(b: &mut Batch, op: Op) -> Outcome {
 }
 
 /// Refusals shared by every audio op: the track playing now, the app's own files, non-audio paths.
-fn audio_guard(b: &Batch, rel: &RelPath) -> Option<Outcome> {
+pub(crate) fn audio_guard(b: &Batch, rel: &RelPath) -> Option<Outcome> {
   let path = rel.as_str();
   if b.is_protected(rel) {
     return Some(Outcome::skipped(path, PLAYING_NOW));
@@ -536,7 +537,7 @@ fn audio_guard(b: &Batch, rel: &RelPath) -> Option<Outcome> {
 /// [`SETTLE`] ago is left alone ("try again in a moment"), unless its bytes are ones this device's
 /// write path itself left there (an edit right after an edit, a move right after a download).
 /// A modification time in the future says nothing about that, so it does not hold the file back.
-fn settle_guard(lib: &Library, rel: &RelPath) -> Option<Outcome> {
+pub(crate) fn settle_guard(lib: &Library, rel: &RelPath) -> Option<Outcome> {
   let abs = lib.abs(rel);
   let modified = std::fs::metadata(&abs).and_then(|m| m.modified()).ok()?;
   let age = SystemTime::now().duration_since(modified).ok()?;
@@ -581,7 +582,7 @@ fn validate_target(to: &RelPath) -> Result<()> {
 
 /// `None` when `abs` is a regular, writable file; otherwise the outcome that refuses it. For an
 /// undo (`undoing`), a file that is gone is one that changed since: skipped, not failed.
-fn check_file(abs: &Path, path: &str, undoing: bool) -> Option<Outcome> {
+pub(crate) fn check_file(abs: &Path, path: &str, undoing: bool) -> Option<Outcome> {
   match std::fs::metadata(abs) {
     Ok(m) if m.is_file() => m.permissions().readonly().then(|| Outcome::skipped(path, READ_ONLY)),
     Ok(_) => Some(Outcome::failed(
@@ -705,7 +706,7 @@ fn twin_outcome(lib: &Library, path: &str, dest: &RelPath, undoing: bool) -> Opt
 /// An error from opening or renaming a file another program holds becomes a skip, never a failure.
 /// That includes a read the OS refuses because a program holds the file exclusively (a sharing or
 /// lock violation, EBUSY): reading tags or hashing the original comes first and hits it first.
-fn skip_or_fail(path: &str, err: Error) -> Outcome {
+pub(crate) fn skip_or_fail(path: &str, err: Error) -> Outcome {
   match err {
     Error::InUse(_) => Outcome::skipped(path, FILE_IN_USE),
     Error::Io(e) if fs::is_locked(&e) => Outcome::skipped(path, FILE_IN_USE),
@@ -803,36 +804,7 @@ pub(crate) fn write_tags(
       return give_up(lib, &mut e, failed, Some(&message(&err)));
     }
   };
-  // The checked copy's hash goes on record before anything can replace the file: a second line
-  // for the same id, still open. Startup recovery finishes a tag edit only when the file holds
-  // exactly these bytes, so it never takes a change made some other way for this one. Written
-  // before the last check, so the instant between that check and the rename does not grow.
-  let ready = match fs::file_hash(&tmp) {
-    Ok(h) => h,
-    Err(err) => {
-      let _ = fs::remove_file(&tmp);
-      return give_up(lib, &mut e, skip_or_fail(path, err), None);
-    }
-  };
-  e.file_hash_after = Some(ready);
-  e.note = Some(READY.to_string());
-  if let Err(o) = ready_line(lib, &e, path) {
-    let _ = fs::remove_file(&tmp);
-    return o;
-  }
-  if let Some(o) = still_as_seen(&abs, &seen, path, undoing) {
-    let _ = fs::remove_file(&tmp);
-    return give_up(lib, &mut e, o, None);
-  }
-  if let Err(err) = fs::atomic_replace(&tmp, &abs) {
-    let _ = fs::remove_file(&tmp);
-    return give_up(lib, &mut e, skip_or_fail(path, err), None);
-  }
-  fault::point("after_replace");
-  // `file_hash_after` stays the checked copy's hash: the bytes this edit put in place (a version
-  // that lands right after the rename is not ours, and undo must not take it for ours).
-  e.note = note.map(|n| scrub(&n, &lib.root, path));
-  if let Err(o) = commit(lib, &mut e, path) {
+  if let Err(o) = put_in_place(lib, &mut e, &tmp, &abs, &seen, undoing, note) {
     return o;
   }
   Outcome::done(
@@ -844,6 +816,52 @@ pub(crate) fn write_tags(
     Some(rel.clone()),
     Vec::new(),
   )
+}
+
+/// The last steps of a rewrite, once its copy `tmp` is checked: the copy's hash on record, the last
+/// look at the original, the rename, the commit line (with `note`). On any way out but success the
+/// temp is removed and the original is untouched.
+pub(crate) fn put_in_place(
+  lib: &Library,
+  e: &mut JournalEntry,
+  tmp: &Path,
+  abs: &Path,
+  seen: &Seen,
+  undoing: bool,
+  note: Option<String>,
+) -> std::result::Result<(), Outcome> {
+  let path = e.path_after.as_ref().map(|p| p.to_string()).unwrap_or_default();
+  let path = path.as_str();
+  // The checked copy's hash goes on record before anything can replace the file: a second line
+  // for the same id, still open. Startup recovery finishes a rewrite only when the file holds
+  // exactly these bytes, so it never takes a change made some other way for this one. Written
+  // before the last check, so the instant between that check and the rename does not grow.
+  let ready = match fs::file_hash(tmp) {
+    Ok(h) => h,
+    Err(err) => {
+      let _ = fs::remove_file(tmp);
+      return Err(give_up(lib, e, skip_or_fail(path, err), None));
+    }
+  };
+  e.file_hash_after = Some(ready);
+  e.note = Some(READY.to_string());
+  if let Err(o) = ready_line(lib, e, path) {
+    let _ = fs::remove_file(tmp);
+    return Err(o);
+  }
+  if let Some(o) = still_as_seen(abs, seen, path, undoing) {
+    let _ = fs::remove_file(tmp);
+    return Err(give_up(lib, e, o, None));
+  }
+  if let Err(err) = fs::atomic_replace(tmp, abs) {
+    let _ = fs::remove_file(tmp);
+    return Err(give_up(lib, e, skip_or_fail(path, err), None));
+  }
+  fault::point("after_replace");
+  // `file_hash_after` stays the checked copy's hash: the bytes this change put in place (a version
+  // that lands right after the rename is not ours, and undo must not take it for ours).
+  e.note = note.map(|n| scrub(&n, &lib.root, path));
+  commit(lib, e, path)
 }
 
 /// Tier 1 move or rename of `from` to `to` (no-clobber), with every playlist naming it rewritten in

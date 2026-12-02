@@ -32,15 +32,15 @@ struct RawAtom {
 }
 
 /// One box inside a buffer: `start..end` is the whole box, `body` the offset after its header.
-struct BoxRef {
-  kind: [u8; 4],
-  start: usize,
-  body: usize,
-  end: usize,
+pub(super) struct BoxRef {
+  pub(super) kind: [u8; 4],
+  pub(super) start: usize,
+  pub(super) body: usize,
+  pub(super) end: usize,
 }
 
 /// The boxes laid out back to back in `buf[from..to]`.
-fn children(buf: &[u8], from: usize, to: usize) -> std::result::Result<Vec<BoxRef>, String> {
+pub(super) fn children(buf: &[u8], from: usize, to: usize) -> std::result::Result<Vec<BoxRef>, String> {
   let mut out = Vec::new();
   let mut pos = from;
   while pos + 8 <= to {
@@ -69,7 +69,7 @@ fn children(buf: &[u8], from: usize, to: usize) -> std::result::Result<Vec<BoxRe
 }
 
 /// A fourcc for messages: `©` for 0xA9, `?` for anything unprintable.
-fn fourcc(kind: [u8; 4]) -> String {
+pub(super) fn fourcc(kind: [u8; 4]) -> String {
   kind
     .iter()
     .map(|&b| match b {
@@ -80,7 +80,7 @@ fn fourcc(kind: [u8; 4]) -> String {
     .collect()
 }
 
-const FREEFORM: [u8; 4] = *b"----";
+pub(super) const FREEFORM: [u8; 4] = *b"----";
 
 /// The atoms behind each `TagSet` field. `gnre` (the numeric ID3v1 genre) is read as the genre, so a
 /// genre edit replaces it with `©gen`.
@@ -112,7 +112,7 @@ fn kind_of(field: Field) -> [u8; 4] {
 
 /// The `mean` and `name` strings of a freeform (`----`) atom, as raw bytes after their version and
 /// flags.
-fn freeform_names(atom: &[u8], body: usize) -> (Option<&[u8]>, Option<&[u8]>) {
+pub(super) fn freeform_names(atom: &[u8], body: usize) -> (Option<&[u8]>, Option<&[u8]>) {
   let (mut mean, mut name) = (None, None);
   for k in children(atom, body, atom.len()).unwrap_or_default() {
     let payload = atom.get(k.body + 4..k.end);
@@ -125,6 +125,16 @@ fn freeform_names(atom: &[u8], body: usize) -> (Option<&[u8]>, Option<&[u8]>) {
   (mean, name)
 }
 
+/// How an `ilst` atom (its whole box; `body` is where its header ends) is named in messages.
+pub(super) fn atom_label(kind: [u8; 4], bytes: &[u8], body: usize) -> String {
+  if kind != FREEFORM {
+    return fourcc(kind);
+  }
+  let (mean, name) = freeform_names(bytes, body);
+  let text = |s: Option<&[u8]>| String::from_utf8_lossy(s.unwrap_or_default()).into_owned();
+  format!("----:{}:{}", text(mean), text(name))
+}
+
 /// The `ilst` children in `buf[from..to]`.
 fn atoms(buf: &[u8], from: usize, to: usize) -> std::result::Result<Vec<RawAtom>, String> {
   let mut out = Vec::new();
@@ -133,13 +143,7 @@ fn atoms(buf: &[u8], from: usize, to: usize) -> std::result::Result<Vec<RawAtom>
       continue;
     }
     let bytes = buf[b.start..b.end].to_vec();
-    let label = if b.kind == FREEFORM {
-      let (mean, name) = freeform_names(&bytes, b.body - b.start);
-      let text = |s: Option<&[u8]>| String::from_utf8_lossy(s.unwrap_or_default()).into_owned();
-      format!("----:{}:{}", text(mean), text(name))
-    } else {
-      fourcc(b.kind)
-    };
+    let label = atom_label(b.kind, &bytes, b.body - b.start);
     out.push(RawAtom {
       kind: b.kind,
       bytes,

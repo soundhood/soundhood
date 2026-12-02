@@ -2,10 +2,11 @@
 // of it through AppContext; the shell (AppShell) draws them. The hooks are called in this order on
 // purpose: React runs effects in call order, and effects that share state, listeners or settings keep
 // the order they had when all of this was one component (see the notes at the calls).
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import "../design/index.css";
 import "./screens.css";
 import { ToastProvider } from "../design";
+import { useClean } from "../features/clean/useClean";
 import { useDevMode } from "../hooks/useDevMode";
 import { useDialogs } from "../hooks/useDialogs";
 import { useDownloads, useYtdlpEvents } from "../hooks/useDownloads";
@@ -44,6 +45,8 @@ function AppRoot() {
   const notices = useNotices();
   const setStatus = notices.setStatus;
   const prefs = usePrefs();
+  // True while song files are being cleaned up: downloads, sync and Undo do not start then.
+  const cleaningRef = useRef(false);
 
   // Library first: its effect keeps folderRef current, which every later hook reads.
   const lib = useLibrary({ setStatus });
@@ -80,6 +83,7 @@ function AppRoot() {
     refreshLastChange: lib.refreshLastChange,
     setDlLogs: log.setDlLogs,
     appendLog: log.appendLog,
+    cleaningRef,
   });
   const playlists = usePlaylists({
     isMobile,
@@ -113,6 +117,7 @@ function AppRoot() {
     editTags: dialogs.editTags,
     setEditTags: dialogs.setEditTags,
     setConfirmDelete: dialogs.setConfirmDelete,
+    cleaningRef,
   });
   const proton = useProton({
     isMobile,
@@ -125,6 +130,7 @@ function AppRoot() {
     loadPlaylists: lib.loadPlaylists,
     loadQueueFromLibrary: dl.loadQueueFromLibrary,
     refreshLastChange: lib.refreshLastChange,
+    cleaningRef,
   });
   const dev = useDevMode({
     isMobile,
@@ -145,6 +151,19 @@ function AppRoot() {
     setLastChange: lib.setLastChange,
     currentPathRef: player.currentPathRef,
     stopPlayer: player.stopPlayer,
+  });
+  const clean = useClean({
+    folderRef: lib.folderRef,
+    cleaningRef,
+    edits,
+    dlBusy: dl.dlBusy,
+    syncBusy: proton.protonBusy !== "",
+    devBusy: dev.devBusy !== "",
+    currentPathRef: player.currentPathRef,
+    releasePlayingTrack: player.releasePlayingTrack,
+    reloadHeldTrack: player.reloadHeldTrack,
+    refreshLastChange: lib.refreshLastChange,
+    appendLog: log.appendLog,
   });
   // Startup reads the settings after the volume effect has run (it never writes before they are
   // read), and before the yt-dlp and core:batch listeners, as it always did.
@@ -202,7 +221,7 @@ function AppRoot() {
     [openSettings],
   );
 
-  const ctx: AppContextValue = { isMobile, lib, player, sel, dialogs, playlists, edits, dl, log, proton, dev, phone, nav, actions, notices, prefs };
+  const ctx: AppContextValue = { isMobile, lib, player, sel, dialogs, playlists, edits, dl, log, proton, dev, phone, nav, actions, notices, prefs, clean };
 
   return (
     <AppContext.Provider value={ctx}>

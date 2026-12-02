@@ -17,6 +17,7 @@
 //! not from lofty, so a lofty parse that drops something cannot hide its own loss.
 
 mod bytes;
+pub(crate) mod clean;
 mod id3;
 mod mp4;
 mod vorbis;

@@ -4,7 +4,7 @@
 use crate::error::{Error, Result};
 use crate::index::{self, FillCursor, FillStep, Index, RefreshReport};
 use crate::ingest::tagwrite::{self, ApplyOptions, OpResult, NOT_APPLIED};
-use crate::ingest::{journal, undo, BatchReport, ChangeSummary, Kind, Op};
+use crate::ingest::{self, journal, undo, BatchReport, ChangeSummary, CleanOptions, CleanReport, CleanScan, Kind, Op};
 use crate::model::{Library, Platform, PlaylistFile, RelPath, TagSet, Track};
 use crate::{fs, playlist};
 use std::path::{Path, PathBuf};
@@ -208,6 +208,37 @@ impl Core {
     let report = undo::undo_batch(&self.lib, batch)?;
     self.refresh_after(&report)?;
     Ok(report)
+  }
+
+  /// "Clean up song files", the look: which extras the files hold. Reads only. `progress` gets the
+  /// files done and the files in all; `stop` is asked before each file.
+  pub fn clean_scan(
+    &self,
+    progress: &(dyn Fn(usize, usize) + Sync),
+    stop: &(dyn Fn() -> bool + Sync),
+  ) -> Result<CleanScan> {
+    ingest::scan_extras(&self.lib, progress, stop)
+  }
+
+  /// Tier 1, the whole library as one batch: takes the extras of the chosen kinds out of the files
+  /// that have them. Holds the write lock for the whole run.
+  pub fn clean_run(
+    &self,
+    opts: &CleanOptions,
+    progress: &(dyn Fn(usize, usize) + Sync),
+    stop: &(dyn Fn() -> bool + Sync),
+  ) -> Result<CleanReport> {
+    let _guard = self.lock();
+    let report = ingest::clean_library(&self.lib, opts, progress, stop)?;
+    // The files are cleaned and on record whatever the index says: its trouble must not lose the
+    // report (and with it Undo). The next scan reads the changed files again by their time.
+    let _ = self.refresh_after(&report.report);
+    Ok(report)
+  }
+
+  /// The newest clean-up on this device with files that can still be put back, if any.
+  pub fn last_clean(&self) -> Result<Option<ChangeSummary>> {
+    ingest::last_clean(&self.lib)
   }
 
   /// Runs the bundled fixture checks through this build ("Run self-test"). `scratch_dir` must be

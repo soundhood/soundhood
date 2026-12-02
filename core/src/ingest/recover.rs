@@ -89,7 +89,8 @@ pub(crate) fn recover(lib: &Library) -> Option<String> {
 fn finished(lib: &Library, mut e: JournalEntry) -> Option<Found> {
   let not = |note| Some(Found::NotApplied(note));
   match e.kind {
-    Kind::Tags => {
+    // A clean-up and its undo rewrite the file just as a tag edit does.
+    Kind::Tags | Kind::Clean => {
       let rel = e.path_after.clone()?;
       // The checked copy's hash, journaled right before the rename. Without it the rename never
       // ran, whatever the file shows now.

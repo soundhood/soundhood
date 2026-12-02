@@ -116,6 +116,29 @@ together: a deleted track comes back in the same folder and the same playlists.
 - The first change creates the folder `_Soundhood\journal` inside your music folder. Soundhood keeps
   its list of changes there; leave it.
 
+## Clean up song files
+
+Songs from YouTube and other places can carry extra data inside the file: the link they came from, a
+long description, the name of a program. This takes it out. The song sounds the same, and its title,
+artist, album, year, cover, lyrics and chapters stay.
+
+1. Make a backup of your music folder first (copy the folder somewhere else).
+2. Do it on one device only, and let Proton Drive finish syncing before you do it on the other.
+3. Settings, Tools, **Clean up song files**, **Check files**. This only looks.
+4. Untick anything you want to keep. Read the warning, tick **I understand these files will be
+   rewritten**, and press **Clean N files**. Keep the app open until the report shows. **Stop** is safe
+   at any time.
+5. The report says what was done. **Undo this batch** puts every file back exactly as it was. Later you
+   find the same undo on the first page of **Clean up song files**, under **Last clean-up**.
+
+The phone's sync compares file sizes, and a cleaned file keeps its size, so the phone does not fetch the
+files you cleaned on the PC. When the PC has finished syncing, run the clean-up on the phone too: both
+give exactly the same files.
+
+A song you change afterwards (new title, new artist) cannot be put back by that undo; all others still
+can. The files do not get smaller: the room the extra data took is left empty, so the music itself
+never has to move inside the file.
+
 ## Copy log
 
 When something goes wrong, the log says why. Paste it to the team as it is.
