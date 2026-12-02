@@ -7,6 +7,7 @@ mod clean;
 mod details;
 mod dev;
 mod download;
+mod enrich;
 mod files;
 mod library;
 mod paths;
@@ -24,6 +25,11 @@ pub fn run() {
     .manage(state::Cores::default())
     .manage(details::Details::default())
     .manage(clean::Cleaning::default())
+    .manage(enrich::Enriching::default())
+    .setup(|app| {
+      enrich::setup(app.handle());
+      Ok(())
+    })
     .invoke_handler(tauri::generate_handler![
       library::scan_music_folder,
       details::list_tracks,
@@ -45,6 +51,14 @@ pub fn run() {
       clean::clean_run,
       clean::clean_stop,
       clean::clean_last,
+      enrich::enrich_state,
+      enrich::enrich_look,
+      enrich::enrich_look_stop,
+      enrich::enrich_start,
+      enrich::enrich_stop,
+      enrich::enrich_dismiss,
+      enrich::enrich_apply,
+      enrich::enrich_new,
       files::platform,
       files::read_file_bytes,
       files::cover_art,

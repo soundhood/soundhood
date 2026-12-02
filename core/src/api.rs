@@ -5,6 +5,7 @@ use crate::error::{Error, Result};
 use crate::index::{self, FillCursor, FillStep, Index, RefreshReport};
 use crate::ingest::tagwrite::{self, ApplyOptions, OpResult, NOT_APPLIED};
 use crate::ingest::{self, journal, undo, BatchReport, ChangeSummary, CleanOptions, CleanReport, CleanScan, Kind, Op};
+use crate::ingest::{EnrichOptions, EnrichReport, SongChange, SongsLook};
 use crate::model::{Library, Platform, PlaylistFile, RelPath, TagSet, Track};
 use crate::{fs, playlist};
 use std::path::{Path, PathBuf};
@@ -207,8 +208,8 @@ impl Core {
     self.undo_batch_with(batch, &|_, _| {})
   }
 
-  /// [`Core::undo_batch`]; for a clean-up, which can be the whole library, `progress` gets the files done
-  /// and the files in all.
+  /// [`Core::undo_batch`]; for a clean-up or an enrichment, which can be the whole library, `progress` gets
+  /// the files done and the files in all.
   pub fn undo_batch_with(&self, batch: &str, progress: &(dyn Fn(usize, usize) + Sync)) -> Result<BatchReport> {
     let _guard = self.lock();
     let report = undo::undo_batch_with(&self.lib, batch, progress)?;
@@ -245,6 +246,38 @@ impl Core {
   /// The newest clean-up with files that can still be put back, if any: this device's own first.
   pub fn last_clean(&self) -> Result<Option<ChangeSummary>> {
     ingest::last_clean(&self.lib)
+  }
+
+  /// "Enrich songs", the look: what the songs (the whole library, or `only` these) say about themselves.
+  /// Reads only.
+  pub fn look_at_songs(
+    &self,
+    only: Option<&[RelPath]>,
+    progress: &(dyn Fn(usize, usize) + Sync),
+    stop: &(dyn Fn() -> bool + Sync),
+  ) -> Result<SongsLook> {
+    ingest::look_at_songs(&self.lib, only, progress, stop)
+  }
+
+  /// "Enrich songs", the writes: years and albums into the files, lyrics beside them, as one batch. Holds
+  /// the write lock for the whole run.
+  pub fn enrich(
+    &self,
+    songs: &[SongChange],
+    opts: &EnrichOptions,
+    progress: &(dyn Fn(usize, usize) + Sync),
+    stop: &(dyn Fn() -> bool + Sync),
+  ) -> Result<EnrichReport> {
+    let _guard = self.lock();
+    let report = ingest::enrich_songs(&self.lib, songs, opts, progress, stop)?;
+    // As for a clean-up: the index's trouble must not lose the report.
+    let _ = self.refresh_after(&report.report);
+    Ok(report)
+  }
+
+  /// The newest enrichment of this device with songs that can still be put back, if any.
+  pub fn last_enrich(&self) -> Result<Option<ChangeSummary>> {
+    ingest::last_enrich(&self.lib)
   }
 
   /// Runs the bundled fixture checks through this build ("Run self-test"). `scratch_dir` must be

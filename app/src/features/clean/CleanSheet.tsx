@@ -3,59 +3,23 @@
 // which enables "Clean N files"; the run with Stop. A run ends in the report every tier-1 write ends
 // in (WriteReport), with Undo this batch. Closing the sheet during a run stops it after the song it is
 // at. The state lives in useClean, so a run never depends on what is on screen.
-import { useId, type ReactNode } from "react";
-import { Button, Checkbox, EmptyState, ErrorRow, Icon, SettingRow, Sheet } from "../../design";
-import { cssVars, cx } from "../../design/lib/cx";
-import { isControlTarget } from "../../design/lib/dom";
+import type { ReactNode } from "react";
+import { Button, EmptyState, ErrorRow, Icon, SettingRow, Sheet } from "../../design";
 import { useApp } from "../../app/context";
 import { songCount } from "../library/trackInfo";
 import { useCleanProgress } from "./cleanProgress";
 import { ALWAYS_KEPT, fileCount, filesToClean, filesWithExtras, keptLine, kindHelp, kindTitle, leftLines, warnings, type CleanScan } from "./cleanWords";
+import { ProgressBlock } from "./ProgressBlock";
+import { TickRow } from "./TickRow";
 import { UndoingLabel } from "./UndoingLabel";
 import "../settings/settings.css";
 import "./clean.css";
 
 const TITLE = "Clean up song files";
 
-/** A row with a tick; a tap anywhere on it changes the tick. */
-function TickRow({ label, help, checked, onChange, disabled }: { label: string; help?: ReactNode; checked: boolean; onChange: (on: boolean) => void; disabled?: boolean }) {
-  const id = useId();
-  return (
-    <div
-      className={cx("SettingRow", "TickRow", !!help && "has-help", disabled ? "is-disabled" : "is-clickable")}
-      onClick={(e) => {
-        if (!disabled && !isControlTarget(e.target)) onChange(!checked);
-      }}
-    >
-      <Checkbox checked={checked} onChange={onChange} disabled={disabled} aria-labelledby={`${id}-label`} aria-describedby={help ? `${id}-help` : undefined} />
-      <span className="SettingRow-text">
-        <span className="SettingRow-label" id={`${id}-label`}>
-          {label}
-        </span>
-        {help && (
-          <span className="SettingRow-help" id={`${id}-help`}>
-            {help}
-          </span>
-        )}
-      </span>
-    </div>
-  );
-}
-
 function Progress({ label }: { label: string }) {
   const { done, total } = useCleanProgress();
-  const part = total > 0 ? Math.min(1, done / total) : 0;
-  return (
-    <div className="CleanProgress">
-      <p className="SheetNote" role="status">
-        {label}
-      </p>
-      <div className="CleanProgress-bar" role="progressbar" aria-label={label} aria-valuemin={0} aria-valuemax={total || 1} aria-valuenow={done}>
-        <div style={cssVars({ "--progress": part })} />
-      </div>
-      <p className="SheetNote CleanProgress-count">{total > 0 ? `${done} of ${songCount(total)}` : "Reading the folder"}</p>
-    </div>
-  );
+  return <ProgressBlock label={label} done={done} total={total} line={total > 0 ? `${done} of ${songCount(total)}` : "Reading the folder"} />;
 }
 
 function StartPage() {

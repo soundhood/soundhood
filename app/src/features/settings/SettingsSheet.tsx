@@ -2,8 +2,8 @@
 // dialog on wider shells (the Sheet's own container query). It opens from actions.openSettings()
 // (the sidebar, the rail, the phone's header button) and with Ctrl+comma (registered here; the
 // general keyboard map lives elsewhere). Groups in DESIGN.md's order, each only with rows that work
-// today: Library, YouTube, Proton Drive (phone), Appearance, Tools, About, and the hidden Developer
-// section at the bottom (7 taps on the version row on the phone, Ctrl+Alt+Shift+D on the PC).
+// today: Library, YouTube, Online lookups, Proton Drive (phone), Appearance, Tools, About, and the hidden
+// Developer section at the bottom (7 taps on the version row on the phone, Ctrl+Alt+Shift+D on the PC).
 //
 // Appearance shows "Show the queue beside the list" when the shell passes `queuePane` (Overlays.tsx
 // does, on a window wide and tall enough for the right pane); elsewhere the row is left out.
@@ -17,7 +17,9 @@ import { YouTubeGroup } from "../ingest/YouTubeGroup";
 import { LinksWaitingSheet } from "../ingest/LinksWaitingSheet";
 import { LogSheet } from "../log/LogSheet";
 import { ProtonGroup } from "../sync/ProtonGroup";
+import { EnrichRow } from "../enrich/EnrichRow";
 import { LibraryGroup } from "./LibraryGroup";
+import { LookupsGroup } from "./LookupsGroup";
 import "./settings.css";
 
 export interface QueuePaneSetting {
@@ -85,6 +87,7 @@ function ToolsGroup({ onViewLog }: { onViewLog: () => void }) {
           </Button>
         </SettingRow>
       )}
+      {lib.folder && <EnrichRow />}
     </SettingGroup>
   );
 }
@@ -105,6 +108,7 @@ function AboutGroup({ version }: { version: string }) {
         label="Licences"
         help="Soundhood is MIT licensed. yt-dlp, deno, ffmpeg, youtubedl-android, rclone, Tauri, React, SQLite and lofty each keep their own licence (LEGAL.md in the source)."
       />
+      <SettingRow label="Song details and lyrics" help="Release years and albums from MusicBrainz (CC0), lyrics from LRCLIB, only while Online lookups are on." />
     </SettingGroup>
   );
 }
@@ -126,7 +130,7 @@ function DeveloperGroup() {
         }
         checked={lib.fixtureOn}
         onChange={(on) => void dev.switchFixtureRoot(on)}
-        disabled={dev.devBusy !== "" || dl.dlBusy || proton.protonBusy !== "" || edits.undoBusy}
+        disabled={dev.devBusy !== "" || dl.dlBusy || proton.protonBusy !== "" || edits.undoBusy || edits.writing}
       />
       <SettingRow label="Self-test" help="Runs the bundled checks through this build; the result goes to the log">
         <Button small onClick={() => void dev.runSelfTest()} disabled={dev.devBusy !== ""}>
@@ -168,6 +172,7 @@ export function SettingsSheet({ queuePane }: { queuePane?: QueuePaneSetting }) {
       <Sheet open={open} onClose={() => setOpen(false)} title="Settings" tall className="SettingsSheet">
         <LibraryGroup />
         <YouTubeGroup onShowLinks={() => setSub("links")} />
+        <LookupsGroup />
         <ProtonGroup />
         <AppearanceGroup queuePane={queuePane} />
         <ToolsGroup onViewLog={() => setSub("log")} />

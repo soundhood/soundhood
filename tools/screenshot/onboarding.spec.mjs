@@ -85,7 +85,8 @@ test.describe("desktop layout (platform windows)", { tag: "@desktop" }, () => {
 
     await expect(setup(page)).toContainText("Step 2 of 3");
     await expect(setup(page).getByRole("heading")).toHaveText("Online lookups");
-    await expect(setup(page)).toContainText("Nothing is sent anywhere while this is off.");
+    await expect(setup(page)).toContainText("Sends a song's title, artist, album and length to musicbrainz.org and lrclib.net");
+    await expect(setup(page)).toContainText("Nothing is sent while this is off.");
     await expect(setup(page).getByRole("switch", { name: "Online lookups" })).toHaveAttribute("aria-checked", "false");
     await setup(page).getByRole("button", { name: "Next" }).click();
 

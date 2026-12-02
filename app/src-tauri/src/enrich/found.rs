@@ -1,0 +1,504 @@
+//! What a lookup found, and how it becomes changes to songs. No lyrics text is kept here: it stays in the
+//! engine's cache, which is also where results are read from again after a restart.
+
+use serde::{Deserialize, Serialize};
+use soundhood_core::api::Core;
+use soundhood_core::enrich::{
+  Ask, Cache, Confidence, Enricher, Lyrics, Part, Proposal, SongFacts, Stop, StopCode, YearFound,
+};
+use soundhood_core::ingest::{
+  year_tag, EnrichOptions, EnrichReport, NamedCount, NewLyrics, Skipped, SongChange, SongLook, YearTag, YearWrite,
+};
+use soundhood_core::RelPath;
+use std::collections::HashMap;
+use std::sync::atomic::{AtomicBool, Ordering};
+
+/// Said of a song whose words are no longer in the cache.
+pub const WORDS_GONE: &str = "the lyrics are no longer kept from the lookup; look them up again";
+
+/// The facts a lookup asks with. A year that cannot be counts as missing.
+pub fn facts(look: &SongLook) -> SongFacts {
+  SongFacts {
+    id: look.rel.to_string(),
+    title: look.title.clone(),
+    artist: look.artist.clone(),
+    album: look.album.clone(),
+    duration_ms: look.duration_ms,
+    year: match year_tag(&look.year) {
+      YearTag::Real(y) => Some(y),
+      _ => None,
+    },
+    has_lyrics: look.has_lyrics,
+    file_name: look.rel.file_name().to_string(),
+  }
+}
+
+fn needs(look: &SongLook, ask: &Ask) -> bool {
+  let no_year = !matches!(year_tag(&look.year), YearTag::Real(_));
+  (ask.years && (no_year || ask.recheck_years))
+    || (ask.albums && look.album.is_empty())
+    || (ask.lyrics && !look.has_lyrics)
+}
+
+/// What kind of year a found one would replace.
+#[derive(Serialize, Clone, Copy, Debug, PartialEq, Eq)]
+#[serde(rename_all = "snake_case")]
+pub enum YearWas {
+  Missing,
+  /// 1900 or older, or in the future.
+  NotReal,
+  /// A text that names no year.
+  Unclear,
+  /// Another year: only ever written when the user ticks it.
+  Differs,
+}
+
+#[derive(Clone, Debug, PartialEq)]
+struct FoundYear {
+  year: i32,
+  was: YearWas,
+  sure: bool,
+  why: String,
+}
+
+#[derive(Clone, Debug, PartialEq)]
+struct FoundAlbum {
+  album: String,
+  sure: bool,
+  why: String,
+}
+
+#[derive(Clone, Debug, PartialEq)]
+struct FoundLyrics {
+  timed: bool,
+  sure: bool,
+  why: String,
+}
+
+/// One song something was found for.
+#[derive(Clone, Debug, PartialEq)]
+pub struct FoundSong {
+  look: SongLook,
+  year: Option<FoundYear>,
+  album: Option<FoundAlbum>,
+  lyrics: Option<FoundLyrics>,
+}
+
+impl FoundSong {
+  /// What `p` would change about the song; `None` when nothing.
+  fn of(look: &SongLook, p: &Proposal) -> Option<FoundSong> {
+    let sure = |c: &Confidence| *c == Confidence::High;
+    let year = match &p.year {
+      Part::Found {
+        value: YearFound { year, differs, .. },
+        confidence,
+        why,
+        ..
+        // A year that would count as missing again is no answer.
+      } if matches!(year_tag(&year.to_string()), YearTag::Real(_)) => Some(FoundYear {
+        year: *year,
+        was: match (differs, year_tag(&look.year)) {
+          (true, _) | (_, YearTag::Real(_)) => YearWas::Differs,
+          (_, YearTag::Missing) => YearWas::Missing,
+          (_, YearTag::NotReal(_)) => YearWas::NotReal,
+          (_, YearTag::Unclear) => YearWas::Unclear,
+        },
+        sure: sure(confidence),
+        why: why.clone(),
+      }),
+      _ => None,
+    };
+    let album = match &p.album {
+      Part::Found {
+        value, confidence, why, ..
+      } if !value.trim().is_empty() => Some(FoundAlbum {
+        album: value.trim().to_string(),
+        sure: sure(confidence),
+        why: why.clone(),
+      }),
+      _ => None,
+    };
+    let lyrics = match &p.lyrics {
+      Part::Found {
+        value, confidence, why, ..
+      } if *value != Lyrics::Instrumental => Some(FoundLyrics {
+        timed: matches!(value, Lyrics::Timed { .. }),
+        sure: sure(confidence),
+        why: why.clone(),
+      }),
+      _ => None,
+    };
+    let song = FoundSong {
+      look: look.clone(),
+      year,
+      album,
+      lyrics,
+    };
+    (!song.is_empty()).then_some(song)
+  }
+
+  fn is_empty(&self) -> bool {
+    self.year.is_none() && self.album.is_none() && self.lyrics.is_none()
+  }
+
+  /// Only what may be written without the user looking at it.
+  pub fn only_sure(mut self) -> Option<FoundSong> {
+    self.year = self
+      .year
+      .filter(|y| y.sure && matches!(y.was, YearWas::Missing | YearWas::NotReal));
+    self.album = self.album.filter(|a| a.sure);
+    self.lyrics = self.lyrics.filter(|l| l.sure);
+    (!self.is_empty()).then_some(self)
+  }
+
+  /// What is still to be had now that the song reads as `now`.
+  fn left(mut self, now: &SongLook) -> Option<FoundSong> {
+    let same = self.look.title == now.title && self.look.artist == now.artist;
+    self.year = self.year.filter(|_| same && now.year == self.look.year);
+    self.album = self.album.filter(|_| same && now.album.is_empty());
+    self.lyrics = self.lyrics.filter(|_| same && !now.has_lyrics);
+    (!self.is_empty()).then_some(self)
+  }
+
+  pub fn path(&self) -> &str {
+    self.look.rel.as_str()
+  }
+}
+
+/// How a lookup ended.
+#[derive(Serialize, Clone, Debug, Default, PartialEq)]
+pub struct Ended {
+  /// Why it ended before the last song.
+  pub stopped: Option<Stop>,
+  /// One line per service that dropped out on the way.
+  pub notes: Vec<String>,
+  /// Songs looked at, those that had everything, and those it did not get to.
+  pub total: usize,
+  pub complete: usize,
+  pub not_reached: usize,
+  /// Files that could not be looked at, by reason.
+  pub left: Vec<NamedCount>,
+  /// Read again after a restart, from what an earlier lookup kept.
+  pub restored: bool,
+}
+
+/// The results of one lookup over a library.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Found {
+  pub ask: Ask,
+  pub songs: Vec<FoundSong>,
+  pub ended: Ended,
+}
+
+/// How far a lookup is. `asking` is false while the songs' files are read first.
+#[derive(Serialize, Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct LookupProgress {
+  pub asking: bool,
+  pub done: usize,
+  pub total: usize,
+  pub years: usize,
+  pub albums: usize,
+  pub lyrics: usize,
+}
+
+/// Looks the songs up, the whole library or `only` these, in order, on this thread.
+pub fn look_up(
+  core: &Core,
+  enricher: &Enricher,
+  ask: Ask,
+  only: Option<&[RelPath]>,
+  cancel: &AtomicBool,
+  on: &(dyn Fn(LookupProgress) + Sync),
+) -> Result<Found, String> {
+  let reading = |done, total| {
+    on(LookupProgress {
+      done,
+      total,
+      ..LookupProgress::default()
+    })
+  };
+  let looked = core
+    .look_at_songs(only, &reading, &|| cancel.load(Ordering::Relaxed))
+    .map_err(crate::state::reason)?;
+  let mut ended = Ended {
+    total: looked.songs.len(),
+    left: looked.left,
+    ..Ended::default()
+  };
+  let todo: Vec<&SongLook> = looked.songs.iter().filter(|s| needs(s, &ask)).collect();
+  ended.complete = looked.songs.len() - todo.len();
+  if looked.stopped {
+    ended.stopped = Some(cancelled());
+    ended.not_reached = todo.len();
+    let songs = Vec::new();
+    return Ok(Found { ask, songs, ended });
+  }
+  let by_id: HashMap<&str, &SongLook> = todo.iter().map(|l| (l.rel.as_str(), *l)).collect();
+  let songs_asked: Vec<SongFacts> = todo.iter().map(|l| facts(l)).collect();
+  let mut songs = Vec::new();
+  let mut progress = LookupProgress {
+    asking: true,
+    total: todo.len(),
+    ..LookupProgress::default()
+  };
+  on(progress);
+  let report = enricher.run(&songs_asked, &ask, cancel, &mut |p, at| {
+    progress.done = at.done;
+    if let Some(song) = by_id.get(p.id.as_str()).and_then(|look| FoundSong::of(look, p)) {
+      progress.years += usize::from(song.year.is_some());
+      progress.albums += usize::from(song.album.is_some());
+      progress.lyrics += usize::from(song.lyrics.is_some());
+      songs.push(song);
+    }
+    on(progress);
+  });
+  ended.stopped = report.stopped;
+  ended.notes = report.notes;
+  ended.not_reached = report.not_reached;
+  Ok(Found { ask, songs, ended })
+}
+
+fn cancelled() -> Stop {
+  Stop {
+    code: StopCode::Cancelled,
+    text: "Stopped.".into(),
+  }
+}
+
+/// The results of an earlier lookup, from what the cache holds about `songs` as they are now.
+pub fn restore(cache: &Cache, ask: Ask, songs: &[SongLook]) -> Found {
+  let found = songs
+    .iter()
+    .filter(|look| needs(look, &ask))
+    .filter_map(|look| FoundSong::of(look, &cache.known(&facts(look), &ask)))
+    .collect();
+  Found {
+    ask,
+    songs: found,
+    ended: Ended {
+      total: songs.len(),
+      restored: true,
+      ..Ended::default()
+    },
+  }
+}
+
+/// What the user ticked for one song. The values are the host's own.
+#[derive(Deserialize, Clone, Debug)]
+pub struct Pick {
+  pub path: String,
+  #[serde(default)]
+  pub year: bool,
+  #[serde(default)]
+  pub album: bool,
+  #[serde(default)]
+  pub lyrics: bool,
+}
+
+/// The changes the picks stand for, and the songs whose words are gone from the cache.
+fn changes(songs: &[FoundSong], picks: &[Pick], cache: Option<&Cache>) -> (Vec<SongChange>, Vec<Skipped>) {
+  let by_path: HashMap<&str, &FoundSong> = songs.iter().map(|s| (s.path(), s)).collect();
+  let mut out = Vec::new();
+  let mut skipped = Vec::new();
+  for pick in picks {
+    let Some(song) = by_path.get(pick.path.as_str()) else {
+      continue;
+    };
+    let year = song.year.as_ref().filter(|_| pick.year).map(|y| YearWrite {
+      year: y.year,
+      replace: matches!(y.was, YearWas::Differs | YearWas::Unclear),
+    });
+    let album = song.album.as_ref().filter(|_| pick.album).map(|a| a.album.clone());
+    let mut lyrics = None;
+    if song.lyrics.is_some() && pick.lyrics {
+      lyrics = cache.and_then(|c| words(c, &song.look));
+      if lyrics.is_none() {
+        skipped.push(Skipped {
+          path: pick.path.clone(),
+          reason: WORDS_GONE.into(),
+        });
+      }
+    }
+    if year.is_some() || album.is_some() || lyrics.is_some() {
+      out.push(SongChange {
+        seen: song.look.clone(),
+        year,
+        album,
+        lyrics,
+      });
+    }
+  }
+  (out, skipped)
+}
+
+/// The words the lookup found for the song, from the cache.
+fn words(cache: &Cache, look: &SongLook) -> Option<NewLyrics> {
+  let ask = Ask {
+    lyrics: true,
+    ..Ask::default()
+  };
+  match cache.known(&facts(look), &ask).lyrics {
+    Part::Found { value, .. } => match value {
+      Lyrics::Timed { lrc } => Some(NewLyrics::Timed(lrc)),
+      Lyrics::Plain { text } => Some(NewLyrics::Plain(text)),
+      Lyrics::Instrumental => None,
+    },
+    _ => None,
+  }
+}
+
+/// How the writes of [`apply`] report back and are stopped.
+pub struct Writing<'a> {
+  pub progress: &'a (dyn Fn(usize, usize) + Sync),
+  pub stop: &'a (dyn Fn() -> bool + Sync),
+}
+
+/// Writes what was picked, as one change, and takes out of `songs` what is done or no longer fits.
+pub fn apply(
+  core: &Core,
+  songs: &mut Vec<FoundSong>,
+  picks: &[Pick],
+  cache: Option<&Cache>,
+  opts: &EnrichOptions,
+  writing: &Writing,
+) -> Result<EnrichReport, String> {
+  let (todo, skipped) = changes(songs, picks, cache);
+  if todo.is_empty() && skipped.is_empty() {
+    return Err("Nothing is chosen to write".into());
+  }
+  let mut report = core
+    .enrich(&todo, opts, writing.progress, writing.stop)
+    .map_err(crate::state::reason)?;
+  report.report.skipped.extend(skipped);
+  let touched: Vec<RelPath> = todo.iter().map(|c| c.seen.rel.clone()).collect();
+  if let Ok(now) = core.look_at_songs(Some(&touched), &|_, _| {}, &|| false) {
+    let now: HashMap<&str, &SongLook> = now.songs.iter().map(|l| (l.rel.as_str(), l)).collect();
+    let keep = std::mem::take(songs)
+      .into_iter()
+      .filter_map(|s| match now.get(s.path()) {
+        Some(look) => s.left(look),
+        None if touched.iter().any(|r| r.as_str() == s.path()) => None, // gone, or not readable any more
+        None => Some(s),
+      });
+    *songs = keep.collect();
+  }
+  Ok(report)
+}
+
+/// The results as the page gets them.
+#[derive(Serialize, Clone, Debug)]
+pub struct FoundView {
+  pub songs: Vec<SongView>,
+  #[serde(flatten)]
+  pub ended: Ended,
+  /// What was asked for.
+  pub years: bool,
+  pub albums: bool,
+  pub lyrics: bool,
+}
+
+#[derive(Serialize, Clone, Debug)]
+pub struct SongView {
+  pub path: String,
+  pub title: String,
+  pub artist: String,
+  pub year: Option<YearView>,
+  pub album: Option<AlbumView>,
+  pub lyrics: Option<LyricsView>,
+}
+
+#[derive(Serialize, Clone, Debug)]
+pub struct YearView {
+  pub year: i32,
+  pub was: YearWas,
+  /// The year tag's own text.
+  pub had: String,
+  pub sure: bool,
+  pub why: String,
+}
+
+#[derive(Serialize, Clone, Debug)]
+pub struct AlbumView {
+  pub album: String,
+  pub sure: bool,
+  pub why: String,
+}
+
+#[derive(Serialize, Clone, Debug)]
+pub struct LyricsView {
+  pub timed: bool,
+  pub sure: bool,
+  pub why: String,
+}
+
+impl Found {
+  pub fn view(&self) -> FoundView {
+    FoundView {
+      songs: self.songs.iter().map(FoundSong::view).collect(),
+      ended: self.ended.clone(),
+      years: self.ask.years,
+      albums: self.ask.albums,
+      lyrics: self.ask.lyrics,
+    }
+  }
+}
+
+impl FoundSong {
+  pub fn view(&self) -> SongView {
+    SongView {
+      path: self.look.rel.to_string(),
+      title: self.look.title.clone(),
+      artist: self.look.artist.clone(),
+      year: self.year.as_ref().map(|y| YearView {
+        year: y.year,
+        was: y.was,
+        had: self.look.year.clone(),
+        sure: y.sure,
+        why: y.why.clone(),
+      }),
+      album: self.album.as_ref().map(|a| AlbumView {
+        album: a.album.clone(),
+        sure: a.sure,
+        why: a.why.clone(),
+      }),
+      lyrics: self.lyrics.as_ref().map(|l| LyricsView {
+        timed: l.timed,
+        sure: l.sure,
+        why: l.why.clone(),
+      }),
+    }
+  }
+}
+
+/// How many songs lack exactly these things (what a choice would look up is counted from it).
+#[derive(Serialize, Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Lacking {
+  pub year: bool,
+  pub album: bool,
+  pub lyrics: bool,
+  pub songs: usize,
+}
+
+/// The songs by what they lack.
+pub fn lacking(songs: &[SongLook]) -> Vec<Lacking> {
+  let mut counts: HashMap<(bool, bool, bool), usize> = HashMap::new();
+  for s in songs {
+    let key = (
+      !matches!(year_tag(&s.year), YearTag::Real(_)),
+      s.album.is_empty(),
+      !s.has_lyrics,
+    );
+    *counts.entry(key).or_default() += 1;
+  }
+  let mut out: Vec<Lacking> = counts
+    .into_iter()
+    .map(|((year, album, lyrics), songs)| Lacking {
+      year,
+      album,
+      lyrics,
+      songs,
+    })
+    .collect();
+  out.sort_by_key(|l| (l.year, l.album, l.lyrics));
+  out
+}

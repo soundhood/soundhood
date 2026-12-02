@@ -17,7 +17,9 @@
 import { useEffect, useRef, useState } from "react";
 import type { MutableRefObject } from "react";
 import { invoke } from "@tauri-apps/api/core";
-import { CHANNEL_REFUSAL, filedStatus, isChannelLink, lastErrorLine, queueEndStatus, queueStopStatus } from "../downloads";
+import { CHANNEL_REFUSAL, filedStatus, isChannelLink, lastErrorLine, progressIn, queueEndStatus, queueStopStatus } from "../downloads";
+import { ENRICHING_NEW } from "../features/enrich/enrichWords";
+import type { NewSongs } from "../features/enrich/useNewSongs";
 import { checkFolderName, folderNameRefusal } from "../folderName";
 import { firstUrl, isPlaylistLink } from "../lib/links";
 import { DEFAULT_DOWNLOAD_TARGET, KEY_SHARE_QUEUE, storePromise } from "../lib/store";
@@ -36,13 +38,6 @@ export type Downloads = ReturnType<typeof useDownloads>;
 
 /** A download that ran and failed: what the error row says, its link, and how to try again. */
 export type DownloadFailure = { title: string; detail: string; url: string; retry: () => void };
-
-/** The newest "[download]  45.3%" figure in a chunk of yt-dlp output, or -1. */
-export function progressIn(text: string): number {
-  let found = -1;
-  for (const m of text.matchAll(/\[download\]\s+(\d{1,3}(?:\.\d+)?)%/g)) found = Number(m[1]);
-  return found >= 0 && found <= 100 ? found : -1;
-}
 
 type DownloadsArgs = {
   isMobile: boolean;
@@ -64,6 +59,8 @@ type DownloadsArgs = {
   appendLog: (lines: string[]) => void;
   /** Why no download may start now, "" when it may (song files are being cleaned up, or put back). */
   busyRef: MutableRefObject<string>;
+  /** "Enrich new downloads": told of every download once it is filed; its short write is waited for. */
+  newSongsRef: MutableRefObject<NewSongs>;
 };
 
 export function useDownloads({
@@ -82,8 +79,10 @@ export function useDownloads({
   setDlLogs,
   appendLog,
   busyRef,
+  newSongsRef,
 }: DownloadsArgs) {
   const notify = notices.notify;
+  const busyWith = () => (busyRef.current === ENRICHING_NEW ? "" : busyRef.current);
   // Where downloads land and which playlists they join (downloadTarget.ts).
   const { dlTarget, setDlTarget, dlPlaylists, setDlPlaylists, dlPlaylistsRef, targetOptions, chooseDlPlaylists, chooseTarget } = useDownloadTarget({
     allTracks,
@@ -188,7 +187,7 @@ export function useDownloads({
       return;
     }
     // The slot as it is now: a render's copy of it may be older than a download that just started.
-    const busy = slot.taken() ? "a download is running" : busyRef.current;
+    const busy = slot.taken() ? "a download is running" : busyWith();
     if (downloadNow && !isMobile && !busy) {
       closeDraft();
       void chooseTarget(check.name);
@@ -333,6 +332,7 @@ export function useDownloads({
    * says the rest).
    */
   async function startDownload(url: string, target: string, playlists: string[], queued: QueuedLink | null): Promise<boolean> {
+    if (busyRef.current === ENRICHING_NEW) await newSongsRef.current.whenIdle();
     // One at a time, on every path: what a download files and where is its own until it is over.
     if (slot.taken()) {
       notify({ text: "Not started: a download is running" });
@@ -427,12 +427,14 @@ export function useDownloads({
       return;
     }
     slot.helperEnded();
+    const lib = folderRef.current;
     let next = false;
     try {
       next = await fileDownload(exitCode, filePaths);
     } finally {
       slot.release();
     }
+    if (exitCode === 0) newSongsRef.current.filed(lib, filePaths);
     if (next) setTimeout(() => nextQueuedRef.current(), 300);
   }
   /** Files what the download in flight produced; true when the queue's next link should start. */
@@ -564,6 +566,7 @@ export function useDownloads({
     openDraft,
     closeDraft,
     dlBusy: slot.busy,
+    downloadTaken: slot.taken,
     dlRunning: slot.running,
     failure,
     dismissFailure: () => setFailure(null),

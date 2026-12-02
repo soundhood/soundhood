@@ -4,13 +4,14 @@
 //! undone"); nothing is forced.
 
 use super::clean::{undo_clean, Progress};
+use super::companions::stem_key;
 use super::tagwrite::{
   commit, content_hash, delete, expect_of, give_up, playlist_state, preimage, relocate, side_failure, write_playlist,
   write_tags, Batch, Outcome, PlaylistState, CHANGED_SINCE_UNDO, FILE_IN_USE,
 };
 use super::{
   fault, folder_label, journal, message, Applied, BatchReport, ChangeSummary, Failed, JournalEntry, Kind,
-  PlaylistChange,
+  PlaylistChange, ENRICH_SOURCE,
 };
 use crate::error::{Error, Result};
 use crate::fs;
@@ -49,17 +50,17 @@ pub fn last_change(lib: &Library) -> Result<Option<ChangeSummary>> {
 /// source "undo:<batch>".
 ///
 /// Reads every device's journal, so a batch made on the PC can be undone on the phone once its
-/// files have arrived. A batch that was already undone is refused as a whole. A clean-up is a whole
-/// library in one batch, so its undo can be run again: the files an earlier run put back are left
-/// out, those it did not get to (interrupted) or skipped (a file in use) are tried again. That counts
-/// this device's undos only: a cleaned file keeps its size, so the phone's sync does not carry it, and
-/// an undo on one device says nothing about the files of the other.
+/// files have arrived. A batch that was already undone is refused as a whole. A clean-up or an enrichment
+/// is a whole library in one batch, so its undo can be run again: the files an earlier run put back are
+/// left out, those it did not get to (interrupted) or skipped (a file in use) are tried again. That counts
+/// this device's undos only: a cleaned file keeps its size (so can one with a new year), so the phone's
+/// sync does not carry it, and an undo on one device says nothing about the files of the other.
 pub fn undo_batch(lib: &Library, batch: &str) -> Result<BatchReport> {
   undo_batch_with(lib, batch, &|_, _| {})
 }
 
-/// [`undo_batch`]; for a clean-up, `progress` gets `(files done, files in all)` before each file and at
-/// the end.
+/// [`undo_batch`]; for a clean-up or an enrichment, `progress` gets `(files done, files in all)` before
+/// each file and at the end.
 pub fn undo_batch_with(lib: &Library, batch: &str, progress: Progress) -> Result<BatchReport> {
   let all = journal::read_all(&lib.root)?;
   let source = format!("undo:{batch}");
@@ -67,15 +68,15 @@ pub fn undo_batch_with(lib: &Library, batch: &str, progress: Progress) -> Result
     .iter()
     .filter(|e| e.batch == batch && e.committed && e.kind != Kind::Cleanup)
     .collect();
-  let clean_up = !entries.is_empty() && entries.iter().all(|e| e.kind == Kind::Clean);
+  let large = !entries.is_empty() && entries.iter().all(|e| is_large(e));
   let undone: Vec<&JournalEntry> = all
     .iter()
-    .filter(|e| e.committed && e.source == source && (!clean_up || e.device == lib.device))
+    .filter(|e| e.committed && e.source == source && (!large || e.device == lib.device))
     .collect();
   if !undone.is_empty() {
-    let back: HashSet<&RelPath> = undone.iter().filter_map(|e| e.path_after.as_ref()).collect();
+    let back: HashSet<&RelPath> = undone.iter().filter_map(|e| undone_path(e)).collect();
     entries.retain(|e| !e.path_after.as_ref().is_some_and(|p| back.contains(p)));
-    if !clean_up || entries.is_empty() {
+    if !large || entries.is_empty() {
       return Err(Error::Refused("this change was undone already".into()));
     }
   }
@@ -86,7 +87,7 @@ pub fn undo_batch_with(lib: &Library, batch: &str, progress: Progress) -> Result
   let todo = with_companions(&entries);
   let total = todo.len();
   for (i, (main, lyrics)) in todo.into_iter().rev().enumerate() {
-    if clean_up {
+    if large {
       progress(i, total);
     }
     if b.stopped {
@@ -112,10 +113,20 @@ pub fn undo_batch_with(lib: &Library, batch: &str, progress: Progress) -> Result
       }
     }
   }
-  if clean_up {
+  if large {
     progress(total, total);
   }
   Ok(b.report)
+}
+
+/// Part of a batch that can be the whole library: a clean-up or an enrichment.
+fn is_large(e: &JournalEntry) -> bool {
+  e.kind == Kind::Clean || e.source == ENRICH_SOURCE
+}
+
+/// The file an undo entry is about: the one it rewrote, or the one it took away again.
+pub(crate) fn undone_path(e: &JournalEntry) -> Option<&RelPath> {
+  e.path_after.as_ref().or(e.path_before.as_ref())
 }
 
 /// Each entry with the lyrics-file entries that followed it in the batch (they were journaled
@@ -148,7 +159,8 @@ pub(crate) fn group_by_batch(entries: &[JournalEntry]) -> Vec<(&str, Vec<&Journa
 }
 
 /// A batch in plain words: the first change's label, " and N more" for the rest. Lyrics files
-/// that followed their track and cleanups are not counted. `None` when nothing in it committed.
+/// that followed their track (or were added to a song the batch also changed) and cleanups are not
+/// counted. `None` when nothing in it committed.
 pub(crate) fn summarize(batch: &str, entries: &[&JournalEntry]) -> Option<ChangeSummary> {
   let done: Vec<&JournalEntry> = entries
     .iter()
@@ -156,7 +168,18 @@ pub(crate) fn summarize(batch: &str, entries: &[&JournalEntry]) -> Option<Change
     .filter(|e| e.committed && e.kind != Kind::Cleanup)
     .collect();
   let ts = done.iter().map(|e| e.ts).max()?;
-  let shown: Vec<&JournalEntry> = done.iter().copied().filter(|e| !is_companion(e)).collect();
+  let songs: HashSet<String> = done
+    .iter()
+    .filter(|e| e.kind == Kind::Tags)
+    .filter_map(|e| e.path_after.as_ref().map(stem_key))
+    .collect();
+  let with_its_song =
+    |e: &JournalEntry| e.kind == Kind::Lyrics && e.path_after.as_ref().is_some_and(|p| songs.contains(&stem_key(p)));
+  let shown: Vec<&JournalEntry> = done
+    .iter()
+    .copied()
+    .filter(|e| !is_companion(e) && !with_its_song(e))
+    .collect();
   let (first, count) = match shown.first() {
     Some(first) => (first.label.clone(), shown.len()),
     None => (done[0].label.clone(), done.len()),
@@ -233,6 +256,14 @@ fn undo_entry(b: &mut Batch, e: &JournalEntry) -> Outcome {
       };
       let label = format!("Deleted {} (in the bin)", rel.file_name());
       delete(b, rel, label, Some(hash), &e.playlists_touched, false)
+    }
+    // To the bin, and only while it is byte for byte what was written.
+    Kind::Lyrics => {
+      let (Some(rel), Some(hash)) = (&e.path_after, &e.file_hash_after) else {
+        return not_undoable("no record of which lyrics file was added");
+      };
+      let label = format!("Deleted {} (in the bin)", rel.file_name());
+      delete(b, rel, label, Some(hash), &[], false)
     }
     Kind::Playlist | Kind::PlaylistCreate | Kind::PlaylistDelete => revert_playlist(b, e),
     Kind::Cleanup => Outcome::NoChange {

@@ -14,7 +14,7 @@ in [core/CONTRACT.md](../core/CONTRACT.md).
 ```
 <library root>/
   <any folders>/<audio files>      storage only; the app never restructures them
-  <folder>/<basename>.lrc, .txt    lyrics next to their track (read, never written)
+  <folder>/<basename>.lrc, .txt    lyrics next to their track (read; new ones only from "Enrich songs")
   _Playlists/<name>.m3u8           playlists = membership
   _Playlists/_smart/<name>.m3u8    saved smart playlists, materialised          (planned, Phase 4)
   _Soundhood/                      app bookkeeping: small text files, one file per device
@@ -29,7 +29,8 @@ in [core/CONTRACT.md](../core/CONTRACT.md).
 | Index | app data, outside the root | the app; a rebuildable cache |
 
 **User files** are the audio files and `_Playlists/**/*.m3u8`. Nothing changes them except the one
-write path, and every such change is journaled.
+write path, and every such change is journaled. The lyrics files beside the songs are moved, binned and added
+through the same path, journaled too; none that is there is ever changed.
 
 **Audio files** are recognised by extension, case-insensitively: `mp3 m4a aac wav flac ogg opus wma aiff alac`.
 The scan skips `_Soundhood/`, `_Playlists/`, folders whose name starts with a dot, and the app's own
@@ -80,7 +81,7 @@ How the app writes them:
 
 ## Lyrics
 
-The app reads lyrics and writes none. For a track it takes the first of these that holds any words:
+For a track the app takes the first of these that holds any words:
 
 1. `<basename>.lrc` in the track's folder (the extension in any case: `.LRC` too);
 2. `<basename>.txt`, likewise;
@@ -102,6 +103,12 @@ without a BOM), UTF-16 with a BOM, else Windows-1252; lines end in LF, CRLF or C
 
 These files travel with their track: a move or rename takes them along and a delete puts them in the
 bin, in the same journaled batch.
+
+**New lyrics files** come only from "Enrich songs" (looked up at lrclib.net): lyrics with times as
+`<basename>.lrc`, whose first line is `[re:lrclib.net]` and the rest the text as received; plain lyrics as
+`<basename>.txt`. UTF-8, no BOM, a line end at the end. They are never written over anything: any of
+`<basename>.lrc`, `.txt` or `.lyricsfile.yaml` (any case or Unicode form, a folder too), or lyrics in the tags, and no
+file is added. The app never changes a lyrics file that is there. Line `[re:yt-asr]` is never written by the app.
 
 ## App bookkeeping
 
@@ -155,13 +162,13 @@ playlists it joins. Lists are union-merged by exact URL when read, newest first.
 | `id` | string | entry id; a pre-image line and its commit line share it |
 | `ts` | integer | Unix time, milliseconds |
 | `device` | string | device id |
-| `kind` | string | `tags`, `rename`, `move`, `delete`, `playlist`, `playlist_create`, `playlist_delete`, `ingest`, `cleanup`, `clean` |
+| `kind` | string | `tags`, `rename`, `move`, `delete`, `playlist`, `playlist_create`, `playlist_delete`, `ingest`, `cleanup`, `clean`, `lyrics` |
 | `path_before`, `path_after` | string or null | root-relative paths |
 | `tags_before`, `tags_after` | object or null | `title`, `artist`, `album`, `album_artist`, `genre`, `year`, `comment`; a missing key means untouched, `""` means cleared |
 | `file_hash_before`, `file_hash_after` | string or null | BLAKE3 of the file bytes, hex |
 | `playlists_touched` | array | `{name, before, after, before_hash, after_hash}`; `before`/`after` are entry lists, `null` = file absent |
 | `bin` | object or null | where a delete went: `{kind: "os" or "app", original, bin_rel, deleted_at}` |
-| `source` | string | `user`, `undo:<batch>`, `cleanup`, `recovery`, ... |
+| `source` | string | `user`, `undo:<batch>`, `cleanup`, `recovery`, `enrich`, ... |
 | `batch` | string | groups the entries of one user action |
 | `label` | string | plain words for the UI, e.g. "Edited tags of Song - Artist.m4a" |
 | `committed` | bool | `false` = pre-image (or a "not applied" closing line), `true` = done |
@@ -184,7 +191,8 @@ a commit line happened; any other entry did not (a closing line says so explicit
 is a write a crash interrupted). At the next start the app decides this device's last entry once it
 can, if it is still open (a pre-image, or a tag edit's `ready` line). It is finished only when the disk shows
 exactly what the app's change would have left: for a tag edit or a clean-up, the file's BLAKE3 equals the `ready`
-line's `file_hash_after`; for a move or rename, the same bytes are under the new name only (or, on
+line's `file_hash_after`; for a new lyrics file, a file of exactly the pre-image's `file_hash_after` is under
+its name; for a move or rename, the same bytes are under the new name only (or, on
 unix, both names are one file after a crash inside the no-replace rename); for a delete of a track
 or a playlist, the same bytes are in the bin (or, on unix with the Android app bin, the file's own
 name and a bin name are one file after a crash inside that rename, and the file's own name is then
@@ -192,7 +200,8 @@ removed); for a file Undo brings back from the app bin, a file is under its own 
 is gone (or both names are one file after that crash, and the bin name is then removed); its bytes
 are not compared, as a live Undo also brings back a bin copy that differs from the file deleted.
 Then the app writes the journaled playlist lines where those playlists are
-unchanged and appends a commit line with `source: "recovery"` (an undo keeps its `undo:<batch>`) and
+unchanged and appends a commit line with `source: "recovery"` (an undo keeps its `undo:<batch>`, an
+enrichment its `enrich`) and
 the note `finished after an interrupted run`, so "Undo last change" can reach it. When the disk can be
 read and shows neither, it appends a closing line (`not applied: interrupted before the change` or
 `... and the change is not on disk`), and the entry is never looked at again. When something it needs
@@ -251,6 +260,28 @@ that does not know `kind: clean` skips these lines, as it skips any line it cann
 after the entry (2 s allowed), or last written by an undo that left exactly `file_hash_after`. When this
 device has none, a batch of another device id (the other device, or this one before it was installed
 again) is offered, if three of its files, read here, hold its `file_hash_after`.
+
+### Enrichments
+
+"Enrich songs" and "Enrich new downloads" write what a lookup found: a release year and an album into a song's
+tags, lyrics into a new file beside it. A whole run is one batch, every entry with `source: "enrich"`:
+
+- one `tags` entry per song whose tags changed, exactly a tag edit (above), with the label "Enriched <file name>";
+- one `lyrics` entry per new file: `path_after` its path, `path_before` null, `file_hash_after` the BLAKE3 of what
+  is to be written, already on the pre-image. The words themselves are not in the journal.
+
+A field is written only when it was empty, when its year cannot be (1900 or older, or one that has not come yet), or
+when the user ticked another year; one that changed since the lookup is left alone. The year keeps the field the
+format and the file have (`©day`, `TDRC`, `TYER`, `DATE`, `YEAR`).
+
+Undo puts the tags back and takes the lyrics file to the bin, each only while it is as the enrichment left it, the
+lyrics file byte for byte. As for a clean-up, the undo may be run again for the rest, and only this device's undos count.
+"Last time" in the sheet offers the newest batch of this device with songs that are as it left them. An app version that
+does not know `kind: lyrics` skips those lines.
+
+Results that wait are not kept in the library: what an earlier lookup found is worked out again from the engine's cache
+(`enrich-cache.sqlite` in the app data folder, with the answers, lyrics text among them, for at most 180 days), and
+`library-<root hash>-lookup.json` beside the index says only what was asked.
 
 ## Bins
 
@@ -314,7 +345,8 @@ Each row keeps two dates, both taken from the file; nothing is looked up online.
 - **Year** (`year`, with `release_date` as written): from the release date tag: four digits, or a
   date that has them (`20190301` as YouTube downloads carry it, `2019-03-01`, `01/03/2019`,
   `1 Mar 2019`). Dates 0.3.2 kept without finding a year in them get theirs once, at the first open
-  (`meta.release_years`); no file is read for it.
+  (`meta.release_years`); no file is read for it. A lookup ("Enrich songs") counts a year of 1900 or older, or one that
+  has not come yet, as missing; the list shows it as it is until it is replaced.
 
 Both came without a new schema version: `removed_dates` is made beside the schema when it is missing, and
 0.3.2 does not look at it, so 0.3.2 still opens the index.

@@ -6,6 +6,7 @@
 import { emit } from "@tauri-apps/api/event";
 import { mockConvertFileSrc, mockIPC } from "@tauri-apps/api/mocks";
 import { createCleanMock } from "./mock-clean.mjs";
+import { createEnrichMock } from "./mock-enrich.mjs";
 import { silentWav } from "./wav.mjs";
 
 const fx = window.__SOUNDHOOD_FIXTURE__;
@@ -44,7 +45,7 @@ const FIXTURE_ROOT =
  *   __soundhoodMock.pluginEvent("media", { action: "next" }) is a press on Android's media controls;
  * - `holdPhoneDownload`: the phone's download runs until `finishPhoneDownload()`; `cancels`: every
  *   cancel call; `pickFolder`: what the folder picker (plugin:dialog|open) answers, null = closed;
- * - `clean`: "Clean up song files" (mock-clean.mjs);
+ * - `clean`: "Clean up song files" (mock-clean.mjs); `enrich`: "Enrich songs" (mock-enrich.mjs);
  * - `tracks`: the library's songs as the mock serves them, e.g. with other dates before a core:details
  *   event (the app then asks list_tracks);
  * - `addPlaylists(names)`: empty playlists of these names join the library (a library with many);
@@ -327,6 +328,8 @@ function undoBatch({ batch }) {
 
 // "Clean up song files": clean_scan, clean_run, clean_stop, clean_last (mock-clean.mjs).
 const clean = createCleanMock({ mock, rels: tracks.map((t) => t.rel), relOf, fileName, emit, journal });
+// "Enrich songs": the enrich_* commands (mock-enrich.mjs).
+const enrich = createEnrichMock({ mock, tracks, fixtureRoot: FIXTURE_ROOT, relOf, fileName, emit, journal });
 
 const fromBase64 = (b64) => Uint8Array.from(atob(b64), (c) => c.charCodeAt(0));
 const covers = Object.fromEntries(Object.entries(fx.covers).map(([k, b64]) => [k, fromBase64(b64)]));
@@ -435,6 +438,15 @@ function answer(cmd, args) {
     case "clean_stop":
     case "clean_last":
       return clean[cmd](args);
+    case "enrich_state":
+    case "enrich_look":
+    case "enrich_look_stop":
+    case "enrich_start":
+    case "enrich_stop":
+    case "enrich_dismiss":
+    case "enrich_apply":
+    case "enrich_new":
+      return enrich[cmd](args);
     case "rebuild_index":
       return { total: fx.tracks.length, read: fx.tracks.length, removed: 0, millis: 1500 };
     case "dev_fixture_root":

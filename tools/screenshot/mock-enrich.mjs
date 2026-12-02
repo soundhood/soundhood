@@ -1,0 +1,265 @@
+// "Enrich songs" in the mocked host (bundled into the page by mock-entry.mjs): the enrich_* commands as
+// core/CONTRACT.md "Host IPC" has them, over a few songs of the fixture library. Nothing is looked up anywhere:
+// what a lookup finds is the list below. A test reads and steers it through window.__soundhoodMock.enrich:
+// - `finds`: what a lookup over the library finds (the host's song shape: path, title, artist, year, album,
+//   lyrics); `newFinds`: the same for new downloads, by library path;
+// - `lacking`, `left`: what the look says the songs lack, and the files it could not look at;
+// - `starts`, `applies`, `news`, `stops`, `dismissed`, `looks`: the calls so far;
+// - `holdLookup` / `holdApply`: it goes on until the test calls `finish()`, or it is stopped;
+// - `stopped`: why a lookup ends early ({ code, text }, offline for instance); `startError` / `applyError` /
+//   `newError`: the reason the next call is refused with; `notes`;
+// - `skipped`: { path: reason } a write leaves; `waiting`: results from before a restart wait.
+// Like the host it reads the switches from the settings store: off, nothing starts and nothing is found.
+
+const KEYS = { on: "online_lookups", musicbrainz: "lookups_musicbrainz", lrclib: "lookups_lrclib", new_downloads: "enrich_new_downloads" };
+
+export function createEnrichMock({ mock, tracks, fixtureRoot, relOf, fileName, emit, journal }) {
+  const store = mock.store;
+  const song = (i, parts) => ({ path: tracks[i].rel, title: tracks[i].title, artist: tracks[i].artist, year: null, album: null, lyrics: null, ...parts });
+  const year = (y, was, had, sure, why) => ({ year: y, was, had, sure, why });
+  const ALBUM = { album: "A Found Album", sure: true, why: 'The first album with the song, "A Found Album".' };
+  const enrich = {
+    finds: [
+      song(3, { year: year(1998, "missing", "", true, "One recording, on an album from 1998."), album: ALBUM, lyrics: { timed: true, sure: true, why: "Title, artist, album and length agree." } }),
+      song(4, { year: year(2004, "not_real", "1900", true, "One recording, on a single from 2004.") }),
+      song(5, { lyrics: { timed: false, sure: true, why: "Title, artist and length agree." } }),
+      song(6, { year: year(1987, "missing", "", false, "The length is 3 seconds off."), lyrics: { timed: true, sure: true, why: "Title, artist and length agree." } }),
+      song(7, { year: year(1979, "differs", "2012", true, "The first album with the song is from 1979.") }),
+    ],
+    newFinds: {},
+    lacking: [
+      { year: false, album: false, lyrics: true, songs: 20 },
+      { year: true, album: false, lyrics: true, songs: 10 },
+      { year: true, album: true, lyrics: true, songs: 18 },
+      { year: false, album: false, lyrics: false, songs: 2 },
+    ],
+    left: [],
+    starts: [],
+    applies: [],
+    news: [],
+    looks: 0,
+    stops: 0,
+    dismissed: 0,
+    holdLookup: false,
+    holdApply: false,
+    stopped: null,
+    notes: [],
+    startError: "",
+    applyError: "",
+    newError: "",
+    skipped: {},
+    waiting: false,
+    finish: () => {},
+    stop: () => {},
+  };
+  mock.enrich = enrich;
+
+  let running = null; // { dir, progress }
+  let found = null; // { dir, found }
+  const fresh = new Map(); // path -> song
+  const switches = () => ({
+    on: store.get(KEYS.on) === true,
+    musicbrainz: store.get(KEYS.musicbrainz) !== false,
+    lrclib: store.get(KEYS.lrclib) !== false,
+    new_downloads: store.get(KEYS.new_downloads) === true,
+  });
+  const has = (s) => s.year || s.album || s.lyrics;
+
+  /** What a lookup with this choice finds. */
+  function look({ years, albums, lyrics, recheck }) {
+    const on = switches();
+    return enrich.finds
+      .map((s) => ({
+        ...s,
+        year: years && on.musicbrainz && s.year && (recheck || s.year.was !== "differs") ? s.year : null,
+        album: albums && on.musicbrainz ? s.album : null,
+        lyrics: lyrics && on.lrclib ? s.lyrics : null,
+      }))
+      .filter(has);
+  }
+  const view = (songs, choice, more = {}) => ({
+    songs: structuredClone(songs),
+    stopped: null,
+    notes: [...enrich.notes],
+    total: tracks.length,
+    complete: 2,
+    not_reached: 0,
+    left: structuredClone(enrich.left),
+    restored: false,
+    years: !!choice.years,
+    albums: !!choice.albums,
+    lyrics: !!choice.lyrics,
+    ...more,
+  });
+  const counts = (songs) => ({
+    years: songs.filter((s) => s.year).length,
+    albums: songs.filter((s) => s.album).length,
+    lyrics: songs.filter((s) => s.lyrics).length,
+  });
+
+  function end(dir, args, songs, stopped, not_reached = 0) {
+    running = null;
+    found = { dir, found: view(songs, args, { stopped, not_reached }) };
+    void emit("enrich:ended", { dir, ...counts(songs), stopped, error: null });
+  }
+
+  function enrich_start({ args }) {
+    enrich.starts.push(structuredClone(args));
+    if (enrich.startError) {
+      const reason = enrich.startError;
+      enrich.startError = "";
+      throw reason;
+    }
+    const dir = args.libraryDir;
+    if (dir === fixtureRoot) throw "The songs of the test library are made up, so nothing is looked up for them.";
+    if (!switches().on) throw "Online lookups are off in Settings.";
+    if (running) throw "a lookup is running already";
+    found = null;
+    const songs = enrich.stopped ? look(args).slice(0, 1) : look(args);
+    const progress = { asking: true, done: 12, total: 48, ...counts(songs.slice(0, 1)) };
+    running = { dir, progress };
+    void emit("enrich:progress", progress);
+    enrich.finish = () => running && end(dir, args, songs, enrich.stopped, enrich.stopped ? 36 : 0);
+    enrich.stop = () => running && end(dir, args, songs.slice(0, 1), { code: "cancelled", text: "Stopped. What was found so far is kept." }, 36);
+    // Like the host's thread: after the command has answered.
+    if (!enrich.holdLookup) setTimeout(enrich.finish, 20);
+    return null;
+  }
+
+  /** Writes the picks of `songs` as one change, as the core does. */
+  function write(songs, { picks, playing, batch }) {
+    const entries = [];
+    const skipped = [];
+    for (const pick of picks) {
+      const s = songs.find((x) => x.path === pick.path);
+      const t = tracks.find((x) => x.rel === pick.path);
+      if (!s || !t) continue;
+      let parts = { year: pick.year ? s.year : null, album: pick.album ? s.album : null, lyrics: pick.lyrics ? s.lyrics : null };
+      const reason = enrich.skipped[pick.path];
+      if (reason) {
+        skipped.push({ path: pick.path, reason });
+        if (/lyrics file/.test(reason)) parts = { ...parts, lyrics: null };
+        else if (/year changed/.test(reason)) parts = { ...parts, year: null };
+        else parts = { year: null, album: null, lyrics: /few seconds/.test(reason) ? parts.lyrics : null };
+      }
+      if (playing && relOf(playing) === pick.path && (parts.year || parts.album)) {
+        skipped.push({ path: pick.path, reason: "playing now" });
+        parts = { year: null, album: null, lyrics: parts.lyrics };
+      }
+      if (has(parts)) entries.push({ s, t, parts, was: t.year ?? null });
+    }
+    for (const { s, t, parts } of entries) {
+      if (parts.year) t.year = parts.year.year;
+      for (const part of ["year", "album", "lyrics"]) if (parts[part]) s[part] = null;
+    }
+    const row = ({ t }) => ({ label: `Enriched ${fileName(t.rel)}`, path_before: t.rel, path_after: t.rel });
+    const undo = () => {
+      const going = mock.history.find((h) => h.enriched === entries) ?? { enriched: entries };
+      return going.enriched.map(({ s, t, parts, was }) => {
+        if (parts.year) t.year = was;
+        for (const part of ["year", "album", "lyrics"]) if (parts[part]) s[part] = parts[part];
+        return { label: `Restored tags of ${fileName(t.rel)}`, path_before: t.rel, path_after: t.rel };
+      });
+    };
+    let id = "fixture-enrich-none";
+    const going = mock.history.find((h) => batch && h.summary.batch === batch);
+    if (entries.length && going) {
+      going.enriched.push(...entries);
+      id = batch;
+      void emit("core:batch", { batch, applied: entries.map(row), skipped: [], failed: [], aborted: false });
+    } else if (entries.length) {
+      const rows = entries.map(row);
+      journal(rows[0].label, rows[0], undo, rows.slice(1));
+      const change = mock.history.at(-1);
+      change.enriched = entries;
+      id = change.summary.batch;
+    }
+    return {
+      batch: id,
+      applied: entries.map(row),
+      skipped,
+      failed: [],
+      aborted: false,
+      enriched: entries.map(({ t, parts }) => ({
+        path: t.rel,
+        year: parts.year?.year ?? null,
+        album: parts.album?.album ?? null,
+        lyrics: parts.lyrics ? `${fileName(t.rel).replace(/\.[^.]+$/, "")}${parts.lyrics.timed ? ".lrc" : ".txt"}` : null,
+      })),
+      total: picks.length,
+      stopped: false,
+    };
+  }
+
+  function apply(args) {
+    if (args.fresh) return { ...write([...fresh.values()], args), found: null };
+    const songs = found?.dir === args.libraryDir ? found.found.songs : [];
+    const report = write(songs, args);
+    if (found) found.found.songs = found.found.songs.filter(has);
+    return { ...report, found: found ? structuredClone(found.found) : null };
+  }
+
+  return {
+    enrich_state({ libraryDir }) {
+      const last = mock.history.filter((h) => h.enriched && h.summary.count > 0 && !h.hidden).at(-1);
+      return {
+        switches: switches(),
+        testLibrary: libraryDir === fixtureRoot,
+        running: running?.dir === libraryDir ? { ...running.progress } : null,
+        found: found?.dir === libraryDir ? structuredClone(found.found) : null,
+        last: last ? { ...last.summary } : null,
+      };
+    },
+    enrich_look({ libraryDir }) {
+      enrich.looks++;
+      void emit("enrich:look", { done: 12, total: tracks.length });
+      if (enrich.waiting && !found) {
+        enrich.waiting = false;
+        const all = { years: true, albums: true, lyrics: true };
+        found = { dir: libraryDir, found: view(look({ ...all, recheck: true }), all, { restored: true }) };
+      }
+      const here = found?.dir === libraryDir && found.found.songs.length ? structuredClone(found.found) : null;
+      return { total: tracks.length, lacking: structuredClone(enrich.lacking), left: structuredClone(enrich.left), found: here, stopped: false };
+    },
+    enrich_look_stop: () => null,
+    enrich_start,
+    enrich_stop() {
+      enrich.stops++;
+      enrich.stop();
+      return null;
+    },
+    enrich_dismiss() {
+      enrich.dismissed++;
+      found = null;
+      return null;
+    },
+    enrich_apply({ args }) {
+      enrich.applies.push(structuredClone(args));
+      if (enrich.applyError) {
+        const reason = enrich.applyError;
+        enrich.applyError = "";
+        throw reason;
+      }
+      void emit("enrich:writing", { done: 1, total: args.picks.length });
+      if (!enrich.holdApply || args.fresh) return apply(args);
+      return new Promise((resolve) => {
+        enrich.finish = () => resolve(apply(args));
+        // Stopped after the first song.
+        enrich.stop = () => resolve({ ...apply({ ...args, picks: args.picks.slice(0, 1) }), stopped: true });
+      });
+    },
+    enrich_new({ args }) {
+      enrich.news.push(structuredClone(args));
+      if (enrich.newError) {
+        const reason = enrich.newError;
+        enrich.newError = "";
+        throw reason;
+      }
+      const on = switches();
+      if (!on.on || !on.new_downloads || args.libraryDir === fixtureRoot) return { songs: [], stopped: null };
+      const songs = args.paths.map((p) => enrich.newFinds[relOf(p)]).filter(Boolean);
+      for (const s of songs) fresh.set(s.path, structuredClone(s));
+      return { songs: structuredClone(songs), stopped: enrich.stopped };
+    },
+  };
+}

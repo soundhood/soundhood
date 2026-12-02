@@ -14,6 +14,7 @@ mod legacy;
 mod refresh;
 mod view;
 
+pub(crate) use dates::split_date;
 pub use fill::{FillCursor, FillStep};
 
 use crate::error::Result;

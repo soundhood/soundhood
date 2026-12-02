@@ -264,7 +264,8 @@ pub async fn undo_batch(app: AppHandle, library_dir: String, batch: String) -> R
 pub(crate) const NO_RECORD: &str = "no record of this change";
 
 /// `undo_batch`: like `undo_last`, its report is always sent, refusals and all. An unknown id is
-/// refused in plain words, never with the id itself. `progress` is called for a clean-up only.
+/// refused in plain words, never with the id itself. `progress` is called for a clean-up or an enrichment
+/// only.
 pub(crate) fn undo_change(
   core: &Core,
   batch: &str,

@@ -525,10 +525,15 @@ fn run(b: &mut Batch, op: Op) -> Outcome {
 
 /// Refusals shared by every audio op: the track playing now, the app's own files, non-audio paths.
 pub(crate) fn audio_guard(b: &Batch, rel: &RelPath) -> Option<Outcome> {
-  let path = rel.as_str();
   if b.is_protected(rel) {
-    return Some(Outcome::skipped(path, PLAYING_NOW));
+    return Some(Outcome::skipped(rel.as_str(), PLAYING_NOW));
   }
+  track_guard(rel)
+}
+
+/// [`audio_guard`] for a change that leaves the song's own file alone, so it may be playing.
+pub(crate) fn track_guard(rel: &RelPath) -> Option<Outcome> {
+  let path = rel.as_str();
   if rel.is_app_owned() || !fs::is_audio_file(rel.file_name()) {
     return Some(Outcome::failed(
       path,
@@ -743,6 +748,18 @@ pub(crate) fn write_tags(
   label: String,
   expect_hash: Option<&str>,
 ) -> Outcome {
+  write_tags_by(b, rel, label, expect_hash, |_| Ok(changes.clone()))
+}
+
+/// [`write_tags`] with the change decided from what the file says right now (`choose`), whose bytes it is
+/// written over or not at all. `Err` is the reason the file is left alone: a skip.
+pub(crate) fn write_tags_by(
+  b: &mut Batch,
+  rel: &RelPath,
+  label: String,
+  expect_hash: Option<&str>,
+  choose: impl FnOnce(&TagRead) -> std::result::Result<TagSet, String>,
+) -> Outcome {
   let path = rel.as_str();
   let lib = b.lib;
   let abs = lib.abs(rel);
@@ -762,7 +779,10 @@ pub(crate) fn write_tags(
     Err(Error::Tag(_)) => return Outcome::failed(path, Error::Tag(UNREADABLE_TAGS.into())),
     Err(e) => return skip_or_fail(path, e),
   };
-  let changes = effective(changes, &before);
+  let changes = match choose(&before) {
+    Ok(wanted) => effective(&wanted, &before),
+    Err(reason) => return Outcome::skipped(path, &reason),
+  };
   if changes.is_empty() {
     return Outcome::no_change(path, "no change");
   }

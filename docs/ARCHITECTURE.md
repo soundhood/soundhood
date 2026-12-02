@@ -50,10 +50,10 @@ bundled webpki roots, because the Android system certificate store is not readab
 | `genres` | genre text: splitting a tag, joining spellings, what is no genre ([LIBRARY_FORMAT](LIBRARY_FORMAT.md#genres)) |
 | `index` | rusqlite (bundled, FTS5), `schema.sql` + numbered migrations, change detection, queries, dates and the background read of seeded rows ([LIBRARY_FORMAT](LIBRARY_FORMAT.md#dates)) |
 | `playlist` | m3u8 read/write (write-then-rename), membership updates on move/rename/delete, player state |
-| `ingest` | `tagwrite` (the one write path), per-device journal, undo; later the ingest state machine and normaliser |
+| `ingest` | `tagwrite` (the one write path), per-device journal, undo, the clean-up and the enrichment ("Enrich songs": years and albums into tags, lyrics into new files); later the ingest state machine and normaliser |
 | `analyse` | decode, audio hash, fingerprint, loudness (Phase 2) |
 | `enrich` | looks up what a song lacks and proposes it, never writes: first release year and album (MusicBrainz), lyrics (LRCLIB); feature `online`; AcoustID and Cover Art Archive later |
-| `lyrics` | a song's lyrics from the `.lrc` or `.txt` beside it or its tags, read only; LRCLIB and alignment (Phase 5) |
+| `lyrics` | a song's lyrics from the `.lrc` or `.txt` beside it or its tags, read only; alignment (Phase 5) |
 | `ytdlp` | argument builder, progress/error parsing, sidecar pins (pure functions) |
 | `sync` | `SyncProvider`, two-round sync planner (Phase 2 stub, Phase 6 full) |
 | `snapshot` | the JSON library snapshot the Android playback service reads (Phase 3) |
@@ -69,9 +69,9 @@ Every write to a **user file** (audio files and `_Playlists/**/*.m3u8`) goes thr
 
 | Tier | What | Mechanics |
 |---|---|---|
-| 1 | tag write / rename / move / delete of an audio file | tagwrite + journal + verify + a batch report with Undo |
+| 1 | tag write / rename / move / delete of an audio file; a new lyrics file beside one | tagwrite + journal + verify + a batch report with Undo |
 | 2 | m3u8 edits from one interactive gesture | sole-writer m3u8 path (write-then-rename) + journal entry; Undo from a toast |
-| 3 | `.lrc` sidecars, `_Soundhood/**`, per-device caches | write-then-rename; no journal; never auto-deleted |
+| 3 | `_Soundhood/**`, per-device caches | write-then-rename; no journal; never auto-deleted |
 
 A tier-1 write: journal pre-image (`committed:false`) -> copy to a hidden `.soundhood-tmp-<job>`
 in the same folder -> write tags on the copy -> re-read and verify -> fsync -> atomic rename over the
@@ -83,6 +83,21 @@ wrote in its own format is never rewritten. On every start, a change a crash cut
 finished on record (source "recovery"), then the core's orphaned `.soundhood-tmp-*` files are removed.
 Deletes go to a bin: the OS recycle bin on desktop (`trash` crate), `_Soundhood/.bin/<yyyy-mm>/<rel_path>`
 on Android. Every delete is journaled.
+
+## Online lookups
+
+Off until the user turns them on (Settings, Online lookups; LEGAL.md lists what is sent). The engine
+(`core/src/enrich`) asks MusicBrainz and LRCLIB and only proposes; it takes an `Allowed`, which exists only while the
+user's switches are on, and looks at it again before every request. The host (`app/src-tauri/src/enrich`) reads the
+switches from the settings store itself, gives out the permissions and takes them back when a switch changes, runs one
+lookup over the library at a time on a thread of its own, and keeps the results until they are written or discarded.
+What the user ticks is written through `ingest` (`Core::enrich`). After a restart the results are worked out again from
+the engine's cache, which is the only place lyrics text is kept.
+
+**New downloads** are looked up by the host after their files are filed; the page starts the write, through its one
+journal (`app/src/lib/journal.ts`), in a moment when no download, sync, undo or other write goes
+(`app/src/features/enrich/useNewSongs.ts`). So a download never waits for a lookup, and no file changes while a download
+decides which files are its own (it goes by their times).
 
 ## Hosts
 

@@ -17,7 +17,8 @@
 //!   playlists it
 //!   was about to rewrite get their journaled lines (only where they are still as the entry found
 //!   them) and the commit line is written, source `"recovery"` (an undo keeps its
-//!   `"undo:<batch>"`, which the undo bookkeeping keys on), note [`RECOVERED`].
+//!   `"undo:<batch>"` and an enrichment its `"enrich"`, which the undo bookkeeping keys on), note
+//!   [`RECOVERED`].
 //! - The disk does not: one more open line closes the entry, note [`INTERRUPTED`] when the disk
 //!   still shows the state from before the change, [`NOT_ON_DISK`] otherwise. Either way no later
 //!   start looks at it again, so a change made some other way afterwards (by hand, or the other
@@ -31,7 +32,7 @@
 //! next). Recovery is best effort and never fails the start.
 
 use super::tagwrite::{content_hash, now_ms, NOT_APPLIED};
-use super::{journal, JournalEntry, Kind, PlaylistChange};
+use super::{journal, JournalEntry, Kind, PlaylistChange, ENRICH_SOURCE};
 use crate::error::Error;
 use crate::fs::{self, BinRecord};
 use crate::model::{Library, Platform, RelPath};
@@ -70,7 +71,8 @@ pub(crate) fn recover(lib: &Library) -> Option<String> {
       e.removed = None; // on record on the ready line
       e.ts = now_ms();
       e.note = Some(RECOVERED.to_string());
-      if !e.source.starts_with("undo:") {
+      // The undo bookkeeping keys on both: an undo, and the songs of one enrichment.
+      if !e.source.starts_with("undo:") && e.source != ENRICH_SOURCE {
         e.source = "recovery".to_string();
       }
       journal::append(lib, &e).ok()?;
@@ -174,6 +176,15 @@ fn finished(lib: &Library, mut e: JournalEntry) -> Option<Found> {
       }
       e.file_hash_after = Some(hash);
       finish_playlists(lib, &mut e);
+    }
+    // A new lyrics file: the pre-image holds the hash of what was to be written.
+    Kind::Lyrics => {
+      let rel = e.path_after.clone()?;
+      match hash_exactly(lib, &rel)? {
+        Some(now) if e.file_hash_after.as_deref() == Some(now.as_str()) => {}
+        Some(_) => return not(NOT_ON_DISK),
+        None => return not(INTERRUPTED),
+      }
     }
     Kind::Playlist | Kind::PlaylistCreate | Kind::PlaylistDelete => {
       let ts = e.ts;

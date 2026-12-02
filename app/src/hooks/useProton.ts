@@ -2,7 +2,7 @@
 // The phone's Proton Drive settings (status, login, sync both ways) and its in-app yt-dlp tools
 // (version, update, network check). Results are toasts; a login or a sync that failed also leaves
 // `error`, which Settings shows as an error row with Copy log and Retry.
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { MutableRefObject } from "react";
 import { addPluginListener, invoke } from "@tauri-apps/api/core";
 import { SYNC_OFF_LINE, isTestLibrary } from "../testLibrary";
@@ -47,6 +47,8 @@ export function useProton({
   const [proton, setProton] = useState<ProtonStatus | null>(null);
   const [protonForm, setProtonForm] = useState<ProtonForm>({ username: "", password: "", twofa: "" });
   const [protonBusy, setProtonBusy] = useState<ProtonBusy>("");
+  // A sync goes, as of now: what must not write meanwhile cannot wait for a render.
+  const syncing = useRef(false);
   const [lastSync, setLastSync] = useState<number>(0);
   const [error, setError] = useState<ProtonError | null>(null);
   const notify = notices.notify;
@@ -96,6 +98,7 @@ export function useProton({
     // The test library must never meet the real Proton Drive folder (the buttons are off too).
     if (isTestLibrary(lib, fixtureRoot)) { notify({ text: SYNC_OFF_LINE }); return; }
     if (busyRef.current) { notify({ text: `Not started: ${busyRef.current}` }); return; }
+    syncing.current = true;
     setProtonBusy("sync");
     setError(null);
     const retry = () => void protonSync(direction);
@@ -115,6 +118,7 @@ export function useProton({
       setError({ title: "Proton sync failed", detail: firstLine(e), retry });
       setDlLogs((prev) => prev + `[proton] ${String(e)}\n`);
     }
+    syncing.current = false;
     setProtonBusy("");
     await refreshLastChange(lib);
   }
@@ -153,6 +157,7 @@ export function useProton({
     protonForm,
     setProtonForm,
     protonBusy,
+    syncingNow: () => syncing.current,
     error,
     dismissError: () => setError(null),
     lastSync,

@@ -150,6 +150,20 @@ pub(crate) fn build_tmp(
   Ok(tmp)
 }
 
+/// A hidden temp in `dir` (`.soundhood-tmp-<job>.<ext>`) holding `bytes`, fsynced. On any failure the temp
+/// is removed.
+pub(crate) fn new_tmp(dir: &Path, job: &str, ext: &str, bytes: &[u8]) -> Result<PathBuf> {
+  let tmp = tmp_path(dir, job, ext);
+  let mut out = create_hidden(&tmp)?;
+  let written = io::Write::write_all(&mut out, bytes).and_then(|()| out.sync_all());
+  if let Err(e) = written {
+    drop(out);
+    let _ = std::fs::remove_file(&tmp);
+    return Err(e.into());
+  }
+  Ok(tmp)
+}
+
 /// Flushes `path` to stable storage. Directories are fsynced on unix (so a rename inside them is
 /// durable) and skipped on Windows, which cannot open them as files.
 pub(crate) fn fsync(path: &Path) -> Result<()> {

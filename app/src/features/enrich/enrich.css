@@ -1,0 +1,46 @@
+/* Enrich songs: the groups of results. The rows and the bar are those of the clean-up (clean.css). Tokens only. */
+
+.EnrichChoice {
+  padding-top: var(--sp-2);
+}
+
+.EnrichGroup {
+  padding-top: var(--sp-4);
+}
+
+.EnrichGroup-head {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: start;
+  column-gap: var(--sp-2);
+  padding: 0 var(--sp-2) var(--sp-1) var(--gutter);
+}
+
+.EnrichGroup-head h3 {
+  margin: 0;
+  font: var(--t-body-strong);
+}
+
+.EnrichGroup-head p {
+  margin: 0;
+  font: var(--t-body-sm);
+  color: var(--fg-1);
+}
+
+.EnrichGroup .SettingRow-label {
+  overflow-wrap: anywhere;
+}
+
+/* What would change reads before why. */
+.EnrichRow-change,
+.EnrichRow-why {
+  display: block;
+}
+
+.EnrichRow-change {
+  color: var(--fg-0);
+}
+
+.EnrichGroup-more {
+  padding: var(--sp-2) var(--gutter);
+}

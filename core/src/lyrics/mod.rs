@@ -40,6 +40,19 @@ pub struct Lyrics {
   pub lines: Vec<LyricLine>,
 }
 
+/// Whether the app would show `bytes`, as a lyrics file, and as which kind.
+pub(crate) fn kind_of(bytes: &[u8]) -> Option<LyricsKind> {
+  if bytes.len() as u64 > MAX_BYTES {
+    return None;
+  }
+  lrc::parse_bytes(bytes).map(|l| l.kind)
+}
+
+/// `text` without the lines at its start that would mark it as written by a speech recogniser.
+pub(crate) fn not_generated(text: &str) -> &str {
+  lrc::without_generated_mark(text)
+}
+
 /// The lyrics of the audio file `abs` in the library at `root`, or `None`. The first source that
 /// holds any words wins: `<stem>.lrc`, `<stem>.txt` (both matched whatever the case of their
 /// extension), then the tags. A source that cannot be read, is too long or is not text is passed over.

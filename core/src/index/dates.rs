@@ -132,7 +132,7 @@ fn name_key(rel: &str) -> String {
 /// The year and the full date of a release date tag: `"2015"` is a year only; a longer value
 /// (`20190301`, as YouTube downloads carry it, `2019-03-01`, `1 Mar 2019`) keeps its year and the
 /// text as written.
-pub(super) fn split_date(raw: &str) -> (Option<i64>, Option<String>) {
+pub(crate) fn split_date(raw: &str) -> (Option<i64>, Option<String>) {
   let raw = raw.trim();
   let date = (raw.len() > 4).then(|| raw.to_string());
   (raw.split(|c: char| !c.is_ascii_digit()).find_map(year_of), date)

@@ -6,15 +6,20 @@
 //   by it).
 // - Downloader: the download UI shows only while it is on. Off on a new install until the setup
 //   (or Settings) turns it on; an existing install keeps downloading exactly as before.
-// - Online lookups and "Keep download helper updated": asked by the setup and stored; nothing uses
-//   them yet (lookups arrive in Phase 4 and 5, the helper manager in Phase 2), so Settings shows
-//   no row for them until then.
+// - Online lookups: off until the user turns it on, in the setup or in Settings; under it each service (on)
+//   and "Enrich new downloads" (off). The host reads the same keys from the store before anything goes
+//   online (app/src-tauri/src/enrich/switches.rs); what is here only decides what the page shows.
+// - "Keep download helper updated": asked by the setup and stored; nothing uses it yet, so Settings shows
+//   no row for it.
 import { useLayoutEffect, useState } from "react";
 import { storePromise } from "../lib/store";
 
 export const KEY_TEXT_SCALE = "text_scale";
 export const KEY_DOWNLOADER = "downloader_enabled";
 export const KEY_LOOKUPS = "online_lookups";
+export const KEY_MUSICBRAINZ = "lookups_musicbrainz";
+export const KEY_LRCLIB = "lookups_lrclib";
+export const KEY_NEW_DOWNLOADS = "enrich_new_downloads";
 export const KEY_HELPER_UPDATES = "helper_auto_update";
 export const KEY_ONBOARDED = "onboarding_done";
 
@@ -86,6 +91,9 @@ export function usePrefs() {
   // (never on by default), and Settings says why.
   const [unreadable, setUnreadable] = useState<boolean>(false);
   const [lookups, setLookupsState] = useState<boolean>(false);
+  const [musicbrainz, setMusicbrainzState] = useState<boolean>(true);
+  const [lrclib, setLrclibState] = useState<boolean>(true);
+  const [newDownloads, setNewDownloadsState] = useState<boolean>(false);
   const [helperUpdates, setHelperUpdatesState] = useState<boolean>(false);
   // The setup's remaining steps; null or empty: not shown.
   const [onboarding, setOnboarding] = useState<OnboardStep[] | null>(null);
@@ -103,13 +111,19 @@ export function usePrefs() {
     loaded,
     unreadable,
     lookups,
+    musicbrainz,
+    lrclib,
+    newDownloads,
     helperUpdates,
     onboarding,
     /** Startup: the stored values, without writing them back. */
-    load(v: { textScale?: number; downloader?: boolean; lookups?: boolean; helperUpdates?: boolean }) {
+    load(v: { textScale?: number; downloader?: boolean; lookups?: boolean; musicbrainz?: boolean; lrclib?: boolean; newDownloads?: boolean; helperUpdates?: boolean }) {
       if (v.textScale !== undefined && (TEXT_SCALES as readonly number[]).includes(v.textScale)) setTextScaleState(v.textScale);
       if (v.downloader !== undefined) setDownloaderState(v.downloader);
       if (v.lookups !== undefined) setLookupsState(v.lookups);
+      if (v.musicbrainz !== undefined) setMusicbrainzState(v.musicbrainz);
+      if (v.lrclib !== undefined) setLrclibState(v.lrclib);
+      if (v.newDownloads !== undefined) setNewDownloadsState(v.newDownloads);
       if (v.helperUpdates !== undefined) setHelperUpdatesState(v.helperUpdates);
       setLoaded(true);
     },
@@ -131,6 +145,18 @@ export function usePrefs() {
     setLookups(v: boolean) {
       setLookupsState(v);
       void save({ [KEY_LOOKUPS]: v });
+    },
+    setMusicbrainz(v: boolean) {
+      setMusicbrainzState(v);
+      void save({ [KEY_MUSICBRAINZ]: v });
+    },
+    setLrclib(v: boolean) {
+      setLrclibState(v);
+      void save({ [KEY_LRCLIB]: v });
+    },
+    setNewDownloads(v: boolean) {
+      setNewDownloadsState(v);
+      void save({ [KEY_NEW_DOWNLOADS]: v });
     },
     setHelperUpdates(v: boolean) {
       setHelperUpdatesState(v);

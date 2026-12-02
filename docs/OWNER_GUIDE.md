@@ -118,6 +118,29 @@ together: a deleted track comes back in the same folder and the same playlists.
   list to Proton Drive and brings the other lists to the phone, never the other way round, so a sync
   cannot put an old list over a newer one.
 
+## Enrich songs
+
+Adds the release year, the album and the lyrics your songs lack. It asks two free services on the internet,
+MusicBrainz and LRCLIB. They get a song's title, artist, album and length, and see your internet address, nothing
+else. Nothing is sent until you turn it on.
+
+1. Settings, Online lookups: switch **Online lookups** on.
+2. Settings, Tools, **Enrich songs**. Tick what to look up and press **Start**. A big library takes an hour or two. You
+   can close the sheet: it goes on, and a message says when it is done. You can stop and go on another day.
+3. You get three lists. **Sure** is ticked. **Please check** is probably right: tick what is. **Different from
+   yours** (only when you ticked that) shows your year and the found one: tick the ones to replace.
+4. Press **Enrich N songs**. The report says what each song got, with **Undo this batch**. Later the same undo
+   is on the first page of Enrich songs, under **Last time**.
+
+Lyrics come as a small text file beside the song. A lyrics file you already have is never touched. A year of 1900 or
+older cannot be right, so it counts as missing.
+
+**Enrich new downloads** (Settings, Online lookups) does this by itself after each download, only with answers that
+are certain; a message says what was added, with **Undo**.
+
+Do it on the PC. The new lyrics files reach the phone with the next sync. A new year or album often does not, for the
+reason given at the end of [Clean up song files](#clean-up-song-files): run Enrich songs on the phone too.
+
 ## Clean up song files
 
 Songs from YouTube and other places can carry extra data inside the file: the link they came from, a

@@ -17,6 +17,7 @@ import type { BatchReport, Change } from "../coreIpc";
 import type { BatchRow } from "../design";
 import { cleanProgress } from "../features/clean/cleanProgress";
 import { isCleanUp, PUTTING_BACK } from "../features/clean/cleanWords";
+import { isEnrichment, TAKING_BACK } from "../features/enrich/enrichWords";
 import { folderLabel, songCount } from "../features/library/trackInfo";
 import { checkFolderName, folderNameRefusal } from "../folderName";
 import { journaled } from "../lib/journal";
@@ -250,14 +251,14 @@ export function useTrackEdits({
     }
     undoingRef.current = true;
     setUndoBusy(true);
-    // A clean-up can be the whole library: while it goes back, downloads, sync and edits wait as they do
-    // for the run, and the host says how far it is.
-    const cleanUp = changes.some((c) => isCleanUp(c.label));
-    if (cleanUp) busyRef.current = PUTTING_BACK;
+    // A clean-up or an enrichment can be the whole library: while it goes back, downloads, sync and edits
+    // wait as they do for the run, and the host says how far it is.
+    const large = changes.some((c) => isCleanUp(c.label)) ? PUTTING_BACK : changes.some((c) => isEnrichment(c.label)) ? TAKING_BACK : "";
+    if (large) busyRef.current = large;
     cleanProgress.reset();
     void runUndo(lib, [...changes], from).finally(() => {
       undoingRef.current = false;
-      if (cleanUp) busyRef.current = "";
+      if (large) busyRef.current = "";
       setUndoBusy(false);
     });
     return true;
@@ -399,6 +400,8 @@ export function useTrackEdits({
   return {
     undoBusy,
     writing,
+    /** A write or an undo goes, as of now. */
+    busyNow: () => writingRef.current || undoingRef.current,
     report,
     showReport: setReport,
     closeReport: () => setReport(null),

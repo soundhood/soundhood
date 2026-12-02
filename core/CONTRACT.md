@@ -202,7 +202,7 @@ pub struct JournalEntry { pub id: String, pub ts: i64 /*unix ms*/, pub device: D
   pub source: String /*"user" | "undo:<batch>" | "cleanup" | ...*/, pub batch: String,
   pub label: String /*plain words for the UI*/, pub committed: bool }
 #[serde(rename_all = "snake_case")]
-pub enum Kind { Tags, Rename, Move, Delete, Playlist, PlaylistCreate, PlaylistDelete, Ingest, Cleanup, Clean }
+pub enum Kind { Tags, Rename, Move, Delete, Playlist, PlaylistCreate, PlaylistDelete, Ingest, Cleanup, Clean, Lyrics }
 // JournalEntry.removed: Option<Removed { items, back: Vec<BackPiece>, stored }> (Kind::Clean only; LIBRARY_FORMAT "Clean-ups")
 pub struct PlaylistChange { pub name: String, pub before: Option<Vec<String>>, pub after: Option<Vec<String>>,
   pub before_hash: Option<String>, pub after_hash: Option<String> } // None = file absent
@@ -252,7 +252,7 @@ pub mod undo {
   /// file hash / playlist hash no longer matches the journaled after-state. Writes its own batch with
   /// source "undo:<batch>".
   pub fn undo_batch(lib: &Library, batch: &str) -> Result<BatchReport>;
-  /// The same; for a clean-up `progress` gets (files done, files in all).
+  /// The same; for a clean-up or an enrichment `progress` gets (files done, files in all).
   pub fn undo_batch_with(lib: &Library, batch: &str, progress) -> Result<BatchReport>;
 }
 #[derive(Serialize, Clone, Debug)]
@@ -279,10 +279,41 @@ without the items is a skip; a copy that does not check out is a failure and cou
 file with nothing to remove in between ends the row). Undo (`undo_batch`) restores the exact bytes or refuses; it may be
 run again for the rest of a clean-up batch, by what this device put back.
 
+```rust
+// "Enrich songs" (`ingest/enrich.rs`): the writes. What to write comes from a lookup (`enrich`); nothing here is online.
+pub const ENRICH_SOURCE: &str = "enrich";                       // `source` of every entry
+pub const LYRICS_FROM: &str = "[re:lrclib.net]";                // first line of a timed lyrics file
+pub fn year_tag(text: &str) -> YearTag;                         // Missing | Real(y) | NotReal(y) | Unclear
+pub struct SongLook { pub rel, pub title, pub artist, pub album, pub year /*the tag's text*/, pub duration_ms, pub has_lyrics }
+pub fn look_at_songs(lib, only: Option<&[RelPath]>, progress, stop) -> Result<SongsLook>;   // reads only
+pub struct SongChange { pub seen: SongLook, pub year: Option<YearWrite { year, replace }>, pub album: Option<String>,
+                        pub lyrics: Option<NewLyrics /*Timed(lrc) | Plain(text)*/> }
+pub struct EnrichOptions { pub protected: Vec<RelPath>, pub batch: Option<String> }
+pub fn enrich_songs(lib, &[SongChange], &EnrichOptions, progress, stop) -> Result<EnrichReport>; // one batch
+pub fn last_enrich(lib) -> Result<Option<ChangeSummary>>;       // newest of this device that can still go back
+```
+
+- **Year.** 1900 or older, or a year that has not come yet (`NotReal`; a clock more than a little behind does not
+  count), is a missing year. A real year, or a text that names none (`Unclear`), is replaced only with `replace`: the
+  user chose it. An album goes only into an empty field.
+- **Since the lookup.** The decision is taken from the tags read for the write itself, whose bytes are checked again
+  right before the rename. Another title, artist or length is another song: nothing is written for it. A year or album
+  that is no longer what `seen` says is left alone with its reason; the other fields are written.
+- **Tags** are one tag edit per song (`Kind::Tags`), with all its guards. The year keeps the format's own field: `©day`,
+  TDRC, TYER in ID3v2.3, DATE, or YEAR where a Vorbis file has that.
+- **Lyrics** (`Kind::Lyrics`) are a new file: pre-image with the bytes' hash -> hidden temp beside the song, fsynced,
+  hashed -> last look -> `place_new` (a rename that never replaces) -> commit. Refused when anything sits in any
+  companion's place (`.lrc`, `.txt`, `.lyricsfile.yaml`, any case or Unicode form, a folder too), when the tags hold
+  lyrics, and when the app could not show the words. A speech recogniser's mark at the start of an answer is left out.
+  The song's own file is not opened for writing, so the song may be playing or read-only.
+- A run continues `batch` like a clean-up. **Undo** (`undo_batch`) puts each song's tags back and takes each lyrics file
+  to the bin while it is byte for byte what was written, each on its own; it may be run again for the rest. Recovery keeps
+  `source: "enrich"`, which that bookkeeping keys on.
+
 Fault injection (feature `fault-injection`, tests only): `ingest::fault::point(name)` calls
 `std::process::abort()` when env `SOUNDHOOD_CRASH_AT` equals `name`. Points: `after_preimage`, `after_tmp_write`, `after_verify`, `after_ready` (tag edit: ready line written,
 not yet renamed), `after_stage_copy`, `after_link` (unix no-replace rename), `after_replace`. Hooks (`fault::once_at`):
-`before_replace` (right before the last check), `after_tmp` (a clean-up: its copy is built, not yet checked) and `before_rename` (playlists: after that check).
+`before_replace` (right before the last check), `after_tmp` (a clean-up: its copy is built, not yet checked) and `before_rename` (playlists and new lyrics: after that check).
 The kill tests re-run the test binary as a child with that env set, then assert the original is intact and `cleanup_orphans` leaves
 no temp behind.
 
@@ -394,6 +425,8 @@ pub struct Cache; // SQLite file `enrich-cache.sqlite`
 impl Cache {
   pub fn open(dir: &Path, library_root: &Path) -> Result<Cache>; // app data; Error::Refused inside the library
   pub fn in_memory() -> Result<Cache>;
+  /// What an earlier lookup of exactly these facts kept: no request, no permission. Else `NotAsked`.
+  pub fn known(&self, song: &SongFacts, ask: &Ask) -> Proposal;
 }
 pub struct SongFacts { pub id: String, pub title: String, pub artist: String, pub album: String,
   pub duration_ms: u64, pub year: Option<i32>, pub has_lyrics: bool, pub file_name: String }
@@ -536,7 +569,34 @@ New:
   call's batch, so one `undo_batch` takes both back. One scan or run at a time ("a clean-up is running already").
 - `clean_stop {}`: a scan ends at once, a run after the file it is at. `clean_last {libraryDir}` → `{batch, ts, label, other_device?,
   count} | null`.
-- event `clean:progress {done, total}` during both and during the `undo_batch` of a clean-up, at most one per 100 ms.
+- event `clean:progress {done, total}` during both and during the `undo_batch` of a clean-up or an enrichment, at most
+  one per 100 ms.
+- **Enrich songs** (`app/src-tauri/src/enrich/`). Whether anything may go online is read by the host from the settings
+  store (`online_lookups`, `lookups_musicbrainz`, `lookups_lrclib`, `enrich_new_downloads`; the first and last off unless
+  stored `true`, the services on unless stored `false`) before each lookup and at every change of the store
+  (`store://change`), which reaches a running one through its `OffSwitch`. Nothing in the page's arguments can allow it.
+  The test library (`fixtures::MARKER`) is refused. The cache and `library-<hash>-lookup.json` (what was asked, nothing
+  else) are in the app data folder; no lyrics text is anywhere but in the cache, and none reaches the page.
+  - `enrich_state {libraryDir}` → `{switches: {on, musicbrainz, lrclib, new_downloads}, testLibrary, running:
+    LookupProgress | null, found: Found | null, last: ChangeSummary | null}`.
+  - `enrich_look {libraryDir}` → `{total, lacking: [{year, album, lyrics, songs}], left: [{name, files, path}], found,
+    stopped}`: reads the songs; results that wait from before a restart are read from the cache (`found`, `restored`).
+    Events `enrich:look {done, total}`. `enrich_look_stop {}` ends it.
+  - `enrich_start {args: {libraryDir, years, albums, lyrics, recheck}}` → void: a lookup on a thread of its own, one at a
+    time ("a lookup is running already"). Events `enrich:progress {asking, done, total, years, albums, lyrics}` (at most one
+    per 100 ms) and, once it is over and its results are there, `enrich:ended {dir, years, albums, lyrics, stopped: {code,
+    text} | null, error}`. `enrich_stop {}` ends it, and writes after the song they are at.
+  - `Found`: `{songs: [{path /*in the library*/, title, artist, year: {year, was: "missing"|"not_real"|"unclear"|"differs",
+    had, sure, why} | null, album: {album, sure, why} | null, lyrics: {timed, sure, why} | null}], stopped, notes, total,
+    complete, not_reached, left, restored, years, albums, lyrics}`. It stays until applied or `enrich_dismiss {libraryDir}`.
+  - `enrich_apply {args: {libraryDir, picks: [{path, year, album, lyrics}], fresh?, playing?, batch?}}` → a `BatchReport`
+    plus `enriched: [{path, year, album, lyrics}], total, stopped, found` (what is left). The page names songs and parts;
+    the values are the host's. Emits `core:batch` like every mutating command, and `enrich:writing {done, total}`.
+    `playing` and `batch` as for `clean_run`; the song's lyrics do not wait. `fresh`: from `enrich_new`.
+  - `enrich_new {args: {libraryDir, paths}}` → `{songs, stopped}`: the files a download brought, looked up when both
+    switches are on; only `High` answers for missing parts are kept and returned, nothing is written. Off, offline or the
+    test library: `{songs: [], ...}` and nothing else. The page then calls `enrich_apply` with `fresh` **while no download
+    runs**: a file changed while the helper runs would be taken for one of that download's own songs.
 - `rebuild_index {libraryDir}` → `{total, read, removed, millis}`
 - `dev_fixture_root {enable}` → `{root}` (enable: generate under `<app data>/fixture-library-<fixtures::VERSION>` if absent, remove
   an older version's, and return its path; disable: `""`)

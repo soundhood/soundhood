@@ -51,7 +51,9 @@ test.describe("both layouts", { tag: ["@desktop", "@phone"] }, () => {
     // host syncs (the phone); the developer section hidden.
     const groups = sheet(page).locator(".SettingGroup > h3");
     await expect(groups).toHaveText(
-      phone ? ["Library", "YouTube", "Proton Drive", "Appearance", "Tools", "About"] : ["Library", "YouTube", "Appearance", "Tools", "About"],
+      phone
+        ? ["Library", "YouTube", "Online lookups", "Proton Drive", "Appearance", "Tools", "About"]
+        : ["Library", "YouTube", "Online lookups", "Appearance", "Tools", "About"],
     );
     await expect(folderLine(page)).toHaveText(app.data.root);
     await expect(settingRow(page, "Undo last change").locator(".SettingRow-help")).toHaveText("Nothing to undo");

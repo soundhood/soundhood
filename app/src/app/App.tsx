@@ -7,6 +7,8 @@ import "../design/index.css";
 import "./screens.css";
 import { ToastProvider } from "../design";
 import { useClean } from "../features/clean/useClean";
+import { useEnrich } from "../features/enrich/useEnrich";
+import { NO_NEW_SONGS, useNewSongs } from "../features/enrich/useNewSongs";
 import { useDevMode } from "../hooks/useDevMode";
 import { useDialogs } from "../hooks/useDialogs";
 import { useDownloads, useYtdlpEvents } from "../hooks/useDownloads";
@@ -45,9 +47,11 @@ function AppRoot() {
   const notices = useNotices();
   const setStatus = notices.setStatus;
   const prefs = usePrefs();
-  // Why downloads, sync and edits may not start now: song files are being cleaned up, or put back by the
-  // undo of a clean-up. "" when they may.
+  // Why downloads, sync and edits may not start now: song files are being cleaned up or enriched, or put
+  // back by the undo of either. "" when they may.
   const busyRef = useRef("");
+  // "Enrich new downloads", for the downloads (useNewSongs fills it in).
+  const newSongsRef = useRef(NO_NEW_SONGS);
 
   // Library first: its effect keeps folderRef current, which every later hook reads.
   const lib = useLibrary({ setStatus });
@@ -85,6 +89,7 @@ function AppRoot() {
     setDlLogs: log.setDlLogs,
     appendLog: log.appendLog,
     busyRef,
+    newSongsRef,
   });
   const playlists = usePlaylists({
     isMobile,
@@ -167,6 +172,41 @@ function AppRoot() {
     refreshLastChange: lib.refreshLastChange,
     appendLog: log.appendLog,
   });
+  const enrich = useEnrich({
+    folder: lib.folder,
+    folderRef: lib.folderRef,
+    busyRef,
+    notices,
+    edits,
+    dlBusy: dl.dlBusy,
+    syncBusy: proton.protonBusy !== "",
+    devBusy: dev.devBusy !== "",
+    openSettings: () => phone.setMSettings(true),
+    setAllTracks: lib.setAllTracks,
+    currentPathRef: player.currentPathRef,
+    releasePlayingTrack: player.releasePlayingTrack,
+    reloadHeldTrack: player.reloadHeldTrack,
+    refreshLastChange: lib.refreshLastChange,
+    appendLog: log.appendLog,
+  });
+  useNewSongs({
+    newSongsRef,
+    wanted: prefs.lookups && prefs.newDownloads,
+    folderRef: lib.folderRef,
+    busyRef,
+    notices,
+    edits,
+    dlBusy: dl.dlBusy,
+    downloadTaken: dl.downloadTaken,
+    syncBusy: proton.protonBusy !== "",
+    syncingNow: proton.syncingNow,
+    devBusy: dev.devBusy !== "",
+    currentPath: player.currentPath,
+    currentPathRef: player.currentPathRef,
+    setAllTracks: lib.setAllTracks,
+    refreshLastChange: lib.refreshLastChange,
+    appendLog: log.appendLog,
+  });
   // Startup reads the settings after the volume effect has run (it never writes before they are
   // read), and before the yt-dlp and core:batch listeners, as it always did.
   useStartup({
@@ -223,7 +263,7 @@ function AppRoot() {
     [openSettings],
   );
 
-  const ctx: AppContextValue = { isMobile, lib, player, sel, dialogs, playlists, edits, dl, log, proton, dev, phone, nav, actions, notices, prefs, clean };
+  const ctx: AppContextValue = { isMobile, lib, player, sel, dialogs, playlists, edits, dl, log, proton, dev, phone, nav, actions, notices, prefs, clean, enrich };
 
   return (
     <AppContext.Provider value={ctx}>
