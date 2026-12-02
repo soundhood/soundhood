@@ -1,14 +1,15 @@
-//! Which files of its folder a download brought. File times do not say it: a song the app itself rewrote just
-//! before or during the download has a new time too. So the folder is listed before the helper starts, and a
-//! download's files are the audio names that were not there then, and those the helper itself says it wrote (a
-//! download over a name that was there). The phone's plugin has the same rule in DownloadFiles.kt, with the same
-//! [`SAYS`]; a test in `tools/` holds the two lists together.
+//! Which files of its folder a download brought. File times alone do not say it: a song the app itself rewrote
+//! just before or during the download has a new time too. So the folder is listed before the helper starts, and a
+//! download's files are the audio names that were not there then and are no older than the download (a song moved
+//! in or put back meanwhile keeps its older time), and those the helper itself says it wrote (a download over a
+//! name that was there). The phone's plugin has the same rule in DownloadFiles.kt, with the same [`SAYS`]; a test
+//! in `tools/` holds the two lists together.
 
 use crate::fs::is_audio_file;
 use crate::model::path_key;
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
-use std::time::SystemTime;
+use std::time::{Duration, SystemTime};
 
 /// How yt-dlp names a file it wrote, or found there already: what stands before and after the path.
 pub const SAYS: &[(&str, &str)] = &[
@@ -40,16 +41,20 @@ pub struct Claim {
   dir: PathBuf,
   /// The audio files that were there, by [`path_key`].
   before: BTreeMap<String, Stamp>,
+  /// When it was listed, less a little for the steps file times come in.
+  since: SystemTime,
   said: BTreeSet<String>,
 }
 
 impl Claim {
   /// Lists `dir`. To be called before the helper starts.
   pub fn begin(dir: &Path) -> std::io::Result<Claim> {
+    let now = SystemTime::now();
     let before = audio_files(dir)?;
     Ok(Claim {
       dir: dir.to_path_buf(),
       before: before.into_iter().map(|(name, s)| (path_key(&name), s)).collect(),
+      since: now.checked_sub(Duration::from_secs(5)).unwrap_or(now),
       said: BTreeSet::new(),
     })
   }
@@ -65,7 +70,7 @@ impl Claim {
   pub fn files(&self) -> Vec<PathBuf> {
     let mut mine: Vec<(String, Stamp)> = audio_files(&self.dir).unwrap_or_default();
     mine.retain(|(name, now)| match self.before.get(&path_key(name)) {
-      None => true,
+      None => now.1.map_or(true, |at| at >= self.since) || self.says(name, true),
       Some(was) => self.says(name, was != now),
     });
     mine.sort_by(|(a, (_, at)), (b, (_, bt))| at.cmp(bt).then_with(|| a.cmp(b)));
@@ -177,6 +182,26 @@ mod tests {
     assert!(names(&c).contains(&"Renamed on the way.m4a".to_string()));
   }
 
+  /// Moved into the folder, or put back by Undo, while the download ran: such a file keeps its older time.
+  #[test]
+  fn an_older_song_that_turns_up_meanwhile_is_no_file_of_the_download() {
+    let dir = tempfile::tempdir().unwrap();
+    let d = dir.path();
+    let mut c = Claim::begin(d).unwrap();
+    for name in ["Moved here.m4a", "Named.m4a", "New.m4a"] {
+      put(d, name, b"1");
+      let f = std::fs::OpenOptions::new().write(true).open(d.join(name)).unwrap();
+      if name != "New.m4a" {
+        f.set_modified(SystemTime::now() - Duration::from_secs(3600)).unwrap();
+      }
+    }
+    c.line(&format!(
+      "[ExtractAudio] Destination: {}",
+      d.join("Named.m4a").display()
+    ));
+    assert_eq!(names(&c), ["Named.m4a", "New.m4a"]);
+  }
+
   #[test]
   fn a_download_over_a_name_that_was_there_is_its_file() {
     let dir = tempfile::tempdir().unwrap();
@@ -220,7 +245,7 @@ mod tests {
     for (i, name) in ["C.m4a", "A.m4a", "B.m4a"].iter().enumerate() {
       put(d, name, b"1");
       let f = std::fs::OpenOptions::new().write(true).open(d.join(name)).unwrap();
-      let at = SystemTime::now() - std::time::Duration::from_secs(60 - 10 * i as u64);
+      let at = SystemTime::now() - Duration::from_secs(4 - i as u64);
       f.set_modified(at).unwrap();
     }
     assert_eq!(names(&c), ["C.m4a", "A.m4a", "B.m4a"]);

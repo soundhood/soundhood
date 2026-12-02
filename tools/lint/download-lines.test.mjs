@@ -25,7 +25,7 @@ describe("the lines that name a downloaded file", () => {
     expect(kotlin).toEqual(rust);
   });
 
-  it("decide on the phone, not the files' times", () => {
+  it("decide on the phone, not the files' times alone", () => {
     const plugin = read(`${KOTLIN}/YtdlPlugin.kt`);
     expect(plugin).toContain("DownloadFiles.claimed(");
     expect(plugin).not.toMatch(/lastModified\(\)\s*>=/);

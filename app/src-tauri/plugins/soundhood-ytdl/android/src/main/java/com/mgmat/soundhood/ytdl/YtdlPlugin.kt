@@ -209,6 +209,7 @@ class YtdlPlugin(private val activity: Activity) : Plugin(activity) {
         return@thread
       }
       // What is there before yt-dlp starts: a song the app rewrites meanwhile is no file of this download.
+      val since = System.currentTimeMillis()
       val before = DownloadFiles.keys(audioIn(outDir).map { it.name })
       val said = java.util.Collections.synchronizedSet(HashSet<String>())
       val lines = ArrayDeque<String>()
@@ -249,7 +250,8 @@ class YtdlPlugin(private val activity: Activity) : Plugin(activity) {
           emit("progress", JSObject().apply { put("id", args.id); put("progress", progress); put("eta", eta); put("line", line) })
         }
         val files = JSArray()
-        val mine = DownloadFiles.claimed(before, audioIn(outDir).map { it.name }, said.toList()).toSet()
+        val now = audioIn(outDir).associate { it.name to it.lastModified() }
+        val mine = DownloadFiles.claimed(before, since, now, said.toList())
         audioIn(outDir)
           .filter { it.name in mine }
           .sortedBy { it.lastModified() }
