@@ -14,11 +14,12 @@ const EXAMPLES = {
   description: { name: "desc", text: "Provided by a made-up label. From an album nobody made." },
   encoder: { name: "©too", text: "Lavf60.16.100" },
   video_genre: { name: "©gen", text: "Music" },
+  keyword_genre: { name: "©gen", text: "Mira Velloux, deep house mix, dj set, house, summer mix 2015, Orrin Tal" },
   extra_picture: { name: "covr", text: "" },
 };
 /** The core's order of kinds. */
-const ORDER = ["comment", "description", "link", "encoder", "purchase", "video_genre", "extra_picture", "text", "other"];
-const BYTES = { comment: 80, description: 2100, encoder: 37, video_genre: 29, extra_picture: 180000 };
+const ORDER = ["comment", "description", "link", "encoder", "purchase", "video_genre", "keyword_genre", "extra_picture", "text", "other"];
+const BYTES = { comment: 80, description: 2100, encoder: 37, video_genre: 29, keyword_genre: 96, extra_picture: 180000 };
 
 export function createCleanMock({ mock, rels, relOf, fileName, emit, journal }) {
   const kinds = ["comment", "description", "encoder", "video_genre"];
@@ -44,7 +45,7 @@ export function createCleanMock({ mock, rels, relOf, fileName, emit, journal }) 
       const files = clean.files.filter((f) => f.kinds.includes(kind));
       if (!files.length) continue;
       const example = EXAMPLES[kind] ?? { name: kind, text: "" };
-      found.push({ kind, files: files.length, bytes: files.length * (BYTES[kind] ?? 50), examples: files.slice(0, 3).map((f) => ({ path: f.rel, ...example })) });
+      found.push({ kind, files: files.length, bytes: files.length * (BYTES[kind] ?? 50), examples: files.slice(0, kind === "keyword_genre" ? 20 : 3).map((f) => ({ path: f.rel, ...example })) });
     }
     const combinations = new Map();
     for (const f of clean.files.filter((x) => x.kinds.length)) {

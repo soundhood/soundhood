@@ -34,13 +34,26 @@ untouched, `Some("")` = clear).
 pub const VIDEO_CATEGORIES: [&str; 14];                   // YouTube upload categories, no music genre
 pub fn is_video_category(genre: &str) -> bool;            // what the clean-up may take out, nothing more
 pub fn is_placeholder(genre: &str) -> bool;               // a video category, Unknown, <unknown>, n/a, None, ""
-pub fn split_genres(raw: &str) -> Vec<String>;            // the genres a tag's text names, each once
+pub fn split_genres(raw: &str) -> Vec<String>;            // the texts of a tag, each once, without placeholders
+pub const BROAD_GENRES: [&str; 25];                       // what songs are grouped under, as shown and written
+pub struct KnownGenre { pub name, pub broad: Option<&'static str>, pub official: bool /*in MusicBrainz' list*/ }
+pub fn known_genre(genre: &str) -> Option<KnownGenre>;    // the table's row, however it is spelled; None: no genre
+pub struct SongNames<'a> { pub title, pub artist, pub album } // in a genre tag these are no genre
+pub fn listed_genres(raw: &str, song: &SongNames) -> Vec<String>; // what a song is listed under (Track.genres)
+pub fn is_keyword_list<S: AsRef<str>>(values: &[S]) -> bool;      // all genre values of one file: a video's keywords
 pub fn genre_name(genre: &str) -> String;                 // one genre as the app writes it
 pub fn genre_key(genre: &str) -> String;                  // two spellings are one genre: equal keys
 ```
 
 The one place for genre text: the list of songs (`Track.genres`), the clean-up and whatever reads or proposes
-genres later ask here. `;` and NUL separate the values of a tag; inside one, `,` and a `/` with spaces around
+genres later ask here. **The table** (`src/genres/table.rs`): `musicbrainz.txt` is the official list as fetched (2,228
+names), `table.tsv` gives each a broad genre or `-`, `more.tsv` adds ID3, iTunes and other spellings (404). Checked by
+hand, looked up by `genre_key`; nothing guesses at run time. **Listing**: the broad genres of the known texts; a text
+that is no known genre lists the song under nothing. Exception: exactly one text in the tag, without a broad genre, at
+most 40 characters and 4 words, with a letter, without `#`, `@`, `:`, `|`, without a word of videos (`VIDEO_WORDS`: mix,
+set, dj, official, ...) and not the song's own title, artist or album, is listed under itself. A text that is no name as
+a whole but whose parts around a tight `/` all are ("Rock/Blues") is both. **Keyword list**: three or more texts of a
+file are no known genre, and they are at least half of all; placeholders do not count. `;` and NUL separate the values of a tag; inside one, `,` and a `/` with spaces around
 it separate genres; a tight `/` and `&` never do, and a value with a piece that starts with `&` is one genre.
 ID3 codes (`17`, `(17)`, `RX`, `CR`) become names. Keys ignore case, accents, spaces, hyphens and underscores;
 a small table joins other spellings of one genre (`Hip-Hop/Rap` = `Hip-Hop`, `R&B/Soul` = `Soul & R&B`), never a
@@ -121,7 +134,7 @@ pub(crate) fn verify(tmp: &Path, before: &TagRead, changes: &TagSet) -> Result<T
 pub fn tagset_of(r: &TagRead) -> TagSet;                  // full pre-image for the journal
 
 // Clean-ups (`tags/lossless/clean/`): the extras a download leaves in a file.
-pub enum CleanKind { Comment, Description, Link, Encoder, Purchase, VideoGenre, ExtraPicture, Text, Other }
+pub enum CleanKind { Comment, Description, Link, Encoder, Purchase, VideoGenre, KeywordGenre, ExtraPicture, Text, Other }
 pub struct Extra { pub kind: CleanKind, pub name: String, pub text: String /*one line, cut*/, pub bytes: u64 }
 pub struct Analysis { pub extras: Vec<Extra>, pub kept: Vec<String> /*items no rule knows: kept*/ }
 pub fn extras(abs: &Path) -> Result<Analysis>;            // reads the tag only; Refused = cannot be cleaned
@@ -132,7 +145,9 @@ pub(crate) mod clean { plan(path, kinds) -> Option<Plan { recipe, back, extras, 
 What is an extra is decided by the explicit lists in `clean/rules.rs`; an item no list names is kept and
 reported, except a freeform one (an MP4 `----` atom, TXXX, a Vorbis comment), which is `Other`. A
 genre goes only when every genre in the file is a YouTube upload category (`genres::is_video_category`;
-Comedy is a real genre and stays). Always kept: title, artist, album, album artist, date, track and disc numbers, front cover, real
+Comedy is a real genre and stays), or when all of them together are a list of keywords (`genres::is_keyword_list`, a
+kind of its own; its text is carried up to 600 characters and the scan lists up to 20 of them). A numeric genre, or a
+value that is empty or cannot be read, keeps them all. Always kept: title, artist, album, album artist, date, track and disc numbers, front cover, real
 genres, lyrics, ReplayGain / R128 / iTunNORM, iTunSMPB and the LAME/Xing frame, MusicBrainz / AcoustID /
 Discogs ids, compilation and gapless flags, chapters, sort names, credits, DJ programs' data, and the
 audio. The file is changed in place by a byte recipe, never re-encoded, and keeps its size (the room
@@ -370,7 +385,7 @@ appears later its creation time, else now. It stays then; `removed_dates` (`date
 version stays 1, which 0.3.2 needs) keeps it for a file that left. `year` comes from the release date tag.
 
 `tracks.genre` holds every genre value of the tag, joined with `; ` as written (NULL in a row not read yet);
-`Track.genres` is `genres::split_genres` of it.
+`Track.genres` is `genres::listed_genres` of it, with the song's title, artist and album.
 
 "Analyse library" (audio hash, fingerprint, loudness) is a separate job and is NOT part of refresh.
 
@@ -386,7 +401,8 @@ pub fn diff(a: &Manifest, b: &Manifest) -> Vec<String>; // "changed: x", "added:
 ## ytdlp: `src/ytdlp/` (zone: tools)
 
 Pure functions. `args.rs` ports the current desktop argument list exactly (tests pin it);
-`pins.rs` holds the minimum yt-dlp version, the bootstrap build hash and the deno release hashes;
+`args::NO_JUNK_GENRE` empties a video's category and keywords, which yt-dlp would write as the genre;
+`YtdlPlugin.kt` has the same (`tools/lint/download-genre.test.mjs`). `pins.rs` holds the minimum yt-dlp version, the bootstrap build hash and the deno release hashes;
 `errors.rs` starts the classifier (bot wall, 429, missing JS runtime, archive skip) from stderr
 fixtures. `files.rs` says which files a download brought: `Claim::begin(dir)` before the helper starts, `line` for each
 line it prints, `files` at its end: the audio names that were not there, and those the helper says it wrote. File times

@@ -1,4 +1,5 @@
-// The Genre list in the tool row of an open list: the genres of its songs with their counts. Ticking
+// The Genre list in the tool row of an open list: the genres of its songs with their counts, the most songs
+// first (the counts explain the order; its search field finds a name). Ticking
 // some shows the songs with any of them (useLibrary's filteredTracks, so Play, Ctrl+A, Select all and
 // the queue go by what is shown). Clear, beside it while some are ticked, shows every song again. A list
 // in which no song has a genre says so instead of opening.
@@ -28,6 +29,7 @@ export function GenreFilter() {
       <MultiSelect
         className={cx("GenreFilter", none && "is-none")}
         label="Genre"
+        searchLabel="Search genres"
         noneLabel={none ? "No genres yet" : "All genres"}
         disabled={none || lib.genreChoices.length === 0}
         options={lib.genreChoices.map((g) => ({ value: g.key, label: g.name, meta: songCount(g.count) }))}

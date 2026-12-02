@@ -103,6 +103,11 @@ database its users fill; lyrics belong to their authors, and Soundhood keeps the
 for the user's own use, with their origin in the file (`[re:lrclib.net]`). The app names both in Settings,
 About.
 
+**Genre names.** The app ships the list of genre names of MusicBrainz (`core/src/genres/musicbrainz.txt`), fetched once
+on 2 December 2026 from `https://musicbrainz.org/ws/2/genre/all?fmt=txt`. Genre names are core data of MusicBrainz, in
+the public domain (CC0). Which broad genre each belongs to (`table.tsv`, `more.tsv`) is Soundhood's own work. No votes
+or other data of MusicBrainz are shipped, and the app does not fetch the list.
+
 Nothing else: no analytics, no telemetry, no crash reports, no update pings. The interface loads
 nothing from the internet: it uses the system's fonts, and from Phase 1 the bundled Inter typeface.
 

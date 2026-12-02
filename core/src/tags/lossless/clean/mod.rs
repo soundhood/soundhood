@@ -1,5 +1,5 @@
 //! Cleaning a song file: the extras a download leaves in it (a comment with the link, descriptions,
-//! the encoder's name, a video category as genre, ...) are found, and taken out when asked.
+//! the encoder's name, a video category or a video's keywords as genre, ...) are found, and taken out when asked.
 //!
 //! The file is changed in place, byte by byte, never re-encoded: the chosen items go, the rest of the
 //! tag closes up, and the room they took becomes the format's own padding (an MP4 `free` box, ID3v2
@@ -27,7 +27,7 @@ pub(crate) use recipe::{Piece, Recipe};
 use super::bytes::Source;
 use super::{Format, Group, Item};
 use crate::error::{Error, Result};
-use crate::genres::is_video_category;
+use crate::genres::{is_keyword_list, is_video_category};
 use crate::tags::{self, TagRead};
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
@@ -49,6 +49,8 @@ pub enum CleanKind {
   Purchase,
   /// A genre that is only a video category ("Music", "People & Blogs").
   VideoGenre,
+  /// A genre that is a list of a video's keywords (`genres::is_keyword_list`).
+  KeywordGenre,
   /// Pictures besides the front cover.
   ExtraPicture,
   /// Other text outside the basics: keywords, TV and podcast fields.
@@ -58,13 +60,14 @@ pub enum CleanKind {
 }
 
 impl CleanKind {
-  pub const ALL: [CleanKind; 9] = [
+  pub const ALL: [CleanKind; 10] = [
     CleanKind::Comment,
     CleanKind::Description,
     CleanKind::Link,
     CleanKind::Encoder,
     CleanKind::Purchase,
     CleanKind::VideoGenre,
+    CleanKind::KeywordGenre,
     CleanKind::ExtraPicture,
     CleanKind::Text,
     CleanKind::Other,
@@ -93,15 +96,18 @@ pub struct Analysis {
 
 /// The longest text an [`Extra`] carries.
 const TEXT_MAX: usize = 120;
+/// The same for a genre: whoever takes out a list of keywords sees all of it first, as it may hold a real
+/// genre too.
+const GENRE_TEXT_MAX: usize = 600;
 
-/// `text` on one line, cut to [`TEXT_MAX`] characters.
-fn one_line(text: &str) -> String {
+/// `text` on one line, cut to `max` characters.
+fn one_line(text: &str, max: usize) -> String {
   let line = text
     .split(|c: char| c.is_control() || c.is_whitespace())
     .filter(|w| !w.is_empty())
     .collect::<Vec<_>>()
     .join(" ");
-  match line.char_indices().nth(TEXT_MAX) {
+  match line.char_indices().nth(max) {
     Some((at, _)) => format!("{}...", line[..at].trim_end()),
     None => line,
   }
@@ -128,11 +134,16 @@ struct Candidate {
 
 impl Candidate {
   fn new(kind: CleanKind, name: &str, text: &str, bytes: u64, label: String, target: Target) -> Self {
+    let max = if kind == CleanKind::VideoGenre {
+      GENRE_TEXT_MAX
+    } else {
+      TEXT_MAX
+    };
     Candidate {
       extra: Extra {
         kind,
         name: name.to_string(),
-        text: one_line(text),
+        text: one_line(text, max),
         bytes,
       },
       label,
@@ -146,6 +157,7 @@ impl Candidate {
 struct Finder {
   found: Vec<Candidate>,
   kept: Vec<String>,
+  /// Every genre item with its values, a [`CleanKind::VideoGenre`] until they are judged.
   genres: Vec<(Vec<String>, Candidate)>,
   /// A genre that is certainly a real one (a numeric one), or one that cannot be read.
   real_genre: bool,
@@ -156,14 +168,28 @@ struct Finder {
 }
 
 impl Finder {
+  /// What the file's genre items are when none of them is a genre: they go together, or all stay.
+  fn genre_kind(&self) -> Option<CleanKind> {
+    let values: Vec<&String> = self.genres.iter().flat_map(|(values, _)| values).collect();
+    let readable = self
+      .genres
+      .iter()
+      .all(|(values, _)| !values.is_empty() && values.iter().all(|v| !v.trim().is_empty()));
+    if self.real_genre || !readable || values.is_empty() {
+      return None;
+    }
+    if values.iter().all(|v| is_video_category(v)) {
+      return Some(CleanKind::VideoGenre);
+    }
+    is_keyword_list(&values).then_some(CleanKind::KeywordGenre)
+  }
+
   fn finish(mut self) -> (Vec<Candidate>, Vec<String>) {
-    let only_categories = !self.real_genre
-      && self
-        .genres
-        .iter()
-        .all(|(values, _)| !values.is_empty() && values.iter().all(|v| is_video_category(v)));
-    if only_categories {
-      self.found.extend(self.genres.into_iter().map(|(_, c)| c));
+    if let Some(kind) = self.genre_kind() {
+      self.found.extend(self.genres.into_iter().map(|(_, mut c)| {
+        c.extra.kind = kind;
+        c
+      }));
     }
     if !self.unclear_picture {
       // The same choice as `tags::cover_art`: the front cover, else the first picture.
@@ -326,7 +352,7 @@ pub(crate) fn check(tmp: &Path, plan: &Plan, before: &TagRead) -> Result<Option<
   if had(CleanKind::Comment) {
     want.comment = String::new();
   }
-  if had(CleanKind::VideoGenre) {
+  if had(CleanKind::VideoGenre) || had(CleanKind::KeywordGenre) {
     want.genre = String::new();
     want.genres.clear();
   }

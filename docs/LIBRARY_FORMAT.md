@@ -226,8 +226,8 @@ planner's record of renames and deletes ([sync plan](#sync-plan-planned-phase-6)
 ### Clean-ups
 
 "Clean up song files" takes extra data out of song files (a comment with the link, descriptions, the
-encoder's name, a genre that is only a video category, extra pictures, copyright lines, unknown
-fields). A whole run is one batch, one entry per file. The file keeps its size: the rest of the tag
+encoder's name, a genre that is only a video category or a list of keywords, extra pictures, copyright
+lines, unknown fields). A whole run is one batch, one entry per file. The file keeps its size: the rest of the tag
 closes up and the room becomes the format's own padding (an MP4 `free` box after the `ilst`, ID3v2
 padding, a FLAC PADDING block, zeros after the Ogg comments inside the same packet), so the audio and
 everything else stay where they were, byte for byte. The same file cleaned of the same kinds gives the
@@ -241,7 +241,8 @@ The entry's `removed` object:
 ```
 
 - `items`: what went, in words. `kind` is `comment`, `description`, `link`, `encoder`, `purchase`,
-  `video_genre`, `extra_picture`, `text` or `other`.
+  `video_genre`, `keyword_genre`, `extra_picture`, `text` or `other`. An app version before `keyword_genre` skips
+  the lines that have it.
 - `back`: the original file, built from the cleaned one: `keep` is `[offset, length]` in the cleaned
   file, `add` the removed bytes themselves in base64, `stored` is `[offset, length]` in the stored file.
 - `stored` (optional): more than 1 KB of removed bytes (a long description, pictures) go to
@@ -371,7 +372,24 @@ tag keeps its own text.
   "n/a" and "None" are no genre: a song with nothing else has none.
 - Spellings that differ in case, accents, spaces, hyphens or underscores are one genre, and so are a
   few known others ("Hip-Hop/Rap" and "Hip-Hop", "R&B/Soul" and "Soul & R&B", "DnB" and "Drum & Bass").
-  Genres are never grouped under broader ones.
+- A table of real genres (`core/src/genres/`) says what a genre is: every official genre name of MusicBrainz, the
+  names of ID3 and iTunes and some other spellings, each with one of 25 broad genres or none. A song is listed under
+  the **broad** genres of the real ones its tag names ("Thrash Metal; Deep House": Metal, House & Techno).
+- Any other text (an artist, an album, a keyword, "dj set") lists the song under nothing. A song listed under nothing
+  has no genre yet.
+- One exception, so that a genre you typed in yourself does not vanish: a tag with **exactly one** text that has no
+  broad genre ("Dungeon Swing", "Christmas Music") lists the song under that text. It must be short (40 characters,
+  four words), hold no word of videos (mix, set, dj, live, official, remix and the like) and not be the song's own
+  title, artist or album. So a list of keywords never shows.
+- **A list of keywords**, which the clean-up may take out: at least three texts of a file are no known genre, and they
+  are at least half of all its genre texts.
+
+The 25 broad genres, as they are shown and written: Rock, Metal, Punk, Indie & Alternative, Pop, Singer-Songwriter,
+Italian Songwriters, Folk, Country, Blues, Jazz, Soul & R&B, Funk & Disco, Hip-Hop, Electronic, House & Techno,
+Drum & Bass and Dubstep, Ambient, Reggae, Dub, Classical, Film & Game Music, Latin, World, Vocal & Easy Listening.
+
+New downloads carry a genre only when the site itself gives one, or the downloaded file has one: never a video's
+category or keywords.
 
 An index made by an earlier version holds only the first value of a tag that has several, until the
 file changes or **Rebuild index** runs.

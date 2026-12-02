@@ -38,7 +38,7 @@
       "added_at": 1722794400,
       "year": 2017,
       "genres": [
-        "Indie"
+        "Indie & Alternative"
       ],
       "cover": "grey-grid"
     },
@@ -62,7 +62,7 @@
       "added_at": 1767223800,
       "year": 2019,
       "genres": [
-        "Synthpop"
+        "Pop"
       ],
       "cover": "aqua-rings"
     },
@@ -99,7 +99,7 @@
       "added_at": 1742396400,
       "year": 2022,
       "genres": [
-        "Indie"
+        "Indie & Alternative"
       ],
       "cover": "aqua-rings"
     },
@@ -123,7 +123,7 @@
       "added_at": 1763305200,
       "year": 2024,
       "genres": [
-        "Synthpop"
+        "Pop"
       ],
       "cover": "grey-grid"
     },
@@ -221,7 +221,7 @@
       "added_at": 1716260400,
       "year": 2022,
       "genres": [
-        "hip hop"
+        "Hip-Hop"
       ],
       "cover": null
     },
@@ -245,7 +245,7 @@
       "added_at": 1737169200,
       "year": 2024,
       "genres": [
-        "Synthpop"
+        "Pop"
       ],
       "cover": "grey-bands"
     },
@@ -257,7 +257,9 @@
       "duration_secs": 3,
       "added_at": 1714953600,
       "year": 2015,
-      "genres": [],
+      "genres": [
+        "House & Techno"
+      ],
       "cover": "grey-rings"
     },
     {
@@ -433,7 +435,7 @@
       "year": 2019,
       "genres": [
         "Electronic",
-        "Synthpop"
+        "Pop"
       ],
       "cover": "grey-rings"
     },
@@ -561,7 +563,7 @@
       "added_at": 1704499200,
       "year": 2019,
       "genres": [
-        "Synthpop"
+        "Dungeon Swing"
       ],
       "cover": "grey-grid"
     },
@@ -598,7 +600,7 @@
       "added_at": 1703192400,
       "year": 2022,
       "genres": [
-        "Indie"
+        "Indie & Alternative"
       ],
       "cover": "grey-bands"
     },
@@ -624,7 +626,7 @@
       "added_at": 1724101200,
       "year": 2024,
       "genres": [
-        "Synthpop"
+        "Pop"
       ],
       "cover": "aqua-rings"
     }

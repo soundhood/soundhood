@@ -3,12 +3,12 @@
 // which enables "Clean N files"; the run with Stop. A run ends in the report every tier-1 write ends
 // in (WriteReport), with Undo this batch. Closing the sheet during a run stops it after the song it is
 // at. The state lives in useClean, so a run never depends on what is on screen.
-import type { ReactNode } from "react";
+import { Fragment, type ReactNode } from "react";
 import { Button, EmptyState, ErrorRow, Icon, SettingRow, Sheet } from "../../design";
 import { useApp } from "../../app/context";
 import { songCount } from "../library/trackInfo";
 import { useCleanProgress } from "./cleanProgress";
-import { ALWAYS_KEPT, fileCount, filesToClean, filesWithExtras, keptLine, kindHelp, kindTitle, leftLines, warnings, type CleanScan } from "./cleanWords";
+import { ALWAYS_KEPT, fileCount, filesToClean, filesWithExtras, keptLine, keywordTexts, kindHelp, kindTitle, leftLines, warnings, type CleanScan, type KindCount } from "./cleanWords";
 import { ProgressBlock } from "./ProgressBlock";
 import { TickRow } from "./TickRow";
 import { UndoingLabel } from "./UndoingLabel";
@@ -55,6 +55,24 @@ function StartPage() {
   );
 }
 
+/** Under the keyword lists' tick: the text of each, whole, with its song. */
+function KeywordTexts({ kind }: { kind: KindCount }) {
+  const texts = keywordTexts(kind);
+  if (!texts.length) return null;
+  const more = kind.files - texts.length;
+  return (
+    <ul className="CleanTexts" aria-label="Keyword lists that would go">
+      {texts.map((t) => (
+        <li key={`${t.song} ${t.text}`}>
+          <span className="CleanTexts-song">{t.song}</span>
+          <span>{t.text}</span>
+        </li>
+      ))}
+      {more > 0 && <li>{`and in ${fileCount(more)} more`}</li>}
+    </ul>
+  );
+}
+
 function ChoosePage({ scan }: { scan: CleanScan }) {
   const { clean, isMobile } = useApp();
   const n = filesToClean(scan, clean.chosen);
@@ -68,7 +86,10 @@ function ChoosePage({ scan }: { scan: CleanScan }) {
       </p>
       <div className="CleanKinds" role="group" aria-label="What to take out">
         {scan.kinds.map((k) => (
-          <TickRow key={k.kind} label={kindTitle(k.kind)} help={kindHelp(k)} checked={clean.chosen.has(k.kind)} onChange={(on) => clean.toggle(k.kind, on)} />
+          <Fragment key={k.kind}>
+            <TickRow label={kindTitle(k.kind)} help={kindHelp(k)} checked={clean.chosen.has(k.kind)} onChange={(on) => clean.toggle(k.kind, on)} />
+            <KeywordTexts kind={k} />
+          </Fragment>
         ))}
       </div>
       <p className="SheetNote">{ALWAYS_KEPT}</p>

@@ -210,7 +210,7 @@ pub struct Track {
   /// The year of its release date tag, if it has one.
   #[serde(default)]
   pub year: Option<i64>,
-  /// The genres its tags name (`genres::split_genres`); empty when they name none, and while the
+  /// What it is listed under (`genres::listed_genres` of its tag); empty when that is nothing, and while the
   /// file was not read yet.
   #[serde(default)]
   pub genres: Vec<String>,

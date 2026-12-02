@@ -36,6 +36,8 @@ use std::time::UNIX_EPOCH;
 const INLINE_MAX: usize = 1024;
 /// Examples kept per kind.
 const EXAMPLES: usize = 3;
+/// The same for keyword lists: the user sees the text of each before it goes, up to this many.
+const KEYWORD_EXAMPLES: usize = 20;
 
 /// A cloud file whose bytes are elsewhere: reading it would make the sync client download it.
 pub(crate) const ONLINE_ONLY: &str = "online only, not on this device";
@@ -157,7 +159,11 @@ pub fn scan_extras(lib: &Library, progress: Progress, stop: Stop) -> Result<Clea
       if !own.contains(&x.kind) {
         own.push(x.kind);
         k.files += 1;
-        if k.examples.len() < EXAMPLES {
+        let most = match x.kind {
+          CleanKind::KeywordGenre => KEYWORD_EXAMPLES,
+          _ => EXAMPLES,
+        };
+        if k.examples.len() < most {
           k.examples.push(CleanExample {
             path: rel.to_string(),
             name: x.name,

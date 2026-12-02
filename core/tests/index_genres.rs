@@ -8,7 +8,7 @@ use lofty::config::WriteOptions;
 use lofty::file::{AudioFile, TaggedFileExt};
 use lofty::tag::{ItemKey, ItemValue, TagItem};
 use soundhood_core::api::Core;
-use soundhood_core::genres::split_genres;
+use soundhood_core::genres::{listed_genres, SongNames};
 use soundhood_core::index::FillCursor;
 use soundhood_core::model::Platform;
 use soundhood_core::{fs, tags, Track};
@@ -71,7 +71,12 @@ fn the_list_carries_the_genres_of_the_tags() {
   let core = open(root.path(), app.path(), None);
   let listed = genres_by_rel(&core, &core.scan().unwrap());
   for fx in &report.tracks {
-    assert_eq!(listed[&fx.rel], split_genres(&fx.genre), "{}", fx.rel);
+    let song = SongNames {
+      title: &fx.title,
+      artist: &fx.artist,
+      album: &fx.album,
+    };
+    assert_eq!(listed[&fx.rel], listed_genres(&fx.genre, &song), "{}", fx.rel);
   }
   // A rebuild reads the same.
   core.rebuild_index().unwrap();

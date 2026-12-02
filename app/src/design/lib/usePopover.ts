@@ -110,7 +110,9 @@ export function usePopoverPlacement(
       const p = popover.current;
       if (!a || !p) return;
       const r = a.getBoundingClientRect();
-      const now = `${r.left} ${r.top} ${r.right} ${r.bottom} ${innerWidth} ${innerHeight} ${p.childElementCount}`;
+      // What scrolls: the popover, or the list under its search field.
+      const list = p.querySelector<HTMLElement>(".Popover-list") ?? p;
+      const now = `${r.left} ${r.top} ${r.right} ${r.bottom} ${innerWidth} ${innerHeight} ${p.childElementCount} ${list.childElementCount}`;
       if (now === seen) {
         // At rest since the last frame: out of sight, it is lost; in sight, nothing to do.
         if (away) lost();
@@ -121,7 +123,7 @@ export function usePopoverPlacement(
       away = r.bottom <= view.top || r.top >= view.bottom || r.right <= view.left || r.left >= view.right;
       if (away) return;
       // Measured at the corner of the box it is placed in: its own size, and where that corner is.
-      const scrolled = p.scrollTop;
+      const scrolled = list.scrollTop;
       p.style.left = "0px";
       p.style.top = "0px";
       p.style.maxHeight = "";
@@ -130,7 +132,7 @@ export function usePopoverPlacement(
       p.style.left = `${at.left - corner.left}px`;
       p.style.top = `${at.top - corner.top}px`;
       if (at.maxHeight !== null) p.style.maxHeight = `${at.maxHeight}px`;
-      p.scrollTop = scrolled;
+      list.scrollTop = scrolled;
       p.toggleAttribute("data-up", at.up);
       p.toggleAttribute("data-end", at.end);
     };

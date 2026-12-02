@@ -125,7 +125,7 @@ It has three parts, all in `tools/screenshot/` (the spec table is in
   alone, lyrics that never go over anything, also when a file appears at the last moment, the undo),
   `core/tests/writepath_enrich_held.rs` (years and albums the app cannot read whole, the net under every tag edit, that
   ordinary files pass it) and `core/tests/kill_enrich.rs` (a crash at every step of both). Which files a download brought:
-  `core/src/ytdlp/files.rs`; `tools/lint/download-lines.test.mjs` holds the phone's Kotlin to the same list. The host's half (`app/src-tauri/src/enrich/tests.rs`: the
+  `core/src/ytdlp/files.rs`; `tools/lint/download-lines.test.mjs` holds the phone's Kotlin to the same list, and `download-genre.test.mjs` the option that keeps categories and keywords out of the genre. The host's half (`app/src-tauri/src/enrich/tests.rs`: the
   switches, results, picks, a restart, switching off in the middle) runs over a generated library with answers made in
   the test. Nothing in any of them goes online.
 - **What the phone asks of rclone.** `plugins/soundhood-ytdl/src/sync.rs` puts the arguments together and

@@ -102,6 +102,49 @@ test.describe("both layouts", { tag: ["@desktop", "@phone"] }, () => {
     expect(await mock(page, () => window.__soundhoodMock.history.length)).toBe(0);
   });
 
+  test("a genre that is a list of keywords is shown whole before it goes", async ({ app, page }) => {
+    await app.open();
+    const text = "Mira Velloux, deep house mix, dj set, house, summer mix 2015, Orrin Tal";
+    await mock(page, () => {
+      const { files } = window.__soundhoodMock.clean;
+      files[0].kinds = ["keyword_genre"];
+      files[1].kinds = ["comment", "keyword_genre"];
+    });
+    await openClean(app, page);
+    await check(app, page);
+    const label = "Genre that is a list of keywords";
+    await expect(tick(page, label)).toBeChecked();
+    await expect(sheet(page).locator(".TickRow", { hasText: label }).locator(".SettingRow-help")).toHaveText(
+      "2 files, less than 1 KB. Search words of a video, not genres. A real genre among them goes too. What would go:",
+    );
+    const texts = sheet(page).getByRole("list", { name: "Keyword lists that would go" }).getByRole("listitem");
+    await expect(texts).toHaveCount(2);
+    for (const i of [0, 1]) await expect(texts.nth(i)).toContainText(text);
+    const inside = await texts.first().evaluate((el) => el.scrollWidth <= el.clientWidth && el.getBoundingClientRect().right <= innerWidth);
+    expect(inside, "the text wraps inside the sheet").toBe(true);
+
+    // Unticked it stays, whatever else goes.
+    await tick(page, label).click();
+    await tick(page, AGREE).click();
+    await button(page, "Clean 5 files").click();
+    await expect(report(page).getByRole("heading").first()).toHaveText("Cleaned 5 songs");
+    expect((await runs(page))[0].kinds).not.toContain("keyword_genre");
+    expect(await mock(page, () => window.__soundhoodMock.clean.files.filter((f) => f.kinds.includes("keyword_genre")).length)).toBe(2);
+  });
+
+  test("more keyword lists than the sheet shows are counted", async ({ app, page }) => {
+    await app.open();
+    await mock(page, () => {
+      const { clean, tracks } = window.__soundhoodMock;
+      clean.files = tracks.slice(0, 23).map((t) => ({ rel: t.path.split("/").slice(-1)[0], kinds: ["keyword_genre"] }));
+    });
+    await openClean(app, page);
+    await check(app, page);
+    const texts = sheet(page).getByRole("list", { name: "Keyword lists that would go" }).getByRole("listitem");
+    await expect(texts).toHaveCount(21);
+    await expect(texts.last()).toHaveText("and in 3 files more");
+  });
+
   test("nothing chosen, nothing to agree to", async ({ app, page }) => {
     await app.open();
     await openClean(app, page);

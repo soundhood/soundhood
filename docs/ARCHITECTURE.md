@@ -47,7 +47,7 @@ bundled webpki roots, because the Android system certificate store is not readab
 | `model` | `Track`, `RelPath` (forward slashes, on-disk characters; NFC only in comparison keys), ids, shared value types |
 | `fs` | root handling, rel_path <-> absolute, scan, same-volume staging move, orphan-temp cleanup, Android bin |
 | `tags` | lofty wrapper: read, and the verified write used by `tagwrite` |
-| `genres` | genre text: splitting a tag, joining spellings, what is no genre ([LIBRARY_FORMAT](LIBRARY_FORMAT.md#genres)) |
+| `genres` | genre text: the table of real genres and their 25 broad ones, what a song is listed under, what is a list of keywords ([LIBRARY_FORMAT](LIBRARY_FORMAT.md#genres)) |
 | `index` | rusqlite (bundled, FTS5), `schema.sql` + numbered migrations, change detection, queries, dates and the background read of seeded rows ([LIBRARY_FORMAT](LIBRARY_FORMAT.md#dates)) |
 | `playlist` | m3u8 read/write (write-then-rename), membership updates on move/rename/delete, player state |
 | `ingest` | `tagwrite` (the one write path), per-device journal, undo, the clean-up and the enrichment ("Enrich songs": years and albums into tags, lyrics into new files); later the ingest state machine and normaliser |

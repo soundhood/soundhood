@@ -1,9 +1,9 @@
 // The genres of songs as the lists filter by them. Pure helpers, no React.
 //
-// What counts as a genre, and how a tag with several is split, is the core's (core/src/genres.rs): a
-// song brings the names it is listed under. Here those names are only joined: two spellings that differ
-// in case, accents, spaces or hyphens are one entry, by the core's own rule (genreKey), which both are
-// tested against (tools/screenshot/genre-keys.json).
+// What counts as a genre is the core's (core/src/genres.rs): a song brings the names it is listed under,
+// broad genres, or the one text of its tag that is the user's own. Here those names are only joined: two
+// spellings that differ in case, accents, spaces or hyphens are one entry, by the core's own rule
+// (genreKey), which both are tested against (tools/screenshot/genre-keys.json).
 import type { Track } from "./types";
 
 /** Chosen in the filter: the songs without a genre (a genre's key is never empty). */

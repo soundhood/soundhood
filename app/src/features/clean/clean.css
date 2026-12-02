@@ -66,3 +66,23 @@
 .CleanWarning li + li {
   padding-top: var(--sp-1);
 }
+
+/* The keyword lists under their tick, in line with its words. Nothing in them is pressed. */
+.CleanTexts {
+  display: grid;
+  gap: var(--sp-2);
+  margin: 0;
+  padding: 0 var(--gutter) var(--sp-3) calc(var(--gutter) + var(--sp-7));
+  list-style: none;
+  color: var(--fg-1);
+  font: var(--t-body-sm);
+}
+
+.CleanTexts li {
+  display: grid;
+  overflow-wrap: anywhere;
+}
+
+.CleanTexts-song {
+  color: var(--fg-0);
+}

@@ -90,7 +90,12 @@ fn the_scan_counts_each_kind_and_writes_nothing() {
   let of = |k: CleanKind| s.kinds.iter().find(|c| c.kind == k).map_or(0, |c| c.files);
   assert_eq!(of(CleanKind::Comment), DIRTY);
   assert_eq!(of(CleanKind::Description), DIRTY);
-  assert_eq!(of(CleanKind::VideoGenre), DIRTY);
+  // One download's genre is a list of keywords, shown whole.
+  assert_eq!((of(CleanKind::VideoGenre), of(CleanKind::KeywordGenre)), (DIRTY - 1, 1));
+  let keywords = s.kinds.iter().find(|c| c.kind == CleanKind::KeywordGenre).unwrap();
+  assert_eq!(keywords.examples.len(), 1);
+  assert!(keywords.examples[0].text.starts_with("Mira Velloux, "));
+  assert!(keywords.examples[0].text.ends_with(", Orrin Tal"));
   // The untagged track keeps the encoder name of its template.
   assert!(of(CleanKind::Encoder) >= DIRTY);
   assert_eq!(of(CleanKind::ExtraPicture) + of(CleanKind::Purchase), 0);
@@ -143,7 +148,7 @@ fn a_run_cleans_the_library_as_one_change_and_one_undo_takes_it_all_back() {
     let now = tags::read(&lib.abs(rel)).unwrap();
     let mut want = was.clone();
     want.comment = String::new();
-    if was.genre == "Music" {
+    if was.genre == "Music" || was.genre.starts_with("Mira Velloux, ") {
       want.genre = String::new();
       want.genres.clear();
     }
@@ -808,6 +813,7 @@ fn the_scan_and_the_report_have_the_shape_the_ui_reads() {
       "encoder",
       "purchase",
       "video_genre",
+      "keyword_genre",
       "extra_picture",
       "text",
       "other"

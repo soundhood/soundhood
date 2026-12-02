@@ -216,6 +216,8 @@ class YtdlPlugin(private val activity: Activity) : Plugin(activity) {
       try {
         val titleJunk = "(?i)\\s*[\\(\\[][^\\)\\]]*\\b(official|lyrics?|audio|visuali[sz]er|4k|hd|hq|music video|video|clip|full album|full)\\b[^\\)\\]]*[\\)\\]]"
         val mhNameParse = "%(track)s - %(artist)s:(?P<mh_name>(?!NA - ).+ - (?!NA\$).+)"
+        // A video's category and its keywords are no genre (core/src/ytdlp/args.rs NO_JUNK_GENRE).
+        val noJunkGenre = ":(?P<categories>)(?P<tags>)"
         val req = YoutubeDLRequest(args.url)
         if (args.playlist) req.addOption("--yes-playlist") else req.addOption("--no-playlist")
         req.addOption("-f", "bestaudio[ext=m4a]/bestaudio")
@@ -223,6 +225,7 @@ class YtdlPlugin(private val activity: Activity) : Plugin(activity) {
         req.addCommands(listOf("--replace-in-metadata", "title", titleJunk, ""))
         req.addCommands(listOf("--replace-in-metadata", "title", "\\s{2,}", " "))
         req.addOption("--parse-metadata", mhNameParse)
+        req.addCommands(listOf("--parse-metadata", noJunkGenre))
         req.addOption("-o", File(outDir, "%(mh_name,title)s.%(ext)s").absolutePath)
         req.addOption("--windows-filenames")
         req.addOption("--trim-filenames", "200")

@@ -270,7 +270,12 @@ ends in it: where Enter submits and the sheet closes, it never presses what the 
 `role="option"` with `aria-selected`; Up and Down move, Enter or Space picks (a held key picks once),
 Esc closes, typing jumps to the first option starting with the typed letters. MultiSelect keeps the
 popover open and toggles options; its button shows "None" (or the control's own word for it), one name,
-or "N chosen". An option may end in a short fact (`meta`: "12 songs", `--fg-1`, tabular figures), read
+or "N chosen". With `searchLabel` a MultiSelect of more than 8 options (`SEARCH_OVER`) has a 36 px search field
+(`role="combobox"`, `aria-autocomplete="list"`, `aria-activedescendant` in the listbox) over its options; the field
+stays while they scroll under it, and the list keeps the width it opened with. Opening the list leaves the focus on
+the button (no phone keyboard by itself); a letter typed there goes into the field, where Space types, the arrows and
+Enter act on the list, and Tab goes on from the button. A hidden `role="status"` says how many match. Without a field,
+typing jumps as above. An option may end in a short fact (`meta`: "12 songs", `--fg-1`, tabular figures), read
 out after its name. The open list is
 a popover (Overlays, Popovers): drawn in the shell's overlay layer against its button, so every
 option can be scrolled to, seen and picked wherever the button sits, and a layer (Overlays, Layers).

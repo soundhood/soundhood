@@ -1,11 +1,17 @@
 //! Genre text: the one place that says what a genre tag holds.
 //!
-//! [`split_genres`] turns the text of a tag into the genres a song is listed under, [`genre_key`] says
-//! when two spellings are one genre, and [`is_placeholder`] which texts are no genre at all. The song
-//! lists, the clean-up and everything later that reads or proposes genres ask here, so they agree. No
-//! file is ever changed from here: a tag keeps its own text.
+//! [`split_genres`] takes the text of a tag apart, [`genre_key`] says when two spellings are one genre,
+//! [`known_genre`] which texts are real genres and what broad genre they belong to, [`listed_genres`]
+//! what a song is listed under, [`is_keyword_list`] which texts are a video's keywords, and
+//! [`is_placeholder`] which stand for no genre. The song lists, the clean-up and everything later that
+//! reads or proposes genres ask here, so they agree. No file is ever changed from here: a tag keeps its
+//! own text.
 
-use crate::index::artists::fold_name;
+mod table;
+
+pub use table::{known_genre, KnownGenre, BROAD_GENRES};
+
+use crate::index::artists::{fold_name, split_artists};
 use lofty::id3::v1::GENRES;
 use std::collections::HashSet;
 
@@ -76,20 +82,27 @@ pub fn is_placeholder(genre: &str) -> bool {
 }
 
 /// The genres a tag's text names, in its order, each once and by its [`genre_name`]; empty when it
-/// names none, or only placeholders.
+/// names none, or only placeholders. They need not be real genres ([`known_genre`]).
 ///
 /// `;` and NUL separate the values of a tag; inside one, `,` and a `/` with spaces around it separate
 /// genres. A tight `/` ("Hip-Hop/Rap", "Singer/Songwriter") and `&` are part of a name, and a value
 /// with a piece that starts with `&` ("Folk, World, & Country") is one genre. ID3 numeric codes ("17",
 /// "(17)", "(4)Eurodisco") become their names.
 pub fn split_genres(raw: &str) -> Vec<String> {
+  let mut out = texts(raw);
+  out.retain(|t| !is_placeholder(t));
+  out
+}
+
+/// Every text in a tag, placeholders too, each once.
+fn texts(raw: &str) -> Vec<String> {
   let mut out = Vec::new();
   let mut seen = HashSet::new();
   for value in raw.split([';', '\0']) {
     let (codes, text) = leading_codes(value.trim());
     for piece in codes.into_iter().chain(pieces(text)) {
-      // A piece without a letter or a digit ("-") names nothing either.
-      if is_placeholder(piece) || !piece.chars().any(char::is_alphanumeric) {
+      // A piece without a letter or a digit ("-") names nothing.
+      if !piece.chars().any(char::is_alphanumeric) {
         continue;
       }
       let name = genre_name(piece);
@@ -99,6 +112,99 @@ pub fn split_genres(raw: &str) -> Vec<String> {
     }
   }
   out
+}
+
+/// The broad genres one genre text stands for; `None` when it is no known genre. A tight `/` is part of a
+/// name ("Singer/Songwriter"); only a text that is no name as a whole, and whose parts all are, is the
+/// genres on both sides ("Rock/Blues").
+fn broad_of(text: &str) -> Option<Vec<&'static str>> {
+  if let Some(g) = known_genre(text) {
+    return Some(g.broad.into_iter().collect());
+  }
+  if !text.contains('/') {
+    return None;
+  }
+  let parts: Option<Vec<KnownGenre>> = text.split('/').map(known_genre).collect();
+  Some(parts?.into_iter().filter_map(|g| g.broad).collect())
+}
+
+/// The texts that name the song itself. One of them in the genre tag is no genre.
+#[derive(Clone, Copy, Debug, Default)]
+pub struct SongNames<'a> {
+  pub title: &'a str,
+  pub artist: &'a str,
+  pub album: &'a str,
+}
+
+impl SongNames<'_> {
+  fn holds(&self, text: &str) -> bool {
+    let key = genre_key(text);
+    let same = |t: &str| genre_key(t) == key;
+    same(self.title) || same(self.album) || same(self.artist) || split_artists(self.artist).iter().any(|(a, _)| same(a))
+  }
+}
+
+/// Words of videos, sets and players. A text with one of them is no genre someone gave a song.
+const VIDEO_WORDS: [&str; 26] = [
+  "album", "audio", "cover", "covers", "dj", "episode", "hd", "hits", "hq", "live", "lyric", "lyrics", "mix", "mixes",
+  "mixtape", "official", "other", "playlist", "remix", "remixes", "session", "sessions", "set", "sets", "video",
+  "videos",
+];
+
+/// The longest text that is taken for a genre of the user's own.
+const OWN_MAX_CHARS: usize = 40;
+const OWN_MAX_WORDS: usize = 4;
+
+/// A text that is no broad genre, alone in its tag, may be a genre the user keeps ("Dungeon Swing").
+fn reads_as_a_genre(text: &str, song: &SongNames) -> bool {
+  let words: Vec<String> = text
+    .split(|c: char| !c.is_alphanumeric())
+    .filter(|w| !w.is_empty())
+    .map(fold_name)
+    .collect();
+  text.chars().count() <= OWN_MAX_CHARS
+    && words.len() <= OWN_MAX_WORDS
+    && text.chars().any(char::is_alphabetic)
+    && !text.contains(['#', '@', ':', '|'])
+    && !words.iter().any(|w| VIDEO_WORDS.contains(&w.as_str()))
+    && !song.holds(text)
+}
+
+/// What a song is listed under, from the text of its genre tag: the broad genres of the real genres the
+/// tag names, each once, in its order. A text that is no known genre (an artist, an album, a keyword)
+/// lists the song under nothing.
+///
+/// One exception, so that a genre the user typed in does not vanish: when the tag holds exactly one
+/// text and that has no broad genre, the song is listed under that text itself. It must be short, without
+/// a word of videos ("mix", "set", "official"), and must not name the song, its artist or its album. A
+/// list of keywords is never one text. Empty: the song has no genre yet.
+pub fn listed_genres(raw: &str, song: &SongNames) -> Vec<String> {
+  let all = texts(raw);
+  let mut out: Vec<String> = Vec::new();
+  for broad in all.iter().filter_map(|t| broad_of(t)).flatten() {
+    if !out.iter().any(|b| b == broad) {
+      out.push(broad.to_string());
+    }
+  }
+  if let ([only], true) = (&all[..], out.is_empty()) {
+    if !is_placeholder(only) && reads_as_a_genre(only, song) {
+      out.push(only.clone());
+    }
+  }
+  out
+}
+
+/// The genre texts of one file are a video's keywords, not genres: at least this many of them are no
+/// known genre, and they are at least as many as the known ones.
+const KEYWORDS_FROM: usize = 3;
+
+/// True when the genre values of a file, taken together, are clearly a list of keywords: three or more
+/// texts that are no known genre, and at least half of all. Placeholders count on neither side.
+pub fn is_keyword_list<S: AsRef<str>>(values: &[S]) -> bool {
+  let joined = values.iter().map(AsRef::as_ref).collect::<Vec<_>>().join(";");
+  let all = split_genres(&joined);
+  let unknown = all.iter().filter(|t| broad_of(t).is_none()).count();
+  unknown >= KEYWORDS_FROM && unknown * 2 >= all.len()
 }
 
 /// How one genre is written in the app: a numeric code as its name, a known other spelling as the
@@ -146,7 +252,7 @@ fn code_name(genre: &str) -> Option<&'static str> {
     "RX" => Some("Remix"),
     "CR" => Some("Cover"),
     n if !n.is_empty() && n.len() <= 3 && n.bytes().all(|b| b.is_ascii_digit()) => {
-      n.parse::<usize>().ok().and_then(|i| GENRES.get(i).copied())
+      n.parse::<usize>().ok().and_then(table::numbered)
     }
     _ => None,
   }
@@ -314,6 +420,154 @@ mod tests {
       assert!(!is_placeholder(real), "{real}");
       assert_eq!(split(real), [real]);
     }
+  }
+
+  fn listed(raw: &str) -> Vec<String> {
+    listed_genres(raw, &SongNames::default())
+  }
+
+  /// What the downloads of one library really held: a video's keywords, with a few genres among them.
+  const KEYWORDS: &str = "Some Band, Some Album, Some Band live, deep house mix, deep house, dj set, summer mix 2015, \
+    techno mix, Another Band, best of some band";
+
+  #[test]
+  fn a_song_is_listed_under_the_broad_genres_of_its_real_ones() {
+    for (raw, want) in [
+      ("Thrash Metal", &["Metal"][..]),
+      ("Deep House; Techno; Jazz", &["House & Techno", "Jazz"]),
+      ("Jazz, Ambient", &["Jazz", "Ambient"]),
+      ("Electronic / Synthpop", &["Electronic", "Pop"]),
+      ("17", &["Rock"]),
+      ("(4)Eurodisco", &["Funk & Disco"]),
+      ("hip hop", &["Hip-Hop"]),
+      ("Hip-Hop/Rap", &["Hip-Hop"]),
+      ("R&B/Soul", &["Soul & R&B"]),
+      ("R&B", &["Soul & R&B"]),
+      ("DnB", &["Drum & Bass and Dubstep"]),
+      ("Folk, World, & Country", &["Folk"]),
+      ("Singer/Songwriter", &["Singer-Songwriter"]),
+      ("M\u{fa}sica Electr\u{f3}nica", &["Electronic"]),
+      ("Electr\u{f3}nica", &["Electronic"]),
+      // A tight slash: one name, or two names that are both known.
+      ("Rock/Blues", &["Rock", "Blues"]),
+      ("Pop/Funk", &["Pop", "Funk & Disco"]),
+      ("Rock/Instrumental", &["Rock"]),
+      ("Music; Jazz", &["Jazz"]),
+      ("Instrumental; Jazz", &["Jazz"]),
+    ] {
+      assert_eq!(listed(raw), want, "{raw}");
+    }
+    for nothing in ["", "Music", "People & Blogs, Music", "Unknown", "n/a", " ; , "] {
+      assert!(listed(nothing).is_empty(), "{nothing:?}");
+    }
+    // Whatever the tag says, only broad genres come out of a tag with several texts.
+    for raw in [
+      KEYWORDS,
+      "Dungeon Swing; Moon Polka",
+      "Dungeon Swing, Jazz",
+      "Music; Dungeon Swing",
+    ] {
+      assert!(listed(raw).iter().all(|g| BROAD_GENRES.contains(&g.as_str())), "{raw}");
+    }
+  }
+
+  #[test]
+  fn text_that_is_no_genre_lists_a_song_under_nothing() {
+    let song = SongNames {
+      title: "Glass Rivers",
+      artist: "Mira Velloux feat. Orrin Tal",
+      album: "Slow Harbour",
+    };
+    for raw in [
+      "dj set",
+      "DJ Set",
+      "techno mix",
+      "deep house mix",
+      "Deep House Mix 2015",
+      "official video",
+      "Remix",
+      "Cover",
+      "Other",
+      "live",
+      // The song's own names, however they are spelled.
+      "Mira Velloux",
+      "mira-velloux",
+      "Orrin Tal",
+      "Slow Harbour",
+      "glass rivers",
+      // A sentence, a hashtag, a number.
+      "a very long text nobody would call the genre of a song",
+      "one two three four five",
+      "#synthwave",
+      "2015",
+      // Two or more texts, whatever they are.
+      "Dungeon Swing, Moon Polka",
+      "Some Band; Some Album",
+      "Music, dj set",
+    ] {
+      assert!(listed_genres(raw, &song).is_empty(), "{raw}");
+    }
+    // The real genre among them still counts.
+    assert_eq!(listed_genres(KEYWORDS, &song), ["House & Techno"]);
+    assert_eq!(
+      listed_genres("Mira Velloux, Slow Harbour, jazz, dj set", &song),
+      ["Jazz"]
+    );
+  }
+
+  #[test]
+  fn a_genre_of_the_users_own_shows_under_its_name() {
+    for own in [
+      "Dungeon Swing",
+      "moon polka",
+      "80s",
+      "Liscio romagnolo",
+      "\u{6f14}\u{6b4c}\u{98a8}",
+      // Real names without a broad genre.
+      "Christmas Music",
+      "Experimental",
+      "Spoken Word",
+    ] {
+      assert_eq!(listed(own), [own]);
+    }
+    assert_eq!(listed("  Dungeon   Swing "), ["Dungeon Swing"]);
+    // Said twice, it is still one text.
+    assert_eq!(listed("Dungeon Swing; dungeon-swing"), ["Dungeon Swing"]);
+  }
+
+  #[test]
+  fn a_list_of_keywords_is_told_from_genres() {
+    for list in [
+      KEYWORDS,
+      "Some Band, Some Album, dj set",
+      "Some Band; Some Album; dj set",
+      "house, techno, Some Band, Some Album, dj set",
+      "Music, Some Band, Some Album, dj set",
+    ] {
+      assert!(is_keyword_list(&[list]), "{list}");
+    }
+    assert!(
+      is_keyword_list(&["Some Band", "Some Album", "dj set"]),
+      "a field for each"
+    );
+    for keep in [
+      "",
+      "Music",
+      "People & Blogs, Music, Entertainment, Education",
+      "Rock",
+      "Dungeon Swing",
+      "Dungeon Swing; Moon Polka",
+      "Dungeon Swing, Moon Polka, Jazz",
+      "Deep House, Tech House, Leftfield, Broken Beat, Downtempo",
+      "Rock; Blues; Jazz; Pop; Dungeon Swing; Moon Polka",
+      "house, techno, trance, ambient, Some Band, Some Album, dj set",
+      "Instrumental, Experimental, Noise",
+      "Folk, World, & Country",
+      "Rock/Blues, Pop/Funk, Jazz/Soul",
+    ] {
+      assert!(!is_keyword_list(&[keep]), "{keep}");
+    }
+    assert!(!is_keyword_list::<&str>(&[]));
   }
 
   /// `app/src/lib/genres.ts` joins the names this module gives by the same rule.

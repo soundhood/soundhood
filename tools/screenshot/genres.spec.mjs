@@ -1,7 +1,7 @@
 // The Genre list of an open list on the mocked UI (no screenshots): its entries and counts, what ticking
 // shows, what acts on the songs shown (Play, Shuffle, Ctrl+A, Select all, Ctrl+S, the queue), how it
-// combines with the search and the sort, when it clears, its keys and what a screen reader hears, the
-// genres the host reads in the background, and the tool row at 360 px and at 130 % text.
+// combines with the search and the sort, when it clears, its own search field, its keys and what a screen
+// reader hears, the genres the host reads in the background, and the tool row at 360 px and at 130 % text.
 import { expect, test } from "./harness.mjs";
 import { loadFixture, scanResult } from "./fixture.mjs";
 import { goTo, openPlayer, openPlaylist, row, searchField } from "./ui.mjs";
@@ -15,12 +15,14 @@ const keyOf = (g) => g.toLowerCase().replace(/[\s_-]/g, "");
 const has = (t, name) => (name === "No genre yet" ? t.genres.length === 0 : t.genres.some((g) => keyOf(g) === keyOf(name)));
 const of = (list, ...names) => list.filter((t) => names.some((n) => has(t, n)));
 const count = (n) => `${n} ${n === 1 ? "song" : "songs"}`;
-const ENTRIES = ["Electronic", "Ambient", "Jazz", "Synthpop", "Hip-Hop", "Indie", "Soul & R&B", "Rock", "No genre yet"];
+const ENTRIES = ["Electronic", "Ambient", "Jazz", "Pop", "Hip-Hop", "Indie & Alternative", "Soul & R&B", "Dungeon Swing", "House & Techno", "Rock", "No genre yet"];
 const entry = (list, name) => `${name}, ${count(of(list, name).length)}`;
 /** "7 songs, 21 sec": every fixture song lasts 3 seconds. */
 const meta = (n) => `${count(n)}, ${n * 3 < 60 ? `${n * 3} sec` : `${Math.round((n * 3) / 60)} min`}`;
 
-const genre = (page) => shown(page.getByRole("combobox", { name: "Genre" }));
+const genre = (page) => shown(page.getByRole("combobox", { name: "Genre", exact: true }));
+/** The field over the entries of the open list. */
+const field = (page) => page.getByRole("combobox", { name: "Search genres" });
 const list = (page) => page.getByRole("listbox", { name: "Genre" });
 const option = (page, name) => list(page).getByRole("option", { name: new RegExp(`^${name.replace(/[&]/g, "\\$&")}, `) });
 const clear = (page) => shown(page.getByRole("button", { name: "Clear genres" }));
@@ -66,8 +68,9 @@ test.describe("the Genre list", { tag: ["@desktop", "@phone"] }, () => {
     const options = list(page).getByRole("option");
     await expect(options).toHaveCount(ENTRIES.length);
     for (const [i, name] of ENTRIES.entries()) await expect(options.nth(i)).toHaveAccessibleName(entry(songs, name));
-    // A video category and a word for "unknown" are no genre; other spellings are no entry of their own.
-    for (const no of ["Music", "Unknown", "hip hop", "Hip-Hop/Rap", "R&B/Soul", "17"]) {
+    // A video category, a word for "unknown" and a video's keywords are no genre; other spellings and the finer
+    // genres of a broad one are no entry of their own.
+    for (const no of ["Music", "Unknown", "hip hop", "Hip-Hop/Rap", "R&B/Soul", "17", "Synthpop", "dj set", "Orrin Tal", "deep house mix"]) {
       await expect(list(page).getByText(no, { exact: true })).toHaveCount(0);
     }
 
@@ -275,6 +278,84 @@ test.describe("the Genre list", { tag: ["@desktop", "@phone"] }, () => {
   });
 });
 
+test.describe("the search field of the list", { tag: ["@desktop", "@phone"] }, () => {
+  test("filters as you type, keeps the ticks, and is empty the next time", async ({ app, page }) => {
+    await openAll(app, page);
+    await genre(page).click();
+    const options = list(page).getByRole("option");
+    await expect(field(page)).toBeVisible();
+    await expect(options).toHaveCount(ENTRIES.length);
+    await expect(field(page), "the phone's keyboard does not open by itself").not.toBeFocused();
+    const wide = async () => Math.round((await page.locator(".Popover").boundingBox()).width);
+    const width = await wide();
+
+    await field(page).click();
+    await expect(field(page)).toBeFocused();
+    await page.keyboard.type("hip hop");
+    await expect(options).toHaveCount(1);
+    await expect(options.first()).toHaveAccessibleName(entry(songs, "Hip-Hop"));
+    await expect(page.locator(".Popover [role=status]")).toHaveText(`1 of ${ENTRIES.length} match`);
+    expect(await wide(), "the list keeps its width").toBe(width);
+    await options.first().click();
+    await expect(genre(page)).toHaveText("Hip-Hop");
+    await expect(field(page), "a tick leaves the focus where it was").toBeFocused();
+
+    await page.locator(".Popover").getByRole("button", { name: "Clear search" }).click();
+    await expect(field(page)).toHaveValue("");
+    await expect(options).toHaveCount(ENTRIES.length);
+    await field(page).fill("zzz");
+    await expect(options).toHaveCount(0);
+    await expect(page.locator(".Popover")).toContainText("Nothing matches");
+    await expect(page.locator(".Popover [role=status]")).toHaveText(`0 of ${ENTRIES.length} match`);
+    await page.keyboard.press("Escape");
+    await expect(page.locator(".Popover")).toHaveCount(0);
+    await expect(genre(page)).toHaveText("Hip-Hop");
+
+    await genre(page).click();
+    await expect(field(page)).toHaveValue("");
+    await expect(options).toHaveCount(ENTRIES.length);
+    await expect(option(page, "Hip-Hop")).toHaveAttribute("aria-selected", "true");
+  });
+
+  test("it stays in place while the entries scroll, inside the screen at every size", async ({ app, page }, info) => {
+    const sizes = info.project.name.startsWith("desktop") ? [[1280, 800], [760, 520]] : [[360, 740], [360, 420]];
+    for (const [width, height] of sizes) {
+      await page.setViewportSize({ width, height });
+      await openAll(app, page);
+      for (const scale of [1, 1.3]) {
+        await page.evaluate((s) => document.documentElement.style.setProperty("--text-scale", String(s)), scale);
+        await genre(page).click();
+        await app.settled();
+        const box = () => field(page).boundingBox();
+        const before = await box();
+        await list(page).evaluate((el) => (el.scrollTop = el.scrollHeight));
+        expect(await box()).toEqual(before);
+        await expect(option(page, "No genre yet")).toBeInViewport();
+        const p = await page.locator(".Popover").boundingBox();
+        expect(p.x >= 0 && p.y >= 0 && p.x + p.width <= width && p.y + p.height <= height, `${width} x ${height}, ${scale}`).toBe(true);
+        expect(await page.locator(".Popover").evaluate((el) => el.scrollWidth <= el.clientWidth && el.scrollHeight <= el.clientHeight)).toBe(true);
+        await page.keyboard.press("Escape");
+      }
+    }
+  });
+
+  test("a short list has none, and typing jumps as before", async ({ app, page }) => {
+    await app.open();
+    await goTo(page, "Artists");
+    await page.locator(".ListRow", { hasText: "Anouk Lirr" }).filter({ visible: true }).click();
+    await genre(page).click();
+    const artist = songs.filter((t) => t.artist === "Anouk Lirr");
+    const some = ENTRIES.filter((n) => of(artist, n).length);
+    expect(some.length).toBeGreaterThan(1);
+    expect(some.length).toBeLessThan(9);
+    await expect(field(page)).toHaveCount(0);
+    const last = some[some.length - 1];
+    await page.keyboard.press(last[0].toLowerCase());
+    await expect(list(page).locator(".Option.is-active")).toContainText(last);
+    await expect(list(page).getByRole("option")).toHaveCount(some.length);
+  });
+});
+
 test.describe("what acts on the songs shown", { tag: ["@desktop", "@phone"] }, () => {
   test("Play and Shuffle play the songs shown; the queue names the genre and keeps its songs", async ({ app, page }) => {
     await openAll(app, page);
@@ -374,11 +455,17 @@ test.describe("with the keyboard", { tag: "@desktop" }, () => {
     await expect(genre(page)).toBeFocused();
     await page.keyboard.press("ArrowDown");
     await expect(list(page)).toBeVisible();
-    await page.keyboard.press("j");
-    await page.keyboard.press("Enter");
+    await expect(genre(page), "opening the list leaves the focus on its button").toBeFocused();
     await page.keyboard.press("End");
     await page.keyboard.press("Space");
+    // A letter goes into the field, and the first match is the one Enter picks.
+    await page.keyboard.press("j");
+    await expect(field(page)).toBeFocused();
+    await expect(field(page)).toHaveValue("j");
+    await page.keyboard.press("Enter");
     await expect(genre(page)).toHaveText("2 chosen");
+    await page.keyboard.press("Backspace");
+    await expect(list(page).getByRole("option")).toHaveCount(ENTRIES.length);
     await expect(option(page, "Jazz")).toHaveAttribute("aria-selected", "true");
     await expect(option(page, "No genre yet")).toHaveAttribute("aria-selected", "true");
     await page.keyboard.press("Escape");
@@ -398,6 +485,88 @@ test.describe("with the keyboard", { tag: "@desktop" }, () => {
     await expect(shown(page.getByRole("combobox", { name: "Sort" }))).toBeFocused();
   });
 
+  test("the search field: its keys, what a screen reader hears, and where the focus goes", async ({ app, page }) => {
+    await openAll(app, page);
+    await genre(page).focus();
+    // Typed on the closed list: it opens with the letter in the field.
+    await page.keyboard.type("o");
+    await expect(field(page)).toBeFocused();
+    await expect(field(page)).toHaveValue("o");
+    const hit = () => list(page).locator(".Option.is-active .Option-label").textContent();
+    const said = () => field(page).evaluate((el) => document.getElementById(el.getAttribute("aria-activedescendant"))?.textContent ?? "");
+    await page.keyboard.type("u");
+    expect(await hit()).toBe("Soul & R&B");
+    expect(await said()).toContain("Soul & R&B");
+    // Space types, a space alone changes nothing; the arrows move and Enter ticks.
+    await page.keyboard.press("Space");
+    await expect(field(page)).toHaveValue("ou ");
+    await field(page).fill("o");
+    const matches = ENTRIES.filter((n) => n.toLowerCase().includes("o"));
+    await expect(list(page).getByRole("option")).toHaveCount(matches.length);
+    expect(await hit()).toBe(matches[0]);
+    await page.keyboard.press("ArrowDown");
+    expect(await hit()).toBe(matches[1]);
+    expect(await said()).toContain(matches[1]);
+    await page.keyboard.press("Enter");
+    await page.keyboard.press("Enter");
+    await page.keyboard.press("Enter");
+    await expect(genre(page)).toHaveText(matches[1]);
+    await expect(genre(page)).toHaveAttribute("aria-expanded", "true");
+    for (const _ of matches) await page.keyboard.press("ArrowDown");
+    expect(await hit()).toBe(matches[matches.length - 1]);
+    for (const [name, value] of [["aria-expanded", "true"], ["aria-autocomplete", "list"], ["aria-controls", await list(page).getAttribute("id")]]) {
+      await expect(field(page)).toHaveAttribute(name, value);
+    }
+    // No shortcut acts while typing in it, and Enter without a match ticks nothing.
+    await field(page).fill("");
+    await page.keyboard.type("1 q x /");
+    await expect(field(page)).toHaveValue("1 q x /");
+    await page.keyboard.press("Enter");
+    await expect(genre(page)).toHaveText(matches[1]);
+    await expect(heading(page)).toHaveText("All songs");
+
+    await page.keyboard.press("Escape");
+    await expect(page.locator(".Popover")).toHaveCount(0);
+    await expect(genre(page), "opened and closed with the keyboard").toBeFocused();
+    // Tab closes it and goes on from the button.
+    await page.keyboard.type("j");
+    await page.keyboard.press("Tab");
+    await expect(page.locator(".Popover")).toHaveCount(0);
+    await expect(clear(page)).toBeFocused();
+    await page.keyboard.press("Shift+Tab");
+    await expect(genre(page)).toBeFocused();
+    await page.keyboard.type("j");
+    await page.keyboard.press("Shift+Tab");
+    await expect(page.locator(".Popover")).toHaveCount(0);
+    await expect(shown(page.getByRole("button", { name: "Select", exact: true })).first()).toBeFocused();
+  });
+
+  test("Up on the closed list starts at its last entry, also after a search that found nothing", async ({ app, page }) => {
+    await openAll(app, page);
+    await genre(page).focus();
+    await page.keyboard.type("zzz");
+    await expect(list(page).getByRole("option")).toHaveCount(0);
+    await page.keyboard.press("Escape");
+    await page.keyboard.press("ArrowUp");
+    await expect(list(page).getByRole("option")).toHaveCount(ENTRIES.length);
+    await expect(list(page).locator(".Option.is-active")).toContainText("No genre yet");
+  });
+
+  test("a press outside closes the list, and the focus is never on the page", async ({ app, page }) => {
+    await openAll(app, page);
+    await genre(page).focus();
+    await page.keyboard.type("ja");
+    await expect(field(page)).toBeFocused();
+    await heading(page).click();
+    await expect(page.locator(".Popover")).toHaveCount(0);
+    expect(await page.evaluate(() => document.activeElement !== document.body)).toBe(true);
+    // A pointer opened it: Esc puts the focus where the screen starts, as for every list.
+    await genre(page).click();
+    await field(page).click();
+    await page.keyboard.press("Escape");
+    await expect(heading(page)).toBeFocused();
+  });
+
   test("Clear with a click puts the focus on the heading, so Space stays play and pause", async ({ app, page }) => {
     await openAll(app, page);
     await tick(page, "Jazz");
@@ -411,7 +580,7 @@ test.describe("with the keyboard", { tag: "@desktop" }, () => {
     await openAll(app, page);
     await genre(page).click();
     for (const key of ["Control+a", "1", "Control+k", "Control+s", "q"]) await page.keyboard.press(key);
-    await expect(list(page)).toBeVisible();
+    await expect(field(page), "letters go into its field").toHaveValue("1q");
     await expect(heading(page)).toHaveText("All songs");
     await expect(page.locator(".TrackRow.is-selected")).toHaveCount(0);
     await expect(page.getByRole("dialog")).toHaveCount(0);

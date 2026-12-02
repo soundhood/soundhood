@@ -164,7 +164,8 @@ artist, album, year, cover, lyrics and chapters stay.
 1. Make a backup of your music folder first (copy the folder somewhere else).
 2. Do it on one device only, and let Proton Drive finish syncing before you do it on the other.
 3. Settings, Tools, **Clean up song files**, **Check files**. This only looks.
-4. Untick anything you want to keep. Read the warning, tick **I understand these files will be
+4. Untick anything you want to keep. **Genre that is a list of keywords** shows every list that would go: the search
+   words of a video, which an older download wrote as the genre. If a list holds a genre you want, untick it. Read the warning, tick **I understand these files will be
    rewritten**, and press **Clean N files**. Keep the app open, and the phone's screen on, until the
    report shows. **Stop** is safe at any time.
 5. The report says what was done. **Undo this batch** puts every file back exactly as it was. Later you

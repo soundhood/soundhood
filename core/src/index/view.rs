@@ -9,7 +9,7 @@
 
 use super::artists::{artist_from_filename, legacy_split};
 use crate::error::Result;
-use crate::genres::split_genres;
+use crate::genres::{listed_genres, SongNames};
 use crate::model::{path_key, Library, RelPath, Track};
 use rusqlite::{Connection, OptionalExtension};
 use std::collections::HashSet;
@@ -21,13 +21,14 @@ struct Row {
   rel: RelPath,
   title: String,
   artist: String,
+  album: String,
   duration_ms: i64,
   added_at: i64,
   year: Option<i64>,
   genre: String,
 }
 
-const SELECT: &str = "SELECT rel_path, title, artist, duration_ms, added_at, year, genre FROM tracks";
+const SELECT: &str = "SELECT rel_path, title, artist, duration_ms, added_at, year, genre, album FROM tracks";
 
 /// One `SELECT` row before validation.
 type Raw = (
@@ -37,6 +38,7 @@ type Raw = (
   Option<i64>,
   i64,
   Option<i64>,
+  Option<String>,
   Option<String>,
 );
 
@@ -49,15 +51,17 @@ fn row(r: &rusqlite::Row<'_>) -> rusqlite::Result<Raw> {
     r.get(4)?,
     r.get(5)?,
     r.get(6)?,
+    r.get(7)?,
   ))
 }
 
 fn to_row(raw: Raw) -> Result<Row> {
-  let (rel, title, artist, duration_ms, added_at, year, genre) = raw;
+  let (rel, title, artist, duration_ms, added_at, year, genre, album) = raw;
   Ok(Row {
     rel: RelPath::new(&rel)?,
     title: title.unwrap_or_default(),
     artist: artist.unwrap_or_default(),
+    album: album.unwrap_or_default(),
     duration_ms: duration_ms.unwrap_or(0),
     added_at,
     year,
@@ -137,6 +141,14 @@ fn to_track(lib: &Library, r: &Row, known: &HashSet<String>) -> Track {
   } else {
     r.artist.clone()
   };
+  let genres = listed_genres(
+    &r.genre,
+    &SongNames {
+      title: &r.title,
+      artist: &artist,
+      album: &r.album,
+    },
+  );
   Track {
     // PathBuf joins, as the old walk built them: backslashes after the root on Windows
     path: lib.abs(&r.rel).to_string_lossy().into_owned(),
@@ -148,6 +160,6 @@ fn to_track(lib: &Library, r: &Row, known: &HashSet<String>) -> Track {
     duration_secs: u64::try_from(r.duration_ms).unwrap_or(0) / 1000,
     added_at: r.added_at,
     year: r.year,
-    genres: split_genres(&r.genre),
+    genres,
   }
 }

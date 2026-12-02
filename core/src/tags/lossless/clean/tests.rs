@@ -880,6 +880,100 @@ fn ogg_comments_nobody_can_place_are_kept() {
   }
 }
 
+/// A video's keywords as a download wrote them: 473 characters, with a few real genres among them.
+fn keywords() -> String {
+  let mut list = "deep house mix, deep house, dj set, Some Band, Some Album, techno, Some Band live".to_string();
+  for i in 0.. {
+    list += &format!(", keyword {i} of a video");
+    if list.len() > 449 {
+      break;
+    }
+  }
+  list += &"x".repeat(473usize.saturating_sub(list.len()));
+  list
+}
+
+#[test]
+fn a_genre_that_is_a_list_of_keywords_goes_in_every_format() {
+  let list = keywords();
+  assert_eq!(list.len(), 473);
+  let mut atoms = basics();
+  atoms.push(text_atom(b"\xa9gen", &list));
+  let fields = [("TITLE", "A"), ("ARTIST", "B"), ("GENRE", &list[..])];
+  for (_d, path) in [
+    m4a(&atoms, &faststart()),
+    mp3(
+      false,
+      vec![
+        text("TIT2", TextEncoding::UTF8, "A"),
+        text("TCON", TextEncoding::UTF8, &list),
+      ],
+    ),
+    mp3(
+      true,
+      vec![
+        text("TIT2", TextEncoding::UTF16, "A"),
+        text("TCON", TextEncoding::UTF16, &list),
+      ],
+    ),
+    flac(&fields, &[]),
+    ogg("opus", &fields, &[]),
+    ogg("ogg", &fields, &[]),
+  ] {
+    let a = analyse(&path).unwrap();
+    let mine: Vec<_> = a.extras.iter().filter(|e| e.kind == CleanKind::KeywordGenre).collect();
+    assert_eq!(mine.len(), 1, "{path:?}: {a:?}");
+    assert_eq!(mine[0].text, list, "shown whole: {path:?}");
+    assert!(
+      plan(&path, &[CleanKind::VideoGenre]).unwrap().is_none(),
+      "it is no video category: {path:?}"
+    );
+    let before = read(&path).unwrap();
+    clean(&path, &[CleanKind::KeywordGenre]);
+    let after = read(&path).unwrap();
+    assert_eq!((after.genre.as_str(), after.genres.len()), ("", 0), "{path:?}");
+    assert_eq!(after.title, before.title);
+  }
+}
+
+#[test]
+fn a_genre_that_may_be_one_is_never_taken_for_keywords() {
+  let flac_genres = |genres: &[&str]| {
+    let mut fields = vec![("TITLE", "A")];
+    fields.extend(genres.iter().map(|g| ("GENRE", *g)));
+    let (_d, path) = flac(&fields, &[]);
+    found(&path)
+      .into_iter()
+      .filter(|(k, _)| matches!(k, CleanKind::KeywordGenre | CleanKind::VideoGenre))
+      .count()
+  };
+  for kept in [
+    &["Rock"][..],
+    &["Dungeon Swing"],
+    &["Dungeon Swing", "Moon Polka"],
+    &["Deep House, Tech House, Leftfield, Broken Beat"],
+    &["Rock", "Blues", "Dungeon Swing"],
+    // More known ones, in fields of their own.
+    &["Rock", "Jazz", "Pop", "Soul", "Some Band, Some Album, dj set"],
+  ] {
+    assert_eq!(flac_genres(kept), 0, "{kept:?}");
+  }
+  // A video category beside the keywords goes with them, and fields of their own count together.
+  assert_eq!(flac_genres(&["Music", "Some Band, Some Album, dj set"]), 2);
+  assert_eq!(flac_genres(&["Some Band", "Some Album", "dj set"]), 3);
+  // A number beside the list is a genre someone chose, and a value that is empty or no text may be one.
+  for beside in [
+    boxed(b"gnre", &data(0, &[0, 18])),
+    text_atom(b"\xa9gen", ""),
+    boxed(b"\xa9gen", &data(0, &[1, 2, 3])),
+  ] {
+    let mut atoms = basics();
+    atoms.extend([beside, text_atom(b"\xa9gen", &keywords())]);
+    let (_d, path) = m4a(&atoms, &faststart());
+    assert_eq!(found(&path), []);
+  }
+}
+
 #[test]
 fn opus_data_after_the_comments_leaves_no_room() {
   let (_d, path) = scratch("opus");

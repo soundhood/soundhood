@@ -92,7 +92,11 @@ without one goes by the year it was added. Songs with the same date follow by th
 then by title. A new order starts at its first songs.
 
 **Genre.** The genres of this list's songs, each with how many songs have it, the most songs first (then
-A to Z), and "No genre yet" last, for the songs without one. Tick one or several: the list shows the
+A to Z), and "No genre yet" last, for the songs without one. There are at most 25 broad genres (Rock, Hip-Hop, House &
+Techno, ...): a song with a finer one in its tag, such as Thrash Metal, is under Metal. With more than 8 entries a
+**search field** sits on top: type a part of a name ("hip hop" finds Hip-Hop) and only the entries that match show. It
+does not take the focus by itself, so the phone's keyboard stays away until you tap it; with a keyboard, just type.
+Tick one or several: the list shows the
 songs with any of them, and everything that acts on the list takes those songs only: Play, Shuffle, a
 song played from it, Next and the queue ("Next from All songs (Rock)"), Ctrl+A, Select all, and so
 Ctrl+S and Add to playlist. It goes together with the search field (the counts are then those of the
@@ -100,8 +104,9 @@ songs found) and with the sort; a playlist keeps its own order. The button reads
 genre, or "2 chosen"; **Clear**, beside it while something is ticked, shows every song again. The choice
 stays while Playing, Settings or a sheet is open and is gone once the list is left (Back, a tab, another
 list); it is never saved. A saved playlist is a fixed list of the songs shown then. Genres come from the
-songs' tags ([LIBRARY_FORMAT](LIBRARY_FORMAT.md#genres)): spellings of one genre are one entry, and a
-video category such as "Music" is no genre. A list in which no song has a genre says "No genres yet" in
+songs' tags ([LIBRARY_FORMAT](LIBRARY_FORMAT.md#genres)), and no file is changed: spellings of one genre are one
+entry; a video category such as "Music", an artist, an album or a keyword is no genre. A genre of your own, alone in its
+tag, shows under its own name. A list in which no song has a genre says "No genres yet" in
 its place. Genres read in the background appear by themselves, as years do.
 
 **Rows.** The cover, title over artist, the folder (desktop), the length and a "more" button (shown
@@ -337,7 +342,8 @@ Settings, the same on the phone and the PC.
   while its songs are here as it left them.
 - **The check** shows how far it is and has **Stop**; nothing is written.
 - **What was found.** One row per kind with a tick (ticked to begin with), the number of files, the size
-  and one example; the always-kept line; the fields the app does not know, which stay; the files it
+  and one example; under **Genre that is a list of keywords** the whole text of each list that would go (up to 20
+  songs), because a real genre can be among them; the always-kept line; the fields the app does not know, which stay; the files it
   could not check, by reason (online only files among them: they are not opened); then the warning. On the
   PC: the files are rewritten and Proton Drive uploads them again; the phone does not fetch them, so run
   it there too once Proton Drive is done. On the phone: sync does not send them, so run it on the PC too;
