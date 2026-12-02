@@ -18,6 +18,7 @@ export interface CheckReport {
   listed: number;
   partial: boolean;
   badLines: number;
+  unusable: Group;
   phoneUnread: number;
   songs: KindCounts;
   lyrics: KindCounts;
@@ -84,7 +85,7 @@ export function meaning({ report: r }: CheckOutcome): string {
   if (!r) return CANNOT_SEE;
   const there = r.songs.both + r.songs.onlyProton.count + r.twiceProton.count;
   if (there === 0 || (r.folders.tested > 0 && r.folders.found === 0)) return CANNOT_SEE;
-  return r.partial || r.folders.found < r.folders.tested ? SEES_PART : CAN_SEE;
+  return r.partial || r.badLines > 0 || r.folders.found < r.folders.tested ? SEES_PART : CAN_SEE;
 }
 
 const songsCompared = (r: CheckReport): number => r.hashed.same + r.hashed.different.count + r.hashed.unread.count + r.hashed.changed.count;
@@ -92,17 +93,30 @@ const songsCompared = (r: CheckReport): number => r.hashed.same + r.hashed.diffe
 /** "1 of 3 folders was", "2 of 3 folders were". */
 const folderWords = (n: number, of: number): string => `${n} of ${of} folders ${n === 1 ? "was" : "were"}`;
 
+const unreadLines = (n: number): string =>
+  n === 1
+    ? "1 line of the list could not be read, so up to 1 file is missing from the numbers."
+    : `${n} lines of the list could not be read, so up to ${n} files are missing from the numbers.`;
+
+const unusableNames = (n: number): string =>
+  n === 1
+    ? "1 file on Proton Drive has a name that Soundhood cannot use. It is not in the other numbers."
+    : `${n} files on Proton Drive have names that Soundhood cannot use. They are not in the other numbers.`;
+
 /** What to know about the result besides its meaning. */
 export function notes(o: CheckOutcome): string[] {
   const r = o.report;
   if (!r) return [stateText(o.state)];
   const out: string[] = [];
   const reason = PLAIN_REASONS.includes(o.state) ? ` ${stateText(o.state)}` : "";
-  if (r.partial) out.push(`The list is not whole, so the numbers are too low.${reason}`);
+  if (r.partial) out.push(`The list is not whole. The numbers are too low, and what is only on this phone is not known.${reason}`);
   else if (r.listed === 0) out.push("The Music folder on Proton Drive is empty for Soundhood.");
   else if (o.state) out.push(`Not every folder was looked for by its name.${reason}`);
   const missing = r.folders.tested - r.folders.found;
   if (missing > 0) out.push(`${folderWords(missing, r.folders.tested)} not found by name, although the list shows ${missing === 1 ? "it" : "them"}.`);
+  // A list that is not whole was cut off in a line.
+  if (r.badLines > 0 && !r.partial) out.push(unreadLines(r.badLines));
+  if (r.unusable.count > 0) out.push(unusableNames(r.unusable.count));
   if (r.hashed.stopped) out.push("You stopped it before every song was compared.");
   return out;
 }
@@ -118,11 +132,12 @@ export interface Section {
   rows: [label: string, value: string][];
 }
 
-const kindRows = (k: KindCounts): Section["rows"] => [
+/** A list that is not whole cannot say what is missing on Proton Drive. */
+const kindRows = (k: KindCounts, partial: boolean): Section["rows"] => [
   ["On both", String(k.both)],
   ["Of these with another size", String(k.otherSize.count)],
   ["Only on Proton Drive", String(k.onlyProton.count)],
-  ["Only on this phone", String(k.onlyPhone.count)],
+  ...(partial ? [] : ([["Only on this phone", String(k.onlyPhone.count)]] satisfies Section["rows"])),
 ];
 
 /** The numbers, in the order they are shown and copied. */
@@ -133,7 +148,7 @@ export function sections(o: CheckOutcome): Section[] {
   const h = r.hashed;
   const some = (label: string, n: number): Section["rows"] => (n > 0 ? [[label, String(n)]] : []);
   return [
-    { title: "Songs", rows: kindRows(r.songs) },
+    { title: "Songs", rows: kindRows(r.songs, r.partial) },
     {
       title: "Songs with the same size",
       rows: [
@@ -143,13 +158,13 @@ export function sections(o: CheckOutcome): Section[] {
         ...some("Not compared: no fingerprint on Proton Drive", r.notComparable),
       ],
     },
-    { title: "Lyrics", rows: kindRows(r.lyrics) },
-    { title: "Playlists", rows: kindRows(r.playlists) },
+    { title: "Lyrics", rows: kindRows(r.lyrics, r.partial) },
+    { title: "Playlists", rows: kindRows(r.playlists, r.partial) },
     {
       title: "The list",
       rows: [
         ["Files on it", String(r.listed)],
-        ["Folders found by name", `${r.folders.found} of ${r.folders.tested}`],
+        ["Folders found by name", r.folders.tested > 0 ? `${r.folders.found} of ${r.folders.tested}` : "None looked for"],
         ...some("Lines that could not be read", r.badLines),
         ...some("Files and folders on this phone that could not be read", r.phoneUnread),
       ],
@@ -169,7 +184,7 @@ export function problems({ report: r }: CheckOutcome): Problem[] {
   const kind = (name: string, k: KindCounts): Problem[] => [
     of(`${name} with another size`, k.otherSize),
     of(`${name} only on Proton Drive`, k.onlyProton),
-    of(`${name} only on this phone`, k.onlyPhone),
+    ...(r.partial ? [] : [of(`${name} only on this phone`, k.onlyPhone)]),
   ];
   return [
     of("Songs that are different inside", r.hashed.different),
@@ -183,6 +198,7 @@ export function problems({ report: r }: CheckOutcome): Problem[] {
     of("Names that exist twice on Proton Drive", r.twiceProton),
     of("Names that exist twice on this phone", r.twicePhone),
     of("Two versions, marked as a name clash", r.clashes),
+    of("Names on Proton Drive that Soundhood cannot use", r.unusable),
     of("Songs that could not be read on this phone", r.hashed.unread),
     of("Songs that changed while they were read", r.hashed.changed),
     of("Folders not found by name", r.folders.missing),

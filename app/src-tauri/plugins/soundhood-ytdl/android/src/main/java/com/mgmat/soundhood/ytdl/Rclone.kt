@@ -75,7 +75,7 @@ object Rclone {
     return pb
   }
 
-  /** How a [look] ended: what [LookWatch] says, or "taken", "engine" or "login" when it could not start. */
+  /** How a [look] ended: what [LookWatch] says, or "taken", "engine", "login" or "offline" when it could not start. */
   class Look(val end: String, val exitCode: Int = 0, val millis: Long = 0, val list: File? = null, val log: File? = null)
 
   /** The run Cancel was pressed for, even before its rclone has started. */
@@ -86,9 +86,9 @@ object Rclone {
 
   /**
    * One list of Proton Drive, for the check with the number `run`. The list goes to one file and rclone's log to
-   * another, in the app's private cache: neither into memory nor into logcat, because both hold names. Ended by
-   * [stopLook], or when no byte passed the relay for ten minutes; first politely, so that rclone can finish
-   * writing its login tokens, then by force.
+   * another, in the app's private cache: neither into memory nor into logcat, because both hold names. Not started
+   * while Proton cannot be reached ([Reach]). Ended by [stopLook], or when no byte passed the relay for ten
+   * minutes; first politely, so that rclone can finish writing its login tokens, then by force.
    */
   fun look(ctx: Context, run: Long, words: List<String>): Look {
     require(LookWords.allowed(words)) { "Refused: not a list of the music folder" }
@@ -102,7 +102,9 @@ object Rclone {
       dir.mkdirs()
       val list = File(dir, "list.json")
       val log = File(dir, "log.jsonl")
+      val reached = stoppedRun != run && Reach.proton(LocalProxy.start()) { stoppedRun == run }
       if (stoppedRun == run) return Look("stopped")
+      if (!reached) return Look("offline")
       val from = SystemClock.uptimeMillis()
       val proc = try {
         process(ctx, words).redirectOutput(list).redirectError(log).start()

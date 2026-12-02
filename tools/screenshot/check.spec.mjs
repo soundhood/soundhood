@@ -57,7 +57,7 @@ test.describe("phone layout (platform android)", { tag: "@phone" }, () => {
     await expect(settings(page).getByRole("textbox", { name: "Password" })).toBeVisible();
     await expect(settings(page)).toContainText("Sync is being rebuilt. Nothing is copied for now.");
     const calls = await page.evaluate(() => window.__soundhoodIpc.calls.filter((c) => c.includes("proton")));
-    expect([...new Set(calls)].sort()).toEqual(["plugin:soundhood-ytdl|proton_check", "plugin:soundhood-ytdl|proton_logout", "plugin:soundhood-ytdl|proton_status"]);
+    expect([...new Set(calls)].sort()).toEqual(["proton_check", "proton_check_stop", "proton_logout", "proton_status"].map((c) => `plugin:soundhood-ytdl|${c}`));
   });
 
   test("without a login there is no check, and the login says that nothing is copied", async ({ app, page }) => {
@@ -152,6 +152,54 @@ test.describe("phone layout (platform android)", { tag: "@phone" }, () => {
     await expect(number(page, "Songs", "On both")).toHaveText("2319");
   });
 
+  test("a Cancel that does nothing can be pressed again", async ({ app, page }) => {
+    await page.clock.install();
+    await open(app, page, () => Object.assign(window.__soundhoodMock.check, { hold: true, stopError: "no" }));
+    await start(page).tap();
+    await page.clock.runFor(450);
+    // The host refuses it: at once.
+    await button(page, "Cancel").tap();
+    await expect(button(page, "Cancel")).toBeEnabled();
+    // It is taken and lost: after 15 seconds, longer than rclone is given to end.
+    await mock(page, () => Object.assign(window.__soundhoodMock.check, { stopError: "", stopLost: true }));
+    await button(page, "Cancel").tap();
+    await expect(button(page, "Stopping")).toBeDisabled();
+    await page.clock.runFor(14_000);
+    await expect(button(page, "Stopping")).toBeDisabled();
+    await page.clock.runFor(1500);
+    await expect(button(page, "Cancel")).toBeEnabled();
+    await mock(page, () => (window.__soundhoodMock.check.stopLost = false));
+    await button(page, "Cancel").tap();
+    await expect(toast(page, "Check stopped")).toBeVisible();
+    await expect(start(page)).toBeEnabled();
+    expect(await check(page, "stops")).toBe(3);
+    // The wait of one check is not the next one's.
+    await start(page).tap();
+    await page.clock.runFor(450);
+    await mock(page, () => (window.__soundhoodMock.check.stopLost = true));
+    await page.clock.runFor(10_000);
+    await button(page, "Cancel").tap();
+    await page.clock.runFor(10_000);
+    await expect(button(page, "Stopping")).toBeDisabled();
+  });
+
+  test("a page that is loaded again ends the check it cannot see, and checks anew", async ({ app, page }) => {
+    await open(app, page, () => (window.__soundhoodMock.check.going = true));
+    expect(await check(page, "stops")).toBe(1);
+    await start(page).tap();
+    await expect(result(page).locator(".CheckMeaning")).toHaveText(SEES);
+  });
+
+  test("a page that is loaded again says so while the check before still ends", async ({ app, page }) => {
+    await open(app, page, () => Object.assign(window.__soundhoodMock.check, { going: true, stopLost: true }));
+    await start(page).tap();
+    await expect(errorRow(page)).toContainText("The check before is still ending. Try again in a moment.");
+    await mock(page, () => (window.__soundhoodMock.check.going = false));
+    await errorRow(page).getByRole("button", { name: "Retry" }).tap();
+    await expect(result(page).locator(".CheckMeaning")).toHaveText(SEES);
+    await expect(errorRow(page)).toHaveCount(0);
+  });
+
   const STATES = {
     login: "Proton Drive needs you to log in again.",
     check: "Proton asks for a check that this app cannot show. Turn off the VPN or hidden IP, then try again.",
@@ -226,11 +274,31 @@ test.describe("phone layout (platform android)", { tag: "@phone" }, () => {
     await result(page).getByRole("button", { name: "Done" }).tap();
 
     await mock(page, () => {
-      window.__soundhoodMock.check.outcome = { ...window.__whole, state: "busy", report: { ...window.__whole.report, partial: true } };
+      const folders = { tested: 0, found: 0, missing: { count: 0, names: [] } };
+      window.__soundhoodMock.check.outcome = { ...window.__whole, state: "busy", report: { ...window.__whole.report, folders, partial: true } };
     });
     await start(page).tap();
     await expect(result(page).locator(".CheckMeaning")).toHaveText(PART);
-    await expect(result(page)).toContainText("The list is not whole, so the numbers are too low. Proton Drive is busy. Try again later.");
+    await expect(result(page)).toContainText("The list is not whole. The numbers are too low, and what is only on this phone is not known. Proton Drive is busy. Try again later.");
+    await expect(number(page, "Songs", "Only on Proton Drive")).toHaveText("73");
+    await expect(result(page)).not.toContainText("Only on this phone");
+    await expect(result(page)).not.toContainText("Songs only on this phone");
+    await expect(number(page, "The list", "Folders found by name")).toHaveText("None looked for");
+  });
+
+  test("lines that could not be read and names Soundhood cannot use", async ({ app, page }) => {
+    await open(app, page);
+    await mock(page, () => {
+      const c = window.__soundhoodMock.check;
+      const unusable = { count: 2, names: ["AC\\DC.m4a", "A:B.m4a"] };
+      c.outcome = { ...c.outcome, report: { ...c.outcome.report, badLines: 3, unusable } };
+    });
+    await start(page).tap();
+    await expect(result(page).locator(".CheckMeaning")).toHaveText(PART);
+    await expect(result(page)).toContainText("3 lines of the list could not be read, so up to 3 files are missing from the numbers.");
+    await expect(result(page)).toContainText("2 files on Proton Drive have names that Soundhood cannot use. They are not in the other numbers.");
+    await expect(result(page)).toContainText("Names on Proton Drive that Soundhood cannot use: 2");
+    await expect(result(page)).toContainText("AC\\DC.m4a, A:B.m4a");
   });
 
   test("Copy result copies the numbers and a few names, and no account", async ({ app, page }) => {

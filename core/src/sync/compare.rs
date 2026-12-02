@@ -20,9 +20,13 @@ pub struct Group {
 
 impl Group {
   pub fn add(&mut self, rel: &RelPath) {
+    self.add_name(rel.file_name());
+  }
+
+  pub fn add_name(&mut self, name: &str) {
     self.count += 1;
     if self.names.len() < EXAMPLES {
-      self.names.push(rel.file_name().to_string());
+      self.names.push(name.to_string());
     }
   }
 }

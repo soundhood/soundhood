@@ -26,6 +26,7 @@ function report(over: Partial<CheckReport> = {}): CheckReport {
     listed: 2400,
     partial: false,
     badLines: 0,
+    unusable: none,
     phoneUnread: 0,
     songs: kind(2319, group(73, "new.m4a"), group(12, "mine.m4a"), group(327, "size.m4a")),
     lyrics: kind(10),
@@ -74,9 +75,33 @@ describe("what a result means", () => {
     expect(meaning(one)).toBe(PART);
     expect(notes(one)).toEqual(["1 of 3 folders was not found by name, although the list shows it."]);
     expect(meaning(outcome({ partial: true }, "busy"))).toBe(PART);
-    expect(notes(outcome({ partial: true }, "busy"))).toEqual(["The list is not whole, so the numbers are too low. Proton Drive is busy. Try again later."]);
+    const cut = "The list is not whole. The numbers are too low, and what is only on this phone is not known.";
+    expect(notes(outcome({ partial: true }, "busy"))).toEqual([`${cut} Proton Drive is busy. Try again later.`]);
     // Why one folder cannot be read is not something the user can do anything about.
-    expect(notes(outcome({ partial: true }, "changed"))).toEqual(["The list is not whole, so the numbers are too low."]);
+    expect(notes(outcome({ partial: true }, "changed"))).toEqual([cut]);
+  });
+
+  it("a list that is not whole says nothing about what is only on this phone", () => {
+    const phone = group(2, "here.m4a", "there.m4a");
+    const both = kind(1, group(4, "d.m4a"), phone);
+    const o = outcome({ partial: true, badLines: 1, songs: both, lyrics: both, playlists: both }, "busy");
+    const text = resultText(o, "now");
+    expect(text).not.toMatch(/only on this phone: |here\.m4a/i);
+    expect(text).toContain("Songs only on Proton Drive: 4\nd.m4a and 3 more\n");
+    expect(sections(o)[0].rows.map(([label]) => label)).toEqual(["On both", "Of these with another size", "Only on Proton Drive"]);
+    // The line it was cut off in is no news then.
+    expect(notes(o)).toHaveLength(1);
+  });
+
+  it("lines that could not be read, and names Soundhood cannot use", () => {
+    expect(meaning(outcome({ badLines: 1 }))).toBe(PART);
+    expect(notes(outcome({ badLines: 1 }))).toEqual(["1 line of the list could not be read, so up to 1 file is missing from the numbers."]);
+    expect(notes(outcome({ badLines: 100 }))).toEqual(["100 lines of the list could not be read, so up to 100 files are missing from the numbers."]);
+    const odd = (n: number) => outcome({ unusable: group(n, "AC\\DC.m4a") });
+    expect(meaning(odd(1))).toBe(SEES);
+    expect(notes(odd(1))).toEqual(["1 file on Proton Drive has a name that Soundhood cannot use. It is not in the other numbers."]);
+    expect(notes(odd(2))).toEqual(["2 files on Proton Drive have names that Soundhood cannot use. They are not in the other numbers."]);
+    expect(problems(odd(2))).toContainEqual({ title: "Names on Proton Drive that Soundhood cannot use", count: 2, names: ["AC\\DC.m4a"] });
   });
 
   it("a test of folders that ended early, and a stop", () => {
@@ -114,6 +139,8 @@ describe("the numbers", () => {
       ["Comparing the songs", "1 min 4 s"],
     ]);
     expect(sections(NOT_THERE)).toEqual([{ title: "Time", rows: [["Reading the list", "12 s"]] }]);
+    const untested = outcome({ folders: { tested: 0, found: 0, missing: none } });
+    expect(sections(untested)[4].rows[1]).toEqual(["Folders found by name", "None looked for"]);
   });
 
   it("only groups that hold anything get a closer look", () => {

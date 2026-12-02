@@ -175,15 +175,18 @@ never has to move inside the file.
 
 Sync is being rebuilt. Until that is done the phone copies nothing from Proton Drive and nothing to it: **Sync
 now**, **Get new** and **Send new** are gone. Your music stays as it is on both sides. The Proton Drive app on
-the PC goes on as before. Stay logged in on the phone: the login is kept for the new sync and for the check
-below.
+the PC goes on as before. Stay logged in on the phone: the new sync and the check below use the same login.
 
 ## Check Proton Drive
 
 This asks one question: can Soundhood on the phone see the files your PC put on Proton Drive? It looks, and
 changes nothing: not on Proton Drive, not on the phone.
 
-1. On the phone, be on Wi-Fi with the VPN off. Open Settings, scroll to **Proton Drive**. If it shows a login
+**Press Check only with working internet.** The helper that talks to Proton (rclone) can forget your login when the
+connection breaks while it signs in. Soundhood tests the connection first, so this should be rare, but it cannot
+rule it out. If it happens, Settings shows the login again: log in once more. No music is touched by that.
+
+1. On the phone, be on good Wi-Fi with the VPN off. Open Settings, scroll to **Proton Drive**. If it shows a login
    instead of your account, log in first.
 2. Press **Check**. Keep the app open; the screen stays on by itself. The list alone can take several minutes.
    The line shows how far it is. **Cancel** stops it at any time.
@@ -198,8 +201,9 @@ Enrich and the login wait.
 
 If a red row says "The check did not work", it also says why. "Proton Drive needs you to log in again": log in
 again in the same place (press **Disconnect** first if your account still shows). "Proton asks for a check that
-this app cannot show": turn off the VPN and try again. For anything else, press Copy log on that row and paste
-it to the team.
+this app cannot show": turn off the VPN and try again. "No Wi-Fi or no internet": Proton could not be reached; try
+again when the internet works. "The check before is still ending": wait a few seconds and press Retry. For anything
+else, press Copy log on that row and paste it to the team.
 
 ## Copy log
 

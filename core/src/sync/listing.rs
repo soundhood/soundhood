@@ -1,6 +1,7 @@
 //! Reads what `rclone lsjson` wrote: one JSON object per line between `[` and `]`. A field that is missing or
 //! odd is taken as not known, and a line that cannot be read costs that line only.
 
+use super::compare::Group;
 use crate::model::RelPath;
 use serde_json::{Map, Value};
 use std::io::BufRead;
@@ -20,6 +21,9 @@ pub struct Listing {
   pub files: Vec<RemoteFile>,
   /// Lines and entries that could not be read.
   pub bad: usize,
+  /// Files whose names this app cannot use: it would take a backslash for a folder, and a colon after the first
+  /// letter for a drive.
+  pub unusable: Group,
   /// It begins and ends as a list does. One that was cut off does not.
   pub whole: bool,
 }
@@ -74,14 +78,17 @@ fn entry(value: &Value, out: &mut Listing) {
   if object.get("IsDir").and_then(Value::as_bool) == Some(true) {
     return;
   }
-  let path = object.get("Path").and_then(Value::as_str);
-  match path.and_then(|p| RelPath::new(p).ok()) {
-    Some(rel) => out.files.push(RemoteFile {
+  let Some(path) = object.get("Path").and_then(Value::as_str).filter(|p| !p.is_empty()) else {
+    out.bad += 1;
+    return;
+  };
+  match RelPath::new(path) {
+    Ok(rel) if !path.contains('\\') => out.files.push(RemoteFile {
       rel,
       size: object.get("Size").and_then(Value::as_u64),
       sha1: sha1(object),
     }),
-    None => out.bad += 1,
+    _ => out.unusable.add_name(path.rsplit('/').next().unwrap_or(path)),
   }
 }
 
@@ -156,13 +163,28 @@ mod tests {
   #[test]
   fn a_bad_line_costs_that_line_only() {
     let mut text = b"[\n{\"Path\":\"a.m4a\",\"Size\":1},\n{\"Path\":\"b.m4a\",\"Si\n".to_vec();
-    text.extend(b"{\"Path\":\"../up.m4a\"},\n{\"Path\":\"C:/x.m4a\"},\n{\"Size\":3},\n7,\n");
+    text.extend(b"{\"Path\":\"\"},\n{\"Path\":5},\n{\"Size\":3},\n7,\n");
     text.extend(b"{\"Path\":\"\xff.m4a\"},\n{\"Path\":\"c.m4a\"}\n]\n");
     let l = read(&text[..]);
     assert!(l.whole);
     // A name that is not valid text is kept as it can be shown.
     assert_eq!(paths(&l), ["a.m4a", "\u{fffd}.m4a", "c.m4a"]);
     assert_eq!(l.bad, 5);
+  }
+
+  #[test]
+  fn names_this_app_cannot_use_are_listed_and_become_no_folders() {
+    let l = read_text(
+      "[\n{\"Path\":\"AC\\\\DC.m4a\"},\n{\"Path\":\"Rock/A\\\\B/c.m4a\"},\n{\"Path\":\"A:B.m4a\"},\n\
+       {\"Path\":\"1: Intro/Song.m4a\"},\n{\"Path\":\"../up.m4a\"},\n{\"Path\":\"Rock/D: x.m4a\"}\n]",
+    );
+    assert!(l.whole);
+    // A colon further on is no trouble.
+    assert_eq!(paths(&l), ["Rock/D: x.m4a"]);
+    assert_eq!(
+      (l.bad, l.unusable.count, l.unusable.names.join("|").as_str()),
+      (0, 5, "AC\\DC.m4a|c.m4a|A:B.m4a|Song.m4a|up.m4a")
+    );
   }
 
   #[test]

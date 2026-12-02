@@ -47,32 +47,54 @@ fn messages(log: &str) -> Vec<String> {
   }
 }
 
+/// `text` without what stands between double quotes: rclone and Go put names and addresses there, and a name must
+/// not look like a reason. A quote without a partner takes nothing away.
+fn without_quoted(text: &str) -> String {
+  let mut out = String::new();
+  let mut rest = text;
+  while let Some(open) = rest.find('"') {
+    let inside = &rest[open + 1..];
+    let mut escaped = false;
+    let close = inside.char_indices().find(|(_, c)| {
+      let ends = *c == '"' && !escaped;
+      escaped = *c == '\\' && !escaped;
+      ends
+    });
+    let Some((close, _)) = close else { break };
+    out.push_str(&rest[..open]);
+    rest = &inside[close + 1..];
+  }
+  out.push_str(rest);
+  out
+}
+
+/// `field` ("code=2028") stands in `text` as it is, and not as a part of a longer name or number.
+fn has_field(text: &str, field: &str) -> bool {
+  text.match_indices(field).any(|(at, _)| {
+    let before = text[..at].chars().next_back();
+    let after = text[at + field.len()..].chars().next();
+    !before.is_some_and(char::is_alphanumeric) && !after.is_some_and(char::is_alphanumeric)
+  })
+}
+
 /// What ended a run that did not end well.
 pub fn trouble(exit: i32, log: &str) -> Trouble {
-  let said = messages(log).join("\n").to_lowercase();
+  let said: Vec<String> = messages(log).iter().map(|m| without_quoted(m)).collect();
+  let said = said.join("\n").to_lowercase();
   let any = |words: &[&str]| words.iter().any(|w| said.contains(w));
-  if any(&["captcha", "human verification", "code=9001", "code=12087"]) {
+  let field = |fields: &[&str]| fields.iter().any(|f| has_field(&said, f));
+  if any(&["captcha", "human verification"]) || field(&["code=9001", "code=12087"]) {
     Trouble::Check
-  } else if any(&[
-    "status=429",
-    "429 ",
-    "too many",
-    "code=2028",
-    "status=503",
-    "service unavailable",
-  ]) {
+  } else if any(&["too many", "service unavailable"]) || field(&["status=429", "code=2028", "status=503"]) {
     Trouble::Busy
   } else if any(&[
-    "status=401",
-    "401 ",
-    "code=10013",
-    "code=8002",
     "refresh token",
     "access token",
     "incorrect login",
     "username and password",
     "unauthorized",
-  ]) {
+  ]) || field(&["status=401", "code=10013", "code=8002"])
+  {
     Trouble::Login
   } else if exit == EXIT_NO_FOLDER || any(&["directory not found"]) {
     Trouble::NotFound
@@ -81,7 +103,6 @@ pub fn trouble(exit: i32, log: &str) -> Trouble {
     "dial tcp",
     "proxyconnect",
     "bad gateway",
-    "status=502",
     "connection refused",
     "connection reset",
     "network is unreachable",
@@ -89,7 +110,8 @@ pub fn trouble(exit: i32, log: &str) -> Trouble {
     "deadline exceeded",
     "unexpected eof",
     ": eof",
-  ]) {
+  ]) || field(&["status=502"])
+  {
     Trouble::Offline
   } else {
     Trouble::Changed
@@ -113,8 +135,9 @@ pub fn scrub(text: &str, hide: &[String]) -> String {
   let words = text.split_whitespace();
   let words = words.map(|w| if w.contains("://") { "(address)" } else { w });
   let mut text = words.collect::<Vec<_>>().join(" ");
-  for word in hide.iter().filter(|w| w.chars().count() >= 3) {
-    text = replace_any_case(&text, word);
+  // A name of one or two letters is in many plain words, so it goes only where it stands alone.
+  for word in hide.iter().filter(|w| !w.is_empty()) {
+    text = replace_any_case(&text, word, word.chars().count() < 3);
   }
   let mut out = String::new();
   let mut token = String::new();
@@ -134,15 +157,21 @@ pub fn scrub(text: &str, hide: &[String]) -> String {
   }
 }
 
-/// ASCII case only: an address is ASCII, and this keeps the positions in the text right.
-fn replace_any_case(text: &str, word: &str) -> String {
+/// ASCII case only: an address is ASCII, and this keeps the positions in the text right. `alone`: only where no
+/// letter or digit is next to it.
+fn replace_any_case(text: &str, word: &str, alone: bool) -> String {
   let (low, needle) = (text.to_ascii_lowercase(), word.to_ascii_lowercase());
+  let joined = |c: Option<char>| c.is_some_and(char::is_alphanumeric);
   let mut out = String::new();
   let mut from = 0;
-  while let Some(at) = low[from..].find(&needle) {
-    out.push_str(&text[from..from + at]);
+  for (at, found) in low.match_indices(&needle) {
+    let end = at + found.len();
+    if alone && (joined(text[..at].chars().next_back()) || joined(text[end..].chars().next())) {
+      continue;
+    }
+    out.push_str(&text[from..at]);
     out.push_str("(account)");
-    from += at + needle.len();
+    from = end;
   }
   out.push_str(&text[from..]);
   out
@@ -223,6 +252,50 @@ mod tests {
   }
 
   #[test]
+  fn a_name_or_a_number_in_a_message_is_no_reason() {
+    let start = "Failed to create file system for \"proton:Music/";
+    let end = "\": openpgp: unsupported feature";
+    for name in [
+      "429 Too Many",
+      "401 Unauthorized",
+      "CAPTCHA (Code=9001, Status=422)",
+      "No such host",
+      "Directory not found",
+      "12\\\" 429 Too many",
+    ] {
+      assert_eq!(of(1, &format!("{start}{name}{end}")), Trouble::Changed, "{name}");
+    }
+    for msg in [
+      "block 3429 of 5000 is broken",
+      "2401 GET: odd answer",
+      "x.go:429 +0x1b",
+      "odd (Code=20281, Status=4290)",
+      "odd (Subcode=2028)",
+    ] {
+      assert_eq!(of(1, msg), Trouble::Changed, "{msg}");
+    }
+    // The reason after a name still counts, and so does one behind a quote that has no partner.
+    for msg in [
+      "Failed to create file system for \"proton:Music/x\": 429 POST https://x: (Code=2028, Status=429)",
+      "12\" mix: 429 POST https://x: (Code=2028, Status=429)",
+    ] {
+      assert_eq!(of(1, msg), Trouble::Busy, "{msg}");
+    }
+  }
+
+  #[test]
+  fn a_short_account_name_is_hidden_as_a_word() {
+    let hide = ["jo@example.com".to_string(), "jo".to_string()];
+    assert_eq!(
+      scrub("jo refused, JO@example.com refused, for \"Jo\": join the job", &hide),
+      "(account) refused, (account) refused, for \"(account)\": join the job"
+    );
+    assert_eq!(scrub("\u{e9}jo jo\u{e9} jo", &hide), "\u{e9}jo jo\u{e9} (account)");
+    // No account is known: nothing to hide.
+    assert_eq!(scrub("a b", &[String::new()]), "a b");
+  }
+
+  #[test]
   fn nothing_that_could_be_a_token_an_account_or_an_address_stays() {
     let hide = ["some.one@example.com".to_string(), "Some.One".to_string()];
     let raw = "422 POST https://mail.proton.me/api/auth/v4?uid=abc: refused for Some.One@Example.com \
@@ -261,7 +334,7 @@ mod tests {
   #[test]
   fn plain_words_stay_and_a_line_is_not_endless() {
     let plain = "error listing: directory not found";
-    assert_eq!(scrub(plain, &["x".into()]), plain);
+    assert_eq!(scrub(plain, &["d".into()]), plain);
     assert_eq!(scrub("two\nlines\tof it", &[]), "two lines of it");
     assert!(scrub(&"word ".repeat(200), &[]).chars().count() <= LONGEST + 3);
   }

@@ -370,16 +370,20 @@ with the phone. It copies and changes nothing: not on Proton Drive, not in the m
   those wait for it. Off while the test library is shown.
 - **While it goes** the line says how far it is: "Reading the list on Proton Drive, 40 s", "Looking through this phone",
   "Looking for a few folders by name", "Comparing 120 of 1992". **Cancel** (then "Stopping") ends it; once the list is
-  read, what was found until then is shown. Settings can be closed: a toast says when it is done. The screen stays on.
+  read, what was found until then is shown. A Cancel that has no effect can be pressed again after 15 seconds. Settings
+  can be closed: a toast says when it is done. The screen stays on. A page that is loaded again ends the check it can no
+  longer show; until that has ended, Check says so.
 - **The result** is a sheet over Settings. First what it means, in one line: "Soundhood can see your files on Proton
   Drive." (or "can see only part of", or "cannot see the files your PC put on Proton Drive"), with what to know about it
-  (the Music folder was not found, the list is not whole, folders not found by name). Then the numbers: songs, lyrics and
-  playlists on both, with another size, only on one side; the songs with the same size compared by their content; how
-  long it took. **A closer look** lists each group that holds anything with at most five names. **Copy result** copies
-  all of it as text; it never holds the account, a token or a path. **Last check** shows it again until the app closes.
+  (the Music folder was not found, the list is not whole, lines of it that could not be read, names Soundhood cannot use,
+  folders not found by name). Then the numbers: songs, lyrics and playlists on both, with another size, only on one side;
+  the songs with the same size compared by their content; how long it took. With a list that is not whole, nothing is said
+  about what is only on the phone, and no folder is looked for by its name. **A closer look** lists each group that holds
+  anything with at most five names. **Copy result** copies all of it as text; it never holds the account, a token or a
+  path. **Last check** shows it again until the app closes.
 - **When it fails** an error row says why in plain words (log in again, a check Proton asks for, busy, offline, Proton
-  Drive changed, no sync engine, nothing sent for 10 minutes), with Copy log and Retry. The log's last lines hold no
-  account, address or token.
+  Drive changed, no sync engine, nothing sent for 10 minutes), with Copy log and Retry. Offline is said within half a
+  minute, because the connection is tested first. The log's last lines hold no account, address or token.
 
 ## Enrich songs
 

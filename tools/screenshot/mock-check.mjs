@@ -2,7 +2,9 @@
 // window.__soundhoodMock.check:
 // - `outcome`: what the next check answers (CheckOutcome, app/src/features/sync/checkWords.ts);
 // - `hold`: the check goes on until `finish()`, or until it is stopped (it then answers `stopped`);
-// - `error`: a reason the host refuses with; `calls`: every proton_check; `stops`: how often it was stopped.
+// - `error`: a reason the host refuses with; `calls`: every proton_check; `stops`: how often it was stopped;
+// - `going`: a check goes (true from the start: the one of a page that was loaded again); `stopError`: a reason the
+//   host refuses a stop with; `stopLost`: a stop is taken, and does nothing.
 // How far it is comes as the host event "proton:check" (window.__soundhoodEmit).
 
 const none = () => ({ count: 0, names: [] });
@@ -13,6 +15,7 @@ export const report = () => ({
   listed: 2400,
   partial: false,
   badLines: 0,
+  unusable: none(),
   phoneUnread: 0,
   songs: {
     both: 2319,
@@ -44,21 +47,31 @@ export function createCheckMock({ mock }) {
     error: "",
     calls: [],
     stops: 0,
-    finish: () => {},
+    going: false,
+    stopError: "",
+    stopLost: false,
+    finish: () => void (check.going = false),
   };
   mock.check = check;
   return {
     proton_check(args) {
       check.calls.push(structuredClone(args));
       if (check.error) throw check.error;
+      if (check.going) throw "The check before is still ending. Try again in a moment.";
       if (!check.hold) return structuredClone(check.outcome);
+      check.going = true;
       return new Promise((resolve) => {
-        check.finish = (outcome = check.outcome) => resolve(structuredClone(outcome));
+        check.finish = (outcome = check.outcome) => {
+          check.going = false;
+          resolve(structuredClone(outcome));
+        };
       });
     },
     proton_check_stop() {
+      if (!check.going) return null;
       check.stops++;
-      check.finish(check.stopped);
+      if (check.stopError) throw check.stopError;
+      if (!check.stopLost) check.finish(check.stopped);
       return null;
     },
   };

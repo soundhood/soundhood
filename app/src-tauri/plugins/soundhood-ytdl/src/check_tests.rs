@@ -227,6 +227,7 @@ fn every_failure_has_its_state_and_no_report() {
     (End::Taken, "taken"),
     (End::Engine, "engine"),
     (End::Login, "login"),
+    (End::Offline, "offline"),
   ] {
     let fake = Fake {
       end,
@@ -244,16 +245,56 @@ fn a_list_that_is_not_whole_is_still_counted_and_said() {
   let lib = library(&[]);
   let mut fake = Fake::failed(1, "Too many recent API requests (Code=85131, Status=429)");
   fake.list = "[\n{\"Path\":\"A/a.m4a\",\"Size\":1},\n{\"Path\":\"A/b.m4a\",\"Size\":1}".into();
-  fake.folders = vec![("A", 0, 2)];
   let out = check(&fake, lib.path());
   assert_eq!(out.state, "busy");
   let r = out.report.unwrap();
   assert!(r.partial);
   assert_eq!((r.listed, r.compared.songs.only_proton.count), (2, 2));
+  assert_eq!((r.folders.tested, fake.asked.borrow().len()), (0, 1));
   // One folder of the list could not be read: that is not "the music folder was not found".
   fake.exit = 3;
   fake.log = String::new();
   assert_eq!(check(&fake, lib.path()).state, "changed");
+}
+
+/// rclone signs in at every start, and a start that fails can empty the saved login: after a list that failed no
+/// other rclone is started, whatever the reason.
+#[test]
+fn after_a_list_that_failed_rclone_is_not_started_again() {
+  let lib = library(&[("A/a.m4a", "x")]);
+  for (log, want) in [
+    ("Invalid refresh token (Code=10013, Status=422)", "login"),
+    (
+      "For security reasons, please complete CAPTCHA (Code=9001, Status=422)",
+      "check",
+    ),
+    ("Too many recent API requests (Code=85131, Status=429)", "busy"),
+    ("Get \"https://x\": Bad Gateway", "offline"),
+    ("openpgp: unsupported feature", "changed"),
+  ] {
+    let mut fake = Fake::failed(1, log);
+    fake.list = "[\n{\"Path\":\"A/a.m4a\",\"Size\":1},\n{\"Path\":\"B/b.m4a\",\"Size\":1}".into();
+    fake.folders = vec![("A", 0, 1), ("B", 0, 1)];
+    let out = check(&fake, lib.path());
+    assert_eq!((out.state.as_str(), fake.asked.borrow().len()), (want, 1), "{log}");
+    let r = out.report.unwrap();
+    // The rest of the result is there.
+    assert_eq!((r.folders.tested, r.folders.found, r.compared.songs.both), (0, 0, 1));
+  }
+}
+
+/// A backslash is a part of a name on Proton Drive, so no folder is looked for because of one.
+#[test]
+fn names_this_app_cannot_use_are_said_and_never_looked_for() {
+  let lib = library(&[]);
+  let fake = Fake::new(&[("AC\\DC.m4a", 1, None), ("b.m4a", 1, None), ("1: Intro/c.m4a", 1, None)]);
+  let r = check(&fake, lib.path()).report.unwrap();
+  assert_eq!((r.listed, r.bad_lines, r.compared.songs.only_proton.count), (3, 0, 1));
+  assert_eq!(
+    (r.unusable.count, r.unusable.names),
+    (2, vec!["AC\\DC.m4a".into(), "c.m4a".into()])
+  );
+  assert_eq!((r.folders.tested, fake.asked.borrow().len()), (0, 1));
 }
 
 #[test]
@@ -386,6 +427,43 @@ fn one_check_at_a_time_and_a_stop_is_forgotten_by_the_next() {
   assert!(turn.run > first, "a stop for the run before must not stop this one");
 }
 
+/// Whatever moment a Cancel falls in: once it was told which check it stops, that check is stopped.
+#[test]
+fn a_stop_is_never_lost() {
+  let checks: Vec<Checking> = (0..20_000).map(|_| Checking::default()).collect();
+  let told = AtomicU64::new(0);
+  std::thread::scope(|s| {
+    // Presses Cancel without a pause, so that some of the presses fall into the middle of a start.
+    s.spawn(|| {
+      for c in &checks {
+        while c.ask_to_stop().is_none() {
+          std::hint::spin_loop();
+        }
+        told.fetch_add(1, Ordering::SeqCst);
+      }
+    });
+    let mut lost = 0;
+    for (i, c) in checks.iter().enumerate() {
+      let turn = c.begin().unwrap();
+      while told.load(Ordering::SeqCst) <= i as u64 {
+        std::hint::spin_loop();
+      }
+      lost += usize::from(!turn.stopped());
+    }
+    assert_eq!(lost, 0);
+  });
+}
+
+#[test]
+fn a_check_that_is_refused_does_not_take_the_stop_away() {
+  let c = Checking::default();
+  let turn = c.begin().unwrap();
+  assert_eq!(c.ask_to_stop(), Some(turn.run));
+  assert!(c.begin().is_err());
+  assert!(turn.stopped());
+  assert_eq!(c.ask_to_stop(), Some(turn.run));
+}
+
 /// Kotlin's answer, as it is written there.
 #[test]
 fn what_kotlin_answers_is_read() {
@@ -399,7 +477,7 @@ fn what_kotlin_answers_is_read() {
     include_str!("../android/src/main/java/com/mgmat/soundhood/ytdl/YtdlPlugin.kt"),
   ]
   .concat();
-  for word in ["exited", "stopped", "silent", "taken", "engine", "login"] {
+  for word in ["exited", "stopped", "silent", "taken", "engine", "login", "offline"] {
     assert!(kotlin.contains(&format!("\"{word}\"")), "{word}");
   }
   for name in ["end", "exitCode", "millis", "list", "log"] {

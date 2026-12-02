@@ -12,7 +12,7 @@ use soundhood_core::sync::{listing, phone};
 use soundhood_core::RelPath;
 use std::io::{BufReader, Read, Seek, SeekFrom};
 use std::path::{Path, PathBuf};
-use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
+use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::Arc;
 use std::time::Instant;
 
@@ -23,6 +23,8 @@ const FOLDERS: usize = 3;
 /// How much of rclone's log is read (its end) and how many of its lines are kept.
 const LOG_BYTES: u64 = 64 * 1024;
 const LOG_LINES: usize = 5;
+/// The page asks for a second check only after it was loaded again, and it has told the first one to stop.
+const STILL_ENDING: &str = "The check before is still ending. Try again in a moment.";
 
 /// Runs rclone for a check, or stands in for it in a test.
 pub(crate) trait Engine {
@@ -60,6 +62,8 @@ pub(crate) enum End {
   Engine,
   /// No login is saved.
   Login,
+  /// Proton could not be reached, so rclone was not started: a start that fails can empty the saved login.
+  Offline,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
@@ -96,6 +100,8 @@ pub struct Report {
   pub partial: bool,
   /// Lines of the list that could not be read.
   pub bad_lines: usize,
+  /// Files whose names this app cannot use. They are in no other number.
+  pub unusable: Group,
   /// Files and folders of the phone that could not be looked at.
   pub phone_unread: usize,
   #[serde(flatten)]
@@ -139,6 +145,7 @@ fn ended(end: End) -> Option<&'static str> {
     End::Taken => Some("taken"),
     End::Engine => Some("engine"),
     End::Login => Some("login"),
+    End::Offline => Some("offline"),
   }
 }
 
@@ -268,6 +275,9 @@ pub(crate) fn run(
     };
     said.extend(last_lines(&log, LOG_LINES, hide));
   }
+  if ran.end == End::Offline {
+    said.push("Proton could not be reached, so rclone was not started".into());
+  }
   // Stopped, or nothing came: there is nothing to compare. A whole list that is empty is an answer.
   if ran.end != End::Exited || (partial && listing.files.is_empty()) {
     return CheckOutcome {
@@ -295,15 +305,21 @@ pub(crate) fn run(
   };
   let compared = compare(&listing.files, &here.files);
 
-  // Before the songs are read: then a stop during that long part takes nothing away from the rest.
-  let (folders, why) = find_folders(engine, &compared.folders, progress, stop);
+  // Before the songs are read: then a stop during that long part takes nothing away from the rest. Not after a
+  // list that failed: each look signs in again, which is no use after a refusal, rude after "too many requests",
+  // and can empty the saved login.
+  let mut folders = Folders::default();
+  if state.is_empty() {
+    let (found, why) = find_folders(engine, &compared.folders, progress, stop);
+    folders = found;
+    if why != "cancelled" {
+      state = why;
+    }
+  }
   said.push(format!(
     "folders by path: {} of {} found",
     folders.found, folders.tested
   ));
-  if state.is_empty() && why != "cancelled" {
-    state = why;
-  }
 
   let begun = Instant::now();
   let tell = |done, total| {
@@ -323,9 +339,10 @@ pub(crate) fn run(
   CheckOutcome {
     state: state.into(),
     report: Some(Report {
-      listed: listing.files.len(),
+      listed: listing.files.len() + listing.unusable.count,
       partial,
       bad_lines: listing.bad,
+      unusable: listing.unusable,
       phone_unread: here.unread,
       compared,
       folders,
@@ -338,54 +355,57 @@ pub(crate) fn run(
   }
 }
 
-/// Tauri-managed: whether a check goes, whether it was asked to stop, and which run it is (so that a stop
-/// reaches Kotlin even before rclone has started).
+/// Tauri-managed: which run goes, and which one was asked to stop (so that a stop reaches Kotlin even before
+/// rclone has started). A stop names its run and is never cleared: it cannot be lost, nor reach another run.
 #[derive(Default)]
 pub(crate) struct Checking {
-  busy: Arc<AtomicBool>,
-  stop: Arc<AtomicBool>,
-  run: Arc<AtomicU64>,
+  /// 0: none.
+  going: Arc<AtomicU64>,
+  stop: Arc<AtomicU64>,
+  last: AtomicU64,
 }
 
 /// Held while a check goes; the next one may start when it is dropped.
 pub(crate) struct Turn {
-  busy: Arc<AtomicBool>,
-  stop: Arc<AtomicBool>,
+  going: Arc<AtomicU64>,
+  stop: Arc<AtomicU64>,
   pub run: u64,
 }
 
 impl Checking {
   pub fn begin(&self) -> crate::Result<Turn> {
-    if self.busy.swap(true, Ordering::SeqCst) {
-      return Err(crate::Error::Message("A check is running already".into()));
+    let run = self.last.fetch_add(1, Ordering::SeqCst) + 1;
+    let place = self.going.compare_exchange(0, run, Ordering::SeqCst, Ordering::SeqCst);
+    if place.is_err() {
+      return Err(crate::Error::Message(STILL_ENDING.into()));
     }
-    self.stop.store(false, Ordering::SeqCst);
     Ok(Turn {
-      busy: self.busy.clone(),
+      going: self.going.clone(),
       stop: self.stop.clone(),
-      run: self.run.fetch_add(1, Ordering::SeqCst) + 1,
+      run,
     })
   }
 
   /// Asks the check that goes to stop; which run that is, `None` when none goes.
   pub fn ask_to_stop(&self) -> Option<u64> {
-    if !self.busy.load(Ordering::SeqCst) {
+    let run = self.going.load(Ordering::SeqCst);
+    if run == 0 {
       return None;
     }
-    self.stop.store(true, Ordering::SeqCst);
-    Some(self.run.load(Ordering::SeqCst))
+    self.stop.store(run, Ordering::SeqCst);
+    Some(run)
   }
 }
 
 impl Turn {
   pub fn stopped(&self) -> bool {
-    self.stop.load(Ordering::SeqCst)
+    self.stop.load(Ordering::SeqCst) == self.run
   }
 }
 
 impl Drop for Turn {
   fn drop(&mut self) {
-    self.busy.store(false, Ordering::SeqCst);
+    self.going.store(0, Ordering::SeqCst);
   }
 }
 

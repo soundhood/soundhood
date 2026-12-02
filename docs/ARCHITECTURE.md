@@ -127,9 +127,13 @@ no command of the plugin can start one.
 (`LookWords.kt`) refuses anything else before rclone starts. rclone's list and log go to files in the app's private cache,
 which are removed as soon as they are read. One rclone runs at a time, the login included, because Proton's tokens work
 once; it is ended by Cancel, or when no byte passed the relay for ten minutes: politely first, so that it can finish
-writing its tokens, then by force. `check.rs` then compares the list with the phone through `core::sync`, finds up to three
-folders again by their path (rclone's fault #9622) and compares the SHA1 of the songs whose size is the same. It writes
-nothing into the music folder, the journal or the index, and nothing but rclone itself touches `rclone.conf`.
+writing its tokens, then by force. rclone 1.75.1 can empty the saved login after a start that failed, a lost connection
+included (#8135), so before each start `Reach.kt` opens one connection to Proton through the relay and checks its
+certificate; without it rclone is not started and the answer is "offline". This makes a lost login rare, not impossible,
+until the rclone build carries a patch. `check.rs` then compares the list with the phone through `core::sync`, finds up to
+three folders again by their path (rclone's fault #9622; only when the list came without an error) and compares the SHA1
+of the songs whose size is the same. It writes nothing into the music folder, the journal or the index, and nothing but
+rclone itself touches `rclone.conf`.
 
 ## Build and release
 

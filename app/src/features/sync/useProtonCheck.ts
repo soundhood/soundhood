@@ -15,6 +15,10 @@ export type CheckResult = { outcome: CheckOutcome; at: number };
 
 /** A double tap on Check must not reach the Cancel that takes its place. */
 const CANCEL_AFTER_MS = 400;
+/** A Cancel that had no effect until then was lost: rclone is given 10 s to end. */
+const CANCEL_AGAIN_MS = 15_000;
+
+const askToStop = () => invoke("plugin:soundhood-ytdl|proton_check_stop");
 
 const START: CheckProgress & { since: number } = { stage: "list", done: 0, total: 0, since: 0 };
 let now = START;
@@ -51,6 +55,7 @@ export function useProtonCheck({ isMobile, settingsOpen, notices, folderRef, fix
   const [stopping, setStopping] = useState(false);
   const [result, setResult] = useState<CheckResult | null>(null);
   const [shown, setShown] = useState(false);
+  const cancelAgain = useRef<ReturnType<typeof setTimeout>>(undefined);
   const settingsRef = useRef(settingsOpen);
   useEffect(() => {
     settingsRef.current = settingsOpen;
@@ -58,6 +63,9 @@ export function useProtonCheck({ isMobile, settingsOpen, notices, folderRef, fix
 
   useEffect(() => {
     if (!isMobile) return;
+    // A check this page did not start is the one of the page before it was loaded again: its result has nowhere to
+    // go, and nothing here could stop it.
+    askToStop().catch(() => {});
     let un: (() => void) | undefined;
     let live = true;
     listen<CheckProgress>("proton:check", (e) => setProgress({ ...e.payload, since: now.since }))
@@ -101,7 +109,6 @@ export function useProtonCheck({ isMobile, settingsOpen, notices, folderRef, fix
     }
     if (!begin("check")) return;
     setRunning(true);
-    setStopping(false);
     setProgress({ ...START, since: Date.now() });
     try {
       finish(await invoke<CheckOutcome>("plugin:soundhood-ytdl|proton_check", { args: { libraryDir: lib } }));
@@ -110,14 +117,21 @@ export function useProtonCheck({ isMobile, settingsOpen, notices, folderRef, fix
       onError(why, () => void start());
       appendLog([`[proton] check: ${why}`]);
     }
+    showStopping(false);
     setRunning(false);
     end();
   }
 
+  function showStopping(asked: boolean) {
+    clearTimeout(cancelAgain.current);
+    setStopping(asked);
+    if (asked) cancelAgain.current = setTimeout(() => setStopping(false), CANCEL_AGAIN_MS);
+  }
+
   function stop() {
     if (Date.now() - now.since < CANCEL_AFTER_MS) return;
-    setStopping(true);
-    invoke("plugin:soundhood-ytdl|proton_check_stop").catch(() => {});
+    showStopping(true);
+    askToStop().catch(() => showStopping(false));
   }
 
   return {
