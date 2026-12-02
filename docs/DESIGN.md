@@ -495,7 +495,7 @@ install starts with it off, an existing install keeps it on. Under About sits th
 group (Test library, self-test, Rebuild index), shown and hidden by 7 taps on the version row on the
 phone or Ctrl+Alt+Shift+D on the PC.
 
-**BatchReport.** The modal that ends every tier-1 batch (tag writes, moves, renames, deletes; the 349
+**BatchReport.** The modal that ends every tier-1 batch (tag writes, moves, renames, deletes, clean-ups; the 349
 rule): a title saying what was done ("Moved 3 songs to the bin"), counts (done, skipped with the reason,
 failed), the rows with before and after, and two buttons: **Undo this batch** and Done. It never closes
 by itself: no timer, a backdrop tap does nothing, Esc counts as Done. Over eight rows the list is a
@@ -503,7 +503,8 @@ VirtualList in a tall sheet. A selection is still one journaled change per song,
 the id each change's own report carried, and Undo this batch undoes exactly those, newest first,
 whatever came after them, stopping at the first one that is refused with a line naming it; the report
 that follows counts what was really undone ("Undid 2 of 3 changes"). Undo this batch is left out when
-nothing was applied and on the report of an undo.
+nothing was applied and on the report of an undo. A done row's second line is "Was ...", or a note of
+what was done (a clean-up: "Took out: comment, description").
 
 **TidyRow.** A proposed change waiting for a tick in Tidy (Phase 2): a checkbox, before and after
 (changed parts in `--fg-0`, unchanged in `--fg-1`), a confidence hint, and the reason.

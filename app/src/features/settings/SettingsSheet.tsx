@@ -60,7 +60,7 @@ function AppearanceGroup({ queuePane }: { queuePane?: QueuePaneSetting }) {
 }
 
 function ToolsGroup({ onViewLog }: { onViewLog: () => void }) {
-  const { log } = useApp();
+  const { log, lib, clean } = useApp();
   return (
     <SettingGroup title="Tools">
       <SettingRow label="Copy log" help="The log with the app and device details on top, for a bug report">
@@ -78,6 +78,13 @@ function ToolsGroup({ onViewLog }: { onViewLog: () => void }) {
           <Icon name="chevronRight" size={20} />
         </span>
       </button>
+      {lib.folder && (
+        <SettingRow label="Clean up song files" help="Takes out the extra data downloads leave in them. Looks first, asks before it changes anything.">
+          <Button small onClick={clean.openSheet}>
+            Open
+          </Button>
+        </SettingRow>
+      )}
     </SettingGroup>
   );
 }

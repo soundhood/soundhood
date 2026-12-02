@@ -3,6 +3,7 @@
 //! is no longer exactly as the batch left it is refused and reported ("changed since, not
 //! undone"); nothing is forced.
 
+use super::clean::undo_clean;
 use super::tagwrite::{
   commit, content_hash, delete, expect_of, give_up, playlist_state, preimage, relocate, side_failure, write_playlist,
   write_tags, Batch, Outcome, PlaylistState, CHANGED_SINCE_UNDO, FILE_IN_USE,
@@ -47,17 +48,25 @@ pub fn last_change(lib: &Library) -> Result<Option<ChangeSummary>> {
 /// source "undo:<batch>".
 ///
 /// Reads every device's journal, so a batch made on the PC can be undone on the phone once its
-/// files have arrived. A batch that was already undone is refused as a whole.
+/// files have arrived. A batch that was already undone is refused as a whole. A clean-up is a whole
+/// library in one batch, so its undo can be run again: the files an earlier run put back are left
+/// out, those it did not get to (interrupted) or skipped (a file in use) are tried again.
 pub fn undo_batch(lib: &Library, batch: &str) -> Result<BatchReport> {
   let all = journal::read_all(&lib.root)?;
   let source = format!("undo:{batch}");
-  if all.iter().any(|e| e.committed && e.source == source) {
-    return Err(Error::Refused("this change was undone already".into()));
-  }
-  let entries: Vec<&JournalEntry> = all
+  let undone: Vec<&JournalEntry> = all.iter().filter(|e| e.committed && e.source == source).collect();
+  let mut entries: Vec<&JournalEntry> = all
     .iter()
     .filter(|e| e.batch == batch && e.committed && e.kind != Kind::Cleanup)
     .collect();
+  if !undone.is_empty() {
+    let back: HashSet<&RelPath> = undone.iter().filter_map(|e| e.path_after.as_ref()).collect();
+    let again = entries.iter().all(|e| e.kind == Kind::Clean);
+    entries.retain(|e| !e.path_after.as_ref().is_some_and(|p| back.contains(p)));
+    if !again || entries.is_empty() {
+      return Err(Error::Refused("this change was undone already".into()));
+    }
+  }
   if entries.is_empty() {
     return Err(Error::NotFound(format!("no change {batch} to undo")));
   }
@@ -103,7 +112,7 @@ fn with_companions<'a>(entries: &[&'a JournalEntry]) -> Vec<(&'a JournalEntry, V
 }
 
 /// Entries grouped by batch, batches in the order they first appear.
-fn group_by_batch(entries: &[JournalEntry]) -> Vec<(&str, Vec<&JournalEntry>)> {
+pub(crate) fn group_by_batch(entries: &[JournalEntry]) -> Vec<(&str, Vec<&JournalEntry>)> {
   let mut at: HashMap<&str, usize> = HashMap::new();
   let mut out: Vec<(&str, Vec<&JournalEntry>)> = Vec::new();
   for e in entries {
@@ -196,6 +205,7 @@ fn undo_entry(b: &mut Batch, e: &JournalEntry) -> Outcome {
       relocate(b, from, to, e.kind, label, Some(hash), &e.playlists_touched, false)
     }
     Kind::Delete => restore_deleted(b, e),
+    Kind::Clean => undo_clean(b, e),
     Kind::Ingest => {
       let (Some(rel), Some(hash)) = (&e.path_after, &e.file_hash_after) else {
         return not_undoable("no record of which file arrived");

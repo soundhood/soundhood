@@ -144,7 +144,7 @@ fn deunsync(b: &[u8]) -> Vec<u8> {
   out
 }
 
-fn valid_id(id: &[u8]) -> bool {
+pub(super) fn valid_id(id: &[u8]) -> bool {
   id.iter().all(|c| c.is_ascii_uppercase() || c.is_ascii_digit())
 }
 
@@ -155,7 +155,7 @@ fn lands(body: &[u8], pos: usize) -> bool {
 
 /// The size of the frame at `pos`. ID3v2.4 sizes are synchsafe, but some writers (old iTunes) wrote
 /// plain integers: like TagLib, the plain reading wins when only it lands on the next frame.
-fn frame_size(body: &[u8], pos: usize, major: u8) -> usize {
+pub(super) fn frame_size(body: &[u8], pos: usize, major: u8) -> usize {
   let plain = be32(&body[pos + 4..pos + 8]) as usize;
   // A byte with its top bit set cannot be synchsafe.
   if major == 3 || plain & 0x8080_8080 != 0 {
@@ -233,7 +233,7 @@ fn parse_tag(bytes: &[u8]) -> Result<RawTag> {
 }
 
 /// The status flags and the plain content of one frame.
-fn frame_content(major: u8, id: &str, raw: u16, data: &[u8]) -> Result<(FrameFlags, Vec<u8>)> {
+pub(super) fn frame_content(major: u8, id: &str, raw: u16, data: &[u8]) -> Result<(FrameFlags, Vec<u8>)> {
   let mut flags = FrameFlags::default();
   let (grouped, packed, unsync, dli);
   if major == 4 {
@@ -288,7 +288,7 @@ pub(super) fn text_values(content: &[u8]) -> usize {
 }
 
 /// A COMM frame whose description is empty: the plain comment field.
-fn empty_description(content: &[u8]) -> bool {
+pub(super) fn empty_description(content: &[u8]) -> bool {
   let rest = content.get(4..).unwrap_or_default();
   match content.first() {
     Some(1) => {

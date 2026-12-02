@@ -2,6 +2,7 @@
 // shell's shared actions (the add-to-playlist, new-playlist and move-to-folder sheets). Screens take
 // it with useApp() instead of a dozen props; App provides it once (README.md in this folder).
 import { createContext, useContext } from "react";
+import type { Clean } from "../features/clean/useClean";
 import type { DevMode } from "../hooks/useDevMode";
 import type { Dialogs } from "../hooks/useDialogs";
 import type { Downloads } from "../hooks/useDownloads";
@@ -55,6 +56,8 @@ export interface AppContextValue {
   notices: Notices;
   /** Text size, the downloader switch, the first-launch setup. */
   prefs: Prefs;
+  /** "Clean up song files" (Settings, Tools). */
+  clean: Clean;
 }
 
 export const AppContext = createContext<AppContextValue | null>(null);

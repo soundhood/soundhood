@@ -26,6 +26,8 @@ type ProtonArgs = {
   loadPlaylists: (lib: string) => Promise<PlaylistFile[] | null>;
   loadQueueFromLibrary: (lib: string) => Promise<void>;
   refreshLastChange: (lib?: string) => Promise<void>;
+  /** True while song files are being cleaned up (features/clean): no sync starts then. */
+  cleaningRef: MutableRefObject<boolean>;
 };
 
 export function useProton({
@@ -39,6 +41,7 @@ export function useProton({
   loadPlaylists,
   loadQueueFromLibrary,
   refreshLastChange,
+  cleaningRef,
 }: ProtonArgs) {
   const [ytdlpBusy, setYtdlpBusy] = useState<boolean>(false);
   const [proton, setProton] = useState<ProtonStatus | null>(null);
@@ -92,6 +95,7 @@ export function useProton({
     if (!lib) { notify({ text: "Choose your Music folder first (Settings, Library)" }); return; }
     // The test library must never meet the real Proton Drive folder (the buttons are off too).
     if (isTestLibrary(lib, fixtureRoot)) { notify({ text: SYNC_OFF_LINE }); return; }
+    if (cleaningRef.current) { notify({ text: "Not started: song files are being cleaned up" }); return; }
     setProtonBusy("sync");
     setError(null);
     const retry = () => void protonSync(direction);

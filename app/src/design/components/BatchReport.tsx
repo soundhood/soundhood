@@ -19,6 +19,8 @@ export interface BatchRow {
   status: BatchStatus;
   /** Why it was skipped or failed. */
   reason?: string;
+  /** A done row's second line, in place of "Was <before>". */
+  note?: string;
 }
 
 export interface BatchReportProps {
@@ -111,7 +113,7 @@ interface BatchRowViewProps extends HTMLAttributes<HTMLDivElement> {
 function BatchRowView({ row, className, ...rest }: BatchRowViewProps) {
   const done = row.status === "done";
   // A done row with nothing to say about before (a playlist put back) shows no "Was" line.
-  const sub = done ? (row.before ? `Was ${row.before}` : "") : (row.reason ?? `Not changed: ${row.after}`);
+  const sub = done ? (row.note ?? (row.before ? `Was ${row.before}` : "")) : (row.reason ?? `Not changed: ${row.after}`);
   return (
     <div role="option" className={cx("BatchRow", `is-${row.status}`, className)} {...rest}>
       <Icon name={STATUS_ICON[row.status]} size={20} title={STATUS_LABEL[row.status]} />

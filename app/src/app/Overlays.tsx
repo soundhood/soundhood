@@ -4,6 +4,7 @@
 // first-launch setup, and the toasts. Sheets stack in the order they open, not in this order: the
 // newest is on top (Sheet.tsx), so New playlist opened from the queue sheet covers it.
 import { ToastViewport } from "../design";
+import { CleanSheet } from "../features/clean/CleanSheet";
 import { DeletePlaylistDialog } from "../features/dialogs/DeletePlaylistDialog";
 import { DeleteTracksDialog } from "../features/dialogs/DeleteTracksDialog";
 import { WriteReport } from "../features/dialogs/WriteReport";
@@ -25,6 +26,7 @@ export function Overlays({ picker, closePicker }: { picker: Picker | null; close
   return (
     <>
       <SettingsSheet queuePane={queuePane} />
+      <CleanSheet />
 
       {picker?.kind === "add" && <AddToPlaylistSheet tracks={picker.tracks} onClose={closePicker} />}
       {picker?.kind === "new" && <NewPlaylistSheet tracks={picker.tracks} onClose={closePicker} />}

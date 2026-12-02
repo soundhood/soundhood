@@ -99,6 +99,41 @@ pub(crate) fn copy_to_tmp(src: &Path, job: &str) -> Result<PathBuf> {
   Ok(tmp)
 }
 
+/// A hidden temp next to `src` holding a new version of it, which `fill` writes from the file itself
+/// (opened for reading); fsynced. On any failure the temp is removed.
+pub(crate) fn build_tmp(
+  src: &Path,
+  job: &str,
+  fill: impl FnOnce(&mut File, &mut io::BufWriter<&File>) -> Result<()>,
+) -> Result<PathBuf> {
+  let dir = src
+    .parent()
+    .ok_or_else(|| Error::InvalidPath(src.display().to_string()))?;
+  let ext = src
+    .extension()
+    .map(|e| e.to_string_lossy().to_string())
+    .unwrap_or_default();
+  let tmp = tmp_path(dir, job, &ext);
+  let mut input = File::open(src).map_err(|e| in_use_or_io(e, src))?;
+  let out = create_hidden(&tmp)?;
+  let built = (|| {
+    let mut buffered = io::BufWriter::new(&out);
+    fill(&mut input, &mut buffered)?;
+    io::Write::flush(&mut buffered)?;
+    drop(buffered);
+    out.sync_all()?;
+    #[cfg(unix)]
+    std::fs::set_permissions(&tmp, input.metadata()?.permissions())?;
+    Ok(())
+  })();
+  if let Err(e) = built {
+    drop(out);
+    let _ = std::fs::remove_file(&tmp);
+    return Err(e);
+  }
+  Ok(tmp)
+}
+
 /// Flushes `path` to stable storage. Directories are fsynced on unix (so a rename inside them is
 /// durable) and skipped on Windows, which cannot open them as files.
 pub(crate) fn fsync(path: &Path) -> Result<()> {

@@ -62,6 +62,8 @@ type DownloadsArgs = {
   refreshLastChange: (lib?: string) => Promise<void>;
   setDlLogs: Setter<string>;
   appendLog: (lines: string[]) => void;
+  /** True while song files are being cleaned up (features/clean): no download starts then. */
+  cleaningRef: MutableRefObject<boolean>;
 };
 
 export function useDownloads({
@@ -79,6 +81,7 @@ export function useDownloads({
   refreshLastChange,
   setDlLogs,
   appendLog,
+  cleaningRef,
 }: DownloadsArgs) {
   const notify = notices.notify;
   // Where downloads land and which playlists they join (downloadTarget.ts).
@@ -185,7 +188,7 @@ export function useDownloads({
       return;
     }
     // The slot as it is now: a render's copy of it may be older than a download that just started.
-    const busy = slot.taken();
+    const busy = slot.taken() ? "a download is running" : cleaningRef.current ? "song files are being cleaned up" : "";
     if (downloadNow && !isMobile && !busy) {
       closeDraft();
       void chooseTarget(check.name);
@@ -205,7 +208,7 @@ export function useDownloads({
       setRun(null);
       startDownload(item.url, item.target || DEFAULT_DOWNLOAD_TARGET, item.playlists || [], item);
     } else {
-      notify({ text: busy ? "Link queued: a download is running" : "Link queued" });
+      notify({ text: busy ? `Link queued: ${busy}` : "Link queued" });
     }
   }
   /** "Enter" in the sheet's New folder field: checks the name (the error row says why not); no download. */
@@ -333,6 +336,10 @@ export function useDownloads({
     // One at a time, on every path: what a download files and where is its own until it is over.
     if (slot.taken()) {
       notify({ text: "Not started: a download is running" });
+      return false;
+    }
+    if (cleaningRef.current) {
+      notify({ text: "Not started: song files are being cleaned up" });
       return false;
     }
     // The one check every download passes: nothing reaches the helper while the switch is off.

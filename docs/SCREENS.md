@@ -193,7 +193,8 @@ order:
   at least 600 px tall (the shell's width and height): the same as the player bar's queue button or Q.
 - **Tools.** **Copy log** (the log with the app and device details on top, and the change lines the
   screen does not show) and **View log**, whose help line is the newest line of the log. View log opens
-  the log in a sub-sheet, newest line in view, with **Clear log** and **Copy log**.
+  the log in a sub-sheet, newest line in view, with **Clear log** and **Copy log**. **Clean up song
+  files** opens its sheet ([below](#clean-up-song-files)).
 - **About.** "Soundhood" with the version, the typeface (Inter, SIL Open Font License 1.1) and the
   licences.
 - **Developer**, hidden at the bottom. On the phone, tap the version row in About 7 times in a row
@@ -258,6 +259,33 @@ Every dialog is the same sheet: a bottom sheet on the phone, a centred panel on 
 - **Move to folder / Move N songs to a folder.** The folders that do not already hold every one of the
   files.
 
+## Clean up song files
+
+Settings, Tools, **Clean up song files** (shown once a music folder is chosen) opens a sheet over
+Settings, the same on the phone and the PC.
+
+- **First page.** What it is for, what is always kept (one line), and that **Check files** only looks.
+  While the test library is shown it says that only that library is checked and cleaned. **Last
+  clean-up** (how many songs, when) with **Undo**, as long as any of its songs can still be put back,
+  whatever changes came after it and also after a restart.
+- **The check** shows how far it is and has **Stop**; nothing is written.
+- **What was found.** One row per kind with a tick (ticked to begin with), the number of files, the size
+  and one example; the always-kept line; the fields the app does not know, which stay; the files it
+  could not check, by reason; then the warning (the files are rewritten and Proton Drive uploads them
+  again; one device at a time, synced in between; make a backup; a later change to a song blocks Undo
+  for it). **Clean N files** counts the files the ticked kinds would change and stays off until **I
+  understand these files will be rewritten** is ticked. A library with nothing to take out says
+  "Nothing to clean up".
+- **It waits** for a running download, sync or other write, and says for which. While it runs no
+  download, sync or Undo starts (a link is queued instead, a toast says why).
+- **The run** shows how far it is. **Stop**, Esc and the close button all stop it after the song it is
+  at; running it again goes on with the rest. The song that is playing is left for last: the player
+  lets go of it for a moment, it is cleaned in the same batch, and it plays on where it was.
+- **The report** lists every cleaned song with what was taken out, what was skipped or failed and why,
+  how many songs had nothing to remove, and **Undo this batch**, which puts every file of the run back
+  exactly. Files keep their size (the room is left empty), names and playlists are not touched. Three
+  songs in a row whose rewritten copy does not check out stop the run.
+
 ## Reports after a write
 
 - **Playlist changes** (add, remove, a drop on the sidebar, a playlist deleted, playlists made from
@@ -267,7 +295,7 @@ Every dialog is the same sheet: a bottom sheet on the phone, a centred panel on 
   the newer change first."). A gesture that changed nothing says so without Undo ("Already in Late
   Night", "Late Night already exists", "Every folder already has its playlist"). Taking a song out of
   the queue ends in a toast with Undo too, though the queue is not journaled.
-- **Tag edits, moves and deletes** end in a report: what was done ("Moved 3 songs to Archive",
+- **Tag edits, moves, deletes and clean-ups** end in a report: what was done ("Moved 3 songs to Archive",
   "Saved the tags of ..."), the counts (done, skipped, failed, with the reasons), the songs with
   before and after, and **Undo this batch** and **Done**. It never closes by itself, and a tap beside it
   does nothing. Undo this batch undoes exactly the batch's own changes, by their ids, newest first,

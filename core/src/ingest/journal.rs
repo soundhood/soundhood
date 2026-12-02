@@ -16,14 +16,19 @@ fn journal_dir(root: &Path) -> PathBuf {
   root.join(APP_DIR).join("journal")
 }
 
-/// The device's own folder. The id becomes a folder name, so anything that could leave the
-/// journal folder (a separator, a leading dot) is refused.
+/// The device's own folder.
 fn device_dir(root: &Path, device: &DeviceId) -> Result<PathBuf> {
+  device_folder(&journal_dir(root), device)
+}
+
+/// The folder of one device inside `dir`. The id becomes a folder name, so anything that could leave
+/// `dir` (a separator, a leading dot) is refused.
+pub(crate) fn device_folder(dir: &Path, device: &DeviceId) -> Result<PathBuf> {
   let id = device.0.as_str();
   if id.is_empty() || id.starts_with('.') || id.contains(['/', '\\', ':']) || id.chars().any(char::is_control) {
     return Err(Error::InvalidPath(format!("device id cannot name a folder: {id:?}")));
   }
-  Ok(journal_dir(root).join(id))
+  Ok(dir.join(id))
 }
 
 /// `YYYY-MM` (UTC) of a unix-milliseconds time: the month file an entry goes to.
@@ -177,6 +182,7 @@ mod tests {
       label: format!("entry {id}"),
       committed,
       note: None,
+      removed: None,
     }
   }
 

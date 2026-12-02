@@ -3,6 +3,7 @@
 //! `_Playlists/**/*.m3u8`) goes through the core's one write path; nothing here writes one itself.
 //! The command names and argument shapes are the binding "Host IPC" contract in `core/CONTRACT.md`.
 
+mod clean;
 mod dev;
 mod download;
 mod files;
@@ -20,6 +21,7 @@ pub fn run() {
     .plugin(tauri_plugin_store::Builder::default().build())
     .plugin(tauri_plugin_soundhood_ytdl::init())
     .manage(state::Cores::default())
+    .manage(clean::Cleaning::default())
     .invoke_handler(tauri::generate_handler![
       library::scan_music_folder,
       download::ytdlp_download_audio,
@@ -36,6 +38,10 @@ pub fn run() {
       library::undo_last,
       library::undo_batch,
       library::rebuild_index,
+      clean::clean_scan,
+      clean::clean_run,
+      clean::clean_stop,
+      clean::clean_last,
       files::platform,
       files::read_file_bytes,
       files::cover_art,

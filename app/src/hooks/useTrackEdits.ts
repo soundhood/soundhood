@@ -58,6 +58,8 @@ type TrackEditsArgs = {
   editTags: TagDraft | null;
   setEditTags: Setter<TagDraft | null>;
   setConfirmDelete: Setter<Track[] | null>;
+  /** True while song files are being cleaned up (features/clean): no undo starts then. */
+  cleaningRef: MutableRefObject<boolean>;
 };
 
 /** "Title - Artist" as the tags read, for a report row. */
@@ -90,6 +92,7 @@ export function useTrackEdits({
   editTags,
   setEditTags,
   setConfirmDelete,
+  cleaningRef,
 }: TrackEditsArgs) {
   const [undoBusy, setUndoBusy] = useState<boolean>(false);
   // Set before the first await of an undo, so a second press (a double click, a toast and the
@@ -234,6 +237,10 @@ export function useTrackEdits({
   function undoChanges(changes: readonly Change[], from: UndoFrom): boolean {
     const lib = folderRef.current;
     if (!lib || changes.length === 0 || undoingRef.current) return false;
+    if (cleaningRef.current) {
+      notices.notify({ text: "Not undone: song files are being cleaned up" });
+      return false;
+    }
     undoingRef.current = true;
     setUndoBusy(true);
     void runUndo(lib, [...changes], from).finally(() => {
@@ -380,7 +387,10 @@ export function useTrackEdits({
     undoBusy,
     writing,
     report,
+    showReport: setReport,
     closeReport: () => setReport(null),
+    startWriting,
+    endWriting,
     undoReport,
     undoChanges,
     tagError,

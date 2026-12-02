@@ -6,6 +6,7 @@
 //! See `core/CONTRACT.md` for the module contracts.
 
 pub mod api;
+mod base64;
 pub mod error;
 pub mod fixtures;
 pub mod fs;
