@@ -44,7 +44,11 @@ const FIXTURE_ROOT =
  * - `playback`: what the phone's playback service was told, oldest first;
  *   __soundhoodMock.pluginEvent("media", { action: "next" }) is a press on Android's media controls;
  * - `holdPhoneDownload`: the phone's download runs until `finishPhoneDownload()`; `cancels`: every
- *   cancel call; `pickFolder`: what the folder picker (plugin:dialog|open) answers, null = closed;
+ *   cancel call; `pickFolder`: the folder the picker gives, null = closed (plugin:dialog|open on the PC,
+ *   pick_folder on the phone); `pickRefused`: { why, typePath } the phone's pick_folder refuses with,
+ *   `pickError` the reason it fails with; `picks`: where each picker was asked to open;
+ * - `scans`: the folders read, oldest first; `unreadable`: those that cannot be, `songsIn`: { folder: n }
+ *   those with only the first n songs;
  * - `clean`: "Clean up song files" (mock-clean.mjs); `enrich`: "Enrich songs" (mock-enrich.mjs);
  * - `tracks`: the library's songs as the mock serves them, e.g. with other dates before a core:details
  *   event (the app then asks list_tracks);
@@ -67,6 +71,12 @@ const mock = {
   holdPhoneDownload: false,
   cancels: [],
   pickFolder: null,
+  pickRefused: null,
+  pickError: "",
+  picks: [],
+  scans: [],
+  unreadable: [],
+  songsIn: {},
   playback: [],
   lyrics: {
     // Timed, as a .lrc beside the file reads (every fixture song is 3 seconds long), with a break.
@@ -100,7 +110,7 @@ mock.tracks = tracks;
 /** Track[] as scan_music_folder returns it for the folder `dir`. */
 function scanOf(dir) {
   const root = String(dir).replace(/[\\/]+$/, "");
-  return tracks.map(({ rel, ...t }) => ({ ...t, path: `${root}/${rel}` }));
+  return tracks.slice(0, mock.songsIn[root] ?? tracks.length).map(({ rel, ...t }) => ({ ...t, path: `${root}/${rel}` }));
 }
 
 /** The fixture file behind an absolute path in either library (covers and audio length). */
@@ -350,6 +360,8 @@ function answer(cmd, args) {
     case "plugin:store|save":
       return null;
     case "scan_music_folder":
+      mock.scans.push(args.dir);
+      if (mock.unreadable.includes(args.dir)) throw "Selected path is not a directory"; // the host's words
       return scanOf(args.dir);
     case "list_tracks":
       return scanOf(args.dir);
@@ -406,7 +418,13 @@ function answer(cmd, args) {
       mock.cancels.push(structuredClone(args.args));
       return null;
     case "plugin:dialog|open":
+      mock.picks.push(args.options.defaultPath ?? "");
       return mock.pickFolder;
+    case "plugin:soundhood-ytdl|pick_folder":
+      mock.picks.push(args.args.start);
+      if (mock.pickError) throw mock.pickError;
+      if (mock.pickRefused) return { end: "refused", ...mock.pickRefused };
+      return mock.pickFolder ? { end: "picked", path: mock.pickFolder } : { end: "closed" };
     case "plugin:soundhood-ytdl|playback":
       mock.playback.push(structuredClone(args.args));
       return null;
@@ -476,11 +494,14 @@ mockIPC(
     ipc.pending++;
     ipc.calls.push(cmd);
     ipc.lastAt = performance.now();
+    // A slow host: the command runs when it is called, its answer (or its refusal) arrives `delay` ms later.
+    const ms = mock.delay[cmd];
     try {
-      // A slow host: the command runs when it is called, its answer arrives `delay` ms later.
-      const ms = mock.delay[cmd];
       const value = answer(cmd, args ?? {});
       return ms ? new Promise((resolve) => setTimeout(() => resolve(value), ms)) : value;
+    } catch (err) {
+      if (!ms) throw err;
+      return new Promise((_, refuse) => setTimeout(() => refuse(err), ms));
     } finally {
       ipc.pending--;
       ipc.lastAt = performance.now();

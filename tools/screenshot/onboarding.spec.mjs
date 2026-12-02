@@ -152,17 +152,16 @@ test.describe("desktop layout (platform windows)", { tag: "@desktop" }, () => {
 });
 
 test.describe("phone layout (platform android)", { tag: "@phone" }, () => {
-  test("a phone that ran before without a folder: the Library step alone, the standard Music folder offered", async ({ app, page }) => {
+  test("a phone that ran before without a folder: the Library step alone, the picker at the standard Music folder", async ({ app, page }) => {
     await beforeLoad(page, () => {
       window.__soundhoodMock.store.delete("library_dir");
       window.__soundhoodMock.store.set("volume", 0.8);
+      window.__soundhoodMock.pickFolder = window.__SOUNDHOOD_FIXTURE__.root;
     });
     await app.open({ until: "platform" });
     await expect(setup(page)).toContainText("Step 1 of 1");
-    const path = setup(page).getByRole("textbox", { name: "Music folder path" });
-    await expect(path).toHaveValue("/storage/emulated/0/Music");
-    await path.fill(app.data.root);
-    await setup(page).getByRole("button", { name: "Use" }).tap();
+    await setup(page).getByRole("button", { name: "Choose folder" }).tap();
+    expect(await page.evaluate(() => window.__soundhoodMock.picks)).toEqual(["/storage/emulated/0/Music"]);
     await expect(setup(page).locator(".Onboarding-progress")).toHaveText(`50 songs in ${app.data.root}`);
     await setup(page).getByRole("button", { name: "Done" }).tap();
     await expect(setup(page)).toHaveCount(0);

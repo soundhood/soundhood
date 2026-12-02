@@ -11,8 +11,8 @@ named below:
   takes the tablet or phone layout like any other.
 - **What the host can do.** The phone app syncs with Proton Drive itself (on the PC the Proton Drive
   app mirrors the library), keeps its own bin inside the library (the PC uses the Recycle Bin),
-  types the music folder as a path (the PC has a folder picker), updates its own download helper and
-  can cancel a download.
+  also takes the music folder as a typed path (for folders Android's picker does not give), updates its
+  own download helper and can cancel a download.
 
 Keyboard: [SHORTCUTS](SHORTCUTS.md). Design of every component: [DESIGN](DESIGN.md). Planned screens
 are listed at the end.
@@ -223,8 +223,8 @@ opens from the gear (phone), Settings in the sidebar or the rail, Ctrl+comma, an
 of the "downloader is off" toast. Groups appear only with rows that work in this version, in this
 order:
 
-- **Library.** Music folder: on the PC its path with **Choose** (or **Change**), which opens the folder
-  picker; on the phone a path field with **Use**. With a library open: **Rescan** (reads the folder
+- **Library.** Music folder: its path with **Choose** (or **Change**), which opens the folder picker
+  ([below](#choosing-the-music-folder)). With a library open: **Rescan** (reads the folder
   again, changes nothing), **Make playlists from folders**, and **Undo last change** with the change
   named in plain words beside it ("Nothing to undo" otherwise). Undo waits while a download or a sync
   runs.
@@ -258,6 +258,37 @@ order:
   (each tap within 1.5 s of the last); on the PC press Ctrl+Alt+Shift+D. The same gesture hides it
   again, a toast says which, and the app remembers. It holds **Test library** (a switch), **Run
   self-test** and **Rebuild index** ([TESTING](TESTING.md#device-runs-with-the-fixture-root)).
+
+## Choosing the music folder
+
+**Choose** or **Change** in Settings, **Choose folder** or **Choose another folder** in the first-launch setup.
+On the PC it opens the system's folder picker, on the phone Android's own, open at the folder in use (the
+standard Music folder when there is none). A folder that is taken is read first ("Reading" and its path, in the
+folder's line), and takes the place of the one in use once it could be read; only then it is remembered. One that
+cannot be read, picked or typed, changes nothing: "Can't read that folder. Your music folder was not changed.", in a
+toast. Choosing again while a folder is read is possible: the last one counts. The folder already in
+use is only read again, and the open list stays open. A picker closed without a choice changes nothing and says
+nothing; a second press while it is open does nothing. A folder whose name ends with a space is refused, with its
+reason.
+
+On the phone:
+
+- Without access to all files Android's screen for it opens first. Back from it with the access on, the
+  picker opens by itself; without it a toast says so.
+- Only a folder that is stored on the phone is taken: its storage, an SD card, the Documents folder. A cloud
+  app's folder (Proton Drive's among them), a USB device or another profile is refused with "Soundhood can only
+  use a folder that is stored on this phone.", in a toast. A folder that is gone and one that cannot be read are
+  refused too, each with its reason.
+- **Type the path instead** shows a path field with **Use**, hidden until asked for, because Android does not
+  let its picker give the top of the storage or the Download folder (the line under the field says so). It
+  opens by itself, with the keyboard in it and the reason as that line, when only the path can work: the phone
+  has no folder picker, the picker cannot say where the folder is, or the top of the storage was picked. The field
+  holds the folder in use, also after another one was picked. `/sdcard` and `/storage/emulated/0` count as one
+  name.
+
+Choosing a folder while something runs: a download goes on into the folder it started for and joins no playlist of
+the new one, a sync goes on with the folder it started for, a clean-up or a write of Enrich songs ends in the
+folder it started in, and a lookup over the old folder stops (what it found is kept).
 
 ## Downloads
 
@@ -433,9 +464,10 @@ not be read shows once, however often startup meets it.
 A new install shows three steps, one screen each, every one with **Skip** and **Next** (**Done** on
 the last):
 
-1. **Where is your music?** On the PC, **Choose folder**; on the phone a path field with the standard
-   Music folder filled in, and **Use** (Android asks once for access to your files when the app
-   starts). Once read it says how many songs it found. Next waits for a folder; Skip goes on without.
+1. **Where is your music?** **Choose folder** ([above](#choosing-the-music-folder)); on the phone
+   **Type the path instead** under it, the standard Music folder filled in, and Android asks once for access
+   to your files when the app starts. Once read it says how many songs it found. Next waits for a folder to be
+   chosen, not for it to be read, and is off again when it cannot be read; Skip goes on without.
 2. **Online lookups**, one switch, off, with what it finds and what it sends (the same switch as in Settings).
 3. **YouTube helper**: **Enable downloader** (off) and **Keep download helper updated** (off). The
    downloader stays off, and the download controls hidden, until it is turned on here or in Settings.

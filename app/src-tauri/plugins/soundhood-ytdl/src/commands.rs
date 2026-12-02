@@ -199,6 +199,30 @@ pub(crate) async fn playback<R: Runtime>(app: AppHandle<R>, args: PlaybackArgs) 
   }
 }
 
+/// Android's own folder picker (the PC has the dialog plugin's). No worker waits while it is open: the
+/// user may take any time, and Android may end the app meanwhile.
+#[command]
+pub(crate) async fn pick_folder<R: Runtime>(app: AppHandle<R>, args: PickFolderArgs) -> Result<PickFolderResult> {
+  #[cfg(mobile)]
+  {
+    use crate::YtdlExt;
+    let start = PickFolderArgs {
+      start: crate::folder::start_id(&args.start),
+    };
+    let handle = app.ytdl().handle();
+    let said: PickerAnswer = handle.run_mobile_plugin_async("pickFolder", start).await?;
+    // The disk is asked whether the folder is there: an SD card may take its time.
+    tauri::async_runtime::spawn_blocking(move || crate::folder::result(&said))
+      .await
+      .map_err(|e| crate::Error::Message(e.to_string()))
+  }
+  #[cfg(desktop)]
+  {
+    let _ = (app, args);
+    Err(crate::Error::Message("not on desktop".into()))
+  }
+}
+
 #[cfg(test)]
 mod tests {
   use super::*;

@@ -109,9 +109,12 @@ export function useProton({
       try { const store = await storePromise; await store.set(KEY_LAST_SYNC, now); await store.save(); } catch { /* ignore */ }
       // Whatever arrived: new tracks, playlists, the download queue.
       const found = await invoke<Track[]>("scan_music_folder", { dir: lib });
-      setAllTracks(found);
-      await loadPlaylists(lib);
-      await loadQueueFromLibrary(lib);
+      // Another folder chosen meanwhile keeps its own songs on screen.
+      if (folderRef.current === lib) {
+        setAllTracks(found);
+        await loadPlaylists(lib);
+        await loadQueueFromLibrary(lib);
+      }
       if (r.ok) notify({ text: `Synced: ${found.length === 1 ? "1 song" : `${found.length} songs`}` });
       else setError({ title: "Proton sync finished with errors", detail: "Some files did not copy. Copy the log to see which.", retry });
     } catch (e) {

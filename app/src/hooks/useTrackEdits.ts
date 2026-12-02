@@ -306,7 +306,8 @@ export function useTrackEdits({
     let refreshError = "";
     try {
       const found = await invoke<Track[]>("scan_music_folder", { dir: lib });
-      setAllTracks(found);
+      // Another folder chosen meanwhile keeps its songs on screen; the player still follows the undo.
+      if (folderRef.current === lib) setAllTracks(found);
       const pls = await loadPlaylists(lib);
       if (pls && plView && !pls.some((p) => p.name === plView)) setPlView("");
       await followUndo(out.merged, found, lib);

@@ -1,5 +1,5 @@
 // register_listener / remove_listener: the webview subscribes to the plugin's events ("progress", "sync", "media") through them
-const COMMANDS: &[&str] = &["download", "cancel", "ytdlp_version", "ytdlp_update", "netcheck", "proton_status", "proton_login", "proton_sync", "proton_logout", "playback", "register_listener", "remove_listener"];
+const COMMANDS: &[&str] = &["download", "cancel", "ytdlp_version", "ytdlp_update", "netcheck", "proton_status", "proton_login", "proton_sync", "proton_logout", "playback", "pick_folder", "register_listener", "remove_listener"];
 
 fn main() {
   tauri_plugin::Builder::new(COMMANDS)

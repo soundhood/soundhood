@@ -1,12 +1,15 @@
 package com.mgmat.soundhood.ytdl
 
 import android.app.Activity
+import android.content.Intent
 import android.os.Handler
 import android.os.Looper
 import android.util.Log
 import android.view.View
 import android.view.WindowManager
 import android.webkit.WebView
+import androidx.activity.result.ActivityResult
+import app.tauri.annotation.ActivityCallback
 import app.tauri.annotation.Command
 import app.tauri.annotation.InvokeArg
 import app.tauri.annotation.TauriPlugin
@@ -45,6 +48,12 @@ class ProtonSyncArgs {
    */
   var down: List<String> = emptyList()
   var up: List<String> = emptyList()
+}
+
+@InvokeArg
+class PickFolderArgs {
+  /** Where the picker opens, as Rust worked it out (src/folder.rs); "" = where it was last. */
+  var start: String = ""
 }
 
 @InvokeArg
@@ -502,10 +511,69 @@ step("https youtube robots", lambda: urllib.request.urlopen("https://www.youtube
     }
   }
 
+  // ---------- The music folder ----------
+
+  /** The folder picker, or the question before it, is open. Main thread only. */
+  private var picking = false
+
+  /**
+   * Android's folder picker. The app works on paths, so all-files access comes first: without it the
+   * screen that gives it opens, and the picker by itself when the user comes back with it. No lasting
+   * right to the folder is taken. A page that went to sleep behind the picker hears the answer as the
+   * app comes back in front; if Android ended the app meanwhile, nothing was chosen.
+   */
+  @Command
+  fun pickFolder(invoke: Invoke) {
+    activity.runOnUiThread {
+      if (picking) {
+        invoke.resolve(FolderPicker.answer("closed"))
+      } else {
+        picking = true
+        if (FolderPicker.mayReadFiles()) openPicker(invoke)
+        else show(invoke, FolderPicker.accessScreens(activity.packageName), "accessAnswered", "noAccess")
+      }
+    }
+  }
+
+  private fun openPicker(invoke: Invoke) {
+    val start = invoke.parseArgs(PickFolderArgs::class.java).start
+    show(invoke, listOf(FolderPicker.screen(start)), "folderPicked", "noPicker")
+  }
+
+  /** Opens the first of `screens` this phone has; `none` is the answer when it has none of them. */
+  private fun show(invoke: Invoke, screens: List<Intent>, callback: String, none: String) {
+    for (screen in screens) {
+      try {
+        startActivityForResult(invoke, screen, callback)
+        return
+      } catch (e: Exception) {
+        Log.w(TAG, "pickFolder: no screen for ${screen.action}", e)
+      }
+    }
+    picked(invoke, FolderPicker.answer(none))
+  }
+
+  private fun picked(invoke: Invoke, answer: JSObject) {
+    picking = false
+    invoke.resolve(answer)
+  }
+
+  @ActivityCallback
+  fun accessAnswered(invoke: Invoke, @Suppress("UNUSED_PARAMETER") result: ActivityResult) {
+    if (FolderPicker.mayReadFiles()) openPicker(invoke) else picked(invoke, FolderPicker.answer("noAccess"))
+  }
+
+  @ActivityCallback
+  fun folderPicked(invoke: Invoke, result: ActivityResult) {
+    val tree = if (result.resultCode == Activity.RESULT_OK) result.data?.data else null
+    picked(invoke, if (tree == null) FolderPicker.answer("closed") else FolderPicker.answer("picked", tree))
+  }
+
   /** The page that plays the music goes with the app's screen; so do the controls. */
   @Deprecated("Tauri's newer overload takes an AppCompatActivity, which this module does not see")
   override fun onDestroy() {
     main.removeCallbacks(hidePage)
+    picking = false
     page = null
     PlaybackService.update(activity.applicationContext, NowPlaying(NowPlaying.State.NONE))
   }

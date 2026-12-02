@@ -118,6 +118,30 @@ together: a deleted track comes back in the same folder and the same playlists.
   list to Proton Drive and brings the other lists to the phone, never the other way round, so a sync
   cannot put an old list over a newer one.
 
+## Choose the music folder
+
+Needed once, and again only if you move your music.
+
+1. Open Settings (the gear), Library, **Change** in the row **Music folder**. The folder picker opens: the same
+   button on the PC and on the phone.
+2. On the phone, if Android first asks to let Soundhood manage all files, switch it on and press Back. The
+   picker opens by itself.
+3. Go into your music folder. On the phone press **Use this folder**, then **Allow**.
+
+You should see **Reading** and the folder's path under **Music folder**, then the path alone, and your songs. Nothing
+is moved or changed. If the folder cannot be read the app says so, and keeps the folder and the songs you had.
+
+Good to know, on the phone:
+
+- Android does not let you pick the top of the storage or the Download folder. For those press **Type the path
+  instead**, for example `/storage/emulated/0/Download`, then **Use**.
+- Proton Drive may be offered on the left of the picker. Its folder is online, not on the phone, so Soundhood
+  refuses it. Keep choosing the folder on the phone; **Sync now** (Settings, Proton Drive) brings the two
+  together.
+- **Sync now** always uses the folder named Music on Proton Drive, whatever folder you chose on the phone. Choose a
+  folder that belongs with it, or do not sync: it copies both ways and deletes nothing, so the two would mix.
+- A folder on an SD card works too.
+
 ## Enrich songs
 
 Adds the release year, the album and the lyrics your songs lack. It asks two free services on the internet,

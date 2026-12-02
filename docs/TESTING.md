@@ -84,7 +84,7 @@ It has three parts, all in `tools/screenshot/` (the spec table is in
   1920x1080 with the host saying `windows` and a mouse. The layout follows the width alone, as in the
   app, so 390x844 is the phone layout, 834x1194 the tablet layout (the rail) and the two wide sizes
   the desktop layout; the platform only says what the host can do (Proton sync, the app's bin, the
-  path field on the phone; the folder picker and the Recycle Bin on the PC). Specs tagged `@phone`
+  typed path on the phone; the Recycle Bin on the PC). Specs tagged `@phone`
   run at the two narrow sizes, `@desktop` at the two wide ones. Each screen is photographed under one
   name at every size, `<width>x<height>-<screen>.png`, so the parity grid can pair them; the rest of
   the specs check behaviour without photographs. The suite never retries a test (`retries: 0`). It
@@ -131,6 +131,11 @@ It has three parts, all in `tools/screenshot/` (the spec table is in
 - **What the phone asks of rclone.** `plugins/soundhood-ytdl/src/sync.rs` puts the arguments together and
   its tests hold them word for word, with the files each direction may and may not carry: above all no
   journal over another. rclone itself is not run by a test.
+- **Choosing the music folder.** `folder.spec.mjs` runs both screens on every size over a mocked picker (picked,
+  closed, refused, missing, the path typed, keyboard and focus, a folder that cannot be read, a read or a sync that
+  ends late, the PC as it was). What Android's answer becomes, with every refusal, is tested in `plugins/soundhood-ytdl/src/folder.rs`;
+  `tools/lint/folder-picker.test.mjs` holds Kotlin, Rust and the permissions together. Android's picker itself
+  is opened by no test.
 - **Keyboard focus and scrollbars.** `focus.spec.mjs` tabs through the main screens and Settings at
   every size and fails on any stop without the 2 px aqua ring. Playwright starts Chromium with
   `--hide-scrollbars`, so no photograph shows a scrollbar; `scrollbars.spec.mjs` starts it without

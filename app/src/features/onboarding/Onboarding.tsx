@@ -1,9 +1,10 @@
 // First-launch setup: up to three skippable steps, shown once (usePrefs.decideOnboarding has the
 // migration rule: an existing install keeps working as it did and sees at most the Library step,
 // when no folder is set).
-//   1. Library: on a PC the folder picker; on the phone the folder's path (the standard Music
-//      folder filled in), after the All-files access Android asks for when the app starts. The
-//      index builds behind a progress row; Next does not wait for it.
+//   1. Library: the folder picker (on the phone Android's, open at the standard Music folder, with the
+//      folder's path, typed, as the other way). Android asks for All-files access when the app starts.
+//      The folder is read behind a progress row; Next does not wait for it. One that cannot be read is
+//      not taken, and Next is off again.
 //   2. Online lookups: one switch, off, and what it sends. Settings has the same switch.
 //   3. YouTube helper: Enable downloader (off) and Keep download helper updated (off). The first
 //      shows or hides the download UI; the second is stored for the helper manager.
@@ -12,22 +13,19 @@
 // inside, else to the setup itself. When it ends (Done, Skip on the last step) the focus goes to
 // the main area (useFocusReturn), never to the page.
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
-import { open } from "@tauri-apps/plugin-dialog";
-import { Button, OnboardingStep, SettingRow, SwitchRow, TextField } from "../../design";
+import { Button, OnboardingStep, SwitchRow } from "../../design";
 import { focusIfAble, trapTab } from "../../design/lib/dom";
 import { useFocusReturn } from "../../design/lib/useFocusReturn";
 import { useApp } from "../../app/context";
 import { KEY_REAL_LIBRARY_DIR, storePromise } from "../../lib/store";
 import { shownFolder } from "../../testLibrary";
 import { WHAT_IS_SENT } from "../enrich/enrichWords";
+import { FolderPath } from "../library/FolderPath";
+import { useFolderChoice } from "../library/useFolderChoice";
 import "../settings/settings.css";
-
-const PHONE_MUSIC = "/storage/emulated/0/Music";
 
 function LibraryStep({ step, total, onNext, nextLabel }: { step: number; total: number; onNext: () => void; nextLabel: string }) {
   const { isMobile, lib } = useApp();
-  const [path, setPath] = useState(PHONE_MUSIC);
-  const [reading, setReading] = useState(false);
   // A folder an earlier version remembered (switched away from for the test library), offered first.
   const [earlier, setEarlier] = useState<string>("");
   useEffect(() => {
@@ -41,25 +39,12 @@ function LibraryStep({ step, total, onNext, nextLabel }: { step: number; total: 
     };
   }, []);
 
-  const take = async (dir: string) => {
-    if (!dir.trim()) return;
-    setReading(true);
-    await lib.importFolderPath(dir);
-    setReading(false);
-  };
-  const pick = async () => {
-    try {
-      const picked = await open({ directory: true, multiple: false, defaultPath: earlier || undefined });
-      if (typeof picked === "string" && picked) await take(picked);
-    } catch {
-      /* the picker was closed */
-    }
-  };
-  const found = lib.folder
-    ? reading
-      ? `Reading ${shownFolder(lib.folder, lib.fixtureRoot)}`
-      : `${lib.allTracks.length} songs in ${shownFolder(lib.folder, lib.fixtureRoot)}`
-    : "";
+  const choice = useFolderChoice(earlier);
+  const found = choice.reading
+    ? `Reading ${choice.reading}`
+    : lib.folder
+      ? `${lib.allTracks.length} songs in ${shownFolder(lib.folder, lib.fixtureRoot)}`
+      : "";
 
   return (
     <OnboardingStep
@@ -69,28 +54,19 @@ function LibraryStep({ step, total, onNext, nextLabel }: { step: number; total: 
       title="Where is your music?"
       lines={
         isMobile
-          ? ["Type the folder that holds your songs. Android asks once for access to your files.", "Soundhood reads it and changes nothing until you ask."]
+          ? ["Pick the folder that holds your songs. Android asks once for access to your files.", "Soundhood reads it and changes nothing until you ask."]
           : ["Pick the folder that holds your songs.", "Soundhood reads it and changes nothing until you ask."]
       }
       onSkip={onNext}
       onNext={onNext}
       nextLabel={nextLabel}
-      nextDisabled={!lib.folder}
+      nextDisabled={!lib.folder && !choice.reading}
     >
-      {isMobile ? (
-        <SettingRow label="Music folder" stacked>
-          <div className="SettingRow-inline">
-            <TextField aria-label="Music folder path" value={path} onChange={(e) => setPath(e.currentTarget.value)} />
-            <Button small onClick={() => void take(path)} disabled={!path.trim() || reading}>
-              Use
-            </Button>
-          </div>
-        </SettingRow>
-      ) : (
-        <Button icon="folders" onClick={() => void pick()} disabled={reading}>
-          {lib.folder ? "Choose another folder" : "Choose folder"}
-        </Button>
-      )}
+      {/* Not disabled while a folder is read: the keyboard would lose its place. */}
+      <Button icon="folders" onClick={() => void (choice.reading || choice.pick())} aria-disabled={choice.reading ? true : undefined}>
+        {lib.folder ? "Choose another folder" : "Choose folder"}
+      </Button>
+      {isMobile && <FolderPath choice={choice} />}
       {found && (
         <p className="Onboarding-progress" role="status">
           {found}

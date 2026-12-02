@@ -107,6 +107,15 @@ describe("test library", () => {
     expect(sameFolder("/data/user/0/app/fixture-library/", "/data/user/0/app/fixture-library")).toBe(true);
     // Android paths keep their case.
     expect(sameFolder("/storage/emulated/0/Music", "/storage/emulated/0/music")).toBe(false);
+    // Its other names for the phone's storage are one folder; another user's storage is not.
+    expect(sameFolder("/sdcard/Music", "/storage/emulated/0/Music/")).toBe(true);
+    expect(sameFolder("/storage/emulated/10/Music", "/sdcard/Music")).toBe(true);
+    expect(sameFolder("/storage/self/primary/Music", "/sdcard/Music")).toBe(true);
+    expect(sameFolder("/sdcard", "/storage/emulated/0")).toBe(true);
+    expect(sameFolder("/storage/emulated/0/Music", "/storage/emulated/10/Music")).toBe(false);
+    expect(sameFolder("/sdcard/Music", "/storage/emulated/0/Podcasts")).toBe(false);
+    expect(sameFolder("/sdcardx/Music", "/sdcard/Music")).toBe(false);
+    expect(sameFolder("/sdcard/Music", "/storage/1A2B-3C4D/Music")).toBe(false);
     expect(sameFolder(root, "C:/Music")).toBe(false);
     expect(sameFolder("", "")).toBe(false);
     expect(sameFolder("C:/Music", "")).toBe(false);

@@ -408,6 +408,8 @@ button.SettingRow {
 .SettingRow-help {
   font: var(--t-body-sm);
   color: var(--fg-1);
+  /* A folder's path may have no place to break: it must not run under the control. */
+  overflow-wrap: anywhere;
 }
 
 .SettingRow-value {

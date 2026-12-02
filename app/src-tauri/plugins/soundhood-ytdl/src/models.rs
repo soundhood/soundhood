@@ -86,6 +86,35 @@ pub(crate) struct KeepScreenOnArgs {
   pub on: bool,
 }
 
+/// Where the folder picker opens: the music folder now in use, or "".
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct PickFolderArgs {
+  #[serde(default)]
+  pub start: String,
+}
+
+/// What Kotlin's `pickFolder` resolves: how the picker ended ("picked", "closed", "noPicker", "noAccess")
+/// and, for a picked folder, whose it is, its id there and the phone's own storage.
+#[cfg(any(mobile, test))]
+#[derive(Debug, Clone, Default, Deserialize)]
+#[serde(rename_all = "camelCase", default)]
+pub(crate) struct PickerAnswer {
+  pub end: String,
+  pub authority: String,
+  pub tree_id: String,
+  pub storage: String,
+}
+
+/// How a press on Choose ended. `type_path`: the folder's path, typed, would work.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[serde(tag = "end", rename_all = "camelCase", rename_all_fields = "camelCase")]
+pub enum PickFolderResult {
+  Picked { path: String },
+  Closed,
+  Refused { why: String, type_path: bool },
+}
+
 fn default_remote_dir() -> String { "Music".into() }
 fn default_direction() -> String { "both".into() }
 

@@ -15,6 +15,8 @@ mod mobile;
 
 mod commands;
 mod error;
+#[cfg(any(mobile, test))]
+mod folder;
 mod models;
 mod rules;
 #[cfg(any(mobile, test))]
@@ -50,7 +52,8 @@ pub fn init<R: Runtime>() -> TauriPlugin<R> {
       commands::proton_login,
       commands::proton_sync,
       commands::proton_logout,
-      commands::playback
+      commands::playback,
+      commands::pick_folder
     ])
     .setup(|app, api| {
       #[cfg(mobile)]
