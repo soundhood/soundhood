@@ -70,7 +70,7 @@ impl Claim {
   pub fn files(&self) -> Vec<PathBuf> {
     let mut mine: Vec<(String, Stamp)> = audio_files(&self.dir).unwrap_or_default();
     mine.retain(|(name, now)| match self.before.get(&path_key(name)) {
-      None => now.1.map_or(true, |at| at >= self.since) || self.says(name, true),
+      None => now.1.is_none_or(|at| at >= self.since) || self.says(name, true),
       Some(was) => self.says(name, was != now),
     });
     mine.sort_by(|(a, (_, at)), (b, (_, bt))| at.cmp(bt).then_with(|| a.cmp(b)));

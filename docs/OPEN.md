@@ -77,3 +77,13 @@ Owner tests are described in [OWNER_TESTS](OWNER_TESTS.md).
 | Files with several genres indexed before 0.3.3 | only the first genre shows until the file changes or Rebuild index runs | no | 2026-12-02 |
 | A genre filter on the Search screen, and playlists that update themselves by genre | Phase 4 (search filters, smart playlists) | no | 2026-12-02 |
 | Esc on Playing also drops the songs chosen in the list under it | known since Phase 1 for Select mode; now also for one chosen song | no | 2026-12-02 |
+| Enrich songs with the real services (owner tests 27 to 31) | the lookups ran on recorded answers only; the time per song (about 2 s for years, 1.5 s for lyrics) is an estimate | yes | 2026-12-02 |
+| A year or album added only on the phone to a song that is on Proton Drive already | the phone's sync brings files down first and compares sizes, so it can put the old file back without a message, and take back an undo; lyrics undone on one device come back from the other. [OWNER_GUIDE](OWNER_GUIDE.md) says how to avoid it; the new sync is the fix | no | 2026-12-02 |
+| A year or album of the same file size does not reach the other device | the same sync rule; lyrics files do. Run Enrich songs on both devices | no | 2026-12-02 |
+| MP3s with an 8 digit date in ID3v2.4 get no year from Enrich songs | the app reads 20190301 as 2019-03-01, so Undo could not put it back; their year is left alone. Reading the raw text would change what every scan reads | no | 2026-12-02 |
+| A real download on the phone, also over a song that is already there | the new rule for a download's files ran in Kotlin on the PC, and with real yt-dlp only on the PC | yes | 2026-12-02 |
+| A lookup on the phone pauses when Android puts the app to sleep | nothing is lost: Go on looking up continues | yes | 2026-12-02 |
+| Songs downloaded earlier are looked up under Please check by default | it makes the first lookup longer; the owner may prefer it off | yes | 2026-12-02 |
+| The exact-undo check does not cover genre and comment edits | genres have number forms that would make ordinary files refuse | no | 2026-12-02 |
+| In a queue the Undo in a new-songs message is nearly always refused | the message shows just as the next link starts and is gone before it ends; Settings, Undo last change works after the queue | no | 2026-12-02 |
+| An album with a space at its end cannot be edited | it counts as not exactly undoable; Enrich never replaces an album anyway | no | 2026-12-02 |

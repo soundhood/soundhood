@@ -9,6 +9,7 @@ phase's number, and only Phase 7 sets 1.0.0 ([DEV](docs/DEV.md#versions-and-rele
 
 | Version | Phase | Tagged |
 |---|---|---|
+| 0.3.4 | Enrich songs, after Phase 1 | not tagged yet |
 | 0.3.3 | first round of owner requests, after Phase 1 | not tagged yet |
 | 0.3.2 | media controls on the phone, after Phase 1 | not tagged yet |
 | 0.3.1 | fix after Phase 1 | not tagged yet |
@@ -18,6 +19,27 @@ phase's number, and only Phase 7 sets 1.0.0 ([DEV](docs/DEV.md#versions-and-rele
 | 0.1.0 | the app before the rebuild | never tagged |
 
 ## [Unreleased]
+
+## [0.3.4]
+
+### Added
+
+- Enrich songs (Settings, Tools): looks up the release year, album and lyrics your songs lack. It shows what it found and why, and changes nothing until you say so. You can stop, close the sheet, or go on another day. One Undo takes a whole run back.
+- Online lookups (Settings): off until you turn it on. It sends a song's title, artist, album and length to musicbrainz.org and lrclib.net, which also see your internet address. Each service has its own switch.
+- Enrich new downloads (Settings, Online lookups, off at first): about 11 seconds after a download it adds the year, album and lyrics that are certain. One message per download says what was added, with Undo.
+- Lyrics are saved as a small file beside the song (`.lrc` with times, `.txt` without). A lyrics file you already have is never replaced, and lyrics can be added beside a read-only song.
+- A year of 1900 or older, or one that has not come yet, counts as missing. The year of a download (the day it was put online) is looked up too and shown under Please check; Enrich new downloads replaces it only when the answer is certain.
+- Lyrics on the Playing screen update as soon as they are added or undone.
+
+### Changed
+
+- Editing tags: a title, artist, album, album artist or year that Undo could not put back exactly is not changed, with a plain reason. A year or album the app cannot read whole is left exactly as it is.
+- First-launch setup: the Online lookups step says what it finds and what it sends.
+- Undo in a message waits for a running download or sync: the message comes back and says why.
+
+### Fixed
+
+- Downloads: a song the app changed shortly before or during a download, or one moved into its folder or put back meanwhile, does not end up in that download's playlists.
 
 ## [0.3.3]
 

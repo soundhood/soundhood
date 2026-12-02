@@ -182,4 +182,30 @@ your files. Tests 1 and 2 above ("looks as before") are replaced by tests 8 and 
     *Expected:* both comparisons say Identical; after cleaning the songs sound the same and keep title,
     artist and cover. Then clean for good, and after the PC has synced run it on the phone too.
 
+## 0.3.4: Enrich songs
+
+For the first try, copy a few songs to a folder of their own and open that folder in Soundhood.
+
+27. **Off at first.** Settings, Online lookups. Then Tools, Enrich songs.
+    *Expected:* every switch is off, the sheet says lookups are off, and Start cannot be pressed. After you
+    turn the switch on, the number of songs and the time appear.
+
+28. **A lookup.** Tick Years, Albums and Lyrics, press Start, close the sheet. When the message says it is
+    done, press Show and read the lists. Press Enrich, look at the songs, then Undo this batch.
+    *Expected:* only rows that are right are under Sure. Years you have are never ticked for you. A song you
+    downloaded shows its upload year under Please check. After Undo everything is as before, and a lyrics
+    file of your own was never changed.
+
+29. **Enrich new downloads.** Turn it on. Queue three links with different playlists.
+    *Expected:* all three finish, each song is only in its own playlists, and a message says what was added.
+    Undo during a download says why it waits; after the queue it works (else Settings, Undo last change),
+    and that song is not enriched by itself again.
+
+30. **A song that is there already.** Download the same link again with a playlist ticked.
+    *Expected:* the song joins that playlist and is in the folder once.
+
+31. **Stopping.** Start a long lookup, switch Online lookups off. Then flight mode and Start. On the phone do
+    27 and 28 too.
+    *Expected:* the lookup ends at once; without internet a plain message says so and nothing is changed.
+
 When a test fails, open Settings, Tools, **Copy log** on that device and send the log with the test number.
