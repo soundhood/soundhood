@@ -11,6 +11,7 @@ pub mod fixtures;
 pub mod fs;
 pub mod index;
 pub mod ingest;
+pub mod lyrics;
 pub mod manifest;
 pub mod model;
 pub mod playlist;

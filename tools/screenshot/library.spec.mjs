@@ -342,14 +342,15 @@ test.describe("touch (platform android)", { tag: "@phone" }, () => {
     await walk("Play next", ["Static Tide", "Glass Orchard"]);
   });
 
-  test("the mini player opens Playing; the tabs hide under it", async ({ app, page }) => {
+  test("the mini player opens Playing; the tabs stay, with Playing current", async ({ app, page }) => {
     test.skip(page.viewportSize().width >= 720, "the mini player and the tabs are the phone shell's (under 720 px)");
     await app.open();
     await openPlaylist(page, "Late Night");
     await playSong(app, page, "Lunar Comets");
     await page.locator(".MiniPlayer-open").tap();
     await expect(page.locator(".FullPlayer")).toBeVisible();
-    await expect(page.locator(".BottomTabs")).toBeHidden();
+    await expect(page.locator(".MiniPlayer")).toBeHidden();
+    await expect(page.locator('.BottomTabs-tab[aria-selected="true"]')).toHaveText("Playing");
     await page.getByRole("button", { name: "Close the player" }).tap();
     await expect(page.locator(".BottomTabs")).toBeVisible();
     await expect(page.locator(".ScreenHeader h1")).toHaveText("Late Night");

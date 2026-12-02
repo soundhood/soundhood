@@ -52,7 +52,7 @@ bundled webpki roots, because the Android system certificate store is not readab
 | `ingest` | `tagwrite` (the one write path), per-device journal, undo; later the ingest state machine and normaliser |
 | `analyse` | decode, audio hash, fingerprint, loudness (Phase 2) |
 | `enrich` | AcoustID, MusicBrainz, Cover Art Archive (Phase 4, feature `online`) |
-| `lyrics` | LRC, LRCLIB, alignment (Phase 5) |
+| `lyrics` | a song's lyrics from the `.lrc` or `.txt` beside it or its tags, read only; LRCLIB and alignment (Phase 5) |
 | `ytdlp` | argument builder, progress/error parsing, sidecar pins (pure functions) |
 | `sync` | `SyncProvider`, two-round sync planner (Phase 2 stub, Phase 6 full) |
 | `snapshot` | the JSON library snapshot the Android playback service reads (Phase 3) |

@@ -34,7 +34,7 @@ export interface PlayerBarProps {
   onShuffle?: () => void;
   onRepeat?: () => void;
   onAddToPlaylist?: () => void;
-  /** Leave out until lyrics exist (Phase 5). */
+  /** Shows the lyrics; the button is there only with it. */
   onLyrics?: () => void;
   onQueue?: () => void;
   /** The queue pane is open: the queue button is on. */

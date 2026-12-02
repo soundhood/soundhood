@@ -1,17 +1,22 @@
-// FullPlayer. On the phone a screen over everything (the shell hides the mini player and tabs under
-// it): a top row with Close and where the music plays from; the artwork (at most 80 % of the width,
-// --r-xl); the title (h2, two lines at most) and the artist; the position slider with times; the
-// transport; a bottom row of queue, lyrics, add to playlist and more. The background runs from the
-// artwork tint into --bg-0. Swipe down (touch) or Esc closes it.
-// Where the player is 600 px wide or more (the main pane of a tablet or desktop shell) the same
-// component lays out in two columns: artwork; then where it plays from, the title in display size,
-// the artist, facts (length, format...) and the action row. The transport stays in the player bar.
-// The layout switch is CSS only (a container query on the player). When it closes with the focus in
-// it (or on the button a pointer pressed), the focus goes by the one rule (useFocusReturn): back to
-// what opened it when the keyboard opened and closed it; opened or closed with a pointer, it is a
-// navigation like any other and gives the focus to the screen's heading, so the button pressed
-// never takes Space and opens it again. Opened, the focus goes to the title shown (h2 or h1, tabindex -1: focusMainArea), never to
-// a control, so Space stays play and pause.
+// FullPlayer. On the phone it fills the main area above the tabs (the mini player goes): a top row
+// with Close and where the music plays from; the artwork, as large as the width and the height left
+// allow (--r-xl); the title (h2, two lines at most) and the artist; the position slider with times;
+// the transport; a bottom row of queue, lyrics, add to playlist and more. The background runs from
+// the artwork tint into --bg-0. Swipe down (touch) or Esc closes it.
+// In a tablet or desktop shell (720 px and wider) the same component is the main area's screen, the
+// transport in the player bar: the artwork beside where it plays from, the title, the artist, facts
+// (length, format...) and the action row, in the middle of the area and growing with it. An area
+// higher than wide stacks them.
+// Lyrics (`lyrics`, a LyricsPane): where there is room they are a column that fills the height;
+// elsewhere, and on the phone, the Lyrics button swaps the artwork for them (`lyricsOpen`).
+// `lines` (the phone, where there is room): the current line and the next, under the artwork.
+// The layout switch is CSS only (fullplayer.css: container queries on the shell and the player).
+// When it closes with the focus in it (or on the button a pointer pressed), the focus goes by the one
+// rule (useFocusReturn): back to what opened it when the keyboard opened and closed it; opened or
+// closed with a pointer, it is a navigation like any other and gives the focus to the screen's
+// heading, so the button pressed never takes Space and opens it again. Opened, the focus goes to the
+// title shown (h2 or h1, tabindex -1: focusMainArea), never to a control, so Space stays play and
+// pause.
 import { useEffect, useEffectEvent, useRef, type ReactNode } from "react";
 import { cssVars, cx } from "../lib/cx";
 import { formatTime } from "../lib/time";
@@ -45,7 +50,13 @@ export interface FullPlayerProps {
   onRepeat?: () => void;
   onClose?: () => void;
   onQueue?: () => void;
-  /** Leave out until lyrics exist (Phase 5): the button is not shown without it. */
+  /** The song's lyrics (a LyricsPane); leave out when it has none. */
+  lyrics?: ReactNode;
+  /** The lyrics show in the artwork's place (where they have no column of their own). */
+  lyricsOpen?: boolean;
+  /** The current lyrics line and the next, under the phone's artwork. */
+  lines?: ReactNode;
+  /** Shows or hides the lyrics; the button is there only with this and `lyrics`. */
   onLyrics?: () => void;
   onAddToPlaylist?: () => void;
   /** The "more" control, usually a MenuButton. */
@@ -67,12 +78,13 @@ export function FullPlayer(p: FullPlayerProps) {
     return () => window.removeEventListener("keydown", h);
   }, []);
 
+  const hasLyrics = p.lyrics != null;
   const valueText = (s: number) => `${formatTime(s)} of ${formatTime(p.duration)}`;
 
   return (
     <div
       ref={root}
-      className={cx("FullPlayer", p.className)}
+      className={cx("FullPlayer", hasLyrics && "has-lyrics", hasLyrics && p.lyricsOpen && "is-lyrics-open", p.className)}
       role="region"
       aria-label="Now playing"
       data-dragging={swipe.dragging || undefined}
@@ -88,13 +100,16 @@ export function FullPlayer(p: FullPlayerProps) {
           </div>
           <span />
         </div>
-        {p.cover ? (
-          <img className="FullPlayer-art" src={p.cover} alt={`Artwork of ${p.title}`} draggable={false} />
-        ) : (
-          <span className="FullPlayer-art is-empty" aria-hidden="true">
-            <Icon name="music" size={48} />
-          </span>
-        )}
+        <div className="FullPlayer-stage">
+          {p.cover ? (
+            <img className="FullPlayer-art" src={p.cover} alt={`Artwork of ${p.title}`} draggable={false} />
+          ) : (
+            <span className="FullPlayer-art is-empty" aria-hidden="true">
+              <Icon name="music" size={48} />
+            </span>
+          )}
+        </div>
+        {p.lines && <div className="FullPlayer-lines">{p.lines}</div>}
         <div className="FullPlayer-meta">
           <h2 className="FullPlayer-title" aria-live="polite" tabIndex={-1}>
             {p.title}
@@ -145,10 +160,18 @@ export function FullPlayer(p: FullPlayerProps) {
         />
         <div className="FullPlayer-actions">
           {p.onQueue && <IconButton icon="queue" label="Queue" onClick={p.onQueue} />}
-          {p.onLyrics && <IconButton icon="lyrics" label="Lyrics" onClick={p.onLyrics} />}
+          {hasLyrics && p.onLyrics && (
+            <IconButton icon="lyrics" label="Lyrics" className="FullPlayer-lyricsButton" pressed={!!p.lyricsOpen} onClick={p.onLyrics} />
+          )}
           {p.onAddToPlaylist && <IconButton icon="playlistAdd" label="Add to playlist" onClick={p.onAddToPlaylist} />}
           {p.more}
         </div>
+        {hasLyrics && (
+          // A finger on the lyrics scrolls them; it never starts the swipe that closes the player.
+          <div className="FullPlayer-lyrics" onPointerDown={(e) => e.stopPropagation()}>
+            {p.lyrics}
+          </div>
+        )}
       </div>
     </div>
   );

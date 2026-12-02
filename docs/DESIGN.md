@@ -149,10 +149,10 @@ The shell is a size container (`container: shell / size`). Its width alone picks
 
 | Shell width | Layout |
 |---|---|
-| under 720 px | **phone**: one screen at a time; a screen header with the title, actions and the search field; the mini player and four bottom tabs; sheets from the bottom; the full player covers everything |
+| under 720 px | **phone**: one screen at a time; a screen header with the title, actions and the search field; the mini player and four bottom tabs; sheets from the bottom; the full player fills the screen above the tabs |
 | 720 to 1079 px | **tablet**: a 72 px rail of icons on the left, a 72 px player bar replaces the mini player and the tabs; sheets open in the middle |
 | 1080 px and wider | **desktop**: sidebar (wordmark, search field, four nav items, the playlists), main, an optional 320 px right pane holding the queue, an 80 px player bar |
-| 1440 px and wider | the main content is at most 1200 px wide, centred |
+| 1440 px and wider | the main content is at most 1200 px wide, centred; the full player takes the whole main area |
 | under 600 px tall (desktop) | the right pane hides |
 
 The same screens fill the main area at every size: Playlists, Artists, Folders, a list of tracks,
@@ -353,19 +353,30 @@ action. Never an illustration. Copy is in [SCREENS](SCREENS.md).
 the artwork tint), title over artist, play/pause, next and the queue button (it opens the queue
 sheet). Tap or swipe up opens the full player.
 
-**FullPlayer.** On the phone a sheet over everything (the tabs hide under it): a top row with "close"
-and where the music is playing from; the artwork (at most 80 % of the width, `--r-xl`); the title (h2,
+**FullPlayer.** It fills the main area at every size and measures itself against it (a size container,
+`fullplayer`), so nothing is cropped and no room is left over. On the phone, above the tabs (the mini
+player goes): a top row with "close" and where the music is playing from; the artwork (the largest square the width and the height left
+allow, `--r-xl`); the current lyrics line and the next (from 620 px of height); the title (h2,
 two lines at most) and the artist; the position slider with times; the transport row (shuffle, previous,
-the 64 px aqua play button, next, repeat); a bottom row of queue, lyrics, add to playlist and more.
+the 64 px aqua play button, next, repeat); a bottom row of queue, lyrics, add to playlist and more. The
+space between them grows with the height, the actions sit on the tabs, and it scrolls only when the
+artwork is down to 132 px.
 "More" is a MenuButton with the row menu's items for the playing song alone: Add to playlist, Go to
 artist (which closes the player), Edit tags and Delete; Play next, Add to queue and Remove from a
 playlist make no sense for the song already playing and are left out. Its keys and ARIA are the
 MenuButton's, as the row menu's. The background is a gradient from the artwork tint into `--bg-0`.
 Swipe down or Esc closes it (after closing its More menu, when that is open); the focus then goes by
 the focus rule (Accessibility), a click on the player bar's button counting as a pointer's.
-On a shell wide enough for the player bar the same component lays out in two columns (artwork; then where it
-plays from, the title in display size, the artist, facts such as length and format, and the action row)
-and leaves the transport to the player bar.
+On a shell wide enough for the player bar (720 px) it leaves the transport to the bar and lays out by
+the main area's own size:
+
+| Main area | Without lyrics | With lyrics |
+|---|---|---|
+| wider than high | the artwork (44 % of the width, limited by the height, at most 880 px) beside the text, the pair centred | from 800 x 560: artwork over text in one column (38 %), the lyrics the other, full height; smaller: the Lyrics button swaps the artwork for them |
+| higher than wide, or under 600 px | the artwork over the text, centred | from 600 x 680: artwork and text side by side on top, the lyrics below; smaller: the button |
+
+The text is where it plays from, the title (24 to 60 px, following the width; four lines at most, long
+words break), the artist, facts such as length and format, and the action row.
 
 **PlayerBar** (tablet and desktop). 80 px (72 on a tablet) on `--bg-1`, three zones: now playing (56 px
 cover with the tint glow, title over artist, add to playlist); the transport (shuffle, previous, the
@@ -384,9 +395,13 @@ everywhere else (the phone, the tablet, a short window) it is a 92 % sheet, open
 buttons of the mini player, the player bar and the full player.
 
 **LyricsPane.** Plain or timed lines. Timed lines: the current line in `--fg-0` at h3, the rest
-`--fg-1`, the pane scrolls to keep the current line a third from the top; tapping a line seeks there.
+`--fg-1`, the pane scrolls to keep the current line a third from the top; tapping a line seeks there
+(and leaves the focus where it was, so Space stays play and pause). After the user scrolls the lines
+themselves the pane leaves them alone for 4 s, then follows again. One line is in the tab order; Up,
+Down, Home and End move between the lines. The lines are h2 in the full player's column and h1 in a
+large one, and fade at the pane's edges (not under `prefers-contrast: more`).
 A lilac outline badge "Generated" when the lyrics were not written by a person. Empty state when there
-are none. Data arrives in Phase 5; until then the lyrics buttons are not shown.
+are none; the full player shows no pane for a song without lyrics.
 
 ### Shell and navigation
 

@@ -62,6 +62,27 @@ pub fn cover_art(abs: &Path) -> Result<Option<Vec<u8>>> {
   Ok(chosen_picture(&opened.file).map(|p| p.data().to_vec()))
 }
 
+/// Every lyrics text in the tags, as written (MP4 "(c)lyr", ID3v2 USLT, Vorbis LYRICS and
+/// UNSYNCEDLYRICS), the primary tag's first. Empty ones are left out.
+pub fn lyrics(abs: &Path) -> Result<Vec<String>> {
+  let opened = open(abs)?;
+  guarded(abs, || {
+    let f = &opened.file;
+    let primary = f.primary_tag_type();
+    let (first, rest): (Vec<&Tag>, Vec<&Tag>) = f.tags().iter().partition(|t| t.tag_type() == primary);
+    Ok(
+      first
+        .into_iter()
+        .chain(rest)
+        .flat_map(|t| t.get_items(ItemKey::Lyrics).chain(t.get_items(ItemKey::UnsyncLyrics)))
+        .filter_map(|i| i.value().text())
+        .filter(|text| !text.trim().is_empty())
+        .map(str::to_string)
+        .collect(),
+    )
+  })
+}
+
 /// Applies `changes` to the file at `path` (always a temp copy), losslessly: only the items behind
 /// the `TagSet` fields change; every other item (pictures, lyrics, track numbers, freeform MP4
 /// atoms such as iTunSMPB, described COMM / TXXX / PRIV frames, other Vorbis comments, FLAC
