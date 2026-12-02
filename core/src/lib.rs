@@ -7,6 +7,8 @@
 
 pub mod api;
 mod base64;
+#[cfg(feature = "online")]
+pub mod enrich;
 pub mod error;
 pub mod fixtures;
 pub mod fs;

@@ -51,7 +51,7 @@ bundled webpki roots, because the Android system certificate store is not readab
 | `playlist` | m3u8 read/write (write-then-rename), membership updates on move/rename/delete, player state |
 | `ingest` | `tagwrite` (the one write path), per-device journal, undo; later the ingest state machine and normaliser |
 | `analyse` | decode, audio hash, fingerprint, loudness (Phase 2) |
-| `enrich` | AcoustID, MusicBrainz, Cover Art Archive (Phase 4, feature `online`) |
+| `enrich` | looks up what a song lacks and proposes it, never writes: first release year and album (MusicBrainz), lyrics (LRCLIB); feature `online`; AcoustID and Cover Art Archive later |
 | `lyrics` | a song's lyrics from the `.lrc` or `.txt` beside it or its tags, read only; LRCLIB and alignment (Phase 5) |
 | `ytdlp` | argument builder, progress/error parsing, sidecar pins (pure functions) |
 | `sync` | `SyncProvider`, two-round sync planner (Phase 2 stub, Phase 6 full) |

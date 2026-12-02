@@ -1,0 +1,1035 @@
+{
+ "created": "2026-12-02T14:52:00.661Z",
+ "count": 9,
+ "offset": 0,
+ "recordings": [
+  {
+   "id": "cd8cfc02-31af-4b53-9410-50f852ec88bb",
+   "score": 100,
+   "title": "\u0413\u0440\u0443\u043f\u043f\u0430 \u043a\u0440\u043e\u0432\u0438",
+   "length": 292280,
+   "disambiguation": "\u0417\u0430\u043f\u0438\u0441\u044c/\u0421\u0432\u0435\u0434\u0435\u043d\u0438\u0435: \u041c\u043e\u0441\u043a\u0432\u0430 '89",
+   "video": null,
+   "first-release-date": "2023-01-16",
+   "artist-credit": [
+    {
+     "name": "\u041a\u0438\u043d\u043e",
+     "artist": {
+      "id": "064db6e8-fdfb-4acb-a327-fc2de75b37de",
+      "name": "\u041a\u0438\u043d\u043e",
+      "aliases": [
+       {
+        "name": "\u0410\u0431\u0441\u043e\u043b\u044e\u0442\u043d\u043e\u0435 \u043a\u0438\u043d\u043e",
+        "type": "Search hint"
+       },
+       {
+        "name": "Kino",
+        "type": "Artist name"
+       },
+       {
+        "name": "\u041a\u0456\u043d\u043e",
+        "type": null
+       },
+       {
+        "name": "\u041a\u0438\u043d\u043e",
+        "type": "Artist name"
+       },
+       {
+        "name": "Gruppa Kino",
+        "type": null
+       },
+       {
+        "name": "\u00ca\u00e8\u00ed\u00ee",
+        "type": null
+       }
+      ]
+     }
+    }
+   ],
+   "releases": [
+    {
+     "id": "41c1d649-2275-4f72-935a-33c88e6e53a5",
+     "title": "\u041f\u043e\u0441\u043b\u0435\u0434\u043d\u0438\u0439 \u0433\u0435\u0440\u043e\u0439",
+     "status": "Official",
+     "date": "2023-01-16",
+     "artist-credit": [
+      {
+       "name": "\u041a\u0438\u043d\u043e",
+       "artist": {
+        "id": "064db6e8-fdfb-4acb-a327-fc2de75b37de"
+       }
+      }
+     ],
+     "release-group": {
+      "id": "73c0992b-766f-35b7-aa8b-e1d660d11565",
+      "title": "\u041f\u043e\u0441\u043b\u0435\u0434\u043d\u0438\u0439 \u0433\u0435\u0440\u043e\u0439",
+      "primary-type": "Album"
+     }
+    },
+    {
+     "id": "80daf4d2-4718-4527-ad31-500c4fbe218f",
+     "title": "\u041f\u043e\u0441\u043b\u0435\u0434\u043d\u0438\u0439 \u0433\u0435\u0440\u043e\u0439",
+     "status": "Official",
+     "date": "2023-06-16",
+     "artist-credit": [
+      {
+       "name": "\u041a\u0438\u043d\u043e",
+       "artist": {
+        "id": "064db6e8-fdfb-4acb-a327-fc2de75b37de"
+       }
+      }
+     ],
+     "release-group": {
+      "id": "73c0992b-766f-35b7-aa8b-e1d660d11565",
+      "title": "\u041f\u043e\u0441\u043b\u0435\u0434\u043d\u0438\u0439 \u0433\u0435\u0440\u043e\u0439",
+      "primary-type": "Album"
+     }
+    }
+   ]
+  },
+  {
+   "id": "6238b4eb-d846-4ec0-b204-fe7b26abb61a",
+   "score": 100,
+   "title": "\u0413\u0440\u0443\u043f\u043f\u0430 \u043a\u0440\u043e\u0432\u0438",
+   "length": 289453,
+   "disambiguation": "Draft",
+   "video": null,
+   "first-release-date": "2019-06-20",
+   "artist-credit": [
+    {
+     "name": "\u041a\u0438\u043d\u043e",
+     "artist": {
+      "id": "064db6e8-fdfb-4acb-a327-fc2de75b37de",
+      "name": "\u041a\u0438\u043d\u043e",
+      "aliases": [
+       {
+        "name": "\u0410\u0431\u0441\u043e\u043b\u044e\u0442\u043d\u043e\u0435 \u043a\u0438\u043d\u043e",
+        "type": "Search hint"
+       },
+       {
+        "name": "Kino",
+        "type": "Artist name"
+       },
+       {
+        "name": "\u041a\u0456\u043d\u043e",
+        "type": null
+       },
+       {
+        "name": "\u041a\u0438\u043d\u043e",
+        "type": "Artist name"
+       },
+       {
+        "name": "Gruppa Kino",
+        "type": null
+       },
+       {
+        "name": "\u00ca\u00e8\u00ed\u00ee",
+        "type": null
+       }
+      ]
+     }
+    }
+   ],
+   "releases": [
+    {
+     "id": "a6a5be47-4032-41c7-be7f-0454551a508f",
+     "title": "\u0413\u0440\u0443\u043f\u043f\u0430 \u043a\u0440\u043e\u0432\u0438",
+     "status": "Official",
+     "date": "2019-06-20",
+     "artist-credit": [
+      {
+       "name": "\u041a\u0438\u043d\u043e",
+       "artist": {
+        "id": "064db6e8-fdfb-4acb-a327-fc2de75b37de"
+       }
+      }
+     ],
+     "release-group": {
+      "id": "7ff1eff0-a8c8-37dc-807e-eea5a9e173b5",
+      "title": "\u0413\u0440\u0443\u043f\u043f\u0430 \u043a\u0440\u043e\u0432\u0438",
+      "primary-type": "Album"
+     }
+    }
+   ]
+  },
+  {
+   "id": "26a514da-ab9e-4467-8d36-5e39a62c10d2",
+   "score": 100,
+   "title": "\u0413\u0440\u0443\u043f\u043f\u0430 \u043a\u0440\u043e\u0432\u0438",
+   "length": 306693,
+   "disambiguation": "\u0420\u0438\u043a\u043e\u0448\u0435\u0442 remix",
+   "video": null,
+   "first-release-date": "2000",
+   "artist-credit": [
+    {
+     "name": "\u041a\u0438\u043d\u043e",
+     "artist": {
+      "id": "064db6e8-fdfb-4acb-a327-fc2de75b37de",
+      "name": "\u041a\u0438\u043d\u043e",
+      "aliases": [
+       {
+        "name": "\u0410\u0431\u0441\u043e\u043b\u044e\u0442\u043d\u043e\u0435 \u043a\u0438\u043d\u043e",
+        "type": "Search hint"
+       },
+       {
+        "name": "Kino",
+        "type": "Artist name"
+       },
+       {
+        "name": "\u041a\u0456\u043d\u043e",
+        "type": null
+       },
+       {
+        "name": "\u041a\u0438\u043d\u043e",
+        "type": "Artist name"
+       },
+       {
+        "name": "Gruppa Kino",
+        "type": null
+       },
+       {
+        "name": "\u00ca\u00e8\u00ed\u00ee",
+        "type": null
+       }
+      ]
+     }
+    }
+   ],
+   "releases": [
+    {
+     "id": "5f37bd17-ae2a-419c-b12f-efc98ffc2f6b",
+     "title": "\u041f\u0435\u0447\u0430\u043b\u044c",
+     "status": "Official",
+     "date": "2000",
+     "artist-credit": [
+      {
+       "name": "\u0412\u0438\u043a\u0442\u043e\u0440 \u0426\u043e\u0439",
+       "artist": {
+        "id": "7da030e4-3b08-4e29-b497-344d809589fd"
+       }
+      }
+     ],
+     "release-group": {
+      "id": "de4c2374-a0fa-4a6c-8c54-4c831880017c",
+      "title": "\u041f\u0435\u0447\u0430\u043b\u044c",
+      "primary-type": "Album",
+      "secondary-types": [
+       "Remix"
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "id": "e4e01f67-5daf-4cc7-a83a-410d6ad7aa8d",
+   "score": 100,
+   "title": "\u0413\u0440\u0443\u043f\u043f\u0430 \u043a\u0440\u043e\u0432\u0438",
+   "length": 261000,
+   "disambiguation": "\u0418\u0433\u043b\u0430 OST version",
+   "video": null,
+   "first-release-date": "2002",
+   "artist-credit": [
+    {
+     "name": "\u041a\u0438\u043d\u043e",
+     "artist": {
+      "id": "064db6e8-fdfb-4acb-a327-fc2de75b37de",
+      "name": "\u041a\u0438\u043d\u043e",
+      "aliases": [
+       {
+        "name": "\u0410\u0431\u0441\u043e\u043b\u044e\u0442\u043d\u043e\u0435 \u043a\u0438\u043d\u043e",
+        "type": "Search hint"
+       },
+       {
+        "name": "Kino",
+        "type": "Artist name"
+       },
+       {
+        "name": "\u041a\u0456\u043d\u043e",
+        "type": null
+       },
+       {
+        "name": "\u041a\u0438\u043d\u043e",
+        "type": "Artist name"
+       },
+       {
+        "name": "Gruppa Kino",
+        "type": null
+       },
+       {
+        "name": "\u00ca\u00e8\u00ed\u00ee",
+        "type": null
+       }
+      ]
+     }
+    }
+   ],
+   "releases": [
+    {
+     "id": "0d62624c-bc3c-471f-8a2a-a256107d6538",
+     "title": "\u0412 \u043a\u0438\u043d\u043e",
+     "status": "Official",
+     "date": "2002",
+     "artist-credit": [
+      {
+       "name": "\u041a\u0438\u043d\u043e",
+       "artist": {
+        "id": "064db6e8-fdfb-4acb-a327-fc2de75b37de"
+       }
+      }
+     ],
+     "release-group": {
+      "id": "e3dac2c5-2d61-4b73-b404-fd618afd49a4",
+      "title": "\u0412 \u043a\u0438\u043d\u043e",
+      "primary-type": "Album",
+      "secondary-types": [
+       "Compilation",
+       "Soundtrack"
+      ]
+     }
+    },
+    {
+     "id": "1a2c0adc-534f-4864-9086-b7ae3621b5ec",
+     "title": "\u0412 \u043a\u0438\u043d\u043e",
+     "status": "Official",
+     "date": "2003",
+     "artist-credit": [
+      {
+       "name": "\u041a\u0438\u043d\u043e",
+       "artist": {
+        "id": "064db6e8-fdfb-4acb-a327-fc2de75b37de"
+       }
+      }
+     ],
+     "release-group": {
+      "id": "e3dac2c5-2d61-4b73-b404-fd618afd49a4",
+      "title": "\u0412 \u043a\u0438\u043d\u043e",
+      "primary-type": "Album",
+      "secondary-types": [
+       "Compilation",
+       "Soundtrack"
+      ]
+     }
+    },
+    {
+     "id": "e84ca7f8-53bb-45bb-b0d5-948d2c9f5dfb",
+     "title": "\u041f\u043e\u043b\u043d\u043e\u0435 \u0441\u043e\u0431\u0440\u0430\u043d\u0438\u0435 \u0441\u043e\u0447\u0438\u043d\u0435\u043d\u0438\u0439, mp3 \u043a\u043e\u043b\u043b\u0435\u043a\u0446\u0438\u044f \u0432 XI \u0442\u043e\u043c\u0430\u0445",
+     "date": "2008",
+     "artist-credit": [
+      {
+       "name": "\u041a\u0438\u043d\u043e",
+       "artist": {
+        "id": "064db6e8-fdfb-4acb-a327-fc2de75b37de"
+       }
+      },
+      {
+       "name": "\u0412\u0438\u043a\u0442\u043e\u0440 \u0426\u043e\u0439",
+       "artist": {
+        "id": "7da030e4-3b08-4e29-b497-344d809589fd"
+       }
+      }
+     ],
+     "release-group": {
+      "id": "03deea60-202d-4c87-b6e2-99d49ecff4b6",
+      "title": "\u041f\u043e\u043b\u043d\u043e\u0435 \u0441\u043e\u0431\u0440\u0430\u043d\u0438\u0435 \u0441\u043e\u0447\u0438\u043d\u0435\u043d\u0438\u0439, mp3 \u043a\u043e\u043b\u043b\u0435\u043a\u0446\u0438\u044f \u0432 XI \u0442\u043e\u043c\u0430\u0445",
+      "primary-type": "Album",
+      "secondary-types": [
+       "Compilation"
+      ]
+     }
+    },
+    {
+     "id": "f262174f-66dc-436c-b744-b22bab392c41",
+     "title": "\u041a 50-\u041b\u0435\u0442\u0438\u044e \u0410\u0440\u0442\u0438\u0441\u0442\u0430",
+     "status": "Official",
+     "date": "2012",
+     "artist-credit": [
+      {
+       "name": "\u0426\u043e\u0439",
+       "artist": {
+        "id": "7da030e4-3b08-4e29-b497-344d809589fd"
+       }
+      }
+     ],
+     "release-group": {
+      "id": "eb1611c3-4db7-44f5-844c-4956c4d6b782",
+      "title": "\u041a 50-\u041b\u0435\u0442\u0438\u044e \u0410\u0440\u0442\u0438\u0441\u0442\u0430",
+      "primary-type": "Album",
+      "secondary-types": [
+       "Compilation"
+      ]
+     }
+    },
+    {
+     "id": "bf5870a1-c095-4287-bc40-c041963cf611",
+     "title": "\u041a 50-\u041b\u0435\u0442\u0438\u044e \u0410\u0440\u0442\u0438\u0441\u0442\u0430",
+     "status": "Official",
+     "date": "2012",
+     "artist-credit": [
+      {
+       "name": "\u0426\u043e\u0439",
+       "artist": {
+        "id": "7da030e4-3b08-4e29-b497-344d809589fd"
+       }
+      }
+     ],
+     "release-group": {
+      "id": "eb1611c3-4db7-44f5-844c-4956c4d6b782",
+      "title": "\u041a 50-\u041b\u0435\u0442\u0438\u044e \u0410\u0440\u0442\u0438\u0441\u0442\u0430",
+      "primary-type": "Album",
+      "secondary-types": [
+       "Compilation"
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "id": "8bb7fd50-377c-4d57-8f8f-c83d00790c16",
+   "score": 99,
+   "title": "\u0413\u0440\u0443\u043f\u043f\u0430 \u043a\u0440\u043e\u0432\u0438",
+   "length": 286000,
+   "disambiguation": "\u0413\u0440\u0443\u043f\u043f\u0430 \u043a\u0440\u043e\u0432\u0438 album version",
+   "video": null,
+   "first-release-date": "1988",
+   "artist-credit": [
+    {
+     "name": "\u041a\u0438\u043d\u043e",
+     "artist": {
+      "id": "064db6e8-fdfb-4acb-a327-fc2de75b37de",
+      "name": "\u041a\u0438\u043d\u043e",
+      "aliases": [
+       {
+        "name": "\u0410\u0431\u0441\u043e\u043b\u044e\u0442\u043d\u043e\u0435 \u043a\u0438\u043d\u043e",
+        "type": "Search hint"
+       },
+       {
+        "name": "Kino",
+        "type": "Artist name"
+       },
+       {
+        "name": "\u041a\u0456\u043d\u043e",
+        "type": null
+       },
+       {
+        "name": "\u041a\u0438\u043d\u043e",
+        "type": "Artist name"
+       },
+       {
+        "name": "Gruppa Kino",
+        "type": null
+       },
+       {
+        "name": "\u00ca\u00e8\u00ed\u00ee",
+        "type": null
+       }
+      ]
+     }
+    }
+   ],
+   "releases": [
+    {
+     "id": "d5352ccb-e912-4d8c-b42f-8393ca617d73",
+     "title": "\u0413\u0440\u0443\u043f\u043f\u0430 \u043a\u0440\u043e\u0432\u0438",
+     "status": "Official",
+     "date": "1988",
+     "artist-credit": [
+      {
+       "name": "\u041a\u0438\u043d\u043e",
+       "artist": {
+        "id": "064db6e8-fdfb-4acb-a327-fc2de75b37de"
+       }
+      }
+     ],
+     "release-group": {
+      "id": "7ff1eff0-a8c8-37dc-807e-eea5a9e173b5",
+      "title": "\u0413\u0440\u0443\u043f\u043f\u0430 \u043a\u0440\u043e\u0432\u0438",
+      "primary-type": "Album"
+     }
+    },
+    {
+     "id": "3c2ba666-6b04-366e-9a85-1e2961efdac5",
+     "title": "Gruppa krovi",
+     "status": "Pseudo-Release",
+     "date": "1988",
+     "artist-credit": [
+      {
+       "name": "\u041a\u0438\u043d\u043e",
+       "artist": {
+        "id": "064db6e8-fdfb-4acb-a327-fc2de75b37de"
+       }
+      }
+     ],
+     "release-group": {
+      "id": "7ff1eff0-a8c8-37dc-807e-eea5a9e173b5",
+      "title": "\u0413\u0440\u0443\u043f\u043f\u0430 \u043a\u0440\u043e\u0432\u0438",
+      "primary-type": "Album"
+     }
+    },
+    {
+     "id": "004524ca-7fca-4783-9ed5-a74a7e6525a9",
+     "title": "\u0413\u0440\u0443\u043f\u043f\u0430 \u043a\u0440\u043e\u0432\u0438",
+     "status": "Official",
+     "date": "1989",
+     "artist-credit": [
+      {
+       "name": "\u041a\u0438\u043d\u043e",
+       "artist": {
+        "id": "064db6e8-fdfb-4acb-a327-fc2de75b37de"
+       }
+      }
+     ],
+     "release-group": {
+      "id": "7ff1eff0-a8c8-37dc-807e-eea5a9e173b5",
+      "title": "\u0413\u0440\u0443\u043f\u043f\u0430 \u043a\u0440\u043e\u0432\u0438",
+      "primary-type": "Album"
+     }
+    },
+    {
+     "id": "e7806421-1b98-4b7c-9a96-cdf70688af07",
+     "title": "\u0413\u0440\u0443\u043f\u043f\u0430 \u043a\u0440\u043e\u0432\u0438",
+     "status": "Pseudo-Release",
+     "date": "1989",
+     "artist-credit": [
+      {
+       "name": "\u041a\u0438\u043d\u043e",
+       "artist": {
+        "id": "064db6e8-fdfb-4acb-a327-fc2de75b37de"
+       }
+      }
+     ],
+     "release-group": {
+      "id": "7ff1eff0-a8c8-37dc-807e-eea5a9e173b5",
+      "title": "\u0413\u0440\u0443\u043f\u043f\u0430 \u043a\u0440\u043e\u0432\u0438",
+      "primary-type": "Album"
+     }
+    },
+    {
+     "id": "f0b87b19-b50f-4e03-a759-a6319b679b32",
+     "title": "\u041b\u0435\u0433\u0435\u043d\u0434\u044b \u0440\u0443\u0441\u0441\u043a\u043e\u0433\u043e \u0440\u043e\u043a\u0430: \u0412\u044b\u043f\u0443\u0441\u043a 1",
+     "status": "Official",
+     "date": "1996",
+     "artist-credit": [
+      {
+       "name": "Various Artists",
+       "artist": {
+        "id": "89ad4ac3-39f7-470e-963a-56509c546377"
+       }
+      }
+     ],
+     "release-group": {
+      "id": "6b8d3b86-d226-4ad5-9669-bc65605b0a7c",
+      "title": "\u041b\u0435\u0433\u0435\u043d\u0434\u044b \u0440\u0443\u0441\u0441\u043a\u043e\u0433\u043e \u0440\u043e\u043a\u0430: \u0412\u044b\u043f\u0443\u0441\u043a 1",
+      "primary-type": "Album",
+      "secondary-types": [
+       "Compilation"
+      ]
+     }
+    },
+    {
+     "id": "2ed1bb85-ca4a-3953-81ef-4a32235ae092",
+     "title": "\u041b\u0435\u0433\u0435\u043d\u0434\u044b \u0440\u0443\u0441\u0441\u043a\u043e\u0433\u043e \u0440\u043e\u043a\u0430",
+     "status": "Official",
+     "date": "1996",
+     "artist-credit": [
+      {
+       "name": "\u041a\u0438\u043d\u043e",
+       "artist": {
+        "id": "064db6e8-fdfb-4acb-a327-fc2de75b37de"
+       }
+      }
+     ],
+     "release-group": {
+      "id": "0ec8fe43-bc23-4b89-921d-e080ba9b2981",
+      "title": "\u041b\u0435\u0433\u0435\u043d\u0434\u044b \u0440\u0443\u0441\u0441\u043a\u043e\u0433\u043e \u0440\u043e\u043a\u0430",
+      "primary-type": "Album",
+      "secondary-types": [
+       "Compilation"
+      ]
+     }
+    },
+    {
+     "id": "42b3e7b3-f8c4-40c5-a3da-d04fc1864635",
+     "title": "\u041b\u0435\u0433\u0435\u043d\u0434\u044b \u0440\u0443\u0441\u0441\u043a\u043e\u0433\u043e \u0440\u043e\u043a\u0430, \u0432\u044b\u043f\u0443\u0441\u043a 2",
+     "status": "Official",
+     "date": "1998",
+     "artist-credit": [
+      {
+       "name": "\u041a\u0438\u043d\u043e",
+       "artist": {
+        "id": "064db6e8-fdfb-4acb-a327-fc2de75b37de"
+       }
+      }
+     ],
+     "release-group": {
+      "id": "380716f7-e43f-326f-ae4e-f94795b1839a",
+      "title": "\u041b\u0435\u0433\u0435\u043d\u0434\u044b \u0440\u0443\u0441\u0441\u043a\u043e\u0433\u043e \u0440\u043e\u043a\u0430. \u0412\u044b\u043f\u0443\u0441\u043a 2",
+      "primary-type": "Album",
+      "secondary-types": [
+       "Compilation"
+      ]
+     }
+    },
+    {
+     "id": "ff9f70b1-7106-4de9-ba4a-d2339c313236",
+     "title": "\u041a\u0438\u043d\u043e",
+     "status": "Promotion",
+     "date": "1998-08",
+     "artist-credit": [
+      {
+       "name": "\u041a\u0438\u043d\u043e",
+       "artist": {
+        "id": "064db6e8-fdfb-4acb-a327-fc2de75b37de"
+       }
+      }
+     ],
+     "release-group": {
+      "id": "c73f0a64-27ee-333c-927e-d5480c9e4528",
+      "title": "\u041a\u0438\u043d\u043e",
+      "primary-type": "Album",
+      "secondary-types": [
+       "Compilation"
+      ]
+     }
+    },
+    {
+     "id": "c92d4dec-8693-458a-8326-26a627d82cfe",
+     "title": "The Best Of",
+     "date": "1999",
+     "artist-credit": [
+      {
+       "name": "\u041a\u0438\u043d\u043e",
+       "artist": {
+        "id": "064db6e8-fdfb-4acb-a327-fc2de75b37de"
+       }
+      }
+     ],
+     "release-group": {
+      "id": "1c7557a0-ce8d-4158-94b6-6cfd70620ed3",
+      "title": "The Best Of",
+      "primary-type": "Album",
+      "secondary-types": [
+       "Compilation"
+      ]
+     }
+    },
+    {
+     "id": "a11b8ce0-de9d-489c-b603-e55aa7e52b7d",
+     "title": "\u041f\u043e\u0441\u043b\u0435\u0434\u043d\u0438\u0439 \u0433\u0435\u0440\u043e\u0439",
+     "status": "Pseudo-Release",
+     "date": "2001",
+     "artist-credit": [
+      {
+       "name": "\u041a\u0438\u043d\u043e",
+       "artist": {
+        "id": "064db6e8-fdfb-4acb-a327-fc2de75b37de"
+       }
+      }
+     ],
+     "release-group": {
+      "id": "89f0403a-66be-4935-8457-00b2443fa447",
+      "title": "\ube45\ud1a0\ub974 \ucd5c (The Last Hero)",
+      "primary-type": "Album",
+      "secondary-types": [
+       "Compilation"
+      ]
+     }
+    },
+    {
+     "id": "4d904981-28b8-4a07-bc91-4064e192ec05",
+     "title": "Vladivostok FM: Music From and Inspired by Grand Theft Auto IV",
+     "status": "Official",
+     "date": "2007-03-27",
+     "artist-credit": [
+      {
+       "name": "Various Artists",
+       "artist": {
+        "id": "89ad4ac3-39f7-470e-963a-56509c546377"
+       }
+      }
+     ],
+     "release-group": {
+      "id": "51f29304-07d3-40fe-a0bc-4f557b0c7f6c",
+      "title": "Vladivostok FM: Music From and Inspired by Grand Theft Auto IV",
+      "primary-type": "Album",
+      "secondary-types": [
+       "Soundtrack"
+      ]
+     }
+    },
+    {
+     "id": "e84ca7f8-53bb-45bb-b0d5-948d2c9f5dfb",
+     "title": "\u041f\u043e\u043b\u043d\u043e\u0435 \u0441\u043e\u0431\u0440\u0430\u043d\u0438\u0435 \u0441\u043e\u0447\u0438\u043d\u0435\u043d\u0438\u0439, mp3 \u043a\u043e\u043b\u043b\u0435\u043a\u0446\u0438\u044f \u0432 XI \u0442\u043e\u043c\u0430\u0445",
+     "date": "2008",
+     "artist-credit": [
+      {
+       "name": "\u041a\u0438\u043d\u043e",
+       "artist": {
+        "id": "064db6e8-fdfb-4acb-a327-fc2de75b37de"
+       }
+      },
+      {
+       "name": "\u0412\u0438\u043a\u0442\u043e\u0440 \u0426\u043e\u0439",
+       "artist": {
+        "id": "7da030e4-3b08-4e29-b497-344d809589fd"
+       }
+      }
+     ],
+     "release-group": {
+      "id": "03deea60-202d-4c87-b6e2-99d49ecff4b6",
+      "title": "\u041f\u043e\u043b\u043d\u043e\u0435 \u0441\u043e\u0431\u0440\u0430\u043d\u0438\u0435 \u0441\u043e\u0447\u0438\u043d\u0435\u043d\u0438\u0439, mp3 \u043a\u043e\u043b\u043b\u0435\u043a\u0446\u0438\u044f \u0432 XI \u0442\u043e\u043c\u0430\u0445",
+      "primary-type": "Album",
+      "secondary-types": [
+       "Compilation"
+      ]
+     }
+    },
+    {
+     "id": "bcd0cce3-6ede-45f6-bb31-b5c533c0454d",
+     "title": "Grand Theft Auto IV: Vladivostok FM",
+     "status": "Bootleg",
+     "date": "2008-04-29",
+     "artist-credit": [
+      {
+       "name": "Various Artists",
+       "artist": {
+        "id": "89ad4ac3-39f7-470e-963a-56509c546377"
+       }
+      }
+     ],
+     "release-group": {
+      "id": "1f7fc112-60cc-4df1-a556-447a3c80cafa",
+      "title": "Grand Theft Auto IV: Vladivostok FM",
+      "primary-type": "Album",
+      "secondary-types": [
+       "Compilation"
+      ]
+     }
+    },
+    {
+     "id": "549f3069-256c-4b2b-909f-9f5212165c9c",
+     "title": "Rockstar Games Presents Music from and Inspired by Grand Theft Auto IV: Vladivostok FM",
+     "status": "Official",
+     "date": "2008-04-29",
+     "artist-credit": [
+      {
+       "name": "Various Artists",
+       "artist": {
+        "id": "89ad4ac3-39f7-470e-963a-56509c546377"
+       }
+      }
+     ],
+     "release-group": {
+      "id": "51f29304-07d3-40fe-a0bc-4f557b0c7f6c",
+      "title": "Vladivostok FM: Music From and Inspired by Grand Theft Auto IV",
+      "primary-type": "Album",
+      "secondary-types": [
+       "Soundtrack"
+      ]
+     }
+    },
+    {
+     "id": "907a2e23-605d-478a-aa4b-ab612b1ab2a2",
+     "title": "\u041b\u0435\u0433\u0435\u043d\u0434\u044b \u0440\u0443\u0441\u0441\u043a\u043e\u0433\u043e \u0440\u043e\u043a\u0430: The Best 2",
+     "status": "Official",
+     "artist-credit": [
+      {
+       "name": "Various Artists",
+       "artist": {
+        "id": "89ad4ac3-39f7-470e-963a-56509c546377"
+       }
+      }
+     ],
+     "release-group": {
+      "id": "ab98f6dc-a775-46be-83a6-b347864b9729",
+      "title": "\u041b\u0435\u0433\u0435\u043d\u0434\u044b \u0440\u0443\u0441\u0441\u043a\u043e\u0433\u043e \u0440\u043e\u043a\u0430: The Best 2",
+      "primary-type": "Album",
+      "secondary-types": [
+       "Compilation"
+      ]
+     }
+    },
+    {
+     "id": "1b4627be-6296-458b-ab27-c8848f61e4dd",
+     "title": "\u041b\u0443\u0447\u0448\u0435\u0435 \u0438 \u043b\u044e\u0431\u0438\u043c\u043e\u0435",
+     "status": "Bootleg",
+     "date": "",
+     "artist-credit": [
+      {
+       "name": "\u041a\u0438\u043d\u043e",
+       "artist": {
+        "id": "064db6e8-fdfb-4acb-a327-fc2de75b37de"
+       }
+      }
+     ],
+     "release-group": {
+      "id": "23d1cadb-7e25-4ee8-9122-cdb256cb4ea4",
+      "title": "\u041b\u0443\u0447\u0448\u0435\u0435 \u0438 \u043b\u044e\u0431\u0438\u043c\u043e\u0435",
+      "primary-type": "Album",
+      "secondary-types": [
+       "Compilation"
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "id": "b81a9071-143d-493a-a79f-93c89343eec4",
+   "score": 93,
+   "title": "\u0413\u0440\u0443\u043f\u043f\u0430 \u043a\u0440\u043e\u0432\u0438 (remix)",
+   "length": 299960,
+   "disambiguation": "\u0420\u0438\u043a\u043e\u0448\u0435\u0442 remix",
+   "video": null,
+   "first-release-date": "2000",
+   "artist-credit": [
+    {
+     "name": "\u041a\u0438\u043d\u043e",
+     "artist": {
+      "id": "064db6e8-fdfb-4acb-a327-fc2de75b37de",
+      "name": "\u041a\u0438\u043d\u043e",
+      "aliases": [
+       {
+        "name": "\u0410\u0431\u0441\u043e\u043b\u044e\u0442\u043d\u043e\u0435 \u043a\u0438\u043d\u043e",
+        "type": "Search hint"
+       },
+       {
+        "name": "Kino",
+        "type": "Artist name"
+       },
+       {
+        "name": "\u041a\u0456\u043d\u043e",
+        "type": null
+       },
+       {
+        "name": "\u041a\u0438\u043d\u043e",
+        "type": "Artist name"
+       },
+       {
+        "name": "Gruppa Kino",
+        "type": null
+       },
+       {
+        "name": "\u00ca\u00e8\u00ed\u00ee",
+        "type": null
+       }
+      ]
+     }
+    }
+   ],
+   "releases": [
+    {
+     "id": "5f37bd17-ae2a-419c-b12f-efc98ffc2f6b",
+     "title": "\u041f\u0435\u0447\u0430\u043b\u044c",
+     "status": "Official",
+     "date": "2000",
+     "artist-credit": [
+      {
+       "name": "\u0412\u0438\u043a\u0442\u043e\u0440 \u0426\u043e\u0439",
+       "artist": {
+        "id": "7da030e4-3b08-4e29-b497-344d809589fd"
+       }
+      }
+     ],
+     "release-group": {
+      "id": "de4c2374-a0fa-4a6c-8c54-4c831880017c",
+      "title": "\u041f\u0435\u0447\u0430\u043b\u044c",
+      "primary-type": "Album",
+      "secondary-types": [
+       "Remix"
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "id": "19ac7cba-6ec8-4b4b-9245-953bed548b80",
+   "score": 92,
+   "title": "\u0413\u0440\u0443\u043f\u043f\u0430 \u041a\u0440\u043e\u0432\u0438",
+   "length": 257000,
+   "video": null,
+   "first-release-date": "2022",
+   "artist-credit": [
+    {
+     "name": "\u0421\u0438\u043c\u0444\u043e\u043d\u0438\u0447\u0435\u0441\u043a\u043e\u0435 \u041a\u0438\u043d\u043e",
+     "artist": {
+      "id": "e9c9406f-20dc-4c10-a4c7-e7bedc7fc28e",
+      "name": "\u0421\u0438\u043c\u0444\u043e\u043d\u0438\u0447\u0435\u0441\u043a\u043e\u0435 \u041a\u0438\u043d\u043e",
+      "aliases": [
+       {
+        "name": "Simfonicheskoe Kino",
+        "type": "Artist name"
+       }
+      ]
+     }
+    }
+   ],
+   "releases": [
+    {
+     "id": "e980db9b-8c6d-4e30-8549-0e58500c2391",
+     "title": "\u0421\u0438\u043c\u0444\u043e\u041a\u0438\u043d\u043e",
+     "status": "Official",
+     "date": "2022",
+     "artist-credit": [
+      {
+       "name": "\u0421\u0438\u043c\u0444\u043e\u043d\u0438\u0447\u0435\u0441\u043a\u043e\u0435 \u041a\u0438\u043d\u043e",
+       "artist": {
+        "id": "e9c9406f-20dc-4c10-a4c7-e7bedc7fc28e"
+       }
+      }
+     ],
+     "release-group": {
+      "id": "1c3afe71-3cd1-449a-9334-b29b61ce40cc",
+      "title": "\u0421\u0438\u043c\u0444\u043e\u041a\u0438\u043d\u043e",
+      "primary-type": "Album"
+     }
+    },
+    {
+     "id": "2a90d53a-2186-4f7a-b57f-74096f8dfbde",
+     "title": "\u0421\u0438\u043c\u0444\u043e\u041a\u0438\u043d\u043e",
+     "status": "Official",
+     "date": "2022",
+     "artist-credit": [
+      {
+       "name": "\u0421\u0438\u043c\u0444\u043e\u043d\u0438\u0447\u0435\u0441\u043a\u043e\u0435 \u041a\u0438\u043d\u043e",
+       "artist": {
+        "id": "e9c9406f-20dc-4c10-a4c7-e7bedc7fc28e"
+       }
+      }
+     ],
+     "release-group": {
+      "id": "1c3afe71-3cd1-449a-9334-b29b61ce40cc",
+      "title": "\u0421\u0438\u043c\u0444\u043e\u041a\u0438\u043d\u043e",
+      "primary-type": "Album"
+     }
+    }
+   ]
+  },
+  {
+   "id": "86631e19-c475-4874-9e8e-cf57bd75bab0",
+   "score": 92,
+   "title": "\u0413\u0440\u0443\u043f\u043f\u0430 \u041a\u0440\u043e\u0432\u0438",
+   "length": 260613,
+   "video": null,
+   "first-release-date": "2020",
+   "artist-credit": [
+    {
+     "name": "\u0421\u0438\u043c\u0444\u043e\u043d\u0438\u0447\u0435\u0441\u043a\u043e\u0435 \u041a\u0438\u043d\u043e",
+     "artist": {
+      "id": "e9c9406f-20dc-4c10-a4c7-e7bedc7fc28e",
+      "name": "\u0421\u0438\u043c\u0444\u043e\u043d\u0438\u0447\u0435\u0441\u043a\u043e\u0435 \u041a\u0438\u043d\u043e",
+      "aliases": [
+       {
+        "name": "Simfonicheskoe Kino",
+        "type": "Artist name"
+       }
+      ]
+     }
+    }
+   ],
+   "releases": [
+    {
+     "id": "63e9e65a-872a-4354-9ac8-082ac3e6b0d8",
+     "title": "\u0421\u0438\u043c\u0444\u043e\u043d\u0438\u041a",
+     "status": "Official",
+     "date": "2020",
+     "artist-credit": [
+      {
+       "name": "\u0421\u0438\u043c\u0444\u043e\u043d\u0438\u0447\u0435\u0441\u043a\u043e\u0435 \u041a\u0438\u043d\u043e",
+       "artist": {
+        "id": "e9c9406f-20dc-4c10-a4c7-e7bedc7fc28e"
+       }
+      }
+     ],
+     "release-group": {
+      "id": "7527e2e7-9e15-4d46-a6ee-7e6055763092",
+      "title": "\u0421\u0438\u043c\u0444\u043e\u043d\u0438\u041a",
+      "primary-type": "Album",
+      "secondary-types": [
+       "Live"
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "id": "d4612334-4b0c-4a03-83a1-430256ccb172",
+   "score": 84,
+   "title": "\u0413\u0440\u0443\u043f\u043f\u0430 \u043a\u0440\u043e\u0432\u0438",
+   "length": 273000,
+   "video": null,
+   "first-release-date": "2010-09-22",
+   "artist-credit": [
+    {
+     "name": "\u041a\u0438\u043d\u043e",
+     "artist": {
+      "id": "064db6e8-fdfb-4acb-a327-fc2de75b37de",
+      "name": "\u041a\u0438\u043d\u043e",
+      "aliases": [
+       {
+        "name": "\u0410\u0431\u0441\u043e\u043b\u044e\u0442\u043d\u043e\u0435 \u043a\u0438\u043d\u043e",
+        "type": "Search hint"
+       },
+       {
+        "name": "Kino",
+        "type": "Artist name"
+       },
+       {
+        "name": "\u041a\u0456\u043d\u043e",
+        "type": null
+       },
+       {
+        "name": "\u041a\u0438\u043d\u043e",
+        "type": "Artist name"
+       },
+       {
+        "name": "Gruppa Kino",
+        "type": null
+       },
+       {
+        "name": "\u00ca\u00e8\u00ed\u00ee",
+        "type": null
+       }
+      ]
+     },
+     "joinphrase": " \u0438 "
+    },
+    {
+     "name": "\u0418\u0433\u043e\u0440\u044c \u0412\u0434\u043e\u0432\u0438\u043d",
+     "artist": {
+      "id": "990c9ba3-a793-4d27-8167-1d9b96c6b1d7",
+      "name": "\u0418\u0433\u043e\u0440\u044c \u0412\u0434\u043e\u0432\u0438\u043d",
+      "aliases": [
+       {
+        "name": "Igor Vdovin",
+        "type": null
+       }
+      ]
+     }
+    }
+   ],
+   "releases": [
+    {
+     "id": "b2c65daa-68e5-4393-9784-05467d95deb7",
+     "title": "\u0418\u0433\u043b\u0430 Remix",
+     "status": "Official",
+     "date": "2010-09-22",
+     "artist-credit": [
+      {
+       "name": "Various Artists",
+       "artist": {
+        "id": "89ad4ac3-39f7-470e-963a-56509c546377"
+       }
+      }
+     ],
+     "release-group": {
+      "id": "99b1e2b7-422e-4397-ae7e-694ffd4c17f4",
+      "title": "\u0418\u0433\u043b\u0430 Remix",
+      "primary-type": "Album",
+      "secondary-types": [
+       "Soundtrack"
+      ]
+     }
+    }
+   ]
+  }
+ ]
+}

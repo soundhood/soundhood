@@ -343,6 +343,103 @@ messy names. Used by tests, by `soundhood-tools fixture-lib <dir>`, and by the a
 - lofty 0.25 writes ID3v2 frames from a generic `Tag` in HashMap order (bytes differ run to run): `file_hash_after`
   is not reproducible across identical writes; the fixture generator sorts frames to stay deterministic.
 
+## enrich: `src/enrich/` (zone: enrich; feature `online`)
+
+Looks up the first release year, the album and the lyrics of songs. **Proposes only**: no user file, no
+index, no library access; a proposal is applied later through `ingest`. A wrong year or wrong lyrics are
+worse than none, so a part without a certain answer carries a reason instead.
+
+```rust
+pub struct Switches { pub online_lookups: bool, pub musicbrainz: bool, pub lrclib: bool } // the user's settings
+pub struct Allowed { /* private: made only by */ }
+impl Allowed {
+  pub fn from_switches(s: &Switches) -> Result<Allowed>;  // Error::Refused while off
+  pub fn off_switch(&self) -> OffSwitch;                  // kept by the host while a run is under way
+}
+#[derive(Clone)] pub struct OffSwitch;
+impl OffSwitch { pub fn apply(&self, s: &Switches); } // what is off in `s` gets no further request; never switches on
+pub struct Cache; // SQLite file `enrich-cache.sqlite`
+impl Cache {
+  pub fn open(dir: &Path, library_root: &Path) -> Result<Cache>; // app data; Error::Refused inside the library
+  pub fn in_memory() -> Result<Cache>;
+}
+pub struct SongFacts { pub id: String, pub title: String, pub artist: String, pub album: String,
+  pub duration_ms: u64, pub year: Option<i32>, pub has_lyrics: bool, pub file_name: String }
+pub struct Ask { pub years: bool, pub albums: bool, pub lyrics: bool, pub recheck_years: bool } // Ask::missing()
+pub struct Enricher;
+impl Enricher {
+  pub fn live(allowed: Allowed, app_version: &str, cache: Cache) -> Result<Enricher>;
+  pub fn with_parts(allowed: Allowed, transport: Box<dyn Transport>, clock: Arc<dyn Clock>, cache: Cache) -> Enricher; // tests
+  /// Blocking, in order, on the calling thread. `on` is called after each song that was looked up.
+  pub fn run(&self, songs: &[SongFacts], ask: &Ask, cancel: &AtomicBool,
+             on: &mut dyn FnMut(&Proposal, &Progress)) -> RunReport;
+  /// One song, e.g. just downloaded. Ok(None): it has everything asked for, or its service is switched off.
+  pub fn one(&self, song: &SongFacts, ask: &Ask, cancel: &AtomicBool) -> Result<Option<Proposal>, Stop>;
+}
+pub struct Proposal { pub id: String, pub year: Part<YearFound>, pub album: Part<String>,
+  pub lyrics: Part<Lyrics>, pub musicbrainz: Option<MbIds> }
+pub enum Part<T> { NotAsked, AlreadyRight, Found { value: T, source: Service, confidence: Confidence, why: String },
+  Nothing { reason: Reason } }           // JSON: tagged by "state"
+pub struct YearFound { pub year: i32, pub differs: bool, pub had: Option<i32> } // differs: never applied silently
+pub enum Lyrics { Timed { lrc: String }, Plain { text: String }, Instrumental } // JSON: tagged by "kind"
+pub struct RunReport { pub progress: Progress, pub complete: usize, pub service_off: usize,
+  pub not_reached: usize, pub from_cache: usize, pub stopped: Option<Stop>, pub notes: Vec<String> }
+pub fn year_of(text: &str) -> Option<i32>; // "1975-11-21" -> 1975, for a caller's year tag
+```
+
+The host keeps the off switch of every running lookup and passes it every change of the settings. The flag is
+looked at before every request and during every wait, so the run ends with `StopCode::SwitchedOff`; with one
+service off, the other goes on. Switching on again needs a new `Allowed`.
+
+```rust
+// start: the lock comes first, so a change of the settings cannot slip in between
+let mut running = state.lookups.lock().unwrap();          // the host's own Vec<OffSwitch>
+let allowed = Allowed::from_switches(&state.switches())?; // the settings as they are now
+running.push(allowed.off_switch());
+drop(running);
+let enricher = Enricher::live(allowed, APP_VERSION, cache)?;
+std::thread::spawn(move || enricher.run(&songs, &ask, &cancel, &mut on)); // empty the Vec when all are done
+// in the command that saves the settings, after saving:
+for off in state.lookups.lock().unwrap().iter() { off.apply(&state.switches()); }
+```
+
+- **Same song** means: the title without its extras, the artist, the guests, the version and the length agree.
+  Remaster, edition, edit and video words in brackets or after a dash are ignored; live, remix, acoustic, demo,
+  karaoke, sped up, re-recorded, language and similar words make a recording of its own. The file name and the
+  album can add such a word or a guest, never remove one. Length: 5 s (`LENGTH_TOLERANCE_MS`), versions and lyrics 2 s.
+- **Guests** are part of the version. Whoever our title, artist, file name or album names must be in the answer. An
+  answer that names more people counts only when no fitting one names exactly ours, and only when all such
+  answers name the same people (lyrics: have the same text); it is never `High`.
+- **Live**: the length proves nothing. A song with an album takes only recordings (or lyrics) from that album. Without
+  one, a place or year in the title or file name must agree. With neither, `Ambiguous`. A bare "Live" is never `High`.
+- **Artists that are nobody**: "Traditional", "[unknown]", "Various Artists" and the like are `NoArtist`; an artist
+  MusicBrainz lists as a composer is `Ambiguous`.
+- **Year**: the earliest dated official album, single, EP or soundtrack among the matching recordings, or among those
+  on the song's own album when that is among the answers. Compilations, live, remix and DJ mix releases never give
+  it. No year when only compilations are known; when a compilation, or a recording of the song up to 30 s longer
+  or shorter, is older, by one year too; when the song's album is known and an older single or an album up to two
+  years older has the song, or the album's recording is a remaster; when no album is known and recordings on
+  unrelated albums are more than 7 years apart; when two artists share the name; when a title many songs have
+  ("Intro") comes without its album; when several live recordings or remixes fit with different years; when an
+  album behind the year first came out earlier (up to three albums are asked about).
+- **Album**: the earliest album or EP with the song, at most two years after the song, when it is the only one.
+- **Lyrics**: `/api/get`, then `/api/search`, with the guests the tags name first, then without; a guest only the file
+  name knows is not sent. Words from `/api/get` are taken at once when everything agrees; "no words" also needs the
+  search and is believed only when no fitting answer has words. Timed text is taken as received after a check. When
+  answers disagree on when the singing starts, only the plain words are proposed.
+- **Network**: only https to `musicbrainz.org` and `lrclib.net`; title, artist, album, length and a MusicBrainz id
+  it gave itself; no redirects; one request at a time per service for the whole process, 1 s (MusicBrainz) and 0.7 s
+  (LRCLIB) after the last answer. `Request::url` is the only place that builds an address.
+- **Caps**: a page of recordings 2 MB, 100 recordings, 2,000 releases each, and reduced before the next page is asked
+  for; titles, artists and comments over 500 characters are refused before they are read.
+- **Trouble**: 503 and 429 wait for `Retry-After` (at least 1.5 s, doubling) and are tried 5 and 3 times; a
+  wish above 60 s, or three failed requests in a row (10 min), or a refusal like 403 (1 h) takes the service out.
+  A wait the service asked for is stored before the next request can start, also when the song fails or the run is
+  cancelled; of two waits the later one counts. Offline, a web page instead of data, a redirect or a broken secure
+  connection end the run with one `Stop`.
+- **Cache**: answers 180 days, "not found" and "no words" 30 days, trouble never. A second run asks only for what is
+  new. Raise `RULES` in `cache.rs` when the matching rules change.
+
 ## sync: `src/sync/` (Phase 2 stub)
 
 `SyncProvider` trait only, per the build brief §4.6.
