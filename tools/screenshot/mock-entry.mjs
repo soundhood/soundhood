@@ -373,6 +373,8 @@ function answer(cmd, args) {
       return null;
     case "plugin:dialog|open":
       return mock.pickFolder;
+    case "plugin:soundhood-ytdl|playback":
+      return null;
     case "plugin:soundhood-ytdl|register_listener":
     case "plugin:soundhood-ytdl|remove_listener":
       return null;

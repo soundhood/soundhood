@@ -13,8 +13,8 @@
     <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" android:maxSdkVersion="32" />
     <uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE" android:maxSdkVersion="29" />
 
-    <!-- Background work, declared ahead of the foreground services: downloads and sync here, playback
-         in the Phase 3 player plugin (the media-playback ones move there with it). -->
+    <!-- Background work: the playback service below, and the download and sync services to come (the
+         media-playback ones move to the Phase 3 player plugin). -->
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
@@ -23,5 +23,12 @@
     <!-- youtubedl-android and rclone run python, ffmpeg and rclone as executables from the native
          library folder, so the .so files must be extracted at install time. The app's Gradle
          `useLegacyPackaging = true` (patch-android.py) is what stores them that way in the APK. -->
-    <application android:extractNativeLibs="true" />
+    <application android:extractNativeLibs="true">
+        <!-- Runs while music plays, so Android lets the next song start with the phone locked. -->
+        <service
+            android:name="com.mgmat.soundhood.ytdl.PlaybackService"
+            android:exported="false"
+            android:foregroundServiceType="mediaPlayback"
+            android:stopWithTask="false" />
+    </application>
 </manifest>

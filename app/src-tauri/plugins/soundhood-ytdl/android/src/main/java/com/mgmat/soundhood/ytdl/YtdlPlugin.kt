@@ -41,6 +41,13 @@ class ProtonSyncArgs {
 }
 
 @InvokeArg
+class PlaybackArgs {
+  var playing: Boolean = false
+  var title: String = ""
+  var artist: String = ""
+}
+
+@InvokeArg
 class CancelArgs {
   lateinit var id: String
 }
@@ -390,6 +397,16 @@ step("https youtube robots", lambda: urllib.request.urlopen("https://www.youtube
         Log.e(TAG, "proton sync failed", e)
         invoke.reject(e.message ?: e.toString())
       }
+    }
+  }
+
+  /** The player started, paused or ended a song (PlaybackService). */
+  @Command
+  fun playback(invoke: Invoke) {
+    val args = invoke.parseArgs(PlaybackArgs::class.java)
+    activity.runOnUiThread {
+      PlaybackService.update(activity.applicationContext, args.playing, args.title, args.artist)
+      invoke.resolve(JSObject().apply { put("ok", true) })
     }
   }
 

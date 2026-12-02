@@ -1,0 +1,10 @@
+<!-- The notification's icon: a music note, one colour (Android tints it). -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M9,4 L19,2 L19,16 A3,3 0 1 1 17,13.17 L17,6.4 L11,7.6 L11,18 A3,3 0 1 1 9,15.17 Z" />
+</vector>

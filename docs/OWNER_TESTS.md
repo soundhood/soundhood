@@ -133,4 +133,10 @@ your files. Tests 1 and 2 above ("looks as before") are replaced by tests 8 and 
     sidebar, the queue on the right and the player bar; nothing else should differ. Tell the team
     anything that looks different for another reason.
 
+## 0.3.1: fix
+
+18. **Songs change with the phone locked.** Install 0.3.1 on the phone, unplug it, play a playlist,
+    lock the phone and listen to four or more songs without touching it.
+    *Expected:* every next song starts by itself.
+
 When a test fails, open Settings, Tools, **Copy log** on that device and send the log with the test number.

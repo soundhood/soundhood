@@ -331,6 +331,18 @@
           "markdownDescription": "Denies the netcheck command without any pre-configured scope."
         },
         {
+          "description": "Enables the playback command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-playback",
+          "markdownDescription": "Enables the playback command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the playback command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-playback",
+          "markdownDescription": "Denies the playback command without any pre-configured scope."
+        },
+        {
           "description": "Enables the proton_login command without any pre-configured scope.",
           "type": "string",
           "const": "allow-proton-login",
@@ -427,10 +439,10 @@
           "markdownDescription": "Denies the ytdlp_version command without any pre-configured scope."
         },
         {
-          "description": "Soundhood's on-device downloader: start/cancel a yt-dlp download, read/update the yt-dlp version.\n#### This default permission set includes:\n\n- `allow-download`\n- `allow-cancel`\n- `allow-ytdlp-version`\n- `allow-ytdlp-update`\n- `allow-netcheck`\n- `allow-proton-status`\n- `allow-proton-login`\n- `allow-proton-sync`\n- `allow-proton-logout`\n- `allow-register-listener`\n- `allow-remove-listener`",
+          "description": "Soundhood's on-device downloader: start/cancel a yt-dlp download, read/update the yt-dlp version.\n#### This default permission set includes:\n\n- `allow-download`\n- `allow-cancel`\n- `allow-ytdlp-version`\n- `allow-ytdlp-update`\n- `allow-netcheck`\n- `allow-proton-status`\n- `allow-proton-login`\n- `allow-proton-sync`\n- `allow-proton-logout`\n- `allow-playback`\n- `allow-register-listener`\n- `allow-remove-listener`",
           "type": "string",
           "const": "default",
-          "markdownDescription": "Soundhood's on-device downloader: start/cancel a yt-dlp download, read/update the yt-dlp version.\n#### This default permission set includes:\n\n- `allow-download`\n- `allow-cancel`\n- `allow-ytdlp-version`\n- `allow-ytdlp-update`\n- `allow-netcheck`\n- `allow-proton-status`\n- `allow-proton-login`\n- `allow-proton-sync`\n- `allow-proton-logout`\n- `allow-register-listener`\n- `allow-remove-listener`"
+          "markdownDescription": "Soundhood's on-device downloader: start/cancel a yt-dlp download, read/update the yt-dlp version.\n#### This default permission set includes:\n\n- `allow-download`\n- `allow-cancel`\n- `allow-ytdlp-version`\n- `allow-ytdlp-update`\n- `allow-netcheck`\n- `allow-proton-status`\n- `allow-proton-login`\n- `allow-proton-sync`\n- `allow-proton-logout`\n- `allow-playback`\n- `allow-register-listener`\n- `allow-remove-listener`"
         }
       ]
     }

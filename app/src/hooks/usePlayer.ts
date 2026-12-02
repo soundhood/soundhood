@@ -8,6 +8,7 @@ import { useEffect, useMemo, useRef, useState, type SetStateAction } from "react
 import { convertFileSrc, invoke } from "@tauri-apps/api/core";
 import { createLoader, createUrlSlot, mimeFor } from "../features/player/audioLoader";
 import { createClock } from "../features/player/playbackClock";
+import { createPlaybackNotice } from "../features/player/playbackNotice";
 import * as Q from "../features/queue/queueModel";
 import { clamp } from "../lib/format";
 import { KEY_VOLUME, storePromise } from "../lib/store";
@@ -382,17 +383,29 @@ export function usePlayer({ isMobile, setStatus, allTracks, filteredTracks, open
       if (Number.isFinite(d) && d > 0) clock.set({ duration: d });
     };
     const ended = () => handlers.current.onEnded();
+    // Paused or resumed from outside (a call, another app that takes the sound): the screens and the
+    // phone's playback service follow the element.
+    const onPause = () => {
+      if (audio.paused) setIsPlaying(false);
+    };
+    const onPlaying = () => {
+      if (!audio.paused) setIsPlaying(true);
+    };
     audio.addEventListener("timeupdate", onTime);
     audio.addEventListener("loadstart", onLoadStart);
     audio.addEventListener("loadedmetadata", onLength);
     audio.addEventListener("durationchange", onLength);
     audio.addEventListener("ended", ended);
+    audio.addEventListener("pause", onPause);
+    audio.addEventListener("playing", onPlaying);
     return () => {
       audio.removeEventListener("timeupdate", onTime);
       audio.removeEventListener("loadstart", onLoadStart);
       audio.removeEventListener("loadedmetadata", onLength);
       audio.removeEventListener("durationchange", onLength);
       audio.removeEventListener("ended", ended);
+      audio.removeEventListener("pause", onPause);
+      audio.removeEventListener("playing", onPlaying);
     };
   }, [clock]);
 
@@ -429,6 +442,12 @@ export function usePlayer({ isMobile, setStatus, allTracks, filteredTracks, open
     };
   }, [currentPath, cover]);
   useEffect(() => () => cover.clear(), [cover]);
+
+  // The phone: Android is told that music plays, so the next song may start while it is locked.
+  const [tellPhone] = useState(() => createPlaybackNotice((args) => invoke("plugin:soundhood-ytdl|playback", { args })));
+  useEffect(() => {
+    if (isMobile) tellPhone({ playing: isPlaying, title: currentName, artist: currentTrack?.artist || "" });
+  }, [isMobile, isPlaying, currentName, currentTrack?.artist, tellPhone]);
 
   // Lock screen / headset / notification controls (Media Session API). The phone shows the song
   // and artist and routes play/pause/next/previous/seek back into the app; same on desktop.

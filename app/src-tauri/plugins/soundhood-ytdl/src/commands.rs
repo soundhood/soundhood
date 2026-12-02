@@ -177,6 +177,22 @@ pub(crate) async fn proton_logout<R: Runtime>(app: AppHandle<R>) -> Result<()> {
   }
 }
 
+/// Tells Android that music plays (or stopped), so the next song may start with the phone locked.
+#[command]
+pub(crate) async fn playback<R: Runtime>(app: AppHandle<R>, args: PlaybackArgs) -> Result<()> {
+  #[cfg(mobile)]
+  {
+    run_kotlin::<R, PlaybackArgs, serde_json::Value>(&app, "playback", args)
+      .await
+      .map(|_| ())
+  }
+  #[cfg(desktop)]
+  {
+    let _ = (app, args);
+    Ok(())
+  }
+}
+
 #[cfg(test)]
 mod tests {
   use super::*;

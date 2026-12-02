@@ -82,6 +82,17 @@ pub struct ProtonSyncArgs {
 fn default_remote_dir() -> String { "Music".into() }
 fn default_direction() -> String { "both".into() }
 
+/// What the player is doing, for the Android playback service.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct PlaybackArgs {
+  pub playing: bool,
+  #[serde(default)]
+  pub title: String,
+  #[serde(default)]
+  pub artist: String,
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct ProtonStatus {

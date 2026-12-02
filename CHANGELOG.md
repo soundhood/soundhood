@@ -9,12 +9,24 @@ phase's number, and only Phase 7 sets 1.0.0 ([DEV](docs/DEV.md#versions-and-rele
 
 | Version | Phase | Tagged |
 |---|---|---|
+| 0.3.1 | fix after Phase 1 | not tagged yet |
 | 0.3.0 | Phase 1: design system and PC/phone parity | not tagged yet |
 | 0.2.1 | fix after Phase 0 | v0.2.1, 2026-11-06 (local) |
 | 0.2.0 | Phase 0: foundation | v0.2.0, 2026-10-28 (local) |
 | 0.1.0 | the app before the rebuild | never tagged |
 
 ## [Unreleased]
+
+## [0.3.1]
+
+### Fixed
+
+- Phone: with the phone locked, the next song did not start when one ended. It was loaded and waited
+  until the phone was unlocked and Play was pressed. Since Android 15 an app may start sound in the
+  background only while a media service of its own runs, and Soundhood had none. It now runs one
+  while music plays and for 10 minutes after a pause, and keeps the phone awake for the moment
+  between two songs. Android may list Soundhood as running in the background while music plays.
+  Present since before the rebuild.
 
 ## [0.3.0] - Phase 1: design system and PC/phone parity
 
