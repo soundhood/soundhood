@@ -326,6 +326,7 @@ fn old_scan_dir(root: &Path, dir: &Path, out: &mut Vec<Track>) {
         duration_secs: 0,
         added_at: 0,
         year: None,
+        genres: Vec::new(),
       });
     }
   }
@@ -387,13 +388,14 @@ fn old_artist_from_filename(name: &str, known: &HashSet<String>) -> String {
   String::new()
 }
 
-/// The list as the old scan knew it: it had no dates (tests/index_dates.rs checks those).
+/// The list as the old scan knew it: it had no dates and no genres (tests/index_dates.rs checks those).
 fn without_dates(tracks: Vec<Track>) -> Vec<Track> {
   tracks
     .into_iter()
     .map(|t| Track {
       added_at: 0,
       year: None,
+      genres: Vec::new(),
       ..t
     })
     .collect()

@@ -48,7 +48,7 @@ type StartupArgs = {
   setFolder: Setter<string>;
   setAllTracks: Setter<Track[]>;
   setPlaylist: Setter<string>;
-  setQuery: Setter<string>;
+  clearFilters: () => void;
   loadPlaylists: (lib: string) => Promise<PlaylistFile[] | null>;
   refreshLastChange: (lib?: string) => Promise<void>;
   prefs: Prefs;
@@ -69,7 +69,7 @@ export function useStartup({
   setFolder,
   setAllTracks,
   setPlaylist,
-  setQuery,
+  clearFilters,
   loadPlaylists,
   refreshLastChange,
   prefs,
@@ -170,7 +170,7 @@ export function useStartup({
 
         setAllTracks(found);
         setPlaylist("(all)");
-        setQuery("");
+        clearFilters();
         setStatus(`Found ${songCount(found.length)}`);
         await loadPlaylists(saved);
         await refreshLastChange(saved);

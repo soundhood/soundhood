@@ -269,7 +269,9 @@ ends in it: where Enter submits and the sheet closes, it never presses what the 
 `role="combobox"` on the button with `aria-expanded` and `aria-controls`, `role="listbox"` and
 `role="option"` with `aria-selected`; Up and Down move, Enter or Space picks (a held key picks once),
 Esc closes, typing jumps to the first option starting with the typed letters. MultiSelect keeps the
-popover open and toggles options; its button shows "None", one name, or "N chosen". The open list is
+popover open and toggles options; its button shows "None" (or the control's own word for it), one name,
+or "N chosen". An option may end in a short fact (`meta`: "12 songs", `--fg-1`, tabular figures), read
+out after its name. The open list is
 a popover (Overlays, Popovers): drawn in the shell's overlay layer against its button, so every
 option can be scrolled to, seen and picked wherever the button sits, and a layer (Overlays, Layers).
 Never a native `<select>`.
@@ -419,6 +421,16 @@ document, drawn at the end of the title's row by the grid, so Tab reaches the fi
 desktop where it heads the sidebar. Below the desktop width the title wraps onto a second line rather
 than give way to the counts and actions (at 130 % text a short name does not fit beside them), and
 ends in an ellipsis only past two lines.
+
+**Tool row** (an open list). Two parts. First Play, Shuffle and Select; then what the list shows: the Genre
+MultiSelect (`GenreFilter`), Clear (a text button, only while a genre is ticked) and, at the end, the
+Sort Dropdown. Both are in one row where there is room; on the phone, and wherever there is not, the
+second takes a row of its own. That never depends on what is ticked: the row keeps the height Clear
+needs, and its lists give way to each other with an ellipsis, so ticking a genre never moves the songs
+(checked at 360 px and at 130 % text, `genres.spec.mjs`). Clear pressed with the keyboard gives the focus
+to the Genre list, with a pointer to the heading. With no genre in the list the Genre control is
+disabled and says "No genres yet" in `--fg-1`, as text to read. A hidden `role="status"` says how many
+songs are shown while a genre is ticked.
 
 **BottomTabs** (phone). Four tabs: Playlists, Artists, Folders, Playing; 56 px plus the bottom inset on
 `--bg-0` with a 1 px line on top. Icon over a caption label; the active tab aqua, with a short aqua bar

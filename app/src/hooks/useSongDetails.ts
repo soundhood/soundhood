@@ -1,23 +1,23 @@
-// The dates the host reads in the background after a scan (songs whose index was seeded without
-// opening their files). It says so with `core:details`; the list is then asked again, quietly, and
-// only its dates are taken over: no scan, no status line, and the selection, the open list and the
-// place in it stay as they are. Same StrictMode-safe pattern as the other host events.
+// The dates and genres the host reads in the background after a scan (songs whose index was seeded
+// without opening their files). It says so with `core:details`; the list is then asked again, quietly,
+// and only those are taken over (withDetails): no scan, no status line, and the selection, the open
+// list and the place in it stay as they are. Same StrictMode-safe pattern as the other host events.
 import { useEffect } from "react";
 import type { MutableRefObject } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
-import { withDates } from "../lib/dates";
+import { withDetails } from "../lib/details";
 import type { Setter, Track } from "../lib/types";
 
 /** The `core:details` event: the library folder it is about, songs read since the last one, songs left. */
 type DetailsNote = { dir: string; read: number; left: number };
 
-type SongDatesArgs = {
+type SongDetailsArgs = {
   folderRef: MutableRefObject<string>;
   setAllTracks: Setter<Track[]>;
 };
 
-export function useSongDates({ folderRef, setAllTracks }: SongDatesArgs) {
+export function useSongDetails({ folderRef, setAllTracks }: SongDetailsArgs) {
   useEffect(() => {
     let active = true;
     let unlisten: (() => void) | undefined;
@@ -34,9 +34,9 @@ export function useSongDates({ folderRef, setAllTracks }: SongDatesArgs) {
         wanted = "";
         try {
           const found = await invoke<Track[]>("list_tracks", { dir: now });
-          if (active && folderRef.current === now) setAllTracks((prev) => withDates(prev, found));
+          if (active && folderRef.current === now) setAllTracks((prev) => withDetails(prev, found));
         } catch {
-          /* the next scan brings the dates */
+          /* the next scan brings them */
         }
       }
       asking = false;

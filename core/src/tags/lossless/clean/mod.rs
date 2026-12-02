@@ -27,6 +27,7 @@ pub(crate) use recipe::{Piece, Recipe};
 use super::bytes::Source;
 use super::{Format, Group, Item};
 use crate::error::{Error, Result};
+use crate::genres::is_video_category;
 use crate::tags::{self, TagRead};
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
@@ -160,7 +161,7 @@ impl Finder {
       && self
         .genres
         .iter()
-        .all(|(values, _)| !values.is_empty() && values.iter().all(|v| rules::is_video_category(v)));
+        .all(|(values, _)| !values.is_empty() && values.iter().all(|v| is_video_category(v)));
     if only_categories {
       self.found.extend(self.genres.into_iter().map(|(_, c)| c));
     }
@@ -308,6 +309,7 @@ pub(crate) fn check(tmp: &Path, plan: &Plan, before: &TagRead) -> Result<()> {
   }
   if had(CleanKind::VideoGenre) {
     want.genre = String::new();
+    want.genres.clear();
   }
   // lofty works the bitrate out from sizes around the tag; it is no tag and not checked.
   want.bitrate = read.bitrate;

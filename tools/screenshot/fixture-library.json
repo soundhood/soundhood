@@ -11,6 +11,9 @@
       "duration_secs": 3,
       "added_at": 1767225600,
       "year": 2015,
+      "genres": [
+        "Ambient"
+      ],
       "cover": "aqua-rings"
     },
     {
@@ -21,6 +24,9 @@
       "duration_secs": 3,
       "added_at": 1745010000,
       "year": 2016,
+      "genres": [
+        "Electronic"
+      ],
       "cover": "purple-bands"
     },
     {
@@ -31,6 +37,9 @@
       "duration_secs": 3,
       "added_at": 1722794400,
       "year": 2017,
+      "genres": [
+        "Indie"
+      ],
       "cover": "grey-grid"
     },
     {
@@ -41,6 +50,7 @@
       "duration_secs": 3,
       "added_at": 1765918800,
       "year": 2018,
+      "genres": [],
       "cover": null
     },
     {
@@ -51,6 +61,9 @@
       "duration_secs": 3,
       "added_at": 1767223800,
       "year": 2019,
+      "genres": [
+        "Synthpop"
+      ],
       "cover": "aqua-rings"
     },
     {
@@ -61,6 +74,7 @@
       "duration_secs": 3,
       "added_at": 1743296400,
       "year": 2020,
+      "genres": [],
       "cover": "grey-bands"
     },
     {
@@ -71,6 +85,9 @@
       "duration_secs": 3,
       "added_at": 1761440400,
       "year": null,
+      "genres": [
+        "Electronic"
+      ],
       "cover": "grey-rings"
     },
     {
@@ -81,6 +98,9 @@
       "duration_secs": 3,
       "added_at": 1742396400,
       "year": 2022,
+      "genres": [
+        "Indie"
+      ],
       "cover": "aqua-rings"
     },
     {
@@ -91,6 +111,7 @@
       "duration_secs": 3,
       "added_at": 1720180800,
       "year": 2023,
+      "genres": [],
       "cover": "purple-bands"
     },
     {
@@ -101,6 +122,9 @@
       "duration_secs": 3,
       "added_at": 1763305200,
       "year": 2024,
+      "genres": [
+        "Synthpop"
+      ],
       "cover": "grey-grid"
     },
     {
@@ -111,6 +135,7 @@
       "duration_secs": 3,
       "added_at": 1741089600,
       "year": 2015,
+      "genres": [],
       "cover": null
     },
     {
@@ -121,6 +146,9 @@
       "duration_secs": 3,
       "added_at": 1718874000,
       "year": 2016,
+      "genres": [
+        "Electronic"
+      ],
       "cover": "aqua-rings"
     },
     {
@@ -131,6 +159,9 @@
       "duration_secs": 3,
       "added_at": 1761998400,
       "year": 2017,
+      "genres": [
+        "Hip-Hop"
+      ],
       "cover": "grey-bands"
     },
     {
@@ -141,6 +172,9 @@
       "duration_secs": 3,
       "added_at": 1739782800,
       "year": 2018,
+      "genres": [
+        "Jazz"
+      ],
       "cover": "grey-rings"
     },
     {
@@ -151,6 +185,7 @@
       "duration_secs": 3,
       "added_at": 1717567200,
       "year": null,
+      "genres": [],
       "cover": "aqua-rings"
     },
     {
@@ -161,6 +196,9 @@
       "duration_secs": 3,
       "added_at": 1760691600,
       "year": 2020,
+      "genres": [
+        "Ambient"
+      ],
       "cover": "purple-bands"
     },
     {
@@ -171,6 +209,7 @@
       "duration_secs": 3,
       "added_at": 1738476000,
       "year": 2021,
+      "genres": [],
       "cover": "grey-grid"
     },
     {
@@ -181,6 +220,9 @@
       "duration_secs": 3,
       "added_at": 1716260400,
       "year": 2022,
+      "genres": [
+        "hip hop"
+      ],
       "cover": null
     },
     {
@@ -191,6 +233,7 @@
       "duration_secs": 3,
       "added_at": 1759384800,
       "year": 2023,
+      "genres": [],
       "cover": "aqua-rings"
     },
     {
@@ -201,6 +244,9 @@
       "duration_secs": 3,
       "added_at": 1737169200,
       "year": 2024,
+      "genres": [
+        "Synthpop"
+      ],
       "cover": "grey-bands"
     },
     {
@@ -211,6 +257,7 @@
       "duration_secs": 3,
       "added_at": 1714953600,
       "year": 2015,
+      "genres": [],
       "cover": "grey-rings"
     },
     {
@@ -221,6 +268,9 @@
       "duration_secs": 3,
       "added_at": 1758078000,
       "year": 2016,
+      "genres": [
+        "Electronic"
+      ],
       "cover": "aqua-rings"
     },
     {
@@ -231,6 +281,7 @@
       "duration_secs": 3,
       "added_at": 1735862400,
       "year": null,
+      "genres": [],
       "cover": "purple-bands"
     },
     {
@@ -241,6 +292,7 @@
       "duration_secs": 3,
       "added_at": 1713646800,
       "year": null,
+      "genres": [],
       "cover": null
     },
     {
@@ -251,6 +303,10 @@
       "duration_secs": 3,
       "added_at": 1756771200,
       "year": 2019,
+      "genres": [
+        "Jazz",
+        "Ambient"
+      ],
       "cover": null
     },
     {
@@ -261,6 +317,10 @@
       "duration_secs": 3,
       "added_at": 1734555600,
       "year": 2020,
+      "genres": [
+        "Jazz",
+        "Ambient"
+      ],
       "cover": "aqua-rings"
     },
     {
@@ -271,6 +331,9 @@
       "duration_secs": 3,
       "added_at": 1712340000,
       "year": 2021,
+      "genres": [
+        "Electronic"
+      ],
       "cover": "grey-bands"
     },
     {
@@ -281,6 +344,9 @@
       "duration_secs": 3,
       "added_at": 1755464400,
       "year": 2021,
+      "genres": [
+        "Electronic"
+      ],
       "cover": "grey-bands"
     },
     {
@@ -291,6 +357,9 @@
       "duration_secs": 3,
       "added_at": 1733248800,
       "year": 2023,
+      "genres": [
+        "Jazz"
+      ],
       "cover": "aqua-rings"
     },
     {
@@ -301,6 +370,7 @@
       "duration_secs": 3,
       "added_at": 1711033200,
       "year": 2024,
+      "genres": [],
       "cover": "purple-bands"
     },
     {
@@ -311,6 +381,9 @@
       "duration_secs": 3,
       "added_at": 1754157600,
       "year": null,
+      "genres": [
+        "Ambient"
+      ],
       "cover": "grey-grid"
     },
     {
@@ -321,6 +394,9 @@
       "duration_secs": 3,
       "added_at": 1731942000,
       "year": 2016,
+      "genres": [
+        "Electronic"
+      ],
       "cover": null
     },
     {
@@ -331,6 +407,9 @@
       "duration_secs": 3,
       "added_at": 1709726400,
       "year": 2017,
+      "genres": [
+        "Soul & R&B"
+      ],
       "cover": "aqua-rings"
     },
     {
@@ -341,6 +420,7 @@
       "duration_secs": 3,
       "added_at": 1752850800,
       "year": 2018,
+      "genres": [],
       "cover": "grey-bands"
     },
     {
@@ -351,6 +431,10 @@
       "duration_secs": 3,
       "added_at": 1730635200,
       "year": 2019,
+      "genres": [
+        "Electronic",
+        "Synthpop"
+      ],
       "cover": "grey-rings"
     },
     {
@@ -361,6 +445,9 @@
       "duration_secs": 3,
       "added_at": 1708419600,
       "year": 2020,
+      "genres": [
+        "Ambient"
+      ],
       "cover": "aqua-rings"
     },
     {
@@ -371,6 +458,9 @@
       "duration_secs": 3,
       "added_at": 1751544000,
       "year": 2021,
+      "genres": [
+        "Electronic"
+      ],
       "cover": "purple-bands"
     },
     {
@@ -381,6 +471,9 @@
       "duration_secs": 3,
       "added_at": 1729328400,
       "year": 2022,
+      "genres": [
+        "Hip-Hop"
+      ],
       "cover": "grey-grid"
     },
     {
@@ -391,6 +484,7 @@
       "duration_secs": 3,
       "added_at": 1707112800,
       "year": null,
+      "genres": [],
       "cover": null
     },
     {
@@ -401,6 +495,9 @@
       "duration_secs": 3,
       "added_at": 1750237200,
       "year": 2024,
+      "genres": [
+        "Hip-Hop"
+      ],
       "cover": "aqua-rings"
     },
     {
@@ -411,6 +508,9 @@
       "duration_secs": 3,
       "added_at": 1728021600,
       "year": 2015,
+      "genres": [
+        "Rock"
+      ],
       "cover": "grey-bands"
     },
     {
@@ -421,6 +521,9 @@
       "duration_secs": 3,
       "added_at": 1705806000,
       "year": 2016,
+      "genres": [
+        "Electronic"
+      ],
       "cover": "grey-rings"
     },
     {
@@ -431,6 +534,9 @@
       "duration_secs": 3,
       "added_at": 1748930400,
       "year": 2017,
+      "genres": [
+        "Soul & R&B"
+      ],
       "cover": "aqua-rings"
     },
     {
@@ -441,6 +547,9 @@
       "duration_secs": 3,
       "added_at": 1726714800,
       "year": 2018,
+      "genres": [
+        "Jazz"
+      ],
       "cover": "purple-bands"
     },
     {
@@ -451,6 +560,9 @@
       "duration_secs": 3,
       "added_at": 1704499200,
       "year": 2019,
+      "genres": [
+        "Synthpop"
+      ],
       "cover": "grey-grid"
     },
     {
@@ -461,6 +573,9 @@
       "duration_secs": 3,
       "added_at": 1747623600,
       "year": 2020,
+      "genres": [
+        "Ambient"
+      ],
       "cover": null
     },
     {
@@ -471,6 +586,7 @@
       "duration_secs": 3,
       "added_at": 1725408000,
       "year": null,
+      "genres": [],
       "cover": "aqua-rings"
     },
     {
@@ -481,6 +597,9 @@
       "duration_secs": 3,
       "added_at": 1703192400,
       "year": 2022,
+      "genres": [
+        "Indie"
+      ],
       "cover": "grey-bands"
     },
     {
@@ -491,6 +610,9 @@
       "duration_secs": 3,
       "added_at": 1746316800,
       "year": 2023,
+      "genres": [
+        "Jazz"
+      ],
       "cover": "grey-rings"
     },
     {
@@ -501,6 +623,9 @@
       "duration_secs": 3,
       "added_at": 1724101200,
       "year": 2024,
+      "genres": [
+        "Synthpop"
+      ],
       "cover": "aqua-rings"
     }
   ],

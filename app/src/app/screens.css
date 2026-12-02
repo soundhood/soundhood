@@ -36,7 +36,9 @@
   gap: var(--sp-2);
 }
 
-/* Play, Shuffle, the sort order and Select, under an open list's title. */
+/* Under an open list's title: Play, Shuffle and Select, then what the list shows (Genre, Clear, the sort
+   order), in the same row where there is room. The second part takes a row of its own as a whole and
+   its lists give way to each other, so ticking a genre never moves the songs. */
 .Screen-tools {
   display: flex;
   flex-wrap: wrap;
@@ -45,8 +47,64 @@
   padding: 0 var(--gutter) var(--sp-3);
 }
 
-.Screen-spacer {
-  flex: 1;
+.Screen-acts {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sp-2);
+}
+
+.Screen-shows {
+  display: flex;
+  flex: 1 1 0;
+  align-items: center;
+  gap: var(--sp-2);
+  min-width: min(100%, calc(300px * var(--text-scale)));
+  min-height: 40px; /* Clear's, also without it */
+}
+
+.Screen-shows .Dropdown {
+  flex: 0 1 auto;
+  min-width: 0;
+}
+
+.Screen-shows .GenreFilter {
+  flex-shrink: 0;
+  max-width: 220px;
+}
+
+.Screen-shows .SortOrder {
+  margin-left: auto;
+}
+
+.Screen-shows .Button {
+  flex: none;
+}
+
+/* "No genres yet" is read, not pressed. */
+.GenreFilter.is-none .Dropdown-button:disabled {
+  color: var(--fg-1);
+}
+
+@container shell (max-width: 719px) {
+  /* Nothing is drawn around Select, so it may sit closer: the three fit in one row at 390 px and 130 % text. */
+  .Screen-acts .Button.is-text {
+    margin-left: calc(-1 * var(--sp-1));
+  }
+
+  .Screen-shows {
+    flex-basis: 100%;
+  }
+
+  .Screen-shows .GenreFilter {
+    flex: 1 0 120px;
+    max-width: none;
+  }
+
+  .Screen-shows .Dropdown-button {
+    justify-content: space-between;
+    width: 100%;
+  }
 }
 
 /* While songs are selected, the selection bar stays in view at the top of the main area; on

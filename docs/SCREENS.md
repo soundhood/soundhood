@@ -82,20 +82,34 @@ A playlist, an artist, a folder or All songs, opened from its screen, the sideba
 a song's "Go to artist".
 
 **Header.** Back (narrower shells; the desktop moves on from the sidebar), the title, "N songs,
-length" (or "N found" while the search field filters it), and "Test library" while the test library
-is shown. A playlist has a "more" menu with Delete playlist; the phone also has the gear. Under the
-header: **Play**, **Shuffle**, the sort order (Natural order, Title A to Z, Title Z to A, Artist A to
+length" (of the songs shown, so it follows the genres; "N found" while the search field filters it), and
+"Test library" while the test library is shown. A playlist has a "more" menu with Delete playlist; the
+phone also has the gear. Under the header: **Play**, **Shuffle** and **Select**, then the **Genre** list
+(below) and the sort order (Natural order, Title A to Z, Title Z to A, Artist A to
 Z, Longest first, Shortest first, Newest added, Oldest added, Newest release, Oldest release;
-remembered) and **Select**. A release order goes by the year a song came out (from its tags); a song
+remembered). On the phone the two lists have a row of their own. A release order goes by the year a song came out (from its tags); a song
 without one goes by the year it was added. Songs with the same date follow by the day they were added,
 then by title. A new order starts at its first songs.
+
+**Genre.** The genres of this list's songs, each with how many songs have it, the most songs first (then
+A to Z), and "No genre yet" last, for the songs without one. Tick one or several: the list shows the
+songs with any of them, and everything that acts on the list takes those songs only: Play, Shuffle, a
+song played from it, Next and the queue ("Next from All songs (Rock)"), Ctrl+A, Select all, and so
+Ctrl+S and Add to playlist. It goes together with the search field (the counts are then those of the
+songs found) and with the sort; a playlist keeps its own order. The button reads "All genres", the one
+genre, or "2 chosen"; **Clear**, beside it while something is ticked, shows every song again. The choice
+stays while Playing, Settings or a sheet is open and is gone once the list is left (Back, a tab, another
+list); it is never saved. A saved playlist is a fixed list of the songs shown then. Genres come from the
+songs' tags ([LIBRARY_FORMAT](LIBRARY_FORMAT.md#genres)): spellings of one genre are one entry, and a
+video category such as "Music" is no genre. A list in which no song has a genre says "No genres yet" in
+its place. Genres read in the background appear by themselves, as years do.
 
 **Rows.** The cover, title over artist, the folder (desktop), the length and a "more" button (shown
 on hover with a mouse, always on touch). In a list sorted by date each row shows the date it is sorted
 by, in the folder's place on the desktop and at the end of the artist's line on narrower shells: the
 day it was added ("3 Nov 2026", the device's own day), or the year it came out ("Added 2024" for a
 song sorted by the year it was added). Years the app reads in the background after a start (see
-[LIBRARY_FORMAT](LIBRARY_FORMAT.md#dates)) appear by themselves; the selection and the place in the
+[LIBRARY_FORMAT](LIBRARY_FORMAT.md#rows-read-later)) appear by themselves; the selection and the place in the
 list stay. The playing song has an aqua bar beside its cover (in the
 row's left margin) and an aqua title with the equaliser. **A tap or a click chooses the song** (that one
 alone, at once, in the aqua wash) and **a double tap or a double click plays it**, on every device. The
@@ -125,7 +139,8 @@ it: **Play**, **Play next**, **Add to queue**, **Add to playlist**, **Go to arti
 screen reader too: its double tap reaches the app as a single one, which only chooses the song.
 
 Empty lists say why: "This playlist is empty" (pick songs in any list with Select, then Add to
-playlist), "Nothing matches" while filtering, "No songs here" otherwise.
+playlist), "Nothing matches" while filtering (by the chosen genres with **Clear genres**), "No songs
+here" otherwise.
 
 ## Search
 
@@ -141,7 +156,7 @@ heading of the screen under it), else it puts the focus on the screen's heading,
 the songs chosen stay.
 
 **Filtering an open list.** While a list is open the same field filters it ("Search in <list>"),
-and a song played from it plays on through the songs that match.
+together with its Genre list, and a song played from it plays on through the songs that match.
 
 ## Playing
 

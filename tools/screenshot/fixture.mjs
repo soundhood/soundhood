@@ -34,6 +34,7 @@ export function scanResult(fixture, root) {
       duration_secs: t.duration_secs,
       added_at: t.added_at,
       year: t.year,
+      genres: [...t.genres],
     }))
     .sort((a, b) => byteOrder(a.playlist, b.playlist) || byteOrder(a.name, b.name));
 }

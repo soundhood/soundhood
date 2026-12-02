@@ -32,11 +32,13 @@ function useNowPlaying() {
   };
 }
 
-/** "Playing from playlist / Late Night". */
+/** "Playing from playlist / Late Night"; of a list filtered by genre, "Late Night (Rock)". */
 export function sourceLabel(source: Detail | null): { kind: string; name: string } {
   if (!source) return { kind: "your library", name: "All songs" };
-  if (source.kind === "all") return { kind: "your library", name: "All songs" };
-  return { kind: source.kind, name: source.kind === "folder" ? folderLabel(source.name) : source.name };
+  const genres = source.genres ?? [];
+  const only = genres.length === 0 ? "" : genres.length === 1 ? ` (${genres[0]})` : ` (${genres.length} genres)`;
+  if (source.kind === "all") return { kind: "your library", name: `All songs${only}` };
+  return { kind: source.kind, name: (source.kind === "folder" ? folderLabel(source.name) : source.name) + only };
 }
 
 /** Play or pause; with nothing loaded and nothing queued, the list on screen from the top. */

@@ -12,36 +12,11 @@ pub(super) enum Verdict {
   Unsure,
   /// An extra of this kind.
   Extra(CleanKind),
-  /// A genre: an extra only when every genre in the file is a video category.
+  /// A genre: an extra only when every genre in the file is a video category (`genres`).
   Genre,
 }
 
 use Verdict::{Extra, Genre, Keep, Unsure};
-
-/// The upload categories of YouTube that are no music genre. "Comedy" is left out: it is a real
-/// (ID3v1) genre too, so it is kept.
-const VIDEO_CATEGORIES: [&str; 14] = [
-  "Film & Animation",
-  "Autos & Vehicles",
-  "Music",
-  "Pets & Animals",
-  "Sports",
-  "Travel & Events",
-  "Gaming",
-  "People & Blogs",
-  "Entertainment",
-  "News & Politics",
-  "Howto & Style",
-  "Education",
-  "Science & Technology",
-  "Nonprofits & Activism",
-];
-
-/// The genre is only a video category.
-pub(super) fn is_video_category(genre: &str) -> bool {
-  let g = genre.trim();
-  VIDEO_CATEGORIES.iter().any(|c| c.eq_ignore_ascii_case(g))
-}
 
 /// Names that start like this are kept, whatever follows: loudness, gapless info, database ids, the
 /// cue data of DJ programs, chapters.
@@ -359,6 +334,7 @@ pub(super) fn id3_frame(id: &str, described: Option<&str>) -> Verdict {
 #[cfg(test)]
 mod tests {
   use super::*;
+  use crate::genres::is_video_category;
 
   #[test]
   fn only_whole_video_category_names_count() {

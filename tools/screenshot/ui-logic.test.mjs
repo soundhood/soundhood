@@ -1,4 +1,4 @@
-// Unit tests for the UI's pure helpers in app/src (links, download output, the test library, the
+// Unit tests for the UI's pure helpers in app/src (links, download output, genre names, the test library, the
 // log the "Copy log" button builds, undo wording, folder names). They sit next to the screenshot
 // harness because both test the UI; vitest compiles the TypeScript sources directly.
 import { readFileSync } from "node:fs";
@@ -6,6 +6,7 @@ import { describe, expect, test } from "vitest";
 import { batchLogLines, copyLogText, undoStatus } from "../../app/src/coreIpc.ts";
 import { CHANNEL_REFUSAL, filedStatus, isChannelLink, lastErrorLine, queueEndStatus, queueStopStatus } from "../../app/src/downloads.ts";
 import { checkFolderName, folderNameRefusal } from "../../app/src/folderName.ts";
+import { genreKey } from "../../app/src/lib/genres.ts";
 import { SYNC_OFF_LINE, TEST_LIBRARY_LABEL, isTestLibrary, sameFolder, shownFolder } from "../../app/src/testLibrary.ts";
 
 // Every string the UI shows must be plain: no en or em dash.
@@ -32,6 +33,15 @@ describe("isChannelLink", () => {
     expect(CHANNEL_REFUSAL).toBe(VECTORS.refusal);
     expect(CHANNEL_REFUSAL).toBe("Whole channels are not downloaded. Use a single video or a playlist link.");
     expect(CHANNEL_REFUSAL).not.toMatch(DASHES);
+  });
+});
+
+// The shared genre names: the core's tests hold its own rule to the same file.
+const GENRES = JSON.parse(readFileSync(new URL("./genre-keys.json", import.meta.url), "utf8"));
+
+describe("genreKey", () => {
+  test.each(GENRES.keys)("%s is %s, as in the core", (name, key) => {
+    expect(genreKey(name)).toBe(key);
   });
 });
 

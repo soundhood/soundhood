@@ -3,7 +3,7 @@
 The decided list, all working from Phase 1 (0.3.0) unless marked. Shortcuts are discoverable here
 only: the app shows no on-screen legend. There are no J/K shortcuts. Single keys do nothing while
 you type in a text field (Esc still works there): "/" typed in a field is a "/". While a sheet, the
-first-launch setup, a list (Sort, Text size, a sheet's folder list) or a menu is open, a key acts
+first-launch setup, a list (Sort, Genre, Text size, a sheet's folder list) or a menu is open, a key acts
 only on what is on top: in a sheet only the playback keys answer (and, in the queue sheet, Q and
 Ctrl+L); in a list or menu no key heard on the window answers at all, the letters jump within it,
 and Esc closes it first. Ctrl+K and "/" never move the focus to the search field behind, and 1 to 4

@@ -299,8 +299,29 @@ Each row keeps two dates, both taken from the file; nothing is looked up online.
 - **Year** (`year`, with `release_date` as written): from the release date tag: four digits, or a
   date that has them (`20190301` as YouTube downloads carry it, `2019-03-01`, `1 Mar 2019`).
 
-Rows seeded from the 0.1.0 tag cache were never read (`codec` is NULL), so they have no year. They are
-read in the background after a scan, a few files at a time, and the first list never waits for it. What
+### Genres
+
+The `genre` column holds every genre value of a file's tag, as written, joined with `; `. What the app
+lists a song under is worked out from it each time (`core/src/genres.rs`) and never written back, so a
+tag keeps its own text.
+
+- `;` separates the values of a tag (NUL in ID3). Inside one value `,` and a `/` with spaces around it
+  separate genres. A tight `/` ("Hip-Hop/Rap") and `&` are part of a name, and "Folk, World, & Country"
+  is one genre.
+- An ID3 code ("17", "(17)") reads as its name ("Rock").
+- The 14 YouTube upload categories ("Music", "People & Blogs") and the words "Unknown", "<unknown>",
+  "n/a" and "None" are no genre: a song with nothing else has none.
+- Spellings that differ in case, accents, spaces, hyphens or underscores are one genre, and so are a
+  few known others ("Hip-Hop/Rap" and "Hip-Hop", "R&B/Soul" and "Soul & R&B", "DnB" and "Drum & Bass").
+  Genres are never grouped under broader ones.
+
+An index made by an earlier version holds only the first value of a tag that has several, until the
+file changes or **Rebuild index** runs.
+
+### Rows read later
+
+Rows seeded from the 0.1.0 tag cache were never read (`codec` is NULL), so they have no year and no genre.
+They are read in the background after a scan, a few files at a time, and the first list never waits for it. What
 is read stays read, so a run that was cut off goes on at the next start. A file that is no audio file
 the app can read is marked (`codec` empty) and not tried again until it changes; one that is online
 only (a cloud placeholder: reading it would download it), in use or gone waits for the next scan.

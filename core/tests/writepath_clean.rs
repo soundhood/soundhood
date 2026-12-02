@@ -145,6 +145,7 @@ fn a_run_cleans_the_library_as_one_change_and_one_undo_takes_it_all_back() {
     want.comment = String::new();
     if was.genre == "Music" {
       want.genre = String::new();
+      want.genres.clear();
     }
     assert_eq!(now, want, "{rel}");
     assert_eq!(

@@ -9,6 +9,7 @@
 //! leaves behind, and only ever writes into such a folder.
 
 use crate::error::{Error, Result};
+use crate::genres::split_genres;
 use crate::ingest::tagwrite::{self, ApplyOptions};
 use crate::ingest::{undo, BatchReport, Op};
 use crate::model::{DeviceId, Library, Platform, PlaylistFile, RelPath, TagSet, Track};
@@ -178,6 +179,7 @@ pub struct FixtureTrack {
   pub title: String,
   pub artist: String,
   pub album: String,
+  pub genre: String,
   pub format: Format,
   pub cover: Option<Cover>,
   /// Read back from the written file (truncated seconds, like the old host).
@@ -222,6 +224,27 @@ struct Planned {
 /// The tracks of a messy library with a download's leftovers in their tags: every format is there.
 const YOUTUBE_LIKE: [usize; 7] = [3, 5, 10, 14, 16, 20, 22];
 
+/// The genre tag of track `i`. A messy library also holds what real ones do: no genre, a video category
+/// (the downloads), a word for "unknown", several genres in one tag, other spellings of one genre,
+/// and a genre as its ID3 code.
+fn genre_tag(i: usize, messy: bool) -> &'static str {
+  match i {
+    _ if !messy => GENRES[i % GENRES.len()],
+    _ if YOUTUBE_LIKE.contains(&i) => "Music",
+    8 | 18 | 29 | 38 | 46 => "",
+    12 | 39 => "Hip-Hop",
+    17 => "hip hop",
+    37 => "Hip-Hop/Rap",
+    24 | 25 => "Jazz; Ambient",
+    34 => "Electronic / Synthpop",
+    32 => "R&B/Soul",
+    42 => "Soul & R&B",
+    33 => "Unknown",
+    40 => "17",
+    _ => GENRES[i % GENRES.len()],
+  }
+}
+
 fn plan(spec: &FixtureSpec) -> Result<Vec<Planned>> {
   if spec.tracks == 0 || spec.tracks > 1000 {
     return Err(Error::Refused(format!(
@@ -261,7 +284,7 @@ fn plan(spec: &FixtureSpec) -> Result<Vec<Planned>> {
       title: title.clone(),
       artist: artist.clone(),
       album: ALBUMS[(i / 4) % ALBUMS.len()].to_string(),
-      genre: GENRES[i % GENRES.len()],
+      genre: genre_tag(i, spec.messy),
       year: release_date(i),
       track_no: (i % 12) as u32 + 1,
       format,
@@ -457,13 +480,14 @@ fn fill_tag(tag: &mut Tag, p: &Planned) -> Result<()> {
     tag.set_artist(p.artist.clone());
   }
   tag.set_album(p.album.clone());
-  tag.set_genre(p.genre.to_string());
+  if !p.genre.is_empty() {
+    tag.set_genre(p.genre.to_string());
+  }
   if !p.year.is_empty() {
     tag.insert_text(ItemKey::RecordingDate, p.year.clone());
   }
   tag.set_track(p.track_no);
   if p.youtube {
-    tag.set_genre("Music".to_string());
     tag.insert_text(
       ItemKey::Comment,
       format!("https://www.youtube.com/watch?v={FAKE_VIDEO_ID}"),
@@ -580,6 +604,7 @@ pub fn generate(dest: &Path, spec: &FixtureSpec) -> Result<FixtureReport> {
       title: if p.tagged { p.title.clone() } else { String::new() },
       artist: if p.tagged { p.artist.clone() } else { String::new() },
       album: if p.tagged { p.album.clone() } else { String::new() },
+      genre: if p.tagged { p.genre.to_string() } else { String::new() },
       format: p.format,
       cover: if p.tagged { p.cover.map(|(c, _)| c) } else { None },
       duration_secs,
@@ -632,8 +657,8 @@ pub const HARNESS_ANDROID_ROOT: &str = "/storage/emulated/0/Music";
 
 /// The same library in the screenshot harness's own format (`tools/screenshot/fixture-library.json`):
 /// `{ about, root, androidRoot, tracks: [{ folder, file, title, artist, duration_secs, added_at, year,
-/// cover }], playlists }`, tracks in generation order, `folder` the file's parent folder ("" in the root),
-/// title and artist as the scan shows them. The harness draws its own covers, so `cover` names
+/// genres, cover }], playlists }`, tracks in generation order, `folder` the file's parent folder ("" in the
+/// root), title, artist and genres as the scan shows them. The harness draws its own covers, so `cover` names
 /// one of its patterns in the track's colour family (`aqua-rings`, `grey-grid`, ...), always the
 /// same pattern for the same embedded cover; `null` for a track without art.
 pub fn export_harness_json(report: &FixtureReport) -> String {
@@ -646,6 +671,7 @@ pub fn export_harness_json(report: &FixtureReport) -> String {
     duration_secs: u64,
     added_at: i64,
     year: Option<i64>,
+    genres: Vec<String>,
     cover: Option<&'static str>,
   }
   #[derive(Serialize)]
@@ -671,6 +697,7 @@ pub fn export_harness_json(report: &FixtureReport) -> String {
         duration_secs: scan.duration_secs,
         added_at: scan.added_at,
         year: scan.year,
+        genres: scan.genres,
         cover: t.cover.map(|c| match c {
           Cover::Aqua => "aqua-rings",
           Cover::Purple => "purple-bands",
@@ -746,6 +773,7 @@ fn scanned(report: &FixtureReport) -> Vec<Track> {
         duration_secs: t.duration_secs,
         added_at: t.added_at,
         year: t.year,
+        genres: split_genres(&t.genre),
       }
     })
     .collect()
@@ -1248,7 +1276,7 @@ mod tests {
     let mut rels = HashSet::new();
     for (j, fx) in tracks.iter().zip(&r.tracks) {
       let keys: Vec<&str> = j.as_object().unwrap().keys().map(String::as_str).collect();
-      assert_eq!(keys.len(), 8, "{keys:?}");
+      assert_eq!(keys.len(), 9, "{keys:?}");
       let (folder, file) = (j["folder"].as_str().unwrap(), j["file"].as_str().unwrap());
       let rel = if folder.is_empty() {
         file.to_string()
@@ -1263,6 +1291,7 @@ mod tests {
         (j["added_at"].as_i64(), j["year"].as_i64()),
         (Some(fx.added_at), fx.year)
       );
+      assert_eq!(j["genres"], serde_json::json!(split_genres(&fx.genre)), "{rel}");
       match j["cover"].as_str() {
         None => assert!(fx.cover.is_none(), "{rel}"),
         Some(key) => {
@@ -1314,6 +1343,27 @@ mod tests {
       assert_eq!(mtime, fx.added_at, "{}", fx.rel);
       assert!((1_700_000_000..=1_767_225_600).contains(&fx.added_at), "{}", fx.rel);
     }
+  }
+
+  /// The genres the filter needs: each case of [`genre_tag`], and they reach the list of songs as the
+  /// files themselves say.
+  #[test]
+  fn the_library_has_genres_to_filter_by() {
+    let t = tempfile::tempdir().unwrap();
+    let r = generate(t.path(), &FixtureSpec::default()).unwrap();
+    for (i, fx) in r.tracks.iter().enumerate() {
+      let read = tags::read(&abs_of(t.path(), &fx.rel)).unwrap();
+      assert_eq!(read.genres.join("; "), fx.genre, "{i} {}", fx.rel);
+    }
+    let songs = scanned(&r);
+    let of = |name: &str| songs.iter().filter(|t| t.genres.iter().any(|g| g == name)).count();
+    assert!(songs.iter().filter(|t| t.genres.is_empty()).count() >= 10);
+    assert!(songs.iter().any(|t| t.genres.len() == 2));
+    assert_eq!(
+      (of("Hip-Hop"), of("hip hop"), of("Soul & R&B"), of("Rock")),
+      (3, 1, 2, 1)
+    );
+    assert_eq!((of("Music"), of("Unknown"), of("R&B/Soul")), (0, 0, 0));
   }
 
   /// The screenshot suite serves `tools/screenshot/fixture-library.json`; it must be exactly what

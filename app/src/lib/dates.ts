@@ -67,20 +67,3 @@ export function datesLine(t: Track): string {
   const line = parts.join(", ");
   return line.charAt(0).toUpperCase() + line.slice(1);
 }
-
-/**
- * `list` with the dates of `found` (the same library, listed later). Nothing else is taken over: a
- * song edited, moved or deleted in the meantime stays as it is. A song whose dates are the same keeps
- * its object, and a list in which nothing changed is returned as it is.
- */
-export function withDates(list: Track[], found: readonly Track[]): Track[] {
-  const byPath = new Map(found.map((t) => [t.path, t]));
-  let changed = false;
-  const out = list.map((t) => {
-    const f = byPath.get(t.path);
-    if (!f || (f.added_at === t.added_at && (f.year ?? null) === (t.year ?? null))) return t;
-    changed = true;
-    return { ...t, added_at: f.added_at, year: f.year };
-  });
-  return changed ? out : list;
-}

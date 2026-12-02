@@ -508,6 +508,13 @@
   cursor: pointer;
 }
 
+.Option-meta {
+  flex: none;
+  margin-left: auto;
+  color: var(--fg-1);
+  font-variant-numeric: tabular-nums;
+}
+
 .Option[aria-selected="true"] .Icon {
   color: var(--aqua);
 }

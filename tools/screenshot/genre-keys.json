@@ -1,0 +1,25 @@
+{
+  "about": "How genre names are joined: each name as core/src/genres.rs writes it, and its key. Read by the core's genres tests and by app/src/lib/genres.test.ts, so both join the same names.",
+  "keys": [
+    ["Rock", "rock"],
+    ["ROCK", "rock"],
+    ["Hip-Hop", "hiphop"],
+    ["hip hop", "hiphop"],
+    ["Hip_Hop", "hiphop"],
+    ["HipHop", "hiphop"],
+    ["Soul & R&B", "soul&r&b"],
+    ["R&B", "r&b"],
+    ["Drum & Bass", "drum&bass"],
+    ["Singer-Songwriter", "singersongwriter"],
+    ["Pop/Funk", "pop/funk"],
+    ["Folk, World, & Country", "folk,world,&country"],
+    ["Post-Rock", "postrock"],
+    ["Post‐Rock", "postrock"],
+    ["Música Popular", "musicapopular"],
+    ["Música popular", "musicapopular"],
+    ["Rock ’n’ Roller", "rock'n'roller"],
+    ["Εντεχνος", "εντεχνος"],
+    ["演歌", "演歌"],
+    ["80s", "80s"]
+  ]
+}

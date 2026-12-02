@@ -1,9 +1,9 @@
 // A list of songs opened from a tab: a playlist, an artist, a folder, or every song. The header
-// (Back on narrower shells, the title, the count and length), Play and Shuffle, the sort order, Select;
-// then the songs. In Select mode, and while two or more songs are chosen, the selection bar replaces
+// (Back on narrower shells, the title, the count and length), Play, Shuffle and Select, the Genre list
+// (GenreFilter) and the sort order; then the songs. In Select mode, and while two or more songs are chosen, the selection bar replaces
 // the header on narrower shells and sits above the list on the desktop. One song chosen shows no bar:
 // it would move the list under the second press of a double click or tap. The search field (here on
-// the phone, in the sidebar on the desktop) filters this list while it is open.
+// the phone, in the sidebar on the desktop) and the Genre list filter this list while it is open.
 import { useEffect, useState, type RefObject } from "react";
 import {
   Badge,
@@ -25,6 +25,7 @@ import { artistLabel } from "../artists/ArtistsScreen";
 import { usePlayActions } from "../player/usePlayActions";
 import { usePlaylistEdits } from "../playlists/usePlaylistEdits";
 import { useQueueEdits } from "../queue/useQueueEdits";
+import { GenreFilter, useClearGenres } from "./GenreFilter";
 import { TrackList } from "./TrackList";
 import { SORT_OPTIONS, folderLabel, songCount, songsMeta } from "./trackInfo";
 
@@ -118,6 +119,7 @@ function useStays(on: boolean, one: boolean): boolean {
 export function TrackListScreen({ detail, scroller }: { detail: Detail; scroller: RefObject<HTMLElement | null> }) {
   const { lib, nav, sel, phone, dialogs, actions } = useApp();
   const play = usePlayActions();
+  const clearGenres = useClearGenres();
   const tracks = lib.filteredTracks;
   const title = detailTitle(detail);
   const filtering = !!nav.query.trim();
@@ -126,7 +128,20 @@ export function TrackListScreen({ detail, scroller }: { detail: Detail; scroller
 
   const meta = filtering ? `${tracks.length} found` : songsMeta(tracks);
   const empty =
-    tracks.length > 0 ? null : filtering ? (
+    tracks.length > 0 ? null : lib.foundTracks.length > 0 ? (
+      <EmptyState
+        icon="filter"
+        title="Nothing matches"
+        text={
+          filtering
+            ? `No song in ${title} matches "${nav.query.trim()}" in the chosen genres.`
+            : lib.chosenGenres.length === 1
+              ? `No song in ${title} has the genre ${lib.chosenGenres[0]}.`
+              : `No song in ${title} is in the chosen genres.`
+        }
+        action={{ label: "Clear genres", onClick: clearGenres }}
+      />
+    ) : filtering ? (
       <EmptyState icon="search" title="Nothing matches" text={`No song in ${title} matches "${nav.query.trim()}".`} />
     ) : detail.kind === "playlist" ? (
       <EmptyState icon="playlists" title="This playlist is empty" text="Pick songs in any list with Select, then Add to playlist." />
@@ -162,25 +177,29 @@ export function TrackListScreen({ detail, scroller }: { detail: Detail; scroller
           search={<SearchField value={nav.query} onChange={nav.setQuery} placeholder={`Search in ${title}`} />}
         />
         <div className="Screen-tools">
-          <Button icon="play" disabled={!tracks.length} onClick={() => play.playList(tracks, detail, false)}>
-            Play
-          </Button>
-          <Button icon="shuffle" disabled={!tracks.length} onClick={() => play.playList(tracks, detail, true)}>
-            Shuffle
-          </Button>
-          <span className="Screen-spacer" />
-          <Dropdown<SortMode> label="Sort" options={SORT_OPTIONS} value={lib.sortMode} onChange={(m) => void lib.chooseSort(m)} />
-          <Button
-            variant="text"
-            icon="select"
-            disabled={!tracks.length}
-            onClick={() => {
-              sel.clear();
-              phone.setMSelectMode(true);
-            }}
-          >
-            Select
-          </Button>
+          <div className="Screen-acts">
+            <Button icon="play" disabled={!tracks.length} onClick={() => play.playList(tracks, detail, false)}>
+              Play
+            </Button>
+            <Button icon="shuffle" disabled={!tracks.length} onClick={() => play.playList(tracks, detail, true)}>
+              Shuffle
+            </Button>
+            <Button
+              variant="text"
+              icon="select"
+              disabled={!tracks.length}
+              onClick={() => {
+                sel.clear();
+                phone.setMSelectMode(true);
+              }}
+            >
+              Select
+            </Button>
+          </div>
+          <div className="Screen-shows">
+            <GenreFilter />
+            <Dropdown<SortMode> className="SortOrder" label="Sort" options={SORT_OPTIONS} value={lib.sortMode} onChange={(m) => void lib.chooseSort(m)} />
+          </div>
         </div>
       </div>
       {selecting && <SelectionBar detail={detail} />}

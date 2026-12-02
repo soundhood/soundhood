@@ -22,7 +22,11 @@ pub struct TagRead {
   pub artist: String,
   pub album: String,
   pub album_artist: String,
+  /// The first genre, the one the tag writer changes.
   pub genre: String,
+  /// Every genre value of the tag, as written (`genres::split_genres` says what they name).
+  #[serde(default)]
+  pub genres: Vec<String>,
   /// The recording date as written (usually a year, sometimes a full date).
   pub year: String,
   pub comment: String,
@@ -179,6 +183,12 @@ fn extract(o: &Opened) -> TagRead {
     album: text(&|t| t.album().map(|s| s.to_string())),
     album_artist: text(&|t| t.get_string(ItemKey::AlbumArtist).map(str::to_string)),
     genre: text(&|t| t.genre().map(|s| s.to_string())),
+    genres: tag
+      .into_iter()
+      .flat_map(|t| t.get_strings(ItemKey::Genre))
+      .map(|g| g.trim().to_string())
+      .filter(|g| !g.is_empty())
+      .collect(),
     year: text(&|t| {
       t.get_string(ItemKey::RecordingDate)
         .or_else(|| t.get_string(ItemKey::Year))
