@@ -1414,6 +1414,62 @@ fn a_second_run_asks_only_for_what_is_new() {
   assert_eq!(b.requests(), 5);
 }
 
+/// What a run found is there again without a request and without a permission, for exactly the same facts.
+#[test]
+fn what_is_known_is_read_without_asking_anyone() {
+  let tmp = tempfile::tempdir().unwrap();
+  let (dir, root) = (tmp.path().join("data"), tmp.path().join("music"));
+  let b = Bench::with_cache(Cache::open(&dir, &root).unwrap(), |r, _| match r {
+    Request::Recordings { title, .. } if title.starts_with("Known") => ok(answer(&[rec(
+      title,
+      &["Band"],
+      200_000,
+      &[rel("Album", "A", "1985"), rel("Single", "B", "1985")],
+    )])),
+    Request::Recordings { .. } => ok(EMPTY),
+    Request::LyricsGet { title, .. } if title.starts_with("Known") => {
+      ok(entry(title, "Band", 200.0, "00:10.00").to_string())
+    }
+    _ => status(404, NOT_FOUND),
+  });
+  let songs = [song("Known Song", "Band", 200_000), song("Lost Song", "Band", 200_000)];
+  let (found, _) = b.run(&songs, &Ask::missing());
+  let asked = b.requests();
+  let now = b.clock.unix();
+  let cache = Cache::open(&dir, &root).unwrap();
+  let known = |s: &SongFacts, ask: &Ask, now: i64| cache.known_at(s, ask, now);
+  assert_eq!(known(&songs[0], &Ask::missing(), now), found[0]);
+  assert_eq!(known(&songs[1], &Ask::missing(), now), found[1]);
+  assert!(found[0].has_changes() && matches!(found[0].lyrics, Part::Found { .. }));
+  // Only what was asked for, and nothing the song has.
+  assert_eq!(known(&songs[0], &YEARS, now).lyrics, Part::NotAsked);
+  let has_it = SongFacts {
+    year: Some(1985),
+    has_lyrics: true,
+    album: "A".into(),
+    ..songs[0].clone()
+  };
+  assert!(!known(&has_it, &Ask::missing(), now).has_changes());
+  // Another song, another length, too long ago, a song nobody could ask about: nothing is known.
+  let longer = SongFacts {
+    duration_ms: 260_000,
+    ..songs[0].clone()
+  };
+  for (s, at) in [
+    (&song("New Song", "Band", 200_000), now),
+    (&longer, now),
+    (&songs[0], now + (FOUND_DAYS + 1) * 86_400),
+    (&SongFacts::default(), now),
+  ] {
+    let p = known(s, &Ask::missing(), at);
+    assert_eq!(
+      (p.year, p.album, p.lyrics),
+      (Part::NotAsked, Part::NotAsked, Part::NotAsked)
+    );
+  }
+  assert_eq!(b.requests(), asked);
+}
+
 #[test]
 fn cancel_takes_effect_between_requests_and_in_waits() {
   let songs: Vec<SongFacts> = (0..50)

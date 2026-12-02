@@ -136,6 +136,13 @@ export function queueStopStatus(output: string, exitCode: number): string {
   return `Queue stopped: ${lastErrorLine(output) || `the download did not finish (code ${exitCode})`}`;
 }
 
+/** The newest "[download]  45.3%" figure in a chunk of yt-dlp output, or -1. */
+export function progressIn(text: string): number {
+  let found = -1;
+  for (const m of text.matchAll(/\[download\]\s+(\d{1,3}(?:\.\d+)?)%/g)) found = Number(m[1]);
+  return found >= 0 && found <= 100 ? found : -1;
+}
+
 /**
  * What the toast says once a download's songs are filed: how many arrived and into how many
  * playlists, and, when a playlist refused them (a file in use), which one and why, in plain words:

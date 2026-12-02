@@ -73,7 +73,8 @@ mod desktop {
   use crate::sidecar;
   use crate::state::{home_dir, reason};
   use soundhood_core::ytdlp::args::{build, DownloadArgs};
-  use std::path::{Path, PathBuf};
+  use soundhood_core::ytdlp::files::Claim;
+  use std::path::PathBuf;
   use tauri::{AppHandle, Emitter, Manager};
   use tauri_plugin_shell::process::CommandEvent;
   use tauri_plugin_shell::ShellExt;
@@ -133,7 +134,8 @@ mod desktop {
       .args(argv)
       .current_dir(out_dir.clone());
 
-    let started = std::time::SystemTime::now();
+    // What is there before the helper starts: a song the app rewrites meanwhile is no file of this download.
+    let mut claim = Claim::begin(&out_dir).map_err(|e| format!("Failed to read folder {}: {e}", out_dir.display()))?;
     let (mut rx, _child) = cmd.spawn().map_err(|e| format!("Failed to spawn yt-dlp: {e}"))?;
 
     tauri::async_runtime::spawn(async move {
@@ -143,6 +145,7 @@ mod desktop {
       while let Some(event) = rx.recv().await {
         match event {
           CommandEvent::Stdout(line) => {
+            claim.line(&String::from_utf8_lossy(&line));
             let _ = app.emit("ytdlp:stdout", line_of(&line));
           }
           CommandEvent::Stderr(line) => {
@@ -150,10 +153,11 @@ mod desktop {
           }
           CommandEvent::Terminated(payload) => {
             let code = payload.code.unwrap_or(1);
-            // Tell the UI which files this download produced: the audio files in the target folder
-            // written since we started (no log parsing). Always before `ytdlp:done`.
+            // Tell the UI which files this download produced: the new ones in the target folder, and those
+            // yt-dlp says it wrote over. Always before `ytdlp:done`.
             if code == 0 {
-              let files: Vec<String> = audio_files_since(&out_dir, started)
+              let files: Vec<String> = claim
+                .files()
                 .into_iter()
                 .map(|p| p.to_string_lossy().to_string())
                 .collect();
@@ -167,35 +171,6 @@ mod desktop {
     });
 
     Ok(())
-  }
-
-  /// Every audio file in `dir` written since `since` (a playlist link yields several), oldest first.
-  fn audio_files_since(dir: &Path, since: std::time::SystemTime) -> Vec<PathBuf> {
-    // A little slack for file-time granularity.
-    let floor = since.checked_sub(std::time::Duration::from_secs(5)).unwrap_or(since);
-    let mut found: Vec<(std::time::SystemTime, PathBuf)> = Vec::new();
-    let Ok(rd) = std::fs::read_dir(dir) else {
-      return Vec::new();
-    };
-    for e in rd.flatten() {
-      let p = e.path();
-      let is_audio = p
-        .file_name()
-        .map(|n| soundhood_core::fs::is_audio_file(&n.to_string_lossy()))
-        .unwrap_or(false);
-      if !p.is_file() || !is_audio {
-        continue;
-      }
-      let Ok(m) = e.metadata().and_then(|m| m.modified()) else {
-        continue;
-      };
-      if m < floor {
-        continue;
-      }
-      found.push((m, p));
-    }
-    found.sort_by(|a, b| a.0.cmp(&b.0));
-    found.into_iter().map(|(_, p)| p).collect()
   }
 }
 

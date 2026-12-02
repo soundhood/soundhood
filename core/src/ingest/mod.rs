@@ -8,6 +8,7 @@
 mod clean;
 pub(crate) mod companions;
 mod decode;
+mod enrich;
 pub mod fault;
 pub mod journal;
 mod recover;
@@ -23,6 +24,10 @@ use std::path::Path;
 pub use clean::{
   clean_library, last_clean, scan_extras, CleanExample, CleanOptions, CleanReport, CleanScan, CleanedFile, KindCount,
   KindsCount, NamedCount,
+};
+pub use enrich::{
+  enrich_songs, enrichments_taken_back, last_enrich, look_at_songs, upload_date, year_tag, EnrichOptions, EnrichReport,
+  EnrichedSong, NewLyrics, SongChange, SongLook, SongsLook, TakenBack, YearTag, YearWrite, ENRICH_SOURCE, LYRICS_FROM,
 };
 pub use tagwrite::ApplyOptions;
 
@@ -56,7 +61,7 @@ pub struct JournalEntry {
   pub playlists_touched: Vec<PlaylistChange>,
   #[serde(default)]
   pub bin: Option<BinRecord>,
-  /// `"user"`, `"undo:<batch>"`, `"cleanup"`, ...
+  /// `"user"`, `"undo:<batch>"`, `"cleanup"`, `"enrich"`, ...
   pub source: String,
   pub batch: String,
   /// Plain words for the UI, e.g. "Edited tags of Song - Artist.m4a".
@@ -117,6 +122,8 @@ pub enum Kind {
   Cleanup,
   /// Extras taken out of a song file ("Clean up song files"), or put back by its undo.
   Clean,
+  /// A new lyrics file beside a song ("Enrich songs"); its undo is a [`Kind::Delete`].
+  Lyrics,
 }
 
 /// One playlist rewritten by an entry. `before`/`after` are entry lists; `None` = file absent.

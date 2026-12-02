@@ -180,7 +180,8 @@ transport and the time line stay in the player bar. It opens from the player bar
 rail, or 4 on the keyboard, and closes with the player bar's button, Esc, or any other screen.
 
 **Lyrics.** The song's own: a `.lrc` file beside it, else a `.txt`, else the lyrics in its tags
-([LIBRARY_FORMAT](LIBRARY_FORMAT.md#lyrics)). Nothing is looked up online. Lyrics with times follow the song: the
+([LIBRARY_FORMAT](LIBRARY_FORMAT.md#lyrics)). Nothing is looked up online here; [Enrich songs](#enrich-songs) adds
+missing ones, and they show at once. Lyrics with times follow the song: the
 current line is bright and stays about a third from the top, and a tap or click on a line plays from
 there. Scroll them yourself and they wait; a few seconds later they follow again. Before the first line,
 also when the song starts again, they are at their top. Lines with the same time (a line and its
@@ -234,6 +235,10 @@ order:
   the folder and playlists it goes into, Copy and Remove, and Download queue). On the phone also the
   **Download helper** (the yt-dlp version, **Update**) and **Network check**; the PC's helper comes with
   the installer.
+- **Online lookups.** The **Online lookups** switch (off until the user turns it on), with what leaves the device in
+  one sentence. While it is on: **MusicBrainz** and **LRCLIB** (on, each can be switched off) and **Enrich new
+  downloads** (off). Switching off ends a lookup that is under way. While the main switch is off the others are not
+  shown and keep what they were.
 - **Proton Drive** (phone only). The sync engine's state, then the login (email, a password used once
   and never stored, a 2FA code, **Connect**), or once connected the account with **Disconnect**, **Sync
   now**, **Get new**, **Send new** and the last sync time. A failed login or sync shows an error row
@@ -244,9 +249,10 @@ order:
 - **Tools.** **Copy log** (the log with the app and device details on top, and the change lines the
   screen does not show) and **View log**, whose help line is the newest line of the log. View log opens
   the log in a sub-sheet, newest line in view, with **Clear log** and **Copy log**. **Clean up song
-  files** opens its sheet ([below](#clean-up-song-files)).
-- **About.** "Soundhood" with the version, the typeface (Inter, SIL Open Font License 1.1) and the
-  licences.
+  files** and **Enrich songs** open their sheets ([below](#clean-up-song-files)); while a lookup runs the row of
+  Enrich songs says how far it is.
+- **About.** "Soundhood" with the version, the typeface (Inter, SIL Open Font License 1.1), the
+  licences, and where song details and lyrics come from.
 - **Developer**, hidden at the bottom. On the phone, tap the version row in About 7 times in a row
   (each tap within 1.5 s of the last); on the PC press Ctrl+Alt+Shift+D. The same gesture hides it
   again, a toast says which, and the app remembers. It holds **Test library** (a switch), **Run
@@ -288,6 +294,15 @@ sheet opens when the setup closes (never under it).
   Whole channels are refused (a toast, or in the sheet a "Not taken" row with the reason), and so is
   a download before a music folder is chosen. A queued run that meets such a link stops there, and a
   toast says how many links still wait.
+- **Enrich new downloads** (Settings, Online lookups). Once a download's songs are filed they are looked up in the
+  background, and the year, album and lyrics they lack are added when the answer is certain: one change per download,
+  and a toast that says what ("Added to Paper Bloom: year 1998, album Sea Glass, lyrics", "Enriched 3 songs: ...") with
+  Undo. The download never waits for it and never fails because of it; nothing is said when it is off, offline, or
+  nothing certain was found. What was found is written about 11 seconds after the download, in a moment when no download,
+  sync, undo or other write goes (in a queue, between two links). A download pressed meanwhile starts right after. A song
+  that plays gets its lyrics then and the rest, in the same change, when another song plays. Undo pressed while a download
+  or a sync runs: the toast comes back and says so. What was undone is not added by itself again. On the phone, a song a
+  sync took up first gets its lyrics only.
 
 ## Dialogs
 
@@ -346,6 +361,39 @@ Settings, the same on the phone and the PC.
   keeps the phone's screen on. Until it is done no download and no sync starts and no tag edit, move or
   delete is written; a toast says why, before the player lets go of a song. The report can be closed.
 
+## Enrich songs
+
+Settings, Tools, **Enrich songs** (shown once a music folder is chosen) opens a sheet over Settings, the same on the
+phone and the PC. It looks up what songs lack and shows it; nothing is changed until the user says so.
+
+- **First page.** Ticks for **Release year**, **Album** and **Lyrics**, each with where it comes from and how many songs
+  have none, and **Also show years that differ from mine** (off). About how long it takes (2 seconds a song for years
+  and albums, 1 to 2 for lyrics), counted from the ticks. That a year of 1900 or older, or one that has not come yet,
+  counts as missing, and that the year of a download (a date of eight digits and a link as the comment) is looked up too.
+  A year or album the app cannot read whole counts as there. **Last time** (how many songs, when) with **Undo**, as long as any of its songs can still be put
+  back, also after a restart. With Online lookups off it says so and has the switch; a service that is off disables its
+  tick. While the test library is shown it says that nothing is looked up for its made-up songs, and **Start** is off.
+- **The lookup** shows how far it is, what it found so far, and **Stop**. Closing the sheet leaves it running: a toast
+  says so, and another one when it is done, with **Show**. One lookup at a time; anything else may go on beside it. Its
+  Stop leaves writes alone. Opening another library ends it; its results wait in the library they are of.
+- **The results** in up to three groups: **Sure** (ticked), **Please check** (a detail does not quite agree, the tag
+  holds a text that is no year, or the year of a download; unticked) and **Different from yours** (both years; unticked). One row per song with
+  what would change and why; a year that cannot be is named ("Year 2004 in place of 1900, which cannot be right").
+  Above them how many songs, and why the lookup ended early (offline, stopped, a service that is not available), then
+  with **Go on looking up**, which asks for the same again. A long group shows 50 rows and more on request; **Tick all** takes the whole group. **Enrich N songs** counts the songs the
+  ticks are about; **Discard results** forgets them and goes back to the first page. "Nothing new found" when there is
+  nothing. Results stay until they are written or discarded, also after a restart (then read again from what the lookup
+  kept).
+- **Writing** waits for a running download, sync or other write, and says for which (new songs being enriched: a toast). While it runs no download, sync or
+  undo starts. It shows how far it is; **Stop**, Esc and the close button end it after the song it is at, and the rest
+  of the results stays. The song that is playing is written last, in the same change, and plays on where it was; the
+  phone's screen stays on.
+- **The report** lists every song with what it got, and what was left alone and why: a field or a song that changed
+  since the lookup, a lyrics file that is there already, a file in use, read-only or online only. **Undo this batch**
+  puts all of it back, the lyrics files to the bin; one changed since is left as it is. A lyrics file is never written
+  over anything, and a song that has lyrics gets none.
+- **The undo** of an enrichment counts on its button and makes everything that writes wait, as for a clean-up.
+
 ## Reports after a write
 
 - **Playlist changes** (add, remove, a drop on the sidebar, a playlist deleted, playlists made from
@@ -355,7 +403,7 @@ Settings, the same on the phone and the PC.
   the newer change first."). A gesture that changed nothing says so without Undo ("Already in Late
   Night", "Late Night already exists", "Every folder already has its playlist"). Taking a song out of
   the queue ends in a toast with Undo too, though the queue is not journaled.
-- **Tag edits, moves, deletes and clean-ups** end in a report: what was done ("Moved 3 songs to Archive",
+- **Tag edits, moves, deletes, clean-ups and enrichments** end in a report: what was done ("Moved 3 songs to Archive",
   "Saved the tags of ..."), the counts (done, skipped, failed, with the reasons), the songs with
   before and after, and **Undo this batch** and **Done**. It never closes by itself, and a tap beside it
   does nothing. Undo this batch undoes exactly the batch's own changes, by their ids, newest first,
@@ -387,25 +435,23 @@ the last):
 1. **Where is your music?** On the PC, **Choose folder**; on the phone a path field with the standard
    Music folder filled in, and **Use** (Android asks once for access to your files when the app
    starts). Once read it says how many songs it found. Next waits for a folder; Skip goes on without.
-2. **Online lookups**, one switch, off. Stored for later versions; nothing uses it yet.
+2. **Online lookups**, one switch, off, with what it finds and what it sends (the same switch as in Settings).
 3. **YouTube helper**: **Enable downloader** (off) and **Keep download helper updated** (off). The
    downloader stays off, and the download controls hidden, until it is turned on here or in Settings.
 
 Tab stays inside the setup, as in a sheet. It shows once: finished or skipped through, it never
 returns. **An existing install** (one where an
 earlier version stored any setting) is asked nothing and keeps downloading as before; when it has no
-music folder set, it sees the folder step alone. Online lookups and Keep download helper updated have
-no row in Settings until the phases that use them.
+music folder set, it sees the folder step alone; Online lookups is off there until it is turned on in Settings. Keep
+download helper updated has no row in Settings until the phase that uses it.
 
 ## Planned
 
 - Phase 2: Tidy (proposed renames and clean-ups, possible duplicates, missing art, words to strip,
   the bin), and the app fetching and updating its own download helper.
-- Phase 4: smart playlists, play history, online lookups (the switch the setup already stores) and
-  more search filters.
-- Phase 5: looking lyrics up, and lining plain ones up with the song.
-- Settings groups arrive with the phase that gives them a working row: Playback, Online lookups,
-  Lyrics, Car.
+- Phase 4: smart playlists, play history, more to look up (genres, covers) and more search filters.
+- Phase 5: lining plain lyrics up with the song.
+- Settings groups arrive with the phase that gives them a working row: Playback, Lyrics, Car.
 
 There is no Albums view. One is added only if a later decision in [DECISIONS](DECISIONS.md) finds
 enough album data in the library to support it.

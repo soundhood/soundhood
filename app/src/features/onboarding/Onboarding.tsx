@@ -4,7 +4,7 @@
 //   1. Library: on a PC the folder picker; on the phone the folder's path (the standard Music
 //      folder filled in), after the All-files access Android asks for when the app starts. The
 //      index builds behind a progress row; Next does not wait for it.
-//   2. Online lookups: one switch, off. Stored; nothing uses it yet.
+//   2. Online lookups: one switch, off, and what it sends. Settings has the same switch.
 //   3. YouTube helper: Enable downloader (off) and Keep download helper updated (off). The first
 //      shows or hides the download UI; the second is stored for the helper manager.
 // It is modal like a sheet: Tab stays inside it (from Skip or Done to its first control and round),
@@ -19,6 +19,7 @@ import { useFocusReturn } from "../../design/lib/useFocusReturn";
 import { useApp } from "../../app/context";
 import { KEY_REAL_LIBRARY_DIR, storePromise } from "../../lib/store";
 import { shownFolder } from "../../testLibrary";
+import { WHAT_IS_SENT } from "../enrich/enrichWords";
 import "../settings/settings.css";
 
 const PHONE_MUSIC = "/storage/emulated/0/Music";
@@ -165,7 +166,7 @@ export function Onboarding() {
           total={total}
           icon="globe"
           title="Online lookups"
-          lines={["Lets later versions look up lyrics, song details and cover art online.", "Nothing is sent anywhere while this is off."]}
+          lines={["Finds the release year, the album and the lyrics your songs lack, when you ask for it.", WHAT_IS_SENT]}
           onSkip={next}
           onNext={next}
           nextLabel={nextLabel}

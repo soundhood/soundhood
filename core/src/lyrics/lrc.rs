@@ -18,6 +18,18 @@ const TAGS: [&str; 18] = [
   "hash", "#",
 ];
 
+/// `text` from its first line on that is not the mark of a speech recogniser.
+pub(super) fn without_generated_mark(text: &str) -> &str {
+  let mut rest = text.trim_start_matches(['\u{feff}', '\r', '\n', ' ', '\t']);
+  while let Some(head) = rest.get(..GENERATED.len()) {
+    if !head.eq_ignore_ascii_case(GENERATED) {
+      break;
+    }
+    rest = rest[GENERATED.len()..].trim_start();
+  }
+  rest
+}
+
 /// `parse` for a file's bytes. `None` also when they are not text.
 pub(super) fn parse_bytes(bytes: &[u8]) -> Option<Lyrics> {
   parse(&decode(bytes)?)

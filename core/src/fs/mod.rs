@@ -12,7 +12,8 @@ pub use bin::{BinKind, BinRecord};
 #[allow(unused_imports)] // the write helpers are reached from ingest::tagwrite (zone core-writepath)
 pub(crate) use write::{
   atomic_replace, build_tmp, case_twin, copy_to_tmp, create_hidden, folders_as_on_disk, fsync, is_locked, name_free,
-  place_new, remove_file, rename_no_clobber, stage_copy, stage_finish, stage_move, temp_entry_id, tmp_path, Twin,
+  new_tmp, place_new, remove_file, rename_no_clobber, stage_copy, stage_finish, stage_move, temp_entry_id, tmp_path,
+  Twin,
 };
 
 use crate::error::{Error, Result};

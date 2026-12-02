@@ -13,7 +13,7 @@ use super::tagwrite::{
   audio_guard, check_file, give_up, preimage, put_in_place, settle_guard, skip_or_fail, Batch, OpResult, Outcome, Seen,
   CHANGED_SINCE_UNDO, NOT_CHECKED_OUT, UNREADABLE_TAGS,
 };
-use super::undo::{group_by_batch, summarize};
+use super::undo::{group_by_batch, summarize, undone_path};
 use super::{
   decode, fault, journal, message, Applied, BackPiece, BatchReport, ChangeSummary, JournalEntry, Kind, Removed,
 };
@@ -38,7 +38,7 @@ const INLINE_MAX: usize = 1024;
 const EXAMPLES: usize = 3;
 
 /// A cloud file whose bytes are elsewhere: reading it would make the sync client download it.
-const ONLINE_ONLY: &str = "online only, not on this device";
+pub(crate) const ONLINE_ONLY: &str = "online only, not on this device";
 /// See [`clean::check`]: the file itself reads another way without the items.
 const READS_DIFFERENTLY: &str = "its other tags would read differently afterwards, so nothing was changed";
 
@@ -189,7 +189,7 @@ pub fn scan_extras(lib: &Library, progress: Progress, stop: Stop) -> Result<Clea
   Ok(out)
 }
 
-fn online_only(abs: &Path) -> bool {
+pub(crate) fn online_only(abs: &Path) -> bool {
   matches!(fs::stamp_if_local(abs), Ok(None))
 }
 
@@ -246,7 +246,11 @@ pub fn clean_library(lib: &Library, opts: &CleanOptions, progress: Progress, sto
     None => fs::scan(&lib.root)?.into_iter().map(|f| f.rel).collect(),
   };
   let mut b = Batch::new(lib, "user", &opts.protected);
-  if let Some(id) = opts.batch.as_deref().filter(|id| continues(lib, id)) {
+  if let Some(id) = opts
+    .batch
+    .as_deref()
+    .filter(|id| continues(lib, id, |e| e.kind == Kind::Clean))
+  {
     b.id = id.to_string();
     b.report.batch = id.to_string();
   }
@@ -290,17 +294,15 @@ pub fn clean_library(lib: &Library, opts: &CleanOptions, progress: Progress, sto
   Ok(out)
 }
 
-/// `batch` is a clean-up this device made, and only that.
-fn continues(lib: &Library, batch: &str) -> bool {
+/// `batch` is one this device made of `mine` and nothing else, and it was not undone.
+pub(crate) fn continues(lib: &Library, batch: &str, mine: impl Fn(&JournalEntry) -> bool) -> bool {
   let Ok(entries) = journal::read_device(&lib.root, &lib.device) else {
     return false;
   };
   let own: Vec<&JournalEntry> = entries.iter().filter(|e| e.batch == batch).collect();
   let undo = format!("undo:{batch}");
   !own.is_empty()
-    && own
-      .iter()
-      .all(|e| e.kind == Kind::Clean && !e.source.starts_with("undo:"))
+    && own.iter().all(|e| mine(e) && !e.source.starts_with("undo:"))
     && !entries.iter().any(|e| e.committed && e.source == undo)
 }
 
@@ -619,35 +621,9 @@ fn unpack(lib: &Library, e: &JournalEntry, removed: &Removed) -> Result<Recipe> 
 /// compares the bytes).
 pub fn last_clean(lib: &Library) -> Result<Option<ChangeSummary>> {
   let all = journal::read_all_light(&lib.root)?;
-  let mut newest: HashMap<&RelPath, &JournalEntry> = HashMap::new();
-  let mut back: HashMap<&str, HashSet<&RelPath>> = HashMap::new();
-  for e in all.iter().filter(|e| e.committed) {
-    let Some(rel) = &e.path_after else {
-      continue;
-    };
-    newest.insert(rel, e);
-    if e.kind == Kind::Clean && e.device == lib.device {
-      if let Some(batch) = e.source.strip_prefix("undo:") {
-        back.entry(batch).or_default().insert(rel);
-      }
-    }
-  }
   let mut own: Option<ChangeSummary> = None;
   let mut others: Vec<(ChangeSummary, Vec<&JournalEntry>)> = Vec::new();
-  for (batch, entries) in group_by_batch(&all) {
-    let done = back.get(batch);
-    let left: Vec<&JournalEntry> = entries
-      .into_iter()
-      .filter(|e| e.kind == Kind::Clean && e.committed && !e.source.starts_with("undo:"))
-      .filter(|e| {
-        let rel = e.path_after.as_ref();
-        rel.is_some_and(|r| !done.is_some_and(|d| d.contains(r)))
-      })
-      .filter(|e| as_left(lib, e, &newest))
-      .collect();
-    let Some(mut s) = summarize(batch, &left) else {
-      continue;
-    };
+  for (mut s, left) in still_undoable(lib, &all, |e| e.kind == Kind::Clean) {
     if left[0].device == lib.device {
       if own.as_ref().is_none_or(|b| s.ts >= b.ts) {
         own = Some(s);
@@ -663,6 +639,44 @@ pub fn last_clean(lib: &Library) -> Result<Option<ChangeSummary>> {
   others.sort_by_key(|(s, _)| std::cmp::Reverse(s.ts));
   let held = others.into_iter().find(|(_, left)| cleaned_here(lib, left));
   Ok(held.map(|(s, _)| s))
+}
+
+/// The batches of `mine` with files an undo could still put back, each with the entries of those: not put
+/// back already by an undo on this device, and as the batch left them ([`as_left`]).
+pub(crate) fn still_undoable<'a>(
+  lib: &Library,
+  all: &'a [JournalEntry],
+  mine: impl Fn(&JournalEntry) -> bool,
+) -> Vec<(ChangeSummary, Vec<&'a JournalEntry>)> {
+  let mut newest: HashMap<&RelPath, &JournalEntry> = HashMap::new();
+  let mut back: HashMap<&str, HashSet<&RelPath>> = HashMap::new();
+  for e in all.iter().filter(|e| e.committed) {
+    if let Some(rel) = &e.path_after {
+      newest.insert(rel, e);
+    }
+    if e.device == lib.device {
+      if let (Some(batch), Some(rel)) = (e.source.strip_prefix("undo:"), undone_path(e)) {
+        back.entry(batch).or_default().insert(rel);
+      }
+    }
+  }
+  let mut out = Vec::new();
+  for (batch, entries) in group_by_batch(all) {
+    let done = back.get(batch);
+    let left: Vec<&JournalEntry> = entries
+      .into_iter()
+      .filter(|e| mine(e) && e.committed && !e.source.starts_with("undo:"))
+      .filter(|e| {
+        let rel = e.path_after.as_ref();
+        rel.is_some_and(|r| !done.is_some_and(|d| d.contains(r)))
+      })
+      .filter(|e| as_left(lib, e, &newest))
+      .collect();
+    if let Some(s) = summarize(batch, &left) {
+      out.push((s, left));
+    }
+  }
+  out
 }
 
 /// The entry's file is there and was not changed after the entry was written: its time is not later

@@ -2,11 +2,13 @@
 // of it through AppContext; the shell (AppShell) draws them. The hooks are called in this order on
 // purpose: React runs effects in call order, and effects that share state, listeners or settings keep
 // the order they had when all of this was one component (see the notes at the calls).
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import "../design/index.css";
 import "./screens.css";
 import { ToastProvider } from "../design";
 import { useClean } from "../features/clean/useClean";
+import { useEnrich } from "../features/enrich/useEnrich";
+import { NO_NEW_SONGS, useNewSongs } from "../features/enrich/useNewSongs";
 import { useDevMode } from "../hooks/useDevMode";
 import { useDialogs } from "../hooks/useDialogs";
 import { useDownloads, useYtdlpEvents } from "../hooks/useDownloads";
@@ -45,9 +47,13 @@ function AppRoot() {
   const notices = useNotices();
   const setStatus = notices.setStatus;
   const prefs = usePrefs();
-  // Why downloads, sync and edits may not start now: song files are being cleaned up, or put back by the
-  // undo of a clean-up. "" when they may.
+  // Why downloads, sync and edits may not start now: song files are being cleaned up or enriched, or put
+  // back by the undo of either. "" when they may.
   const busyRef = useRef("");
+  // "Enrich new downloads", for the downloads (useNewSongs fills it in).
+  const newSongsRef = useRef(NO_NEW_SONGS);
+  // The download or the sync an undo of many files waits for, "" when none runs.
+  const goingRef = useRef<() => string>(() => "");
 
   // Library first: its effect keeps folderRef current, which every later hook reads.
   const lib = useLibrary({ setStatus });
@@ -85,6 +91,7 @@ function AppRoot() {
     setDlLogs: log.setDlLogs,
     appendLog: log.appendLog,
     busyRef,
+    newSongsRef,
   });
   const playlists = usePlaylists({
     isMobile,
@@ -119,6 +126,7 @@ function AppRoot() {
     setEditTags: dialogs.setEditTags,
     setConfirmDelete: dialogs.setConfirmDelete,
     busyRef,
+    goingRef,
   });
   const proton = useProton({
     isMobile,
@@ -132,6 +140,11 @@ function AppRoot() {
     loadQueueFromLibrary: dl.loadQueueFromLibrary,
     refreshLastChange: lib.refreshLastChange,
     busyRef,
+  });
+  const { downloadTaken } = dl;
+  const { syncingNow } = proton;
+  useLayoutEffect(() => {
+    goingRef.current = () => (downloadTaken() ? "a download is running" : syncingNow() ? "a sync is running" : "");
   });
   const dev = useDevMode({
     isMobile,
@@ -164,6 +177,42 @@ function AppRoot() {
     currentPathRef: player.currentPathRef,
     releasePlayingTrack: player.releasePlayingTrack,
     reloadHeldTrack: player.reloadHeldTrack,
+    refreshLastChange: lib.refreshLastChange,
+    appendLog: log.appendLog,
+  });
+  const enrich = useEnrich({
+    folder: lib.folder,
+    folderRef: lib.folderRef,
+    busyRef,
+    notices,
+    edits,
+    dlBusy: dl.dlBusy,
+    syncBusy: proton.protonBusy !== "",
+    devBusy: dev.devBusy !== "",
+    openSettings: () => phone.setMSettings(true),
+    setAllTracks: lib.setAllTracks,
+    currentPathRef: player.currentPathRef,
+    releasePlayingTrack: player.releasePlayingTrack,
+    reloadHeldTrack: player.reloadHeldTrack,
+    refreshLastChange: lib.refreshLastChange,
+    appendLog: log.appendLog,
+    lookups: prefs.lookups,
+  });
+  useNewSongs({
+    newSongsRef,
+    wanted: prefs.lookups && prefs.newDownloads,
+    folderRef: lib.folderRef,
+    busyRef,
+    notices,
+    edits,
+    dlBusy: dl.dlBusy,
+    downloadTaken: dl.downloadTaken,
+    syncBusy: proton.protonBusy !== "",
+    syncingNow: proton.syncingNow,
+    devBusy: dev.devBusy !== "",
+    currentPath: player.currentPath,
+    currentPathRef: player.currentPathRef,
+    setAllTracks: lib.setAllTracks,
     refreshLastChange: lib.refreshLastChange,
     appendLog: log.appendLog,
   });
@@ -223,7 +272,7 @@ function AppRoot() {
     [openSettings],
   );
 
-  const ctx: AppContextValue = { isMobile, lib, player, sel, dialogs, playlists, edits, dl, log, proton, dev, phone, nav, actions, notices, prefs, clean };
+  const ctx: AppContextValue = { isMobile, lib, player, sel, dialogs, playlists, edits, dl, log, proton, dev, phone, nav, actions, notices, prefs, clean, enrich };
 
   return (
     <AppContext.Provider value={ctx}>

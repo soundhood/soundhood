@@ -15,7 +15,7 @@ use std::time::{Duration, Instant};
 use tauri::{AppHandle, Emitter, Manager, State};
 use tauri_plugin_soundhood_ytdl::YtdlExt;
 
-/// How far a scan, a run or the undo of a run is: files done, files in all.
+/// How far a scan, a run or the undo of a run (or of an enrichment) is: files done, files in all.
 pub const PROGRESS_EVENT: &str = "clean:progress";
 /// The shortest time between two progress events.
 const EVERY: Duration = Duration::from_millis(100);
@@ -74,10 +74,10 @@ fn reporter(app: &AppHandle) -> impl Fn(usize, usize) + Sync + '_ {
 
 /// Keeps the phone's screen on while it lives: with the screen off Android may put the app to sleep, and a
 /// run over the library would stand still. Nothing on a PC.
-struct ScreenOn(AppHandle);
+pub(crate) struct ScreenOn(AppHandle);
 
 impl ScreenOn {
-  fn new(app: &AppHandle) -> ScreenOn {
+  pub(crate) fn new(app: &AppHandle) -> ScreenOn {
     app.ytdl().keep_screen_on(true);
     ScreenOn(app.clone())
   }
@@ -89,8 +89,8 @@ impl Drop for ScreenOn {
   }
 }
 
-/// How far the undo of a clean-up is, as a run says it, with the screen kept on while it goes. An undo of
-/// anything else never calls it.
+/// How far the undo of a clean-up or an enrichment is, as a run says it, with the screen kept on while it
+/// goes. An undo of anything else never calls it.
 pub(crate) fn undo_progress(app: &AppHandle) -> impl Fn(usize, usize) + Sync + '_ {
   let report = reporter(app);
   let screen: Mutex<Option<ScreenOn>> = Mutex::new(None);

@@ -3,6 +3,7 @@
 // it with useApp() instead of a dozen props; App provides it once (README.md in this folder).
 import { createContext, useContext } from "react";
 import type { Clean } from "../features/clean/useClean";
+import type { Enrich } from "../features/enrich/useEnrich";
 import type { DevMode } from "../hooks/useDevMode";
 import type { Dialogs } from "../hooks/useDialogs";
 import type { Downloads } from "../hooks/useDownloads";
@@ -58,6 +59,8 @@ export interface AppContextValue {
   prefs: Prefs;
   /** "Clean up song files" (Settings, Tools). */
   clean: Clean;
+  /** "Enrich songs" (Settings, Tools). */
+  enrich: Enrich;
 }
 
 export const AppContext = createContext<AppContextValue | null>(null);

@@ -227,20 +227,13 @@ impl Run<'_> {
   }
 
   fn song(&mut self, song: &SongFacts, needs: &Needs) -> std::result::Result<Proposal, Stop> {
-    let mut p = Proposal {
-      id: song.id.clone(),
-      year: Part::NotAsked,
-      album: Part::NotAsked,
-      lyrics: Part::NotAsked,
-      musicbrainz: None,
-    };
+    let mut p = Proposal::nothing_asked(song);
     let readings = match readings(song) {
       Ok(readings) => readings,
       Err(reason) => {
-        let nothing = |asked: bool| asked.then(|| reason.clone());
-        p.year = nothing(needs.year).map_or(Part::NotAsked, |reason| Part::Nothing { reason });
-        p.album = nothing(needs.album).map_or(Part::NotAsked, |reason| Part::Nothing { reason });
-        p.lyrics = nothing(needs.lyrics).map_or(Part::NotAsked, |reason| Part::Nothing { reason });
+        p.year = nothing(needs.year, &reason);
+        p.album = nothing(needs.album, &reason);
+        p.lyrics = nothing(needs.lyrics, &reason);
         return Ok(p);
       }
     };
@@ -248,12 +241,8 @@ impl Run<'_> {
       match self.kept(song, "year", |_| true, |run| run.year(song, &readings)) {
         Ok(Ok(found)) => fill_year(&mut p, found, song, needs),
         Ok(Err(reason)) | Err(Halt::Reason(reason)) => {
-          if needs.year {
-            p.year = Part::Nothing { reason: reason.clone() };
-          }
-          if needs.album {
-            p.album = Part::Nothing { reason };
-          }
+          p.year = nothing(needs.year, &reason);
+          p.album = nothing(needs.album, &reason);
         }
         Err(Halt::Stop(stop)) => return Err(stop),
       }
@@ -262,13 +251,8 @@ impl Run<'_> {
       // "No words" is asked again sooner: somebody may add them.
       let lasting = |f: &lrclib::Found| f.lyrics != super::Lyrics::Instrumental;
       p.lyrics = match self.kept(song, "lyrics", lasting, |run| run.lyrics(song, &readings)) {
-        Ok(Ok(found)) => Part::Found {
-          value: found.lyrics,
-          source: Service::Lrclib,
-          confidence: found.confidence,
-          why: found.why,
-        },
-        Ok(Err(reason)) | Err(Halt::Reason(reason)) => Part::Nothing { reason },
+        Ok(answer) => lyrics_part(answer),
+        Err(Halt::Reason(reason)) => Part::Nothing { reason },
         Err(Halt::Stop(stop)) => return Err(stop),
       };
     }
@@ -283,9 +267,7 @@ impl Run<'_> {
     lasting: impl Fn(&T) -> bool,
     ask: impl FnOnce(&mut Self) -> std::result::Result<std::result::Result<T, Reason>, Halt>,
   ) -> std::result::Result<std::result::Result<T, Reason>, Halt> {
-    let seconds = (song.duration_ms / 1000).to_string();
-    // The file name is in the key because its "(Live)" can change the answer; a key is a hash.
-    let key = cache::key(&[what, &song.title, &song.artist, &song.album, &seconds, &song.file_name]);
+    let key = answer_key(song, what);
     let now = self.enricher.clock.unix();
     if let Some(answer) = self.enricher.cache.get(&key, now) {
       return Ok(answer);
@@ -454,6 +436,82 @@ impl Run<'_> {
     }
     Ok(Err(first_miss.unwrap_or_else(no_artist)))
   }
+}
+
+impl Cache {
+  /// What is already known about `song`, without asking anyone and without a permission: the answers of an
+  /// earlier lookup of exactly these facts. A part whose answer is not kept any more is `NotAsked`.
+  pub fn known(&self, song: &SongFacts, ask: &Ask) -> Proposal {
+    self.known_at(song, ask, SystemClock.unix())
+  }
+
+  /// What is kept about `was` is kept about `now` too: the same song after a part of its answer was written into
+  /// it. What was not used yet is found again that way. An answer already kept about `now` stays.
+  pub fn carry_over(&self, was: &SongFacts, now: &SongFacts) {
+    for what in ["year", "lyrics"] {
+      self.copy(&answer_key(was, what), &answer_key(now, what));
+    }
+  }
+
+  pub(crate) fn known_at(&self, song: &SongFacts, ask: &Ask, now: i64) -> Proposal {
+    let needs = ask.needs(song);
+    let mut p = Proposal::nothing_asked(song);
+    if needs.year || needs.album {
+      match self.get::<YearAnswer>(&answer_key(song, "year"), now) {
+        Some(Ok(found)) => fill_year(&mut p, found, song, &needs),
+        Some(Err(reason)) => {
+          p.year = nothing(needs.year, &reason);
+          p.album = nothing(needs.album, &reason);
+        }
+        None => {}
+      }
+    }
+    if needs.lyrics {
+      if let Some(answer) = self.get::<LyricsAnswer>(&answer_key(song, "lyrics"), now) {
+        p.lyrics = lyrics_part(answer);
+      }
+    }
+    p
+  }
+}
+
+impl Proposal {
+  fn nothing_asked(song: &SongFacts) -> Proposal {
+    Proposal {
+      id: song.id.clone(),
+      year: Part::NotAsked,
+      album: Part::NotAsked,
+      lyrics: Part::NotAsked,
+      musicbrainz: None,
+    }
+  }
+}
+
+/// `reason` for a part that was asked for.
+fn nothing<T>(asked: bool, reason: &Reason) -> Part<T> {
+  match asked {
+    true => Part::Nothing { reason: reason.clone() },
+    false => Part::NotAsked,
+  }
+}
+
+fn lyrics_part(answer: LyricsAnswer) -> Part<super::Lyrics> {
+  match answer {
+    Ok(found) => Part::Found {
+      value: found.lyrics,
+      source: Service::Lrclib,
+      confidence: found.confidence,
+      why: found.why,
+    },
+    Err(reason) => Part::Nothing { reason },
+  }
+}
+
+/// The key of one answer about a song. The file name is in it because its "(Live)" can change the answer; a
+/// key is a hash.
+fn answer_key(song: &SongFacts, what: &str) -> String {
+  let seconds = (song.duration_ms / 1000).to_string();
+  cache::key(&[what, &song.title, &song.artist, &song.album, &seconds, &song.file_name])
 }
 
 fn no_artist() -> Reason {

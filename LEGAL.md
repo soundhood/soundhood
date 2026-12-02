@@ -85,8 +85,23 @@ Only for:
 - Proton Drive on the phone (log in, Sync now, Get new, Send new), when the user runs it. From Phase 6
   rclone identifies itself to Proton as a third-party client (`--protondrive-app-version`); until then
   it sends rclone's built-in default identification;
-- from Phases 4 and 5, online lookups behind the **Online lookups** switch (off on first run, each
-  service with its own switch): AcoustID, MusicBrainz, Cover Art Archive, iTunes Search and LRCLIB.
+- online lookups, behind the **Online lookups** switch (off until the user turns it on; each service has
+  a switch of its own under it). Only when the user starts **Enrich songs**, or after a download while
+  **Enrich new downloads** is on (off until the user turns it on):
+  - **MusicBrainz** (`https://musicbrainz.org`): the title, artist and length of a song, for its release
+    year and album, and the public ids MusicBrainz itself answered with;
+  - **LRCLIB** (`https://lrclib.net`): the title, artist, album and length of a song, for its lyrics.
+
+  Both also see the device's internet address and the app's name and version, as every web server does.
+  No account, no key, no file, no file name, no list of the library. One request at a time per service, no
+  redirects, nothing else is asked there. Switching off ends a lookup that is under way;
+- from Phases 4 and 5, behind the same switch: AcoustID, Cover Art Archive and iTunes Search.
+
+**Where the answers come from.** Years and albums: MusicBrainz, the open music encyclopedia
+(musicbrainz.org), whose core data is in the public domain (CC0). Lyrics: LRCLIB (lrclib.net), a free
+database its users fill; lyrics belong to their authors, and Soundhood keeps them in the user's own library
+for the user's own use, with their origin in the file (`[re:lrclib.net]`). The app names both in Settings,
+About.
 
 Nothing else: no analytics, no telemetry, no crash reports, no update pings. The interface loads
 nothing from the internet: it uses the system's fonts, and from Phase 1 the bundled Inter typeface.

@@ -48,9 +48,9 @@ export function routeStatus(text: string): StatusRoute {
 export function useNotices() {
   const toast = useToast();
   // The log and the undo are made by hooks called later (useLog, useTrackEdits); they hand
-  // themselves over with bindLog and bindUndo. The undo answers false when another one is running.
+  // themselves over with bindLog and bindUndo. The undo answers true when it started, else why not, if it can say.
   const logRef = useRef<(lines: string[]) => void>(() => {});
-  const undoRef = useRef<(changes: readonly Change[]) => boolean>(() => false);
+  const undoRef = useRef<(changes: readonly Change[]) => boolean | string>(() => false);
   const lastRef = useRef("");
 
   const notify = useCallback((n: Notice) => void toast.show({ text: n.text, action: n.action }), [toast]);
@@ -58,8 +58,8 @@ export function useNotices() {
   /**
    * A toast whose Undo undoes exactly `changes` (the ones its own gesture made, by their ids) and
    * nothing else, whatever came after them. The first press takes it; a second press does nothing.
-   * Pressed while another undo runs, the same toast comes back (as the newest; it left before the
-   * press ran, so it pushes no other toast out) to be pressed again.
+   * Pressed while another undo runs, the same toast comes back (as the newest; it left before the press ran, so it
+   * pushes no other toast out) to be pressed again; with the reason as its text when something else is in the way.
    */
   const undoable = useCallback(
     (text: string, changes: readonly Change[]) => {
@@ -68,8 +68,9 @@ export function useNotices() {
         label: "Undo",
         onClick: () => {
           if (pressed) return;
-          pressed = undoRef.current(changes);
-          if (!pressed) toast.show({ text, action });
+          const started = undoRef.current(changes);
+          pressed = started === true;
+          if (!pressed) toast.show({ text: typeof started === "string" ? started : text, action });
         },
       };
       toast.show({ text, action });
@@ -106,7 +107,7 @@ export function useNotices() {
   const bindLog = useCallback((append: (lines: string[]) => void) => {
     logRef.current = append;
   }, []);
-  const bindUndo = useCallback((undo: (changes: readonly Change[]) => boolean) => {
+  const bindUndo = useCallback((undo: (changes: readonly Change[]) => boolean | string) => {
     undoRef.current = undo;
   }, []);
 

@@ -8,6 +8,7 @@ import { CleanSheet } from "../features/clean/CleanSheet";
 import { DeletePlaylistDialog } from "../features/dialogs/DeletePlaylistDialog";
 import { DeleteTracksDialog } from "../features/dialogs/DeleteTracksDialog";
 import { WriteReport } from "../features/dialogs/WriteReport";
+import { EnrichSheet } from "../features/enrich/EnrichSheet";
 import { Downloads } from "../features/ingest/Downloads";
 import { Onboarding } from "../features/onboarding/Onboarding";
 import { AddToPlaylistSheet, MoveToFolderSheet, NewPlaylistSheet } from "../features/playlists/PlaylistSheets";
@@ -27,6 +28,7 @@ export function Overlays({ picker, closePicker }: { picker: Picker | null; close
     <>
       <SettingsSheet queuePane={queuePane} />
       <CleanSheet />
+      <EnrichSheet />
 
       {picker?.kind === "add" && <AddToPlaylistSheet tracks={picker.tracks} onClose={closePicker} />}
       {picker?.kind === "new" && <NewPlaylistSheet tracks={picker.tracks} onClose={closePicker} />}

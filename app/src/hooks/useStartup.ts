@@ -25,6 +25,9 @@ import {
   KEY_DOWNLOADER,
   KEY_HELPER_UPDATES,
   KEY_LOOKUPS,
+  KEY_LRCLIB,
+  KEY_MUSICBRAINZ,
+  KEY_NEW_DOWNLOADS,
   KEY_ONBOARDED,
   KEY_TEXT_SCALE,
   SETTINGS_UNREADABLE,
@@ -127,6 +130,9 @@ export function useStartup({
 
         const savedScale = await store.get<number>(KEY_TEXT_SCALE);
         const savedLookups = await store.get<boolean>(KEY_LOOKUPS);
+        const savedMusicbrainz = await store.get<boolean>(KEY_MUSICBRAINZ);
+        const savedLrclib = await store.get<boolean>(KEY_LRCLIB);
+        const savedNewDownloads = await store.get<boolean>(KEY_NEW_DOWNLOADS);
         const savedHelper = await store.get<boolean>(KEY_HELPER_UPDATES);
         let savedDownloader = await store.get<boolean>(KEY_DOWNLOADER);
         // An existing install downloads exactly as before: the downloader is on, and stays on. A new
@@ -152,6 +158,10 @@ export function useStartup({
           textScale: typeof savedScale === "number" ? savedScale : undefined,
           downloader: savedDownloader === true,
           lookups: typeof savedLookups === "boolean" ? savedLookups : undefined,
+          // On unless the user turned it off, as the host reads them.
+          musicbrainz: savedMusicbrainz !== false,
+          lrclib: savedLrclib !== false,
+          newDownloads: savedNewDownloads === true,
           helperUpdates: typeof savedHelper === "boolean" ? savedHelper : undefined,
         });
         prefsRead = true;
