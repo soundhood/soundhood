@@ -501,7 +501,8 @@ test.describe("desktop layout (platform windows)", { tag: "@desktop" }, () => {
     await expect.poll(async () => (await state(page, "news")).length).toBe(1);
     await page.clock.runFor(5000);
     expect(await state(page, "applies")).toEqual([]);
-    await page.clock.runFor(SETTLED);
+    // Not further: the toast, which comes at 11 s, would be gone again at 15 s.
+    await page.clock.runFor(SETTLED - 5000);
     await expect(t).toBeVisible();
     expect(await state(page, "applies")).toHaveLength(1);
     expect(await state(page, "news")).toEqual([{ libraryDir: app.data.root, paths: [path] }]);
