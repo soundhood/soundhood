@@ -2,10 +2,11 @@
 // Playing), the player bar (tablet and desktop) and the Playing screen (the full player: over
 // everything on the phone, two columns in the main area on wider shells). Shuffle, Repeat (off, all,
 // one) and the queue button (the right pane where it fits, else the queue sheet: QueueUi) are live.
-// The full player's "more" is the song rows' menu for the playing song (RowMenu's items).
+// The full player's "more" is the song rows' menu for the playing song (RowMenu's items). The song's
+// lyrics come with the Playing screen (useLyrics, SongLyrics).
 // The position and the length come from the player's clock (usePlaybackTime), so a tick re-renders
 // these surfaces and nothing else; the hairline reads the audio element itself.
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { FullPlayer, MenuButton, MiniPlayer, PlayerBar } from "../../design";
 import { useApp } from "../../app/context";
 import { libraryView, type Detail } from "../../hooks/useNavigation";
@@ -16,6 +17,8 @@ import { upcomingCount } from "../queue/queueModel";
 import { useSongMenuItems } from "../library/RowMenu";
 import { folderLabel, songCount, trackArtist, trackFormat, trackLength, trackTitle } from "../library/trackInfo";
 import { usePlaybackTime } from "./playbackClock";
+import { LyricsPeek, PlayingLyrics } from "./SongLyrics";
+import { useLyrics } from "./useLyrics";
 import "./player.css";
 
 /** What the player surfaces show for the song that is loaded. */
@@ -115,7 +118,7 @@ function PlayerMore({ track }: { track: Track }) {
 const PHONE = "(max-width: 719px)";
 
 export function PlayingScreen() {
-  const { player, nav, actions } = useApp();
+  const { player, nav, lib, actions } = useApp();
   const queue = useQueueUi();
   const time = usePlaybackTime(player.clock);
   const now = useNowPlaying();
@@ -123,6 +126,13 @@ export function PlayingScreen() {
   const q = player.queue;
   const total = q.past.length + (q.now ? 1 : 0) + upcomingCount(q);
   const facts = t ? [trackLength(t), trackFormat(t), folderLabel(t.playlist), q.now ? `${q.past.length + 1} of ${total}` : songCount(total)] : [];
+
+  // The lyrics of this song and of no other. While the next song's are being read, the place the
+  // last ones had stays (empty), so the screen does not jump between two songs that have them.
+  const { lyrics, waiting } = useLyrics(player.currentPath, lib.folder);
+  const [lyricsOpen, setLyricsOpen] = useState(false);
+  const toggleLyrics = useCallback(() => setLyricsOpen((o) => !o), []);
+  const pane = lyrics ? <PlayingLyrics key={player.currentPath} lyrics={lyrics} /> : waiting ? <></> : undefined;
 
   // On the phone the full player slides back down before it goes (swipe down, Esc, Close).
   const [leaving, setLeaving] = useState(false);
@@ -158,6 +168,10 @@ export function PlayingScreen() {
       onShuffle={() => player.setShuffle((s) => !s)}
       onRepeat={player.cycleRepeat}
       onQueue={queue.toggle}
+      lyrics={pane}
+      lyricsOpen={lyricsOpen}
+      onLyrics={toggleLyrics}
+      lines={lyrics?.timed ? <LyricsPeek lyrics={lyrics} onOpen={toggleLyrics} /> : undefined}
       onClose={close}
       onAddToPlaylist={t ? () => actions.addToPlaylist([t]) : undefined}
       more={t ? <PlayerMore track={t} /> : undefined}

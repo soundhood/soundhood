@@ -14,7 +14,7 @@ in [core/CONTRACT.md](../core/CONTRACT.md).
 ```
 <library root>/
   <any folders>/<audio files>      storage only; the app never restructures them
-  <folder>/<basename>.lrc          lyrics sidecar next to its track            (planned, Phase 5)
+  <folder>/<basename>.lrc, .txt    lyrics next to their track (read, never written)
   _Playlists/<name>.m3u8           playlists = membership
   _Playlists/_smart/<name>.m3u8    saved smart playlists, materialised          (planned, Phase 4)
   _Soundhood/                      app bookkeeping: small text files, one file per device
@@ -77,6 +77,31 @@ How the app writes them:
   playlist that is not in it (`#EXTINF` or other directives, comments, a BOM, CRLF, backslashes) is
   read but left exactly as it is: a move, rename, delete or undo that would have to rewrite it is
   refused whole, with nothing half-done, and the report names the playlist.
+
+## Lyrics
+
+The app reads lyrics and writes none. For a track it takes the first of these that holds any words:
+
+1. `<basename>.lrc` in the track's folder (the extension in any case: `.LRC` too);
+2. `<basename>.txt`, likewise;
+3. the lyrics in its tags (MP4 `©lyr`, ID3v2 `USLT`, Vorbis `LYRICS` or `UNSYNCEDLYRICS`), timed
+   ones before plain ones.
+
+A source longer than 1 MB, or that is not text (a zero byte), is passed over. The text is UTF-8 (with or
+without a BOM), UTF-16 with a BOM, else Windows-1252; lines end in LF, CRLF or CR.
+
+- A line is **timed** by the stamps it starts with, `[mm:ss]`, `[mm:ss.xx]` or `[mm:ss.xxx]`
+  (`[mm:ss:xx]` too), several for a line that repeats. Lines are sorted by time. A stamped line without
+  words is a break; a line without a stamp carries on the one above.
+- `[offset:+500]` shows every line 500 ms earlier (a negative one later). The other tags (`[ar:]`,
+  `[ti:]`, `[al:]`, `[by:]`, `[re:]`, `[ve:]`, `[length:]`, ...) are ignored.
+- Word stamps inside a line (`<mm:ss.xx>`) are removed; the words stay.
+- With no stamps, or more lines without than with, the lyrics are **plain**: the lines as they are,
+  empty ones as breaks, "[Chorus]" kept.
+- A first line `[re:yt-asr]` marks lyrics a speech recogniser wrote; the app shows them as "Generated".
+
+These files travel with their track: a move or rename takes them along and a delete puts them in the
+bin, in the same journaled batch.
 
 ## App bookkeeping
 

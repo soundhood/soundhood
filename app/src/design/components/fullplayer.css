@@ -1,0 +1,527 @@
+/* FullPlayer: the whole main area (shell.css gives it that height). Its size is a container, so the
+   artwork, the title and the lyrics follow the room there is: cqi and cqb are the main area's width
+   and height. The tint (--tint) runs from its top into --bg-0. */
+.FullPlayer {
+  container: fullplayer / size;
+  position: relative;
+  height: 100%;
+  overflow: hidden auto;
+  overscroll-behavior: contain;
+  background: linear-gradient(180deg, var(--tint) 0%, var(--bg-0) 72%);
+}
+
+/* The phone's full player rises from the bottom; a touch swipe down drags it (useSwipe). */
+@container shell (max-width: 719px) {
+  .FullPlayer {
+    animation: sheet-up var(--dur-l) var(--ease-emph);
+    translate: 0 var(--drag-y, 0px);
+    transition: translate var(--dur-m) var(--ease-decel);
+  }
+
+  .FullPlayer[data-dragging] {
+    transition: none;
+  }
+}
+
+/* The phone: one column as high as the area; the artwork's row takes what the others leave, and the
+   space between them (--air) grows with the height. */
+.FullPlayer-inner {
+  --air: clamp(var(--sp-2), 6cqb - 32px, var(--sp-7));
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: auto minmax(132px, 1fr) auto auto auto auto auto;
+  grid-template-areas:
+    "top"
+    "stage"
+    "lines"
+    "meta"
+    "slider"
+    "transport"
+    "actions";
+  height: 100%;
+  max-width: 560px;
+  margin: 0 auto;
+  padding: var(--sp-1) var(--gutter) 0;
+}
+
+.FullPlayer-top {
+  grid-area: top;
+  display: grid;
+  grid-template-columns: var(--hit) minmax(0, 1fr) var(--hit);
+  align-items: center;
+  margin: 0 calc(var(--sp-2) * -1);
+}
+
+.FullPlayer-source {
+  display: grid;
+  justify-items: center;
+  min-width: 0;
+  text-align: center;
+}
+
+.FullPlayer-source .t-overline {
+  color: var(--fg-1);
+}
+
+.FullPlayer-source strong {
+  max-width: 100%;
+  font: var(--t-body-sm);
+  font-weight: 550;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+/* The artwork's place: the artwork is the largest square that fits in it. */
+.FullPlayer-stage {
+  container: stage / size;
+  grid-area: stage;
+  display: grid;
+  place-items: center;
+  margin-top: var(--air);
+}
+
+.FullPlayer-top,
+.FullPlayer-stage {
+  touch-action: none;
+}
+
+.FullPlayer-art {
+  width: 100cqmin;
+  height: 100cqmin;
+  border-radius: var(--r-xl);
+  object-fit: cover;
+  box-shadow: var(--shadow-art);
+}
+
+.FullPlayer-art.is-empty {
+  display: grid;
+  place-items: center;
+  background: var(--bg-2);
+  color: var(--fg-1);
+}
+
+/* The lyrics in the artwork's place. Size containment: however long they are, the pane takes the
+   room there is and scrolls. */
+.FullPlayer-lyrics {
+  display: none;
+  grid-area: stage;
+  contain: size;
+  min-width: 0;
+  min-height: 0;
+  margin: var(--air) calc(var(--gutter) * -1) 0;
+}
+
+.FullPlayer.is-lyrics-open .FullPlayer-lyrics {
+  display: block;
+}
+
+.FullPlayer.is-lyrics-open :is(.FullPlayer-stage, .FullPlayer-lines) {
+  display: none;
+}
+
+/* The lines fade at the pane's edges instead of being cut there. */
+@media (prefers-contrast: no-preference) {
+  .FullPlayer-lyrics .LyricsPane-lines {
+    mask-image: linear-gradient(to bottom, transparent 0, var(--bg-0) var(--sp-5), var(--bg-0) calc(100% - var(--sp-9)), transparent 100%);
+  }
+}
+
+.FullPlayer-lyrics .LyricsPane-lines {
+  padding-top: var(--sp-5);
+}
+
+/* The current line and the next, where the screen is high enough for them. */
+.FullPlayer-lines {
+  display: none;
+  grid-area: lines;
+  min-width: 0;
+  margin-top: var(--sp-3);
+}
+
+@container fullplayer (min-height: 620px) {
+  .FullPlayer-lines {
+    display: grid;
+  }
+}
+
+.LyricsPeek {
+  display: grid;
+  gap: 2px;
+  justify-items: center;
+  width: 100%;
+  min-width: 0;
+  padding: var(--sp-1) var(--sp-2);
+  border-radius: var(--r-sm);
+  text-align: center;
+}
+
+.LyricsPeek span {
+  max-width: 100%;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  font: var(--t-body-sm);
+  color: var(--fg-1);
+}
+
+.LyricsPeek span:first-child {
+  font: var(--t-body-strong);
+  color: var(--fg-0);
+}
+
+.FullPlayer-meta {
+  grid-area: meta;
+  display: grid;
+  gap: var(--sp-1);
+  min-width: 0;
+  margin-top: calc(var(--air) + var(--sp-2));
+}
+
+.FullPlayer-title {
+  margin: 0;
+  font: var(--t-h2);
+  letter-spacing: -0.01em;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+  text-wrap: balance;
+}
+
+.FullPlayer-artist {
+  font: var(--t-body);
+  color: var(--fg-1);
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.FullPlayer-inner > .SliderRow {
+  grid-area: slider;
+  margin-top: calc(var(--air) + 2px);
+}
+
+.FullPlayer-inner > .Transport {
+  grid-area: transport;
+  margin-top: var(--air);
+}
+
+.FullPlayer .Transport .IconButton.is-big {
+  width: 56px;
+  height: 56px;
+}
+
+.FullPlayer-actions {
+  grid-area: actions;
+  display: flex;
+  justify-content: space-between;
+  padding: 0 var(--sp-2);
+  margin: var(--air) 0 calc(var(--air) * 0.75);
+}
+
+.FullPlayer-actions .IconButton {
+  color: var(--fg-1);
+}
+
+.FullPlayer-actions .IconButton.is-on {
+  color: var(--aqua);
+}
+
+.FullPlayer-desk {
+  display: none;
+}
+
+/* A very low screen (split screen): a finger on the artwork scrolls instead of closing. */
+@container fullplayer (max-height: 480px) {
+  .FullPlayer-top,
+  .FullPlayer-stage {
+    touch-action: auto;
+  }
+}
+
+/* Tablet and desktop: the transport stays in the player bar. The base layout, for an area wider than
+   high: the artwork beside the text, the pair in the middle.
+     --pad    the room around, --gap between the two
+     --art    the artwork's side, limited by the width and the height
+     --title  the title's size before the Text size setting */
+@container shell (min-width: 720px) {
+  .FullPlayer {
+    background: linear-gradient(180deg, var(--tint) 0%, var(--bg-0) 60%);
+  }
+
+  .FullPlayer-inner {
+    --pad: clamp(var(--sp-5), 4cqi, var(--sp-10));
+    --gap: clamp(var(--sp-5), 4cqi, var(--sp-10));
+    --art: min(44cqi, 100cqb - 2 * var(--pad), 880px);
+    --title: clamp(24px, 3.6cqi, 60px);
+    max-width: none;
+    padding: var(--pad);
+    grid-template-columns: var(--art) fit-content(calc(100cqi - var(--art) - 2 * var(--pad) - var(--gap)));
+    grid-template-rows: auto auto;
+    grid-template-areas:
+      "stage desk"
+      "stage actions";
+    column-gap: var(--gap);
+    justify-content: center;
+    align-content: safe center;
+  }
+
+  .FullPlayer-top,
+  .FullPlayer-meta,
+  .FullPlayer-lines,
+  .FullPlayer-inner > .SliderRow,
+  .FullPlayer-inner > .Transport {
+    display: none;
+  }
+
+  .FullPlayer-stage {
+    width: var(--art);
+    height: var(--art);
+    margin: 0;
+  }
+
+  .FullPlayer-desk {
+    grid-area: desk;
+    display: grid;
+    align-content: end;
+    gap: var(--sp-4);
+    min-width: 0;
+  }
+
+  .FullPlayer-desk > :first-child {
+    min-width: 0;
+  }
+
+  .FullPlayer-desk .FullPlayer-source {
+    justify-items: start;
+    text-align: left;
+  }
+
+  .FullPlayer-desk h1 {
+    margin: var(--sp-2) 0 var(--sp-1);
+    font: 700 calc(var(--title) * var(--text-scale)) / 1.12 var(--font-sans);
+    letter-spacing: var(--tracking-tight);
+    display: -webkit-box;
+    -webkit-line-clamp: 4;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+    overflow-wrap: anywhere;
+    text-wrap: balance;
+  }
+
+  .FullPlayer-desk .FullPlayer-artist {
+    font: var(--t-h3);
+    color: var(--fg-1);
+    white-space: normal;
+    overflow-wrap: anywhere;
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+  }
+
+  .FullPlayer-facts {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--sp-1) var(--sp-4);
+    font: var(--t-body-sm);
+    color: var(--fg-1);
+    overflow-wrap: anywhere;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .FullPlayer-actions {
+    align-self: start;
+    justify-content: flex-start;
+    gap: var(--sp-2);
+    padding: 0;
+    margin: var(--sp-4) 0 0 calc(var(--sp-2) * -1);
+  }
+
+  /* The lyrics in the artwork's place: half the width, the whole height. */
+  .FullPlayer-lyrics {
+    height: calc(100cqb - 2 * var(--pad));
+    margin: 0;
+    --gutter: var(--sp-3);
+  }
+
+  .FullPlayer.is-lyrics-open .FullPlayer-inner {
+    --art: 48cqi;
+  }
+
+  /* Higher than wide, or narrow: the text under the artwork, in the middle. The artwork's row gives
+     way first. */
+  @container fullplayer (max-aspect-ratio: 1/1) or (max-width: 599px) {
+    .FullPlayer-inner {
+      --art: min(70cqi, 60cqb, 720px);
+      --title: clamp(24px, 4.5cqi, 48px);
+      grid-template-columns: minmax(0, 1fr);
+      grid-template-rows: minmax(0, 1fr) minmax(120px, var(--art)) auto auto minmax(0, 1fr);
+      grid-template-areas:
+        "."
+        "stage"
+        "desk"
+        "actions"
+        ".";
+      padding-block: var(--sp-5);
+      align-content: start;
+    }
+
+    .FullPlayer-stage {
+      width: 100%;
+      height: 100%;
+    }
+
+    .FullPlayer-desk {
+      margin-top: var(--sp-5);
+      text-align: center;
+    }
+
+    .FullPlayer-desk .FullPlayer-source {
+      justify-items: center;
+      text-align: center;
+    }
+
+    .FullPlayer-facts,
+    .FullPlayer-actions {
+      justify-content: center;
+    }
+
+    .FullPlayer-actions {
+      margin-left: 0;
+    }
+
+    .FullPlayer.is-lyrics-open .FullPlayer-inner {
+      grid-template-rows: 0 minmax(120px, 1fr) auto auto 0;
+    }
+
+    .FullPlayer-lyrics {
+      height: auto;
+    }
+  }
+
+  /* Lyrics beside: the artwork and the text in one column, the lyrics in the other, full height. */
+  @container fullplayer (min-width: 800px) and (min-height: 560px) and (min-aspect-ratio: 1001/1000) {
+    .FullPlayer.has-lyrics .FullPlayer-inner {
+      --art: min(38cqi, 800px);
+      --title: clamp(24px, 2.6cqi, 60px);
+      grid-template-columns: var(--art) minmax(0, 1fr);
+      grid-template-rows: minmax(var(--sp-5), 1fr) minmax(132px, var(--art)) auto auto minmax(var(--sp-5), 1fr);
+      grid-template-areas:
+        ". lyrics"
+        "stage lyrics"
+        "desk lyrics"
+        "actions lyrics"
+        ". lyrics";
+      max-width: 2000px;
+      padding-block: 0;
+      align-content: start;
+    }
+
+    .FullPlayer.has-lyrics .FullPlayer-stage {
+      display: grid;
+      width: 100%;
+      height: 100%;
+      justify-items: start;
+    }
+
+    .FullPlayer.has-lyrics .FullPlayer-desk {
+      margin-top: var(--sp-5);
+    }
+
+    /* The first line starts about where the current one sits; plain lyrics that fit are centred. */
+    .FullPlayer-lyrics .LyricsPane-head {
+      padding-top: var(--sp-7);
+    }
+
+    .FullPlayer-lyrics .LyricsPane.is-timed .LyricsPane-lines {
+      padding-top: 24cqb;
+    }
+
+    .FullPlayer-lyrics .LyricsPane:not(.is-timed) .LyricsPane-lines {
+      align-content: safe center;
+      padding-block: var(--sp-9);
+    }
+  }
+
+  /* Lyrics below, in an area higher than wide: the artwork and the text beside each other on top. */
+  @container fullplayer (min-width: 600px) and (min-height: 680px) and (max-aspect-ratio: 1/1) {
+    .FullPlayer.has-lyrics .FullPlayer-inner {
+      --art: min(40cqi, 34cqb, 440px);
+      --title: clamp(24px, 4cqi, 44px);
+      grid-template-columns: var(--art) minmax(0, 1fr);
+      grid-template-rows: auto auto minmax(0, 1fr);
+      grid-template-areas:
+        "stage desk"
+        "stage actions"
+        "lyrics lyrics";
+      padding-block: var(--pad) 0;
+    }
+
+    .FullPlayer.has-lyrics .FullPlayer-stage {
+      display: grid;
+      width: var(--art);
+      height: var(--art);
+    }
+
+    .FullPlayer.has-lyrics .FullPlayer-desk {
+      margin-top: 0;
+      text-align: left;
+    }
+
+    .FullPlayer.has-lyrics .FullPlayer-desk .FullPlayer-source {
+      justify-items: start;
+      text-align: left;
+    }
+
+    .FullPlayer.has-lyrics :is(.FullPlayer-facts, .FullPlayer-actions) {
+      justify-content: flex-start;
+    }
+
+    .FullPlayer.has-lyrics .FullPlayer-actions {
+      margin-left: calc(var(--sp-2) * -1);
+    }
+
+    .FullPlayer.has-lyrics .FullPlayer-lyrics {
+      margin-top: var(--sp-5);
+    }
+  }
+
+  /* Both: the lyrics have their own place, so the artwork stays and the button goes. */
+  @container fullplayer ((min-width: 800px) and (min-height: 560px) and (min-aspect-ratio: 1001/1000)) or ((min-width: 600px) and (min-height: 680px) and (max-aspect-ratio: 1/1)) {
+    .FullPlayer.has-lyrics .FullPlayer-lyrics {
+      display: block;
+      grid-area: lyrics;
+      height: auto;
+    }
+
+    .FullPlayer-lyricsButton {
+      display: none;
+    }
+
+    .FullPlayer-lyrics .LyricsLine {
+      font: var(--t-h2);
+    }
+  }
+
+  @container fullplayer (min-width: 1500px) and (min-height: 800px) {
+    .FullPlayer-lyrics .LyricsLine {
+      font: var(--t-h1);
+      letter-spacing: var(--tracking-tight);
+    }
+
+    .FullPlayer-lyrics .LyricsPane-lines {
+      gap: var(--sp-2);
+    }
+
+    .FullPlayer-desk .FullPlayer-artist {
+      font: var(--t-h2);
+    }
+
+    .FullPlayer-facts,
+    .FullPlayer-desk .FullPlayer-source strong {
+      font: var(--t-body);
+    }
+  }
+}

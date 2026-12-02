@@ -87,6 +87,7 @@ pub struct TagRead { pub title: String, pub artist: String, pub album: String, p
 pub fn read(abs: &Path) -> Result<TagRead>;               // primary tag, else first tag; trims; never panics
 pub fn read_lenient(abs: &Path) -> TagRead;               // old read_tags semantics: errors -> empty fields
 pub fn cover_art(abs: &Path) -> Result<Option<Vec<u8>>>;  // front cover preferred, else first picture
+pub fn lyrics(abs: &Path) -> Result<Vec<String>>;         // every lyrics text, the primary tag's first
 /// Applies `changes` to the file at `path` (always a temp copy): WriteOptions remove_others(false),
 /// respect_read_only(true); keeps ID3v2.3 only if the file already had it; creates the primary tag if
 /// missing. `Some("")` removes the field.
@@ -96,6 +97,22 @@ pub(crate) fn write(path: &Path, changes: &TagSet) -> Result<()>;
 pub(crate) fn verify(tmp: &Path, before: &TagRead, changes: &TagSet) -> Result<TagRead>;
 pub fn tagset_of(r: &TagRead) -> TagSet;                  // full pre-image for the journal
 ```
+
+## lyrics: `src/lyrics/`
+
+Reads only, never online. What counts as lyrics: docs/LIBRARY_FORMAT.md, "Lyrics".
+
+```rust
+pub const MAX_BYTES: u64;                                 // 1 MB; a longer source is passed over
+pub enum LyricsKind { Timed, Plain }                      // "timed" | "plain" on the wire
+pub struct LyricLine { pub time: Option<f64> /*seconds; None in plain lyrics*/, pub text: String /*"" = a break*/ }
+pub struct Lyrics { pub kind: LyricsKind, pub generated: bool, pub lines: Vec<LyricLine> }
+/// `<stem>.lrc`, else `<stem>.txt`, else the tags; the first with any words. An error for a path outside
+/// `root` (a `..`, a linked folder) or that is not an audio file there; a broken source is no error.
+pub fn find(root: &Path, abs: &Path) -> Result<Option<Lyrics>>;
+```
+
+The parser takes anything (bounded: 5,000 lines of 500 characters) and never panics.
 
 ## playlist: `src/playlist/` (zone: core-foundation)
 
@@ -326,6 +343,8 @@ New:
   `core:batch` report its own command sent), whether or not newer changes came after it; always emits its report.
   A change already undone, or unknown, is the call's error, in plain words without the id ("this change was
   undone already", "no record of this change").
+- `lyrics {path, libraryDir}` → `{kind: "timed"|"plain", generated, lines: [{time: number|null, text}]} | null`: the
+  track's lyrics (`lyrics::find`), null when it has none; an error for a path that is no song of that library.
 - `rebuild_index {libraryDir}` → `{total, read, removed, millis}`
 - `dev_fixture_root {enable}` → `{root}` (enable: generate under `<app data>/fixture-library` if absent and return its path; disable: `""`)
 - `self_test` → `{passed, failed, lines: string[]}`

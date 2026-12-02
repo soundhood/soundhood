@@ -39,6 +39,7 @@ pub fn run() {
       files::platform,
       files::read_file_bytes,
       files::cover_art,
+      files::lyrics,
       files::queue_read,
       files::queue_write,
       dev::dev_fixture_root,

@@ -43,7 +43,8 @@ const FIXTURE_ROOT =
  *   __soundhoodMock.pluginEvent("media", { action: "next" }) is a press on Android's media controls;
  * - `holdPhoneDownload`: the phone's download runs until `finishPhoneDownload()`; `cancels`: every
  *   cancel call; `pickFolder`: what the folder picker (plugin:dialog|open) answers, null = closed;
- * - `addPlaylists(names)`: empty playlists of these names join the library (a library with many).
+ * - `addPlaylists(names)`: empty playlists of these names join the library (a library with many);
+ * - `lyrics`: what the lyrics command answers by file name; the rest of the library has none.
  * window.__soundhoodEmit(event, payload) sends a host event (ytdlp:stdout, ytdlp:done, ...).
  */
 const mock = {
@@ -62,6 +63,19 @@ const mock = {
   cancels: [],
   pickFolder: null,
   playback: [],
+  lyrics: {
+    // Timed, as a .lrc beside the file reads (every fixture song is 3 seconds long), with a break.
+    "Paper Bloom - Mira Velloux.mp3": {
+      kind: "timed",
+      generated: true,
+      lines: ["Paper on the water", "Folded by the light", "", "Every page a harbour", "Every word a kite", "Let it open slowly", "Let it hold the night", "Paper on the water"].map((text, i) => ({ time: i * 0.4, text })),
+    },
+    "Static Garden - Sola Brakke.opus": {
+      kind: "plain",
+      generated: false,
+      lines: ["Static in the garden", "Nobody at home", "", "Leave the radio running", "Leave the lights alone"].map((text) => ({ time: null, text })),
+    },
+  },
   listeners: [],
   pluginEvent: (event, payload) => mock.listeners.filter((l) => l.event === event).forEach((l) => l.handler.onmessage(payload)),
 };
@@ -336,6 +350,8 @@ function answer(cmd, args) {
       const key = fx.coverOf[fixturePath(args.path)];
       return arrayBuffer(key ? covers[key] : new Uint8Array(0)); // empty = no cover
     }
+    case "lyrics":
+      return structuredClone(mock.lyrics[fileName(relOf(args.path))] ?? null);
     case "read_file_bytes":
       return arrayBuffer(silentWav(fx.durationOf[fixturePath(args.path)] ?? 1));
     case "write_tags":

@@ -26,7 +26,7 @@ under Tools.
 **Phone.** One screen at a time. At the bottom the mini player (while a song is loaded) and four
 tabs: Playlists, Artists, Folders and Playing (greyed out until a song is loaded). Each list screen
 has its title, a settings button (the gear) and, under the title, the search field, which Tab reaches
-before the title's buttons. The mini player and the tabs hide under the Playing screen.
+before the title's buttons. On the Playing screen the mini player goes and the tabs stay.
 
 **Tablet.** A 72 px rail of icons on the left (Playlists, Artists, Folders, Playing, Download while
 the downloader is on, Settings) and the player bar at the bottom. The search field stays under each
@@ -132,19 +132,37 @@ and a song played from it plays on through the songs that match.
 
 ## Playing
 
-**Phone.** The full player covers everything: a close button and "Playing from" with the list's kind
-and name, the artwork, the title (two lines at most) and the artist, the time line with its times,
-shuffle, previous, the large play/pause, next and repeat, then the queue button, Add to playlist and
+**Phone.** The full player fills the screen above the tabs, with Playing the current one: a close
+button and "Playing from" with the list's kind and name, the artwork as large as the room allows, the
+title (two lines at most) and the artist, the time line with its times, shuffle, previous, the large
+play/pause, next and repeat, then the queue button, Lyrics (when the song has any), Add to playlist and
 a "more" menu for the playing song: Add to playlist, Go to artist (which leaves the player for the
 artist's songs), Edit tags and Delete song, the row menu's items less the ones about the queue and the
-open playlist. The background runs from a dark tint of the cover into the canvas. It opens from the mini player or
-the Playing tab, and closes with the close button, a swipe down or Esc, sliding back down.
+open playlist. The background runs from a dark tint of the cover into the canvas. It opens from the mini
+player or the Playing tab, and closes with the close button, a swipe down or Esc, sliding back down; a
+tab leaves it for that tab's screen. On a very low screen (split screen) it scrolls.
 
-**Tablet and desktop.** Playing fills the main area in two columns: the artwork; then "Playing from"
-with the list's kind and name, worded as on the phone, the title in large type, the artist, its facts (length, format, folder, and its place in
-the queue, "4 of 12"), and the queue, Add to playlist and "more" buttons. The transport and the time line
-stay in the player bar. It opens from the player bar's open button, Playing in the sidebar or the
+**Tablet and desktop.** Playing fills the main area, its background from edge to edge: the artwork
+beside "Playing from" with the list's kind and name, worded as on the phone, the title in large type,
+the artist, its facts (length, format, folder, and its place in the queue, "4 of 12"), and the queue,
+Add to playlist and "more" buttons, in the middle and growing with the area. In an area higher than
+wide (a tablet held upright, or a small window with the queue open) the text is under the artwork. The
+transport and the time line stay in the player bar. It opens from the player bar's open button, Playing in the sidebar or the
 rail, or 4 on the keyboard, and closes with the player bar's button, Esc, or any other screen.
+
+**Lyrics.** The song's own: a `.lrc` file beside it, else a `.txt`, else the lyrics in its tags
+([LIBRARY_FORMAT](LIBRARY_FORMAT.md#lyrics)). Nothing is looked up online. Lyrics with times follow the song: the
+current line is bright and stays about a third from the top, and a tap or click on a line plays from
+there. Scroll them yourself and they wait; a few seconds later they follow again. Lyrics without
+times are plain text to scroll. A "Generated" badge marks lyrics a speech recogniser wrote.
+
+- On the PC and the tablet, where there is room, they are a column beside the artwork and the text (or
+  below both, in an area higher than wide) that fills the height.
+- In a small window and on the phone the **Lyrics** button swaps the artwork for them and back; it
+  stays that way from song to song until Playing closes.
+- The phone also shows the current line and the next under the artwork when it is high enough (not at
+  360 x 640); a tap on them opens the lyrics.
+- A song without lyrics shows no button and no box.
 
 ## The queue
 
@@ -315,7 +333,7 @@ no row in Settings until the phases that use them.
   the bin), and the app fetching and updating its own download helper.
 - Phase 4: smart playlists, play history, online lookups (the switch the setup already stores) and
   more search filters.
-- Phase 5: the lyrics pane and its buttons on the player.
+- Phase 5: looking lyrics up, and lining plain ones up with the song.
 - Settings groups arrive with the phase that gives them a working row: Playback, Online lookups,
   Lyrics, Car.
 

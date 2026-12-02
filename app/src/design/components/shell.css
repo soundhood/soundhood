@@ -3,7 +3,7 @@
      < 720 px    phone: one screen, mini player and bottom tabs, sheets from the bottom
      720-1079    tablet: 72 px rail, a 72 px player bar replaces the mini player
      >= 1080     desktop: sidebar + main + optional right pane (320), 80 px player bar
-     >= 1440     main content at most 1200 px wide, centred
+     >= 1440     main content at most 1200 px wide, centred (the full player takes all of it)
      height < 600 hides the right pane.
    The size tokens that change with the layout (--gutter, --row-h, the body type, the bar height)
    are set on .Shell-scope: the frame, the overlay slot, and any panel that sits in a shell-named
@@ -66,13 +66,20 @@
   z-index: 5;
 }
 
-/* Under the phone's full player the mini player and the tabs go away. */
-.Shell[data-view="playing"] .Shell-bottom {
+/* The full player fills the main area (and scrolls itself when it must); on the phone the tabs stay
+   under it and the mini player goes. */
+.Shell[data-view="playing"] .MiniPlayer {
   display: none;
 }
 
 .Shell[data-view="playing"] .Shell-main {
   padding-bottom: 0;
+  overflow: hidden;
+}
+
+.Shell[data-view="playing"] .Shell-content,
+.Shell[data-view="playing"] .Shell-content > * {
+  height: 100%;
 }
 
 @container shell (min-width: 720px) {
@@ -100,10 +107,6 @@
   }
 
   .Shell-bottom {
-    display: none;
-  }
-
-  .Shell[data-view="playing"] .Shell-bottom {
     display: none;
   }
 }
@@ -154,6 +157,11 @@
   .Shell-content {
     max-width: 1200px;
     margin: 0 auto;
+  }
+
+  /* The full player's background reaches both edges; the player keeps its own measures. */
+  .Shell[data-view="playing"] .Shell-content {
+    max-width: none;
   }
 }
 

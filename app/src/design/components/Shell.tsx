@@ -34,7 +34,7 @@ export interface ShellProps {
   overlays?: ReactNode;
   /** The artwork tint as a CSS colour (useArtworkTint); --bg-1 when absent. */
   tint?: string;
-  /** "playing" hides the phone's bottom block under the full player. */
+  /** "playing": the full player fills the main area (the phone's mini player goes, its tabs stay). */
   view?: string;
   /** Desktop sidebar width in px (200 to 320). */
   sidebarWidth?: number;

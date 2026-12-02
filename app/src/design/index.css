@@ -8,5 +8,6 @@
 @import "./components/states.css";
 @import "./components/overlays.css";
 @import "./components/player.css";
+@import "./components/fullplayer.css";
 @import "./components/shell.css";
 @import "./components/tasks.css";

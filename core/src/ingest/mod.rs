@@ -5,7 +5,7 @@
 //! [`tagwrite::apply`]: journal pre-image first, then the change, then a commit line. Undo replays a
 //! batch in reverse through the same mechanics.
 
-mod companions;
+pub(crate) mod companions;
 mod decode;
 pub mod fault;
 pub mod journal;
