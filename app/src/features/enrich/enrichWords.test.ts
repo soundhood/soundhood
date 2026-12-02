@@ -15,6 +15,7 @@ import {
   leftArriving,
   leftPlaying,
   newSongsText,
+  notReached,
   picksOf,
   resultNotes,
   songName,
@@ -23,6 +24,7 @@ import {
   type EnrichReport,
   type Found,
   type FoundSong,
+  type YearWas,
 } from "./enrichWords";
 
 const lacking = [
@@ -46,9 +48,10 @@ const found = (songs: FoundSong[], more: Partial<Found> = {}): Found => ({
   years: true,
   albums: true,
   lyrics: true,
+  recheck: false,
   ...more,
 });
-const year = (y: number, was: "missing" | "not_real" | "unclear" | "differs", had: string, sure: boolean) => ({ year: y, was, had, sure, why: `Why ${y}.` });
+const year = (y: number, was: YearWas, had: string, sure: boolean) => ({ year: y, was, had, sure, why: `Why ${y}.` });
 
 const report = (more: Partial<EnrichReport>): EnrichReport => ({
   batch: "b1",
@@ -63,6 +66,28 @@ const report = (more: Partial<EnrichReport>): EnrichReport => ({
   ...more,
 });
 const applied = (path: string) => ({ label: `Enriched ${path.slice(path.lastIndexOf("/") + 1)}`, path_before: path, path_after: path });
+
+describe("the year of a download", () => {
+  it("is proposed for a look, whatever the answer rests on, and never ticked", () => {
+    const groups = groupsOf(found([song("a/One.m4a", { year: year(1998, "upload", "20190301", true) })]));
+    expect(groups.map((g) => [g.id, g.rows[0].changes])).toEqual([["check", ["Year 1998 in place of 2019, the year it was put online"]]]);
+    expect(tickedAtFirst(groups).size).toBe(0);
+    expect(picksOf(groups, new Set(["check:a/One.m4a"]))).toEqual([{ path: "a/One.m4a", year: true, album: false, lyrics: false }]);
+  });
+});
+
+describe("a run that was stopped", () => {
+  it("names the songs it did not get to", () => {
+    const picks = ["a.mp3", "b.mp3", "c.mp3", "d.mp3"].map((path) => ({ path, year: true, album: false, lyrics: false }));
+    const r = report({
+      stopped: true,
+      enriched: [{ path: "a.mp3", year: 1998, album: null, lyrics: null }],
+      skipped: [{ path: "b.mp3", reason: "read-only file" }],
+      failed: [{ path: "c.mp3", error: "gone" }],
+    });
+    expect(notReached(r, picks)).toEqual(["d.mp3"]);
+  });
+});
 
 describe("what a lookup asks", () => {
   it("counts the songs that lack something, and those each service is asked about", () => {
@@ -131,7 +156,7 @@ describe("the results", () => {
       "From the lookup before the app was closed.",
       "No internet connection.",
       "LRCLIB is busy.",
-      "1 song not looked up yet. Look up again to go on: what is known is not asked again.",
+      "1 song not looked up yet. You can go on at any time: what is known is not asked again.",
       "2 files not looked at: file in use",
     ]);
   });

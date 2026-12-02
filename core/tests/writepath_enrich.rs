@@ -11,8 +11,8 @@ use lofty::flac::FlacFile;
 use lofty::tag::{ItemKey, TagExt};
 use soundhood_core::ingest::tagwrite::{apply, ApplyOptions};
 use soundhood_core::ingest::{
-  enrich_songs, last_clean, last_enrich, look_at_songs, undo, EnrichOptions, EnrichReport, EnrichedSong, JournalEntry,
-  Kind, NewLyrics, Op, SongChange, SongLook, SongsLook, YearWrite, ENRICH_SOURCE,
+  enrich_songs, enrichments_taken_back, last_clean, last_enrich, look_at_songs, undo, EnrichOptions, EnrichReport,
+  EnrichedSong, JournalEntry, Kind, NewLyrics, Op, SongChange, SongLook, SongsLook, YearWrite, ENRICH_SOURCE,
 };
 use soundhood_core::lyrics;
 use soundhood_core::manifest;
@@ -459,8 +459,8 @@ fn a_field_changed_since_the_lookup_is_left_alone_and_the_rest_is_written() {
   set(&songs[3], &|t| t.genre = Some("Rock".into())); // says nothing about which song it is
   std::fs::remove_file(lib.abs(&songs[4])).unwrap();
   let r = run(&lib, &todo);
-  assert_eq!(reasons(&r), [YEAR_CHANGED, ALBUM_CHANGED, SONG_CHANGED, SONG_CHANGED]);
-  assert_eq!(r.report.failed.len(), 2, "{}", show(&r.report));
+  assert_eq!(reasons(&r), [YEAR_CHANGED, ALBUM_CHANGED, SONG_CHANGED]);
+  assert_eq!(r.report.failed.len(), 1, "{}", show(&r.report));
   let got: Vec<(Option<i32>, bool, bool)> = r
     .enriched
     .iter()
@@ -713,11 +713,12 @@ fn read_only_fresh_and_missing_songs_are_left_with_their_reason() {
     reasons(&r),
     [
       "read-only file",
-      "read-only file",
       "changed a few seconds ago, not changed; try again in a moment"
     ]
   );
-  assert_eq!(r.enriched.len(), 1, "its lyrics are a new file: {}", show(&r.report));
+  // Lyrics are a new file: neither song has to be written for them.
+  assert_eq!(r.enriched.len(), 2, "{}", show(&r.report));
+  assert!(r.enriched.iter().all(|e| e.lyrics.is_some() && e.year.is_none()));
   set_readonly(&lib.abs(&songs[0]), false);
   let outside = SongChange {
     seen: SongLook {
@@ -727,7 +728,53 @@ fn read_only_fresh_and_missing_songs_are_left_with_their_reason() {
     ..todo[0].clone()
   };
   let r = run(&lib, &[outside]);
-  assert_eq!((r.report.failed.len(), r.enriched.len()), (2, 0));
+  assert_eq!((r.report.failed.len(), r.enriched.len()), (1, 0));
+  // Gone, and another song in its place: one row each, however many parts were picked.
+  let changed = full(&lib, &songs[2]);
+  let gone = full(&lib, &songs[3]);
+  std::fs::remove_file(lib.abs(&songs[3])).unwrap();
+  set_tags(
+    &lib,
+    &songs[2],
+    TagSet {
+      title: Some("Another Song".into()),
+      ..TagSet::default()
+    },
+  );
+  let r = run(&lib, &[changed, gone]);
+  assert_eq!((reasons(&r), r.report.failed.len()), (vec![SONG_CHANGED], 1));
+}
+
+/// A song whose enrichment, all of it or a part, was undone: known after a restart, by folder and name.
+#[test]
+fn what_was_taken_back_is_remembered() {
+  let (_d, lib, fixture) = fixture_lib(30, true);
+  let songs = bare_songs(&lib, &fixture);
+  assert!(!enrichments_taken_back(&lib).unwrap().has(&songs[0]));
+  let both = run(&lib, &[full(&lib, &songs[0])]);
+  let words = SongChange {
+    lyrics: Some(NewLyrics::Timed(LRC.into())),
+    ..change(&lib, &songs[1])
+  };
+  let words = run(&lib, &[words]);
+  let stays = run(&lib, &[full(&lib, &songs[2])]);
+  assert!(!stays.enriched.is_empty());
+  assert!(!enrichments_taken_back(&lib).unwrap().has(&songs[0]), "not undone yet");
+  for r in [&both, &words] {
+    undo::undo_batch(&lib, &r.report.batch).unwrap();
+  }
+  // Another change undone says nothing about enrichments.
+  set_year(&lib, &songs[3], "1999");
+  let last = entries(&lib).pop().unwrap().batch;
+  undo::undo_batch(&lib, &last).unwrap();
+  let back = enrichments_taken_back(&lib).unwrap();
+  let has: Vec<bool> = songs[..4].iter().map(|r| back.has(r)).collect();
+  assert_eq!(has, [true, true, false, false]);
+  let other_device = Library {
+    device: soundhood_core::model::DeviceId("other".into()),
+    ..lib.clone()
+  };
+  assert!(!enrichments_taken_back(&other_device).unwrap().has(&songs[0]));
 }
 
 #[allow(clippy::permissions_set_readonly_false)] // to let the temp dir clean up

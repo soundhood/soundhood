@@ -171,6 +171,9 @@ class YtdlPlugin(private val activity: Activity) : Plugin(activity) {
     return ext in setOf("m4a", "mp3", "opus", "ogg", "oga", "flac", "wav", "aac", "webm", "mp4")
   }
 
+  /** The audio files directly in `dir`. */
+  private fun audioIn(dir: File): List<File> = dir.listFiles()?.filter { it.isFile && isAudio(it) } ?: emptyList()
+
   private fun emit(event: String, obj: JSObject) {
     activity.runOnUiThread { trigger(event, obj) }
   }
@@ -205,7 +208,9 @@ class YtdlPlugin(private val activity: Activity) : Plugin(activity) {
         invoke.reject("Cannot create folder ${outDir.absolutePath}")
         return@thread
       }
-      val started = System.currentTimeMillis() - 5000
+      // What is there before yt-dlp starts: a song the app rewrites meanwhile is no file of this download.
+      val before = DownloadFiles.keys(audioIn(outDir).map { it.name })
+      val said = java.util.Collections.synchronizedSet(HashSet<String>())
       val lines = ArrayDeque<String>()
       try {
         val titleJunk = "(?i)\\s*[\\(\\[][^\\)\\]]*\\b(official|lyrics?|audio|visuali[sz]er|4k|hd|hq|music video|video|clip|full album|full)\\b[^\\)\\]]*[\\)\\]]"
@@ -238,14 +243,17 @@ class YtdlPlugin(private val activity: Activity) : Plugin(activity) {
         val resp = YoutubeDL.getInstance().execute(req, args.id, true) { progress, eta, line ->
           if (lines.size > 200) lines.removeFirst()
           lines.addLast(line)
+          // One callback may carry several lines.
+          line.lineSequence().forEach { one -> DownloadFiles.writtenName(one)?.let { said.add(it) } }
           Log.i(TAG, "yt-dlp: $line")
           emit("progress", JSObject().apply { put("id", args.id); put("progress", progress); put("eta", eta); put("line", line) })
         }
         val files = JSArray()
-        outDir.listFiles()
-          ?.filter { it.isFile && it.lastModified() >= started && isAudio(it) }
-          ?.sortedBy { it.lastModified() }
-          ?.forEach { files.put(it.absolutePath) }
+        val mine = DownloadFiles.claimed(before, audioIn(outDir).map { it.name }, said.toList()).toSet()
+        audioIn(outDir)
+          .filter { it.name in mine }
+          .sortedBy { it.lastModified() }
+          .forEach { files.put(it.absolutePath) }
         val res = JSObject()
         res.put("exitCode", resp.exitCode)
         res.put("files", files)

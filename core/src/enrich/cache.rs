@@ -104,6 +104,15 @@ impl Cache {
       );
     }
   }
+
+  /// The answer under `from`, as old as it is, also under `to`, unless there is one.
+  pub(crate) fn copy(&self, from: &str, to: &str) {
+    let _ = self.conn.execute(
+      "INSERT OR IGNORE INTO answer (key, found, stored, body)
+       SELECT ?2, found, stored, body FROM answer WHERE key = ?1",
+      params![from, to],
+    );
+  }
 }
 
 /// A key out of everything the answer depends on; the parts themselves are not stored in it.
@@ -188,6 +197,20 @@ mod tests {
     assert_eq!(c.get::<i32>("yes", at(0)), Some(2));
     // A body of another shape is a miss, not an error.
     assert_eq!(c.get::<Vec<String>>("yes", at(0)), None);
+  }
+
+  #[test]
+  fn an_answer_is_kept_under_a_second_name_as_old_as_it_is() {
+    let c = Cache::in_memory().unwrap();
+    c.put("a", true, &1, 1_000_000);
+    c.copy("a", "b");
+    c.copy("nothing", "c");
+    assert_eq!(c.get::<i32>("b", 1_000_000), Some(1));
+    assert_eq!(c.get::<i32>("b", 1_000_000 + 181 * DAY), None);
+    assert_eq!(c.get::<i32>("c", 1_000_000), None);
+    c.put("d", true, &4, 1_000_000);
+    c.copy("a", "d");
+    assert_eq!(c.get::<i32>("d", 1_000_000), Some(4), "never over another");
   }
 
   #[test]

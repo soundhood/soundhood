@@ -298,8 +298,11 @@ sheet opens when the setup closes (never under it).
   background, and the year, album and lyrics they lack are added when the answer is certain: one change per download,
   and a toast that says what ("Added to Paper Bloom: year 1998, album Sea Glass, lyrics", "Enriched 3 songs: ...") with
   Undo. The download never waits for it and never fails because of it; nothing is said when it is off, offline, or
-  nothing certain was found. What was found is written in a moment when no download, sync, undo or other write goes (in
-  a queue, between two links). A song that plays gets its lyrics at once and the rest when another song plays.
+  nothing certain was found. What was found is written about 11 seconds after the download, in a moment when no download,
+  sync, undo or other write goes (in a queue, between two links). A download pressed meanwhile starts right after. A song
+  that plays gets its lyrics then and the rest, in the same change, when another song plays. Undo pressed while a download
+  or a sync runs: the toast comes back and says so. What was undone is not added by itself again. On the phone, a song a
+  sync took up first gets its lyrics only.
 
 ## Dialogs
 
@@ -366,20 +369,22 @@ phone and the PC. It looks up what songs lack and shows it; nothing is changed u
 - **First page.** Ticks for **Release year**, **Album** and **Lyrics**, each with where it comes from and how many songs
   have none, and **Also show years that differ from mine** (off). About how long it takes (2 seconds a song for years
   and albums, 1 to 2 for lyrics), counted from the ticks. That a year of 1900 or older, or one that has not come yet,
-  counts as missing. **Last time** (how many songs, when) with **Undo**, as long as any of its songs can still be put
+  counts as missing, and that the year of a download (a date of eight digits and a link as the comment) is looked up too.
+  A year or album the app cannot read whole counts as there. **Last time** (how many songs, when) with **Undo**, as long as any of its songs can still be put
   back, also after a restart. With Online lookups off it says so and has the switch; a service that is off disables its
   tick. While the test library is shown it says that nothing is looked up for its made-up songs, and **Start** is off.
 - **The lookup** shows how far it is, what it found so far, and **Stop**. Closing the sheet leaves it running: a toast
-  says so, and another one when it is done, with **Show**. One lookup at a time; anything else may go on beside it.
-- **The results** in up to three groups: **Sure** (ticked), **Please check** (a detail does not quite agree, or the tag
-  holds a text that is no year; unticked) and **Different from yours** (both years; unticked). One row per song with
+  says so, and another one when it is done, with **Show**. One lookup at a time; anything else may go on beside it. Its
+  Stop leaves writes alone. Opening another library ends it; its results wait in the library they are of.
+- **The results** in up to three groups: **Sure** (ticked), **Please check** (a detail does not quite agree, the tag
+  holds a text that is no year, or the year of a download; unticked) and **Different from yours** (both years; unticked). One row per song with
   what would change and why; a year that cannot be is named ("Year 2004 in place of 1900, which cannot be right").
-  Above them how many songs, and why the lookup ended early (offline, stopped, a service that is not available). A long
-  group shows 50 rows and more on request; **Tick all** takes the whole group. **Enrich N songs** counts the songs the
+  Above them how many songs, and why the lookup ended early (offline, stopped, a service that is not available), then
+  with **Go on looking up**, which asks for the same again. A long group shows 50 rows and more on request; **Tick all** takes the whole group. **Enrich N songs** counts the songs the
   ticks are about; **Discard results** forgets them and goes back to the first page. "Nothing new found" when there is
   nothing. Results stay until they are written or discarded, also after a restart (then read again from what the lookup
   kept).
-- **Writing** waits for a running download, sync or other write, and says for which. While it runs no download, sync or
+- **Writing** waits for a running download, sync or other write, and says for which (new songs being enriched: a toast). While it runs no download, sync or
   undo starts. It shows how far it is; **Stop**, Esc and the close button end it after the song it is at, and the rest
   of the results stays. The song that is playing is written last, in the same change, and plays on where it was; the
   phone's screen stays on.

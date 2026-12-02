@@ -63,6 +63,8 @@ type TrackEditsArgs = {
   setConfirmDelete: Setter<Track[] | null>;
   /** Why nothing else may write now, "" when it may: a clean-up (features/clean), or its undo, which sets it here. */
   busyRef: MutableRefObject<string>;
+  /** A download or a sync runs: what an undo that rewrites many files waits for; "" when none does. */
+  goingRef: MutableRefObject<() => string>;
 };
 
 /** "Title - Artist" as the tags read, for a report row. */
@@ -96,6 +98,7 @@ export function useTrackEdits({
   setEditTags,
   setConfirmDelete,
   busyRef,
+  goingRef,
 }: TrackEditsArgs) {
   const [undoBusy, setUndoBusy] = useState<boolean>(false);
   // Set before the first await of an undo, so a second press (a double click, a toast and the
@@ -238,6 +241,15 @@ export function useTrackEdits({
   }
 
   /**
+   * Why `changes` cannot be undone now, "" when they can. A clean-up or an enrichment rewrites song files, so it also
+   * waits for a download and a sync, which work on the same files.
+   */
+  function undoRefusal(changes: readonly Change[]): string {
+    const going = busyRef.current || (changes.some((c) => isCleanUp(c.label) || isEnrichment(c.label)) ? goingRef.current() : "");
+    return going && `Not undone: ${going}`;
+  }
+
+  /**
    * Starts undoing `changes` (oldest first), each by its own id, unless an undo is running: then it
    * returns false and does nothing. Settings passes the change it names, a toast the changes of its
    * own gesture, the report the changes of its batch.
@@ -245,8 +257,9 @@ export function useTrackEdits({
   function undoChanges(changes: readonly Change[], from: UndoFrom): boolean {
     const lib = folderRef.current;
     if (!lib || changes.length === 0 || undoingRef.current) return false;
-    if (busyRef.current) {
-      notices.notify({ text: `Not undone: ${busyRef.current}` });
+    const refusal = undoRefusal(changes);
+    if (refusal) {
+      notices.notify({ text: refusal });
       return false;
     }
     undoingRef.current = true;
@@ -390,12 +403,14 @@ export function useTrackEdits({
     await refreshLastChange(lib);
   }
 
-  // A toast's Undo (useNotices) runs exactly the changes it was made with, through the newest render.
-  const undoRef = useRef(undoChanges);
+  // A toast's Undo (useNotices) runs exactly the changes it was made with, through the newest render; one that may
+  // not start now says why in the toast that comes back.
+  const fromToast = (changes: readonly Change[]) => undoRefusal(changes) || undoChanges(changes, "toast");
+  const undoRef = useRef(fromToast);
   useLayoutEffect(() => {
-    undoRef.current = undoChanges;
+    undoRef.current = fromToast;
   });
-  useLayoutEffect(() => notices.bindUndo((changes) => undoRef.current(changes, "toast")), [notices]);
+  useLayoutEffect(() => notices.bindUndo((changes) => undoRef.current(changes)), [notices]);
 
   return {
     undoBusy,

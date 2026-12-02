@@ -96,7 +96,10 @@ function StartPage() {
             : `${estimate(ask)}, at the pace the services allow. You can stop at any time and go on later: what was found is kept.`}
         </p>
       )}
-      <p className="SheetNote">A year of 1900 or older, or one that has not come yet, cannot be right: it counts as missing, and a found year takes its place.</p>
+      <p className="SheetNote">
+        A year of 1900 or older, or one that has not come yet, cannot be right: it counts as missing, and a found year takes its place. The year of a download is often the year it was put online: it is
+        looked up too, and you choose.
+      </p>
       {look?.left.map((l) => (
         <p className="SheetNote" key={l.name}>{`${l.files} ${l.files === 1 ? "file" : "files"} not looked at: ${l.name}.`}</p>
       ))}

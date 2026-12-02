@@ -59,6 +59,8 @@ type EnrichArgs = {
   reloadHeldTrack: (held: HeldPlayback, path: string) => Promise<void>;
   refreshLastChange: (lib?: string) => Promise<void>;
   appendLog: (lines: string[]) => void;
+  /** Online lookups are on. */
+  lookups: boolean;
 };
 
 /** An error as one plain line. */
@@ -90,6 +92,7 @@ export function useEnrich({
   reloadHeldTrack,
   refreshLastChange,
   appendLog,
+  lookups,
 }: EnrichArgs) {
   const [open, setOpen] = useState(false);
   const [step, setStep] = useState<EnrichStep>("start");
@@ -106,6 +109,7 @@ export function useEnrich({
   const stepRef = useRef<EnrichStep>("start");
   const openRef = useRef(false);
   const stopRef = useRef(false);
+  const runningRef = useRef(false);
   function goTo(next: EnrichStep) {
     stepRef.current = next;
     setStep(next);
@@ -113,6 +117,10 @@ export function useEnrich({
   function show(on: boolean) {
     openRef.current = on;
     setOpen(on);
+  }
+  function runs(on: boolean) {
+    runningRef.current = on;
+    setRunning(on);
   }
 
   const groups = useMemo(() => (found ? groupsOf(found) : []), [found]);
@@ -174,7 +182,7 @@ export function useEnrich({
     setLast(state.last);
     if (state.running) {
       lookupProgress.set(state.running);
-      setRunning(true);
+      runs(true);
       goTo("asking");
       return;
     }
@@ -207,30 +215,41 @@ export function useEnrich({
     wasUndoing.current = undoBusy;
   }, [undoBusy]);
 
-  async function start() {
+  async function ask(choice: Choice) {
     const lib = folderRef.current;
-    if (!lib || stepRef.current !== "start") return;
+    if (!lib) return;
     turn.current++;
     invoke("enrich_look_stop").catch(() => {});
     setError(null);
     setStopping(false);
     lookupProgress.set(NO_LOOKUP);
     goTo("asking");
-    setRunning(true);
+    runs(true);
     takeFound(null);
     try {
       await invoke("enrich_start", { args: { libraryDir: lib, ...choice } });
     } catch (err) {
-      setRunning(false);
+      runs(false);
       setError({ title: "The lookup did not start", detail: plain(err) });
       startPage();
     }
   }
+  async function start() {
+    if (stepRef.current === "start") await ask(choice);
+  }
+  /** On the results of a lookup that ended early: the same again. What is known comes from what was kept. */
+  async function goOn() {
+    if (stepRef.current !== "found" || !found) return;
+    const same = { years: found.years, albums: found.albums, lyrics: found.lyrics, recheck: found.recheck };
+    setChoice(same);
+    await ask(same);
+  }
 
+  /** What goes now: the writes, or the lookup. Never both. */
   function stop() {
     stopRef.current = true;
     setStopping(true);
-    invoke("enrich_stop").catch(() => {});
+    invoke(stepRef.current === "writing" ? "enrich_stop_writing" : "enrich_stop").catch(() => {});
   }
 
   /** Close, Esc: a lookup goes on; the writes stop after the song they are at and end in their report. */
@@ -249,7 +268,7 @@ export function useEnrich({
   async function onEnded(note: EndedNote) {
     const lib = folderRef.current;
     if (!lib || !sameFolder(note.dir, lib)) return;
-    setRunning(false);
+    runs(false);
     setStopping(false);
     appendLog([`[enrich] ${endedText(note)}`]);
     if (!openRef.current || stepRef.current !== "asking") {
@@ -295,11 +314,14 @@ export function useEnrich({
     };
   }, []);
 
-  // Another library: nothing of the old one stays on screen.
+  // Another library: nothing of the old one stays on screen, and its lookup, which nobody could see or stop any
+  // more, ends. What it found is kept.
   useEffect(() => {
+    if (runningRef.current) invoke("enrich_stop").catch(() => {});
     turn.current++;
     stepRef.current = "start";
     openRef.current = false;
+    runningRef.current = false;
     setOpen(false);
     setStep("start");
     setFound(null);
@@ -339,8 +361,8 @@ export function useEnrich({
 
   async function apply() {
     const lib = folderRef.current;
-    if (!lib || stepRef.current !== "found" || picks.length === 0 || blocked || busyRef.current) return;
-    if (!edits.startWriting()) return;
+    if (!lib || stepRef.current !== "found" || picks.length === 0 || blocked) return;
+    if (!edits.startWriting()) return; // a toast has said what is in the way
     busyRef.current = ENRICHING;
     stopRef.current = false;
     goTo("writing");
@@ -406,9 +428,11 @@ export function useEnrich({
     choose,
     tick,
     start,
+    goOn,
     stop,
     discard,
     apply,
+    mayGoOn: lookups,
     /** How many songs the ticks are about. */
     chosenSongs: picks.length,
   };

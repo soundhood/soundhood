@@ -133,13 +133,27 @@ else. Nothing is sent until you turn it on.
    is on the first page of Enrich songs, under **Last time**.
 
 Lyrics come as a small text file beside the song. A lyrics file you already have is never touched. A year of 1900 or
-older cannot be right, so it counts as missing.
+older cannot be right, so it counts as missing. A song you downloaded has the year it was put online: the real one is
+shown under **Please check**. Some old files keep their year or album in a form the app cannot fully read. Those are left
+as they are.
 
-**Enrich new downloads** (Settings, Online lookups) does this by itself after each download, only with answers that
-are certain; a message says what was added, with **Undo**.
+**Enrich new downloads** (Settings, Online lookups) does this by itself about 11 seconds after each download, only with
+answers that are certain; a message says what was added, with **Undo**. While a download or a sync runs, the Undo waits:
+the message comes back. A song you undid is not enriched by itself again.
 
 Do it on the PC. The new lyrics files reach the phone with the next sync. A new year or album often does not, for the
 reason given at the end of [Clean up song files](#clean-up-song-files): run Enrich songs on the phone too.
+
+**What the phone's sync can take back.** Until sync is rebuilt, know these three things:
+
+- It brings songs down before it sends any up. A song that is on Proton Drive already and gets a new year or album **only
+  on the phone** can change its size. The next sync then puts the old file back, without a message. So do such songs on
+  the PC first, wait until Proton Drive has synced, sync the phone, and only then run Enrich songs on the phone for what
+  it still lacks. New downloads on the phone are safe: they are written before the first sync takes them up, or they get
+  their lyrics only.
+- **An undo on the phone can be put back by the next sync** for the same reason, if the song was synced in between.
+- **Lyrics you undo on one device come back** from the other: sync never deletes a file. To be rid of them, delete the
+  lyrics file on both.
 
 ## Clean up song files
 

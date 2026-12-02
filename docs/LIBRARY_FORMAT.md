@@ -272,7 +272,13 @@ tags, lyrics into a new file beside it. A whole run is one batch, every entry wi
 
 A field is written only when it was empty, when its year cannot be (1900 or older, or one that has not come yet), or
 when the user ticked another year; one that changed since the lookup is left alone. The year keeps the field the
-format and the file have (`©day`, `TDRC`, `TYER`, `DATE`, `YEAR`).
+format and the file have (`©day`, `TDRC`, `TYER`, `DATE`, `YEAR`). A date of exactly eight digits on a new download is
+the day it was put online: a certain answer may take its place.
+
+A year or album the file holds in a form the app does not read whole (TYER in an ID3v2.4 tag, a full date in TYER, two
+year fields, an m4a field of another data type, one that only an ID3v1 or APE tag has) counts as there and is never
+written. The same holds under every tag edit: a title, artist, album, album artist or year whose stored form could not
+be made again from the journaled value is not changed, with a plain reason.
 
 Undo puts the tags back and takes the lyrics file to the bin, each only while it is as the enrichment left it, the
 lyrics file byte for byte. As for a clean-up, the undo may be run again for the rest, and only this device's undos count.

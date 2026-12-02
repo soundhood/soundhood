@@ -37,6 +37,8 @@ pub const ENDED_EVENT: &str = "enrich:ended";
 pub const WRITING_EVENT: &str = "enrich:writing";
 /// The shortest time between two events of one kind.
 const EVERY: Duration = Duration::from_millis(100);
+/// How long a lookup waits for the one of another library to end.
+const LET_GO: Duration = Duration::from_secs(30);
 
 pub const RUNNING: &str = "a lookup is running already";
 const WRITING: &str = "songs are being enriched already";
@@ -69,8 +71,8 @@ struct Lookup {
   /// The library (its key) a lookup runs over.
   running: Option<String>,
   progress: LookupProgress,
-  /// The library the results are of, and the results.
-  found: Option<(String, Found)>,
+  /// The newest results, by library.
+  found: HashMap<String, Found>,
 }
 
 #[derive(Default)]
@@ -208,7 +210,7 @@ pub async fn enrich_state(app: AppHandle, library_dir: String) -> Result<EnrichS
       switches: switches::now(app),
       test_library: is_test_library(core),
       running: lookup.running.as_ref().filter(|r| **r == key).map(|_| lookup.progress),
-      found: lookup.found.as_ref().filter(|(k, _)| *k == key).map(|(_, f)| f.view()),
+      found: lookup.found.get(&key).map(Found::view),
       last,
     })
   })
@@ -245,15 +247,15 @@ pub async fn enrich_look(app: AppHandle, library_dir: String) -> Result<EnrichLo
     let mut found = None;
     if !looked.stopped {
       let mut lookup = lock(&state.lookup);
-      let has_some = lookup.found.as_ref().is_some_and(|(k, _)| *k == key);
-      if !has_some && lookup.running.is_none() {
+      let running = lookup.running.as_ref() == Some(&key);
+      if !lookup.found.contains_key(&key) && !running {
         if let (Some(ask), Ok(cache)) = (read_pending(core), open_cache(app, core)) {
           let restored = found::restore(&cache, ask, &looked.songs);
           if restored.songs.is_empty() {
             forget_pending(core);
           } else {
             found = Some(restored.view());
-            lookup.found = Some((key, restored));
+            lookup.found.insert(key, restored);
           }
         }
       }
@@ -310,24 +312,37 @@ fn start(app: &AppHandle, args: &StartArgs) -> Result<(), String> {
   may_look_up(&core, &ask)?;
   let key = key_of(&args.library_dir);
   let state = app.state::<Enriching>();
-  {
-    let mut lookup = lock(&state.lookup);
-    if lookup.running.is_some() {
-      return Err(RUNNING.into());
-    }
-    lookup.running = Some(key.clone());
-    lookup.progress = LookupProgress::default();
-  }
+  take_turn(&state.lookup, &state.cancel, &key, LET_GO)?;
   let turn = Turn(app.clone());
   state.cancel.store(false, Ordering::SeqCst);
   let (allowed, held) = state.permits.begin(|| switches::now(app))?;
   let enricher = live(app, &core, allowed)?;
   // From here on there are results to come back to, also after a restart.
   write_pending(&core, &ask);
-  lock(&state.lookup).found = None;
+  lock(&state.lookup).found.remove(&key);
   let (app, cancel) = (app.clone(), state.cancel.clone());
   std::thread::spawn(move || run_library(app, core, enricher, ask, key, &cancel, (turn, held)));
   Ok(())
+}
+
+/// The turn of a library lookup. One of another library, which nobody can see or stop any more, is ended and waited
+/// for; its answers stay in the cache.
+fn take_turn(lookup: &Mutex<Lookup>, cancel: &AtomicBool, key: &str, patience: Duration) -> Result<(), String> {
+  let until = Instant::now() + patience;
+  loop {
+    let mut now = lock(lookup);
+    match &now.running {
+      None => {
+        now.running = Some(key.to_string());
+        now.progress = LookupProgress::default();
+        return Ok(());
+      }
+      Some(other) if other != key && Instant::now() < until => cancel.store(true, Ordering::SeqCst),
+      Some(_) => return Err(RUNNING.into()),
+    }
+    drop(now);
+    std::thread::sleep(Duration::from_millis(20));
+  }
 }
 
 /// Refused before anything could go online: nothing chosen, or a library whose songs are made up.
@@ -390,7 +405,7 @@ fn run_library(
       if found.songs.is_empty() {
         forget_pending(&core);
       }
-      lock(&state.lookup).found = Some((key, found));
+      lock(&state.lookup).found.insert(key, found);
     }
     Err(e) => {
       forget_pending(&core);
@@ -402,12 +417,16 @@ fn run_library(
   let _ = app.emit(ENDED_EVENT, note);
 }
 
-/// Stop: a lookup before its next request, the writes after the song they are at.
+/// Stop: the lookup over a library, before its next request. Writes go on.
 #[tauri::command]
 pub fn enrich_stop(app: AppHandle) {
-  let state = app.state::<Enriching>();
-  state.cancel.store(true, Ordering::SeqCst);
-  state.stop_writing.store(true, Ordering::SeqCst);
+  app.state::<Enriching>().cancel.store(true, Ordering::SeqCst);
+}
+
+/// Stop: the writes, after the song they are at. A lookup goes on.
+#[tauri::command]
+pub fn enrich_stop_writing(app: AppHandle) {
+  app.state::<Enriching>().stop_writing.store(true, Ordering::SeqCst);
 }
 
 /// The sheet closed while the songs were looked at.
@@ -419,9 +438,10 @@ pub fn enrich_look_stop(app: AppHandle) {
 /// The results are not wanted: forgotten. The engine's cache keeps its answers.
 #[tauri::command]
 pub async fn enrich_dismiss(app: AppHandle, library_dir: String) -> Result<(), String> {
-  with_core(&app, library_dir, |app, core| {
+  let key = key_of(&library_dir);
+  with_core(&app, library_dir, move |app, core| {
     forget_pending(core);
-    lock(&app.state::<Enriching>().lookup).found = None;
+    lock(&app.state::<Enriching>().lookup).found.remove(&key);
     Ok(())
   })
   .await
@@ -444,7 +464,7 @@ pub struct ApplyArgs {
 }
 
 /// What [`enrich_apply`] answers.
-#[derive(Serialize, Clone, Debug)]
+#[derive(Serialize, Clone, Debug, Default)]
 pub struct Applied {
   #[serde(flatten)]
   pub report: EnrichReport,
@@ -484,29 +504,44 @@ fn write_picks(app: &AppHandle, core: &Core, args: &ApplyArgs) -> Result<Applied
     true => lock(&state.fresh).found.get(&key).cloned().unwrap_or_default(),
     false => {
       let lookup = lock(&state.lookup);
-      if lookup.running.is_some() {
+      if lookup.running.as_ref() == Some(&key) {
         return Err(RUNNING.into());
       }
-      let mine = lookup.found.as_ref().filter(|(k, _)| *k == key);
-      mine.map(|(_, f)| f.songs.clone()).unwrap_or_default()
+      lookup.found.get(&key).map(|f| f.songs.clone()).unwrap_or_default()
     }
   };
-  let report = found::apply(core, &mut songs, &args.picks, cache.as_ref(), &opts, &writing)?;
+  let picks = match args.fresh {
+    true => still_wanted(core, &args.picks)?,
+    false => args.picks.clone(),
+  };
+  if args.fresh && picks.is_empty() {
+    keep_fresh(&mut lock(&state.fresh).found, key, Vec::new(), &args.picks);
+    return Ok(Applied::default());
+  }
+  let report = found::apply(core, &mut songs, &picks, cache.as_ref(), &opts, &writing)?;
   emit_change(app, &report.report);
   let mut left = None;
   if args.fresh {
+    songs.retain(|s| picks.iter().any(|p| p.path == s.path()));
     keep_fresh(&mut lock(&state.fresh).found, key, songs, &args.picks);
   } else {
     let mut lookup = lock(&state.lookup);
     if songs.is_empty() {
       forget_pending(core);
     }
-    if let Some((_, found)) = lookup.found.as_mut().filter(|(k, _)| *k == key) {
+    if let Some(found) = lookup.found.get_mut(&key) {
       found.songs = songs;
       left = Some(found.view());
     }
   }
   Ok(Applied { report, found: left })
+}
+
+/// The picks of new downloads without the songs whose enrichment the user took back meanwhile.
+fn still_wanted(core: &Core, picks: &[Pick]) -> Result<Vec<Pick>, String> {
+  let back = core.enrichments_taken_back().map_err(reason)?;
+  let wanted = |p: &&Pick| !RelPath::new(&p.path).is_ok_and(|r| back.has(&r));
+  Ok(picks.iter().filter(wanted).cloned().collect())
 }
 
 /// What is left of the picked songs takes the place of what was there; songs found meanwhile stay.
@@ -580,12 +615,14 @@ fn look_up_new(app: &AppHandle, core: &Core, args: &NewArgs) -> Result<NewFound,
   })
 }
 
-/// The sure results for these files of the library; others are ignored.
+/// The sure results for these files of the library; others are ignored, and so are songs whose enrichment the user
+/// took back before.
 fn look_up_files(core: &Core, enricher: &Enricher, paths: &[String], cancel: &AtomicBool) -> Result<Found, String> {
+  let back = core.enrichments_taken_back().map_err(reason)?;
   let files: Vec<RelPath> = paths
     .iter()
     .filter_map(|p| core.rel(Path::new(p)).ok())
-    .filter(|r| !r.is_app_owned() && soundhood_core::fs::is_audio_file(r.file_name()))
+    .filter(|r| !r.is_app_owned() && soundhood_core::fs::is_audio_file(r.file_name()) && !back.has(r))
     .collect();
   let mut found = found::look_up(core, enricher, Ask::missing(), Some(&files), cancel, &|_| {})?;
   found.songs = found.songs.into_iter().filter_map(FoundSong::only_sure).collect();

@@ -96,8 +96,14 @@ the engine's cache, which is the only place lyrics text is kept.
 
 **New downloads** are looked up by the host after their files are filed; the page starts the write, through its one
 journal (`app/src/lib/journal.ts`), in a moment when no download, sync, undo or other write goes
-(`app/src/features/enrich/useNewSongs.ts`). So a download never waits for a lookup, and no file changes while a download
-decides which files are its own (it goes by their times).
+(`app/src/features/enrich/useNewSongs.ts`). So a download never waits for a lookup. One that is pressed during such a
+write keeps its place and starts right after it; no second write goes first.
+
+**Which files a download brought** is decided by names, not by times: the folder is listed before the helper starts, and
+only new names and those the helper says it wrote over are its files (`core/src/ytdlp/files.rs`; `DownloadFiles.kt` on
+the phone). A song the app rewrites just before or during a download is not taken for one of them. An undo that rewrites
+song files waits for a download and a sync. A song whose enrichment was undone is not enriched by itself again; the
+journal says which.
 
 ## Hosts
 

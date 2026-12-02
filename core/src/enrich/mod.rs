@@ -123,6 +123,11 @@ pub struct SongFacts {
   /// 0: not known. Without a duration nothing is proposed.
   pub duration_ms: u64,
   pub year: Option<i32>,
+  /// The song has a year (an album) in a form the caller leaves alone: never looked up, not even rechecked.
+  #[serde(default)]
+  pub keep_year: bool,
+  #[serde(default)]
+  pub keep_album: bool,
   pub has_lyrics: bool,
   /// Read here for hints like "(Live)" that the title lacks.
   pub file_name: String,
@@ -151,8 +156,8 @@ impl Ask {
 
   pub(crate) fn needs(&self, s: &SongFacts) -> Needs {
     Needs {
-      year: self.years && (s.year.is_none() || self.recheck_years),
-      album: self.albums && s.album.trim().is_empty(),
+      year: self.years && !s.keep_year && (s.year.is_none() || self.recheck_years),
+      album: self.albums && !s.keep_album && s.album.trim().is_empty(),
       lyrics: self.lyrics && !s.has_lyrics,
     }
   }

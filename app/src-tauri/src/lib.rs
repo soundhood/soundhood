@@ -56,6 +56,7 @@ pub fn run() {
       enrich::enrich_look_stop,
       enrich::enrich_start,
       enrich::enrich_stop,
+      enrich::enrich_stop_writing,
       enrich::enrich_dismiss,
       enrich::enrich_apply,
       enrich::enrich_new,

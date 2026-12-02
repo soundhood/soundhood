@@ -77,6 +77,13 @@ export function EnrichResults() {
           {line}
         </p>
       ))}
+      {found.not_reached > 0 && (
+        <div className="EnrichGroup-more">
+          <Button small onClick={() => void enrich.goOn()} disabled={!enrich.mayGoOn}>
+            Go on looking up
+          </Button>
+        </div>
+      )}
       {enrich.groups.map((g) => (
         <Group key={g.id} group={g} />
       ))}

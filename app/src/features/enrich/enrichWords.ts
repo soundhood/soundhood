@@ -29,7 +29,8 @@ export type Lookups = { on: boolean; musicbrainz: boolean; lrclib: boolean; new_
 /** `enrich:progress`; `asking` is false while the files are read first. */
 export type LookupProgress = { asking: boolean; done: number; total: number; years: number; albums: number; lyrics: number };
 
-export type YearWas = "missing" | "not_real" | "unclear" | "differs";
+/** `upload`: the date of a download is the day it was put online. */
+export type YearWas = "missing" | "not_real" | "unclear" | "upload" | "differs";
 export type FoundSong = {
   /** The library path; what `enrich_apply` is told. */
   path: string;
@@ -56,6 +57,7 @@ export type Found = {
   years: boolean;
   albums: boolean;
   lyrics: boolean;
+  recheck: boolean;
 };
 
 /** How many songs lack exactly these things. */
@@ -157,6 +159,7 @@ function yearLine(y: NonNullable<FoundSong["year"]>): string {
   if (y.was === "differs") return `Year: yours ${y.had}, found ${y.year}`;
   if (y.was === "not_real") return `Year ${y.year} in place of ${y.had}, which cannot be right`;
   if (y.was === "unclear") return `Year ${y.year} in place of "${y.had}"`;
+  if (y.was === "upload") return `Year ${y.year} in place of ${y.had.slice(0, 4)}, the year it was put online`;
   return `Year ${y.year}`;
 }
 
@@ -180,7 +183,7 @@ export function groupsOf(found: Found): FoundGroup[] {
     };
     const group = (sure: boolean): GroupId => (sure ? "sure" : "check");
     if (s.year) {
-      const at = s.year.was === "differs" ? "differs" : s.year.was === "unclear" ? "check" : group(s.year.sure);
+      const at = s.year.was === "differs" ? "differs" : s.year.was === "unclear" || s.year.was === "upload" ? "check" : group(s.year.sure);
       add(at, "year", yearLine(s.year), s.year.why);
     }
     if (s.album) add(group(s.album.sure), "album", `Album: ${s.album.album}`, s.album.why);
@@ -209,7 +212,7 @@ export function resultNotes(found: Found): string[] {
   if (found.restored) out.push("From the lookup before the app was closed.");
   if (found.stopped) out.push(found.stopped.text);
   out.push(...found.notes);
-  if (found.not_reached) out.push(`${songCount(found.not_reached)} not looked up yet. Look up again to go on: what is known is not asked again.`);
+  if (found.not_reached) out.push(`${songCount(found.not_reached)} not looked up yet. You can go on at any time: what is known is not asked again.`);
   for (const l of found.left) out.push(`${l.files} ${l.files === 1 ? "file" : "files"} not looked at: ${l.name}`);
   return out;
 }
@@ -218,6 +221,12 @@ export function resultNotes(found: Found): string[] {
 export const leftPlaying = (r: EnrichReport): string[] => r.skipped.filter((s) => s.reason === PLAYING_NOW).map((s) => s.path);
 /** The songs that may work in a moment. */
 export const leftArriving = (r: EnrichReport): string[] => r.skipped.filter((s) => s.reason === JUST_CHANGED).map((s) => s.path);
+
+/** The songs a stopped run did not get to. */
+export function notReached(r: EnrichReport, picks: readonly Pick[]): string[] {
+  const dealt = new Set([...r.enriched, ...r.skipped, ...r.failed].map((x) => x.path));
+  return picks.map((p) => p.path).filter((p) => !dealt.has(p));
+}
 
 /** A second part of a run (the song that was playing, written last) added to the first. */
 export function joinEnrich(first: EnrichReport, second: EnrichReport): EnrichReport {

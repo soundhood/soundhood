@@ -5,7 +5,7 @@ use crate::error::{Error, Result};
 use crate::index::{self, FillCursor, FillStep, Index, RefreshReport};
 use crate::ingest::tagwrite::{self, ApplyOptions, OpResult, NOT_APPLIED};
 use crate::ingest::{self, journal, undo, BatchReport, ChangeSummary, CleanOptions, CleanReport, CleanScan, Kind, Op};
-use crate::ingest::{EnrichOptions, EnrichReport, SongChange, SongsLook};
+use crate::ingest::{EnrichOptions, EnrichReport, SongChange, SongsLook, TakenBack};
 use crate::model::{Library, Platform, PlaylistFile, RelPath, TagSet, Track};
 use crate::{fs, playlist};
 use std::path::{Path, PathBuf};
@@ -278,6 +278,11 @@ impl Core {
   /// The newest enrichment of this device with songs that can still be put back, if any.
   pub fn last_enrich(&self) -> Result<Option<ChangeSummary>> {
     ingest::last_enrich(&self.lib)
+  }
+
+  /// The songs whose enrichment the user took back on this device: nothing enriches them by itself again.
+  pub fn enrichments_taken_back(&self) -> Result<TakenBack> {
+    ingest::enrichments_taken_back(&self.lib)
   }
 
   /// Runs the bundled fixture checks through this build ("Run self-test"). `scratch_dir` must be

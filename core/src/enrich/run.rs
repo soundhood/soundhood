@@ -445,6 +445,14 @@ impl Cache {
     self.known_at(song, ask, SystemClock.unix())
   }
 
+  /// What is kept about `was` is kept about `now` too: the same song after a part of its answer was written into
+  /// it. What was not used yet is found again that way. An answer already kept about `now` stays.
+  pub fn carry_over(&self, was: &SongFacts, now: &SongFacts) {
+    for what in ["year", "lyrics"] {
+      self.copy(&answer_key(was, what), &answer_key(now, what));
+    }
+  }
+
   pub(crate) fn known_at(&self, song: &SongFacts, ask: &Ask, now: i64) -> Proposal {
     let needs = ask.needs(song);
     let mut p = Proposal::nothing_asked(song);

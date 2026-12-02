@@ -70,20 +70,54 @@ pub fn cover_art(abs: &Path) -> Result<Option<Vec<u8>>> {
 /// UNSYNCEDLYRICS), the primary tag's first. Empty ones are left out.
 pub fn lyrics(abs: &Path) -> Result<Vec<String>> {
   let opened = open(abs)?;
-  guarded(abs, || {
+  guarded(abs, || Ok(lyrics_in(&opened.file)))
+}
+
+fn lyrics_in(f: &TaggedFile) -> Vec<String> {
+  let primary = f.primary_tag_type();
+  let (first, rest): (Vec<&Tag>, Vec<&Tag>) = f.tags().iter().partition(|t| t.tag_type() == primary);
+  first
+    .into_iter()
+    .chain(rest)
+    .flat_map(|t| t.get_items(ItemKey::Lyrics).chain(t.get_items(ItemKey::UnsyncLyrics)))
+    .filter_map(|i| i.value().text())
+    .filter(|text| !text.trim().is_empty())
+    .map(str::to_string)
+    .collect()
+}
+
+/// A file read as "Enrich songs" needs it: what [`read`] reports, and what the file holds besides.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Closer {
+  pub tags: TagRead,
+  /// There are lyrics in the tags.
+  pub lyrics: bool,
+  /// The year's items are exactly what the app would write for the year it reads; else writing that year again
+  /// would not bring them back, whatever they say.
+  pub year_exact: bool,
+  pub album_exact: bool,
+  /// The year and the album of the file's other tags (an ID3v1 or APE tag beside an ID3v2 one), as written.
+  pub others: Vec<(String, String)>,
+}
+
+/// See [`Closer`]. The audio is not read.
+pub fn read_closer(abs: &Path) -> Result<Closer> {
+  let opened = open(abs)?;
+  let (tags, lyrics, others) = guarded(abs, || {
     let f = &opened.file;
-    let primary = f.primary_tag_type();
-    let (first, rest): (Vec<&Tag>, Vec<&Tag>) = f.tags().iter().partition(|t| t.tag_type() == primary);
-    Ok(
-      first
-        .into_iter()
-        .chain(rest)
-        .flat_map(|t| t.get_items(ItemKey::Lyrics).chain(t.get_items(ItemKey::UnsyncLyrics)))
-        .filter_map(|i| i.value().text())
-        .filter(|text| !text.trim().is_empty())
-        .map(str::to_string)
-        .collect(),
-    )
+    let read = tag_read(f).map(Tag::tag_type);
+    let others = f.tags().iter().filter(|t| Some(t.tag_type()) != read);
+    let others = others.map(|t| (trimmed(year_in(t)), trimmed(t.album().map(|a| a.to_string()))));
+    Ok((extract(&opened), !lyrics_in(f).is_empty(), others.collect()))
+  })?;
+  drop(opened);
+  let [year_exact, album_exact] = lossless::year_and_album_exact(abs, &tags)?;
+  Ok(Closer {
+    tags,
+    lyrics,
+    year_exact,
+    album_exact,
+    others,
   })
 }
 
@@ -171,11 +205,26 @@ fn fields<'a>(c: &'a TagSet, b: &'a TagRead, a: &'a TagRead) -> [(&'static str, 
   ]
 }
 
+/// The tag [`read`] takes its fields from.
+fn tag_read(f: &TaggedFile) -> Option<&Tag> {
+  f.primary_tag().or_else(|| f.first_tag())
+}
+
+fn year_in(t: &Tag) -> Option<String> {
+  t.get_string(ItemKey::RecordingDate)
+    .or_else(|| t.get_string(ItemKey::Year))
+    .map(str::to_string)
+}
+
+fn trimmed(text: Option<String>) -> String {
+  text.map(|s| s.trim().to_string()).unwrap_or_default()
+}
+
 fn extract(o: &Opened) -> TagRead {
   let f = &o.file;
   let props = f.properties();
-  let tag = f.primary_tag().or_else(|| f.first_tag());
-  let text = |get: &dyn Fn(&Tag) -> Option<String>| tag.and_then(get).map(|s| s.trim().to_string()).unwrap_or_default();
+  let tag = tag_read(f);
+  let text = |get: &dyn Fn(&Tag) -> Option<String>| trimmed(tag.and_then(get));
   let picture = chosen_picture(f);
   TagRead {
     title: text(&|t| t.title().map(|s| s.to_string())),
@@ -189,11 +238,7 @@ fn extract(o: &Opened) -> TagRead {
       .map(|g| g.trim().to_string())
       .filter(|g| !g.is_empty())
       .collect(),
-    year: text(&|t| {
-      t.get_string(ItemKey::RecordingDate)
-        .or_else(|| t.get_string(ItemKey::Year))
-        .map(str::to_string)
-    }),
+    year: text(&year_in),
     // The plain comment: ID3v2 COMM frames with a description (iTunNORM, iTunSMPB, ...) are data,
     // and lofty lists them under the same key.
     comment: text(&|t| {

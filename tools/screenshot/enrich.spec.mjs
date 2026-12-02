@@ -186,8 +186,17 @@ test.describe("both layouts", { tag: ["@desktop", "@phone"] }, () => {
     await openEnrich(app, page);
     await lookUp(app, page);
     await expect(sheet(page)).toContainText("No internet connection: MusicBrainz cannot be reached.");
-    await expect(sheet(page)).toContainText("36 songs not looked up yet. Look up again to go on: what is known is not asked again.");
+    await expect(sheet(page)).toContainText("36 songs not looked up yet. You can go on at any time: what is known is not asked again.");
     await expect(button(page, "Enrich 1 song")).toBeEnabled();
+    // Nothing has to be written or discarded first; the same is asked for again.
+    await mock(page, () => (window.__soundhoodMock.enrich.stopped = null));
+    await button(page, "Go on looking up").click();
+    await expect(button(page, "Enrich 4 songs")).toBeEnabled();
+    const asked = await state(page, "starts");
+    expect(asked).toHaveLength(2);
+    expect(asked[1]).toEqual(asked[0]);
+    expect(await state(page, "dismissed")).toBe(0);
+    await expect(button(page, "Go on looking up")).toHaveCount(0);
   });
 
   test("a lookup can be stopped and gone on with; an error is said where it happened", async ({ app, page }) => {
@@ -382,8 +391,30 @@ test.describe("both layouts", { tag: ["@desktop", "@phone"] }, () => {
       });
     expect(await fits()).toEqual({ wide: [], out: [] });
     await tick(page, "Also show years that differ from mine").click();
+    await mock(page, () => (window.__soundhoodMock.enrich.stopped = { code: "offline", text: "No internet connection: MusicBrainz cannot be reached." }));
     await lookUp(app, page);
+    await expect(button(page, "Go on looking up")).toBeVisible();
     expect(await fits()).toEqual({ wide: [], out: [] });
+    await mock(page, () => (window.__soundhoodMock.enrich.stopped = null));
+    await button(page, "Go on looking up").click();
+    await expect(group(page, "Different from yours")).toBeVisible();
+    expect(await fits()).toEqual({ wide: [], out: [] });
+  });
+
+  test("the year of a download is shown for a look, never ticked", async ({ app, page }) => {
+    await open(app, page);
+    await mock(page, () => {
+      const e = window.__soundhoodMock.enrich;
+      const t = window.__soundhoodMock.tracks[8];
+      e.finds = [{ path: t.rel, title: t.title, artist: t.artist, year: { year: 1998, was: "upload", had: "20190301", sure: true, why: "One recording." }, album: null, lyrics: null }];
+    });
+    await openEnrich(app, page);
+    await expect(sheet(page)).toContainText("The year of a download is often the year it was put online");
+    await lookUp(app, page);
+    await expect(sheet(page).locator(".EnrichGroup h3")).toHaveText(["Please check"]);
+    await expect(group(page, "Please check").locator(".TickRow")).toContainText(["Year 1998 in place of 2019, the year it was put online"]);
+    await expect(group(page, "Please check").getByRole("checkbox").first()).not.toBeChecked();
+    await expect(button(page, "Enrich 0 songs")).toBeDisabled();
   });
 });
 
@@ -429,9 +460,12 @@ async function newFind(page, i) {
 
 const LINK = "https://www.youtube.com/watch?v=Xk3vQ9pLm2A";
 const ON = { enrich_new_downloads: true };
+/** Longer than a new song's file is left alone for. */
+const SETTLED = 12_000;
 
 test.describe("desktop layout (platform windows)", { tag: "@desktop" }, () => {
   test("a new download is enriched after it was filed, as one change with a toast and Undo", async ({ app, page }) => {
+    await page.clock.install();
     await open(app, page, ON);
     const rel = await newFind(page, 9);
     await openSettings(app, page);
@@ -441,11 +475,17 @@ test.describe("desktop layout (platform windows)", { tag: "@desktop" }, () => {
     const path = await downloadEnds(page, rel, app.data.root);
     const name = rel.slice(rel.lastIndexOf("/") + 1).replace(/\.[^.]+$/, "");
     const t = toast(page, `Added to ${name}: year 1998, album A Found Album, lyrics`);
+    // Not before its file counts as arrived: the core would leave it alone, and the one change would be two.
+    await expect.poll(async () => (await state(page, "news")).length).toBe(1);
+    await page.clock.runFor(5000);
+    expect(await state(page, "applies")).toEqual([]);
+    await page.clock.runFor(SETTLED);
     await expect(t).toBeVisible();
+    expect(await state(page, "applies")).toHaveLength(1);
     expect(await state(page, "news")).toEqual([{ libraryDir: app.data.root, paths: [path] }]);
     const [call] = await state(page, "applies");
     expect(call).toEqual({ libraryDir: app.data.root, picks: [{ path: rel, year: true, album: true, lyrics: true }], fresh: true, playing: null });
-    await page.waitForTimeout(500);
+    await page.clock.runFor(500);
     await t.getByRole("button", { name: "Undo" }).click();
     await expect(toast(page, /^Undone: Enriched/)).toBeVisible();
     expect(await mock(page, () => window.__soundhoodMock.history.filter((h) => h.enriched).length)).toBe(0);
@@ -487,6 +527,7 @@ test.describe("desktop layout (platform windows)", { tag: "@desktop" }, () => {
   });
 
   test("a queue of downloads enriches after each, never while one runs, and goes on", async ({ app, page }) => {
+    await page.clock.install();
     await page.addInitScript(() => {
       window.__soundhoodMock.store.set("share_queue", [
         { url: "https://www.youtube.com/watch?v=AAAAAAAAAAA", added: 2, target: "Downloads", playlists: [] },
@@ -501,20 +542,132 @@ test.describe("desktop layout (platform windows)", { tag: "@desktop" }, () => {
     await page.locator(".SettingsSheet").getByRole("button", { name: /^Download queue/ }).first().click();
     await expect.poll(() => downloadsStarted(page)).toBe(1);
     await downloadEnds(page, one, app.data.root);
+    await page.clock.runFor(1000);
     await expect.poll(() => downloadsStarted(page)).toBe(2);
     expect(await state(page, "applies")).toEqual([]);
-    await page.waitForTimeout(2000);
+    await page.clock.runFor(2000);
+    await page.clock.runFor(SETTLED);
     // The answer is in, the second download runs: nothing is written into the folder it writes to.
     expect(await state(page, "applies")).toEqual([]);
     await downloadEnds(page, two, app.data.root);
     await expect(toast(page, "year 1998")).toBeVisible();
-    await expect.poll(async () => (await state(page, "applies")).length, { timeout: 10_000 }).toBe(2);
+    await page.clock.runFor(2000);
+    await page.clock.runFor(SETTLED);
+    await expect.poll(async () => (await state(page, "applies")).length).toBe(2);
     expect((await state(page, "applies")).map((a) => a.picks.map((p) => p.path))).toEqual([[one], [two]]);
     expect(await state(page, "news")).toHaveLength(2);
     expect(await mock(page, () => window.__soundhoodMock.history.filter((h) => h.enriched).length)).toBe(2);
   });
 
+  /** Three links in the queue, all into Downloads. */
+  async function threeQueued(page) {
+    await page.addInitScript(() => {
+      window.__soundhoodMock.store.set(
+        "share_queue",
+        ["AAAAAAAAAAA", "BBBBBBBBBBB", "CCCCCCCCCCC"].map((id, i) => ({ url: `https://www.youtube.com/watch?v=${id}`, added: 3 - i, target: "Downloads", playlists: [] })),
+      );
+    });
+  }
+
+  test("a queue goes on when more new songs are ready while the first are written", async ({ app, page }) => {
+    await page.clock.install();
+    await threeQueued(page);
+    await open(app, page, ON);
+    const [one, two] = [await newFind(page, 9), await newFind(page, 10)];
+    await page.evaluate(() => (window.__soundhoodMock.delay = { enrich_new: 1500, enrich_apply: 15_000 }));
+    await openSettings(app, page);
+    await page.locator(".SettingsSheet").getByRole("button", { name: /^Download queue/ }).first().click();
+    await expect.poll(() => downloadsStarted(page)).toBe(1);
+    await downloadEnds(page, one, app.data.root);
+    await page.clock.runFor(1000);
+    await expect.poll(() => downloadsStarted(page)).toBe(2);
+    await page.clock.runFor(13_000);
+    expect(await state(page, "applies")).toEqual([]);
+    await downloadEnds(page, two, app.data.root);
+    await expect.poll(async () => (await state(page, "applies")).length).toBe(1);
+    // The second answer is in and old enough while the first song is still being written.
+    await page.clock.runFor(13_500);
+    expect(await state(page, "applies")).toHaveLength(1);
+    expect(await downloadsStarted(page)).toBe(2);
+    await page.clock.runFor(3000);
+    await expect.poll(() => downloadsStarted(page)).toBe(3);
+    await expect(page.locator(".Toast").filter({ hasText: /Not started|still waiting/ })).toHaveCount(0);
+    expect(await state(page, "applies")).toHaveLength(1);
+    await emit(page, "ytdlp:files", []);
+    await emit(page, "ytdlp:done", 0);
+    await expect.poll(async () => (await state(page, "applies")).length).toBe(2);
+  });
+
+  test("Download pressed while new songs are written is never lost, nor is a second press", async ({ app, page }) => {
+    await page.clock.install();
+    await open(app, page, ON);
+    const [one, two] = [await newFind(page, 9), await newFind(page, 10)];
+    await page.evaluate(() => (window.__soundhoodMock.delay = { enrich_new: 1500 }));
+    await openSettings(app, page);
+    await pasteLink(page, LINK);
+    await expect.poll(() => downloadsStarted(page)).toBe(1);
+    await downloadEnds(page, one, app.data.root);
+    await page.clock.runFor(1000);
+    await pasteLink(page, `${LINK}2`);
+    await expect.poll(() => downloadsStarted(page)).toBe(2);
+    await page.clock.runFor(13_000);
+    await page.evaluate(() => (window.__soundhoodMock.delay = { enrich_new: 1500, enrich_apply: 20_000 }));
+    await downloadEnds(page, two, app.data.root);
+    await expect.poll(async () => (await state(page, "applies")).length).toBe(1);
+    await pasteLink(page, `${LINK}3`);
+    // It waits, and holds the place of a running download: another link can only be queued.
+    const field = page.locator(".SettingsSheet").getByRole("textbox", { name: /link/i });
+    await field.fill(`${LINK}4`);
+    await field.press("Enter");
+    const where = page.locator(".Sheet").filter({ hasText: "Where should this go?" });
+    await expect(where.getByRole("button", { name: "Download", exact: true })).toBeDisabled();
+    await where.getByRole("button", { name: "Queue", exact: true }).click();
+    await expect(toast(page, "Link queued: a download is running")).toBeVisible();
+    expect(await downloadsStarted(page)).toBe(2);
+    await page.clock.runFor(25_000);
+    await expect.poll(() => downloadsStarted(page)).toBe(3);
+    await expect(page.locator(".Toast").filter({ hasText: /Not started/ })).toHaveCount(0);
+    expect((await storeOf(page)).share_queue.map((q) => q.url)).toEqual([`${LINK}4`]);
+  });
+
+  test("the toast's Undo waits for a download, comes back, and what it takes back stays back", async ({ app, page }) => {
+    await page.clock.install();
+    await open(app, page, ON);
+    const rel = await newFind(page, 9);
+    await openSettings(app, page);
+    await pasteLink(page, LINK);
+    await expect.poll(() => downloadsStarted(page)).toBe(1);
+    await downloadEnds(page, rel, app.data.root);
+    await page.clock.runFor(12_000);
+    const t = toast(page, "year 1998, album A Found Album, lyrics");
+    await expect(t).toBeVisible();
+    await pasteLink(page, `${LINK}2`);
+    await expect.poll(() => downloadsStarted(page)).toBe(2);
+    await page.clock.runFor(600);
+    await t.getByRole("button", { name: "Undo" }).click();
+    // The toast comes back and says why.
+    const back = toast(page, "Not undone: a download is running");
+    await expect(back).toBeVisible();
+    const enriched = () => mock(page, () => window.__soundhoodMock.history.filter((h) => h.enriched).length);
+    expect(await enriched()).toBe(1);
+    await emit(page, "ytdlp:files", []);
+    await emit(page, "ytdlp:done", 0);
+    await expect(page.locator(".Toast").filter({ hasText: "Downloading (" })).toHaveCount(0);
+    await page.clock.runFor(600);
+    await back.getByRole("button", { name: "Undo" }).click();
+    await expect(toast(page, /^Undone: Enriched/)).toBeVisible();
+    expect(await enriched()).toBe(0);
+    // A download over the same name brings it again: what the user took back stays back.
+    await pasteLink(page, `${LINK}3`);
+    await expect.poll(() => downloadsStarted(page)).toBe(3);
+    await downloadEnds(page, rel, app.data.root);
+    await expect.poll(async () => (await state(page, "news")).length).toBeGreaterThan(1);
+    await page.clock.runFor(15_000);
+    expect(await state(page, "applies")).toHaveLength(1);
+  });
+
   test("a new song that plays is left alone until it no longer does", async ({ app, page }) => {
+    await page.clock.install();
     await open(app, page, ON);
     await openPlaylist(page, "Late Night");
     await playSong(app, page, "Quiet Bloom");
@@ -528,14 +681,23 @@ test.describe("desktop layout (platform windows)", { tag: "@desktop" }, () => {
     await expect.poll(() => downloadsStarted(page)).toBe(1);
     const before = await page.evaluate(() => document.querySelector("audio").src);
     await downloadEnds(page, rel, app.data.root);
+    await expect.poll(async () => (await state(page, "news")).length).toBe(1);
+    await page.clock.runFor(SETTLED);
     await expect(toast(page, /^Added to Quiet Bloom.*: lyrics/)).toBeVisible();
     expect(await page.evaluate(() => document.querySelector("audio").src)).toBe(before);
     expect((await state(page, "applies")).map((a) => a.playing)).toEqual([`${app.data.root}/${rel}`]);
     // Another song plays: now its file is written.
     await closeSettings(page);
     await page.keyboard.press("Control+ArrowRight");
-    await expect(toast(page, "year 1998, album A Found Album")).toBeVisible();
+    const t = toast(page, "year 1998, album A Found Album");
+    await expect(t).toBeVisible();
     expect((await state(page, "applies")).map((a) => a.picks[0].lyrics)).toEqual([true, false]);
+    // One change with the lyrics: its Undo takes both back.
+    expect((await state(page, "applies")).map((a) => a.batch)).toEqual([undefined, "fixture-batch-1"]);
+    await page.clock.runFor(500);
+    await t.getByRole("button", { name: "Undo" }).click();
+    await expect(toast(page, /^Undone: Enriched/)).toBeVisible();
+    expect(await mock(page, () => window.__soundhoodMock.history.filter((h) => h.enriched).length)).toBe(0);
   });
 
   test("a new song whose file may still be arriving is enriched a little later", async ({ app, page }) => {
@@ -548,14 +710,16 @@ test.describe("desktop layout (platform windows)", { tag: "@desktop" }, () => {
     await page.clock.runFor(1000);
     await expect.poll(() => downloadsStarted(page)).toBe(1);
     await downloadEnds(page, rel, app.data.root);
-    await page.clock.runFor(1000);
+    await expect.poll(async () => (await state(page, "news")).length).toBe(1);
+    await page.clock.runFor(SETTLED);
     // Its lyrics are a file of their own.
     await expect(toast(page, "lyrics")).toBeVisible();
     await mock(page, () => (window.__soundhoodMock.enrich.skipped = {}));
-    await page.clock.runFor(12_000);
+    await page.clock.runFor(SETTLED);
     await expect(toast(page, "year 1998, album A Found Album")).toBeVisible();
     const calls = await state(page, "applies");
     expect(calls.map((c) => c.picks)).toEqual([[{ path: rel, year: true, album: true, lyrics: true }], [{ path: rel, year: true, album: true, lyrics: false }]]);
+    expect(calls.map((c) => c.batch)).toEqual([undefined, "fixture-batch-1"]);
   });
 
   test("the song that plays is written last, in the same change, and plays on", async ({ app, page }) => {
@@ -607,6 +771,7 @@ test.describe("desktop layout (platform windows)", { tag: "@desktop" }, () => {
   });
 
   test("new songs wait for a clean-up and for an undo", async ({ app, page }) => {
+    await page.clock.install();
     await open(app, page, ON);
     const [one, two] = [await newFind(page, 9), await newFind(page, 10)];
     await openSettings(app, page);
@@ -623,35 +788,42 @@ test.describe("desktop layout (platform windows)", { tag: "@desktop" }, () => {
     await mock(page, () => (window.__soundhoodMock.clean.holdRun = true));
     await clean.getByRole("button", { name: "Clean 6 files" }).click();
     await expect(clean.getByRole("progressbar")).toBeVisible();
-    await page.waitForTimeout(3500);
+    await page.clock.runFor(3500);
+    await page.clock.runFor(SETTLED);
     expect(await state(page, "applies")).toEqual([]);
     await mock(page, () => window.__soundhoodMock.clean.finish());
     await expect.poll(async () => (await state(page, "applies")).length).toBe(1);
     await report(page).getByRole("button", { name: "Done" }).last().click();
 
     // The same while an undo runs.
-    await page.evaluate(() => (window.__soundhoodMock.delay = { enrich_new: 800, undo_batch: 3000 }));
+    await page.evaluate(() => (window.__soundhoodMock.delay = { enrich_new: 800, undo_batch: 25_000 }));
     await pasteLink(page, `${LINK}2`);
     await expect.poll(() => downloadsStarted(page)).toBe(2);
     await downloadEnds(page, two, app.data.root);
     await settingRow(page, "Undo last change").getByRole("button", { name: "Undo" }).click();
-    await page.waitForTimeout(1500);
+    await page.clock.runFor(1500);
+    await page.clock.runFor(SETTLED);
     expect(await state(page, "applies")).toHaveLength(1);
-    await expect.poll(async () => (await state(page, "applies")).length, { timeout: 10_000 }).toBe(2);
+    await page.clock.runFor(15_000);
+    await expect.poll(async () => (await state(page, "applies")).length).toBe(2);
   });
 
   test("a download pressed during the short write of new songs starts right after it", async ({ app, page }) => {
+    await page.clock.install();
     await open(app, page, ON);
     const rel = await newFind(page, 9);
     await openSettings(app, page);
-    await page.evaluate(() => (window.__soundhoodMock.delay = { enrich_apply: 2000 }));
+    await page.evaluate(() => (window.__soundhoodMock.delay = { enrich_apply: 20_000 }));
     await pasteLink(page, LINK);
     await expect.poll(() => downloadsStarted(page)).toBe(1);
     await downloadEnds(page, rel, app.data.root);
+    await expect.poll(async () => (await state(page, "news")).length).toBe(1);
+    await page.clock.runFor(SETTLED);
     await expect.poll(async () => (await state(page, "applies")).length).toBe(1);
     await pasteLink(page, `${LINK}2`);
     expect(await downloadsStarted(page)).toBe(1);
-    await expect.poll(() => downloadsStarted(page), { timeout: 10_000 }).toBe(2);
+    await page.clock.runFor(21_000);
+    await expect.poll(() => downloadsStarted(page)).toBe(2);
     await expect(page.locator(".Toast").filter({ hasText: /Not started|queued/ })).toHaveCount(0);
   });
 
@@ -722,6 +894,7 @@ test.describe("desktop layout (platform windows)", { tag: "@desktop" }, () => {
   });
 
   test("switched off in Settings while new songs wait: they are not written", async ({ app, page }) => {
+    await page.clock.install();
     await open(app, page, ON);
     const rel = await newFind(page, 9);
     await page.evaluate(() => (window.__soundhoodMock.delay = { enrich_new: 1500 }));
@@ -731,24 +904,108 @@ test.describe("desktop layout (platform windows)", { tag: "@desktop" }, () => {
     await downloadEnds(page, rel, app.data.root);
     await expect.poll(async () => (await state(page, "news")).length).toBe(1);
     await sw(page, "Online lookups").click();
-    await page.waitForTimeout(2000);
+    await page.clock.runFor(2000);
+    await page.clock.runFor(SETTLED);
     expect(await state(page, "applies")).toEqual([]);
+  });
+
+  test("Enrich N songs says what is in the way while new songs are written", async ({ app, page }) => {
+    await page.clock.install();
+    await open(app, page, ON);
+    const rel = await newFind(page, 9);
+    await openEnrich(app, page);
+    await lookUp(app, page);
+    await sheet(page).getByRole("button", { name: "Close", exact: true }).first().click();
+    await pasteLink(page, LINK);
+    await expect.poll(() => downloadsStarted(page)).toBe(1);
+    await page.evaluate(() => (window.__soundhoodMock.delay = { enrich_apply: 20_000 }));
+    await downloadEnds(page, rel, app.data.root);
+    await expect.poll(async () => (await state(page, "news")).length).toBe(1);
+    await settingRow(page, "Enrich songs").getByRole("button", { name: "Open" }).click();
+    await page.clock.runFor(SETTLED);
+    await expect.poll(async () => (await state(page, "applies")).length).toBe(1);
+    await button(page, "Enrich 4 songs").click();
+    await expect(toast(page, "Not changed: new songs are being enriched")).toBeVisible();
+    expect(await state(page, "applies")).toHaveLength(1);
+  });
+
+  test("Stop ends what it belongs to: the lookup leaves the writes of new songs alone, and the other way round", async ({ app, page }) => {
+    await open(app, page);
+    await mock(page, () => (window.__soundhoodMock.enrich.holdLookup = true));
+    await openEnrich(app, page);
+    await button(page, "Start").click();
+    await button(page, "Stop").click();
+    await expect(button(page, "Enrich 1 song")).toBeEnabled();
+    expect([await state(page, "stops"), await state(page, "writeStops")]).toEqual([1, 0]);
+    await mock(page, () => (window.__soundhoodMock.enrich.holdApply = true));
+    await button(page, "Enrich 1 song").click();
+    await sheet(page).locator(".Sheet-foot").getByRole("button", { name: "Stop" }).click();
+    await expect(report(page)).toBeVisible();
+    expect([await state(page, "stops"), await state(page, "writeStops")]).toEqual([1, 1]);
+  });
+
+  test("another library: the lookup of the old one ends, and its results wait there", async ({ app, page }) => {
+    await open(app, page);
+    await mock(page, () => (window.__soundhoodMock.enrich.holdLookup = true));
+    await openEnrich(app, page);
+    await button(page, "Start").click();
+    await expect(sheet(page).getByRole("progressbar")).toBeVisible();
+    await sheet(page).locator(".Sheet-foot").getByRole("button", { name: "Close" }).click();
+    await page.evaluate(() => (window.__soundhoodMock.pickFolder = "C:/Other Music"));
+    await settingRow(page, "Music folder").getByRole("button", { name: "Change" }).click();
+    await expect.poll(() => state(page, "stops")).toBe(1);
+    await expect(page.locator(".Toast").filter({ hasText: /^Lookup/ })).toHaveCount(0);
   });
 });
 
 test.describe("phone layout (platform android)", { tag: "@phone" }, () => {
   test("a download on the phone is enriched the same way; the sheet says to keep the app open", async ({ app, page }) => {
+    await page.clock.install();
     await open(app, page, ON);
     const rel = await newFind(page, 9);
     await openSettings(app, page);
     await mock(page, (path) => (window.__soundhoodMock.phoneDownload = { exitCode: 0, files: [path], log: "" }), `${app.data.root}/${rel}`);
     await pasteLink(page, LINK);
+    await expect.poll(async () => (await state(page, "news")).length).toBe(1);
+    await page.clock.runFor(SETTLED);
     await expect(toast(page, "year 1998, album A Found Album, lyrics")).toBeVisible();
     await mock(page, () => (window.__soundhoodMock.enrich.holdLookup = true));
     await settingRow(page, "Enrich songs").getByRole("button", { name: "Open" }).click();
     await app.settled();
     await button(page, "Start").click();
     await expect(sheet(page)).toContainText("Keep the app open. If Android pauses it, start again later: what was found is kept.");
+  });
+
+  test("a new song a sync took up first gets its lyrics only, and an Undo in a toast waits for the sync", async ({ app, page }) => {
+    await page.clock.install();
+    await page.addInitScript(() => (window.__soundhoodMock.proton = { bundled: true, connected: true, username: "someone" }));
+    await open(app, page, ON);
+    const [one, two] = [await newFind(page, 9), await newFind(page, 10)];
+    const phone = (rel) => mock(page, (path) => (window.__soundhoodMock.phoneDownload = { exitCode: 0, files: [path], log: "" }), `${app.data.root}/${rel}`);
+    await openSettings(app, page);
+    await phone(one);
+    await pasteLink(page, LINK);
+    await expect.poll(async () => (await state(page, "news")).length).toBe(1);
+    await page.locator(".SettingsSheet").getByRole("button", { name: /^Sync now$/ }).click();
+    await expect.poll(() => page.evaluate(() => window.__soundhoodMock.protonSyncs.length)).toBe(1);
+    await expect(toast(page, "Synced")).toBeVisible();
+    await page.clock.runFor(SETTLED);
+    await expect.poll(async () => (await state(page, "applies")).length).toBe(1);
+    expect((await state(page, "applies"))[0].picks).toEqual([{ path: one, year: false, album: false, lyrics: true }]);
+
+    // Before the sync all of it is written; its Undo waits while one runs.
+    await phone(two);
+    await pasteLink(page, `${LINK}2`);
+    await expect.poll(async () => (await state(page, "news")).length).toBe(2);
+    await page.clock.runFor(SETTLED);
+    const t = toast(page, "year 1998, album A Found Album, lyrics");
+    await expect(t).toBeVisible();
+    await page.evaluate(() => (window.__soundhoodMock.delay = { "plugin:soundhood-ytdl|proton_sync": 20_000 }));
+    await page.locator(".SettingsSheet").getByRole("button", { name: /^Sync now$/ }).click();
+    await page.clock.runFor(500);
+    await t.getByRole("button", { name: "Undo" }).click();
+    await expect(toast(page, "Not undone: a sync is running").getByRole("button", { name: "Undo" })).toBeVisible();
+    expect(await mock(page, () => window.__soundhoodMock.history.filter((h) => h.enriched).length)).toBe(2);
   });
 
   test("no sync starts while songs are enriched, and the writes wait for a sync", async ({ app, page }) => {

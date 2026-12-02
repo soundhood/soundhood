@@ -11,9 +11,8 @@
 // as off); switching it off ends a running queue after the download in flight and drops the Retry of
 // a failed one; and a link shared before startup has read the stored switch, or while the first-launch
 // setup is up, waits until both are over (useSharedLinks).
-// One download at a time (downloadSlot.ts): startDownload takes the slot synchronously and starts
-// nothing while a download holds it, so each download's results are filed into its own playlists; a
-// Retry pressed then keeps its error row and says why nothing started.
+// One download at a time (downloadSlot.ts): startDownload takes the slot synchronously and starts nothing while a
+// download holds it, so each one's results are filed into its own playlists; a Retry then keeps its error row.
 import { useEffect, useRef, useState } from "react";
 import type { MutableRefObject } from "react";
 import { invoke } from "@tauri-apps/api/core";
@@ -59,7 +58,7 @@ type DownloadsArgs = {
   appendLog: (lines: string[]) => void;
   /** Why no download may start now, "" when it may (song files are being cleaned up, or put back). */
   busyRef: MutableRefObject<string>;
-  /** "Enrich new downloads": told of every download once it is filed; its short write is waited for. */
+  /** "Enrich new downloads": told of every filed download; its short write is waited for. */
   newSongsRef: MutableRefObject<NewSongs>;
 };
 
@@ -125,8 +124,7 @@ export function useDownloads({
   const [queueDraft, setQueueDraft] = useState<QueueDraft | null>(null);
   const [draftError, setDraftError] = useState<string>("");
 
-  // The switch as it is now, for code that runs later than the render that saw it (a queue run's
-  // next link, a Retry pressed after the switch went off).
+  // The switch as it is now, for code that runs later than the render that saw it (a queue run's next link, a Retry).
   const downloaderRef = useRef(downloader);
   downloaderRef.current = downloader;
   // Startup has read the stored switch: until then `downloader` is only a default.
@@ -332,11 +330,16 @@ export function useDownloads({
    * says the rest).
    */
   async function startDownload(url: string, target: string, playlists: string[], queued: QueuedLink | null): Promise<boolean> {
-    if (busyRef.current === ENRICHING_NEW) await newSongsRef.current.whenIdle();
     // One at a time, on every path: what a download files and where is its own until it is over.
     if (slot.taken()) {
       notify({ text: "Not started: a download is running" });
       return false;
+    }
+    if (busyRef.current === ENRICHING_NEW) {
+      // It waits with the slot held: no second write goes first, and what is pressed meanwhile is queued.
+      slot.hold();
+      await newSongsRef.current.whenIdle();
+      slot.release(); // nothing runs between this and slot.take() below
     }
     if (busyRef.current) {
       notify({ text: `Not started: ${busyRef.current}` });
@@ -366,7 +369,7 @@ export function useDownloads({
       refuseChannelLink();
       return false;
     }
-    // Taken before anything can wait: no second start gets past the check above from here on.
+    // Before anything can wait from here on: no second start gets past the check above.
     slot.take();
     activeDlRef.current = { url, target: folderName, playlists, queued };
     dlOutputRef.current = "";
@@ -405,8 +408,7 @@ export function useDownloads({
       });
       return true;
     } catch (err) {
-      // The host refused to start (a channel link, no Music folder, no yt-dlp): say why in a toast
-      // too, not only in the log.
+      // The host refused to start (a channel link, no Music folder, no yt-dlp): a toast says why too.
       slot.helperEnded();
       slot.release();
       setRun(null);
@@ -499,7 +501,7 @@ export function useDownloads({
     return next;
   }
 
-  // Work through the queued links one after another (each with its own destination).
+  // Works through the queued links, each with its own destination.
   function runQueue() {
     if (slot.taken() || !shareQueue.length) return;
     if (!downloaderReady()) return;
@@ -529,8 +531,7 @@ export function useDownloads({
     setRun({ at: runTotalRef.current - queueRunRef.current.length, of: runTotalRef.current });
     startDownload(item.url, item.target || DEFAULT_DOWNLOAD_TARGET, item.playlists || [], item).then((started) => {
       if (started) return;
-      // Refused before it started (a channel link, a folder name, the host): the run stops here, and
-      // the toast after the refusal says the links left are still waiting.
+      // Refused before it started (a channel link, the host): the run ends, a toast says what still waits.
       queueRunRef.current = [];
       runTotalRef.current = 0;
       setRun(null);

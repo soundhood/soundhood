@@ -284,18 +284,29 @@ run again for the rest of a clean-up batch, by what this device put back.
 pub const ENRICH_SOURCE: &str = "enrich";                       // `source` of every entry
 pub const LYRICS_FROM: &str = "[re:lrclib.net]";                // first line of a timed lyrics file
 pub fn year_tag(text: &str) -> YearTag;                         // Missing | Real(y) | NotReal(y) | Unclear
-pub struct SongLook { pub rel, pub title, pub artist, pub album, pub year /*the tag's text*/, pub duration_ms, pub has_lyrics }
+pub fn upload_date(text: &str) -> Option<i32>;                  // the year of a date of exactly eight digits
+pub struct SongLook { pub rel, pub title, pub artist, pub album, pub year /*the tag's text*/, pub duration_ms, pub has_lyrics,
+                      pub year_held, pub album_held /*there, but not whole in what the app reads: left alone*/,
+                      pub uploaded /*a date of eight digits, and a comment that is nothing but a link: a download's*/ }
 pub fn look_at_songs(lib, only: Option<&[RelPath]>, progress, stop) -> Result<SongsLook>;   // reads only
 pub struct SongChange { pub seen: SongLook, pub year: Option<YearWrite { year, replace }>, pub album: Option<String>,
                         pub lyrics: Option<NewLyrics /*Timed(lrc) | Plain(text)*/> }
 pub struct EnrichOptions { pub protected: Vec<RelPath>, pub batch: Option<String> }
 pub fn enrich_songs(lib, &[SongChange], &EnrichOptions, progress, stop) -> Result<EnrichReport>; // one batch
 pub fn last_enrich(lib) -> Result<Option<ChangeSummary>>;       // newest of this device that can still go back
+pub fn enrichments_taken_back(lib) -> Result<TakenBack>;        // .has(&rel): undone on this device, from the journal
 ```
 
 - **Year.** 1900 or older, or a year that has not come yet (`NotReal`; a clock more than a little behind does not
   count), is a missing year. A real year, or a text that names none (`Unclear`), is replaced only with `replace`: the
   user chose it. An album goes only into an empty field.
+- **Held.** What the app reads is not always all a file holds: TYER in an ID3v2.4 tag, TYER "2019-03-01", TDRC beside
+  TYER, an `©day` of another data type, a year only in an ID3v1 or APE tag. Such a year or album counts as there
+  (`year_held`, `album_held`, from the raw items: `tags::read_closer`) and is left alone with its reason, `replace` or not.
+- **The net** (`tags::write`, so every tag write): title, artist, album, album artist and year are changed only when their
+  items are the ones the writer makes of the value read from them (`Format::exact`), because that value is all the journal
+  keeps. Else `Refused`: "stored in a way that Undo could not put back exactly". Items that say nothing do not count. A
+  year and an album must be it to the letter; around the others spaces may go.
 - **Since the lookup.** The decision is taken from the tags read for the write itself, whose bytes are checked again
   right before the rename. Another title, artist or length is another song: nothing is written for it. A year or album
   that is no longer what `seen` says is left alone with its reason; the other fields are written.
@@ -305,7 +316,8 @@ pub fn last_enrich(lib) -> Result<Option<ChangeSummary>>;       // newest of thi
   hashed -> last look -> `place_new` (a rename that never replaces) -> commit. Refused when anything sits in any
   companion's place (`.lrc`, `.txt`, `.lyricsfile.yaml`, any case or Unicode form, a folder too), when the tags hold
   lyrics, and when the app could not show the words. A speech recogniser's mark at the start of an answer is left out.
-  The song's own file is not opened for writing, so the song may be playing or read-only.
+  The song's own file is not opened for writing, so the song may be playing or read-only. A reason that stops both the
+  tags and the lyrics of a song is one row.
 - A run continues `batch` like a clean-up. **Undo** (`undo_batch`) puts each song's tags back and takes each lyrics file
   to the bin while it is byte for byte what was written, each on its own; it may be run again for the rest. Recovery keeps
   `source: "enrich"`, which that bookkeeping keys on.
@@ -376,7 +388,9 @@ pub fn diff(a: &Manifest, b: &Manifest) -> Vec<String>; // "changed: x", "added:
 Pure functions. `args.rs` ports the current desktop argument list exactly (tests pin it);
 `pins.rs` holds the minimum yt-dlp version, the bootstrap build hash and the deno release hashes;
 `errors.rs` starts the classifier (bot wall, 429, missing JS runtime, archive skip) from stderr
-fixtures.
+fixtures. `files.rs` says which files a download brought: `Claim::begin(dir)` before the helper starts, `line` for each
+line it prints, `files` at its end: the audio names that were not there, and those the helper says it wrote. File times
+only order them. The phone's `DownloadFiles.kt` is the same rule; `tools/lint/download-lines.test.mjs` compares the lists.
 
 ## sidecars: `src/sidecars.rs` (zone: tools; feature `sidecars`, desktop only)
 
@@ -427,9 +441,12 @@ impl Cache {
   pub fn in_memory() -> Result<Cache>;
   /// What an earlier lookup of exactly these facts kept: no request, no permission. Else `NotAsked`.
   pub fn known(&self, song: &SongFacts, ask: &Ask) -> Proposal;
+  /// What is kept about `was` is kept about `now` too (the same song with its album written).
+  pub fn carry_over(&self, was: &SongFacts, now: &SongFacts);
 }
 pub struct SongFacts { pub id: String, pub title: String, pub artist: String, pub album: String,
-  pub duration_ms: u64, pub year: Option<i32>, pub has_lyrics: bool, pub file_name: String }
+  pub duration_ms: u64, pub year: Option<i32>, pub keep_year: bool, pub keep_album: bool /*never asked about*/,
+  pub has_lyrics: bool, pub file_name: String }
 pub struct Ask { pub years: bool, pub albums: bool, pub lyrics: bool, pub recheck_years: bool } // Ask::missing()
 pub struct Enricher;
 impl Enricher {
@@ -585,18 +602,20 @@ New:
   - `enrich_start {args: {libraryDir, years, albums, lyrics, recheck}}` → void: a lookup on a thread of its own, one at a
     time ("a lookup is running already"). Events `enrich:progress {asking, done, total, years, albums, lyrics}` (at most one
     per 100 ms) and, once it is over and its results are there, `enrich:ended {dir, years, albums, lyrics, stopped: {code,
-    text} | null, error}`. `enrich_stop {}` ends it, and writes after the song they are at.
-  - `Found`: `{songs: [{path /*in the library*/, title, artist, year: {year, was: "missing"|"not_real"|"unclear"|"differs",
+    text} | null, error}`. `enrich_stop {}` ends it, and only it. One of another library is ended and waited for first.
+  - `Found`: `{songs: [{path /*in the library*/, title, artist, year: {year, was: "missing"|"not_real"|"unclear"|"upload"|"differs",
     had, sure, why} | null, album: {album, sure, why} | null, lyrics: {timed, sure, why} | null}], stopped, notes, total,
-    complete, not_reached, left, restored, years, albums, lyrics}`. It stays until applied or `enrich_dismiss {libraryDir}`.
+    complete, not_reached, left, restored, years, albums, lyrics, recheck}`. One per library; it stays until applied or
+    `enrich_dismiss {libraryDir}`.
   - `enrich_apply {args: {libraryDir, picks: [{path, year, album, lyrics}], fresh?, playing?, batch?}}` → a `BatchReport`
     plus `enriched: [{path, year, album, lyrics}], total, stopped, found` (what is left). The page names songs and parts;
     the values are the host's. Emits `core:batch` like every mutating command, and `enrich:writing {done, total}`.
-    `playing` and `batch` as for `clean_run`; the song's lyrics do not wait. `fresh`: from `enrich_new`.
+    `playing` and `batch` as for `clean_run`; the song's lyrics do not wait. `fresh`: from `enrich_new`; songs whose
+    enrichment was undone meanwhile are left out. `enrich_stop_writing {}` ends it after the song it is at.
   - `enrich_new {args: {libraryDir, paths}}` → `{songs, stopped}`: the files a download brought, looked up when both
-    switches are on; only `High` answers for missing parts are kept and returned, nothing is written. Off, offline or the
-    test library: `{songs: [], ...}` and nothing else. The page then calls `enrich_apply` with `fresh` **while no download
-    runs**: a file changed while the helper runs would be taken for one of that download's own songs.
+    switches are on, without those whose enrichment was undone on this device. Only `High` answers for missing parts are
+    kept and returned, and for a date of eight digits (`upload`), nothing is written. Off, offline or the test library:
+    `{songs: [], ...}` and nothing else. The page then calls `enrich_apply` with `fresh` while no download runs.
 - `rebuild_index {libraryDir}` → `{total, read, removed, millis}`
 - `dev_fixture_root {enable}` → `{root}` (enable: generate under `<app data>/fixture-library-<fixtures::VERSION>` if absent, remove
   an older version's, and return its path; disable: `""`)

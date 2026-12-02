@@ -443,6 +443,7 @@ function answer(cmd, args) {
     case "enrich_look_stop":
     case "enrich_start":
     case "enrich_stop":
+    case "enrich_stop_writing":
     case "enrich_dismiss":
     case "enrich_apply":
     case "enrich_new":

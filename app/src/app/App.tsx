@@ -2,7 +2,7 @@
 // of it through AppContext; the shell (AppShell) draws them. The hooks are called in this order on
 // purpose: React runs effects in call order, and effects that share state, listeners or settings keep
 // the order they had when all of this was one component (see the notes at the calls).
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import "../design/index.css";
 import "./screens.css";
 import { ToastProvider } from "../design";
@@ -52,6 +52,8 @@ function AppRoot() {
   const busyRef = useRef("");
   // "Enrich new downloads", for the downloads (useNewSongs fills it in).
   const newSongsRef = useRef(NO_NEW_SONGS);
+  // The download or the sync an undo of many files waits for, "" when none runs.
+  const goingRef = useRef<() => string>(() => "");
 
   // Library first: its effect keeps folderRef current, which every later hook reads.
   const lib = useLibrary({ setStatus });
@@ -124,6 +126,7 @@ function AppRoot() {
     setEditTags: dialogs.setEditTags,
     setConfirmDelete: dialogs.setConfirmDelete,
     busyRef,
+    goingRef,
   });
   const proton = useProton({
     isMobile,
@@ -137,6 +140,11 @@ function AppRoot() {
     loadQueueFromLibrary: dl.loadQueueFromLibrary,
     refreshLastChange: lib.refreshLastChange,
     busyRef,
+  });
+  const { downloadTaken } = dl;
+  const { syncingNow } = proton;
+  useLayoutEffect(() => {
+    goingRef.current = () => (downloadTaken() ? "a download is running" : syncingNow() ? "a sync is running" : "");
   });
   const dev = useDevMode({
     isMobile,
@@ -188,6 +196,7 @@ function AppRoot() {
     reloadHeldTrack: player.reloadHeldTrack,
     refreshLastChange: lib.refreshLastChange,
     appendLog: log.appendLog,
+    lookups: prefs.lookups,
   });
   useNewSongs({
     newSongsRef,

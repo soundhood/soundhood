@@ -593,18 +593,26 @@ fn validate_target(to: &RelPath) -> Result<()> {
 /// `None` when `abs` is a regular, writable file; otherwise the outcome that refuses it. For an
 /// undo (`undoing`), a file that is gone is one that changed since: skipped, not failed.
 pub(crate) fn check_file(abs: &Path, path: &str, undoing: bool) -> Option<Outcome> {
+  match check_there(abs, path, undoing) {
+    Ok(m) => m.permissions().readonly().then(|| Outcome::skipped(path, READ_ONLY)),
+    Err(o) => Some(o),
+  }
+}
+
+/// [`check_file`] for a change that leaves the file itself alone: it only has to be there.
+pub(crate) fn check_there(abs: &Path, path: &str, undoing: bool) -> std::result::Result<std::fs::Metadata, Outcome> {
   match std::fs::metadata(abs) {
-    Ok(m) if m.is_file() => m.permissions().readonly().then(|| Outcome::skipped(path, READ_ONLY)),
-    Ok(_) => Some(Outcome::failed(
+    Ok(m) if m.is_file() => Ok(m),
+    Ok(_) => Err(Outcome::failed(
       path,
       Error::InvalidPath(format!("{path} is not a file")),
     )),
-    Err(e) if e.kind() == std::io::ErrorKind::NotFound && undoing => Some(Outcome::skipped(path, CHANGED_SINCE_UNDO)),
-    Err(e) if e.kind() == std::io::ErrorKind::NotFound => Some(Outcome::failed(
+    Err(e) if e.kind() == std::io::ErrorKind::NotFound && undoing => Err(Outcome::skipped(path, CHANGED_SINCE_UNDO)),
+    Err(e) if e.kind() == std::io::ErrorKind::NotFound => Err(Outcome::failed(
       path,
       Error::NotFound(format!("{path} is not there any more")),
     )),
-    Err(e) => Some(skip_or_fail(path, e.into())),
+    Err(e) => Err(skip_or_fail(path, e.into())),
   }
 }
 

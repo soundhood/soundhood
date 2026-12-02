@@ -94,6 +94,11 @@ export function useDownloadSlot({ isMobile, notify, onPhoneLine, appendLog }: Sl
     taken: () => held.current,
     /** True while the helper of the download in the slot runs, as of now: its end is still to come. */
     helperRunning: () => helper.current,
+    /** Keeps the slot for a download that waits for something short: nothing else starts. Release it, then take it. */
+    hold() {
+      held.current = true;
+      setBusy(true);
+    },
     /** Takes the slot for a download about to start; false, changing nothing, while one holds it. */
     take(): boolean {
       if (held.current) return false;

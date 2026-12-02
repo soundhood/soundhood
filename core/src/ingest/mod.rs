@@ -26,8 +26,8 @@ pub use clean::{
   KindsCount, NamedCount,
 };
 pub use enrich::{
-  enrich_songs, last_enrich, look_at_songs, year_tag, EnrichOptions, EnrichReport, EnrichedSong, NewLyrics, SongChange,
-  SongLook, SongsLook, YearTag, YearWrite, ENRICH_SOURCE, LYRICS_FROM,
+  enrich_songs, enrichments_taken_back, last_enrich, look_at_songs, upload_date, year_tag, EnrichOptions, EnrichReport,
+  EnrichedSong, NewLyrics, SongChange, SongLook, SongsLook, TakenBack, YearTag, YearWrite, ENRICH_SOURCE, LYRICS_FROM,
 };
 pub use tagwrite::ApplyOptions;
 

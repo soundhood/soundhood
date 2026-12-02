@@ -6,7 +6,7 @@ use super::switches::{Lookups, Permits};
 use super::*;
 use soundhood_core::enrich::{Clock, NetError, Reply, Request, Transport};
 use soundhood_core::fixtures::{generate, FixtureSpec};
-use soundhood_core::ingest::SongLook;
+use soundhood_core::ingest::{enrichments_taken_back, SongLook};
 use soundhood_core::tags;
 use std::sync::atomic::AtomicUsize;
 
@@ -197,10 +197,15 @@ impl Bench {
   }
 
   fn set_year(&self, song: &SongLook, year: &str) {
+    self.set_year_and_comment(song, year, None);
+  }
+
+  fn set_year_and_comment(&self, song: &SongLook, year: &str, comment: Option<&str>) {
     use soundhood_core::ingest::tagwrite;
     let changes = soundhood_core::TagSet {
       year: Some(year.into()),
       album: Some(String::new()),
+      comment: comment.map(str::to_string),
       ..Default::default()
     };
     let op = soundhood_core::ingest::Op::WriteTags {
@@ -373,6 +378,211 @@ fn another_year_and_an_unclear_one_are_only_written_when_they_are_picked() {
     .into_iter()
     .filter_map(FoundSong::only_sure)
     .all(|s| s.path() != song.rel.as_str()));
+}
+
+/// A song of the app's own downloader carries the day its video was put online as its date, and the link as its
+/// comment: that year is not the user's. It is proposed for a look, never ticked, and Undo puts the date back as it
+/// was. A new download gets the found year by itself, when the answer is certain.
+#[test]
+fn the_day_a_download_was_put_online_is_no_year_of_the_users() {
+  const LINK: &str = "https://www.youtube.com/watch?v=AbCdEfGhIjK";
+  let b = Bench::new();
+  let song = b.song();
+  let path = song.rel.as_str();
+  let years = Ask {
+    years: true,
+    ..Ask::default()
+  };
+  let of = |f: &Found| f.view().songs.into_iter().find(|s| s.path == path).and_then(|s| s.year);
+  b.set_year_and_comment(&song, "20190301", Some(LINK));
+  let found = b.look_up(years, knows_all);
+  let y = of(&found).unwrap();
+  assert_eq!(
+    (y.year, y.was, y.had.as_str(), y.sure),
+    (1998, YearWas::Upload, "20190301", true)
+  );
+  assert_eq!(serde_json::to_value(y.was).unwrap(), "upload");
+  let l = lacking(&[b.songs().into_iter().find(|s| s.rel == song.rel).unwrap()]);
+  assert!(l[0].year, "its year is looked up");
+  let mut songs = found.songs.clone();
+  let r = b.apply(&mut songs, &[pick(path)]).unwrap();
+  assert_eq!(r.enriched[0].year, Some(1998));
+  b.core.undo_batch(&r.report.batch).unwrap();
+  assert_eq!(tags::read(&b.core.lib.abs(&song.rel)).unwrap().year, "20190301");
+
+  // The same date on a song of the user's own (no link), and a year as a user writes it: theirs.
+  for (year, comment) in [("20190301", ""), ("2019", LINK), ("2019-03-01", LINK)] {
+    b.set_year_and_comment(&song, year, Some(comment));
+    assert!(of(&b.look_up(years, knows_all)).is_none(), "{year} {comment}");
+  }
+  // The answer is the year it has: nothing to say.
+  b.set_year_and_comment(&song, "19980301", Some(LINK));
+  assert!(of(&b.look_up(years, knows_all)).is_none());
+
+  // A new download, the link in it or not.
+  let never = AtomicBool::new(false);
+  for (year, want) in [
+    ("20190301", Some(YearWas::Upload)),
+    ("2019", None),
+    ("2019-03-01", None),
+  ] {
+    let b = Bench::new();
+    let song = b.song();
+    b.set_year(&song, year);
+    let (allowed, _held) = Permits::default().begin(|| ALL).unwrap();
+    let enricher = b.enricher(allowed, knows_all);
+    let paths = [b.core.lib.abs(&song.rel).to_string_lossy().into_owned()];
+    let found = look_up_files(&b.core, &enricher, &paths, &never).unwrap();
+    let got = found.songs[0].view().year.map(|y| y.was);
+    assert_eq!(got, want, "{year}");
+    let mut songs = found.songs;
+    let r = b.apply(&mut songs, &[pick(song.rel.as_str())]).unwrap();
+    assert_eq!(r.enriched[0].year, want.map(|_| 1998), "{year}");
+    b.core.undo_batch(&r.report.batch).unwrap();
+    assert_eq!(tags::read(&b.core.lib.abs(&song.rel)).unwrap().year, year);
+  }
+
+  // No more than likely: nothing is written by itself.
+  let b = Bench::new();
+  let song = b.song();
+  b.set_year(&song, "20190301");
+  let (allowed, _held) = Permits::default().begin(|| ALL).unwrap();
+  let enricher = b.enricher(allowed, |r| match r {
+    Request::Recordings {
+      title, artist, to_ms, ..
+    } => reply(200, recordings(title, artist, length(*to_ms) + 3000, 1998)),
+    Request::ReleaseGroup { .. } => knows_all(r),
+    _ => reply(404, serde_json::json!({})),
+  });
+  let paths = [b.core.lib.abs(&song.rel).to_string_lossy().into_owned()];
+  assert!(look_up_files(&b.core, &enricher, &paths, &never)
+    .unwrap()
+    .songs
+    .is_empty());
+}
+
+/// A year or an album the file holds and the app does not read whole counts as there: nobody is asked about it, and
+/// it is in no list, not even with "Also show years that differ".
+#[test]
+fn what_the_file_holds_unread_is_never_asked_about() {
+  let b = Bench::new();
+  let song = b.song();
+  b.set_year(&song, "1900");
+  let abs = b.core.lib.abs(&song.rel);
+  // The year stored as another kind of data, as some programs do: other players show it.
+  let mut bytes = std::fs::read(&abs).unwrap();
+  let at = bytes.windows(4).position(|w| w == b"\xa9day").unwrap();
+  assert_eq!(&bytes[at + 8..at + 12], b"data");
+  bytes[at + 15] = 0;
+  std::fs::write(&abs, &bytes).unwrap();
+  let f = std::fs::OpenOptions::new().write(true).open(&abs).unwrap();
+  f.set_modified(std::time::SystemTime::now() - Duration::from_secs(3600))
+    .unwrap();
+  let now = b.songs().into_iter().find(|s| s.rel == song.rel).unwrap();
+  assert!(now.year.is_empty() && now.year_held && !now.album_held);
+  let only = [song.rel.clone()];
+  let years = Ask {
+    years: true,
+    recheck_years: true,
+    ..Ask::default()
+  };
+  let never = AtomicBool::new(false);
+  let (allowed, _held) = Permits::default().begin(|| ALL).unwrap();
+  let quiet = b.enricher(allowed, |_| panic!("nobody is asked"));
+  let found = look_up(&b.core, &quiet, years, Some(&only), &never, &|_| {}).unwrap();
+  assert!(found.songs.is_empty() && found.ended.complete == 1);
+  assert!(!lacking(std::slice::from_ref(&now))[0].year);
+  // With its album missing the song is asked about, and only the album comes of it.
+  let found = b.look_up(Ask { albums: true, ..years }, knows_all);
+  let view = found.view();
+  let s = view_of(&view, song.rel.as_str());
+  assert!(s.year.is_none() && s.album.is_some());
+}
+
+/// Undone once, a song is not enriched by itself again: not as another download's file, not by what still waited.
+#[test]
+fn what_the_user_took_back_is_not_enriched_by_itself_again() {
+  let b = Bench::new();
+  let song = b.song();
+  b.set_year(&song, "");
+  let never = AtomicBool::new(false);
+  let abs = b.core.lib.abs(&song.rel).to_string_lossy().into_owned();
+  let look = || {
+    let (allowed, _held) = Permits::default().begin(|| ALL).unwrap();
+    let enricher = b.enricher(allowed, knows_all);
+    look_up_files(&b.core, &enricher, std::slice::from_ref(&abs), &never).unwrap()
+  };
+  let mut songs = look().songs;
+  let picks = [pick(song.rel.as_str())];
+  assert_eq!(still_wanted(&b.core, &picks).unwrap().len(), 1);
+  let words_only = Pick {
+    year: false,
+    album: false,
+    ..picks[0].clone()
+  };
+  let r = b.apply(&mut songs, &[words_only]).unwrap();
+  b.core.undo_batch(&r.report.batch).unwrap();
+  assert!(enrichments_taken_back(&b.core.lib).unwrap().has(&song.rel));
+  assert!(look().songs.is_empty(), "the cache knows it all, and the user said no");
+  assert!(
+    still_wanted(&b.core, &picks).unwrap().is_empty(),
+    "its year was still to come"
+  );
+  // The user's own lookup finds it as ever.
+  let found = b.look_up(Ask::missing(), knows_all);
+  assert!(found.songs.iter().any(|s| s.path() == song.rel.as_str()));
+}
+
+/// What was not ticked is still there after a restart, also when the album, which is part of the question, was.
+#[test]
+fn what_is_left_of_a_song_outlives_a_restart() {
+  let b = Bench::new();
+  let song = b.song();
+  b.set_year(&song, "");
+  let mut found = b.look_up(Ask::missing(), knows_all);
+  let no_words = Pick {
+    lyrics: false,
+    ..pick(song.rel.as_str())
+  };
+  let r = b.apply(&mut found.songs, &[no_words]).unwrap();
+  assert!(r.enriched[0].album.is_some());
+  let asked = b.asked.load(Ordering::SeqCst);
+  let mut again = restore(&b.cache(), found.ask, &b.songs());
+  let view = again.view();
+  let s = view_of(&view, song.rel.as_str());
+  assert!(s.year.is_none() && s.album.is_none() && s.lyrics.is_some());
+  let r = b.apply(&mut again.songs, &[pick(song.rel.as_str())]).unwrap();
+  assert!(r.enriched[0].lyrics.is_some());
+  assert_eq!(b.asked.load(Ordering::SeqCst), asked);
+}
+
+/// Another library was opened while a lookup ran: the new one's lookup ends the old one and waits for it.
+#[test]
+fn the_lookup_of_another_library_gives_its_turn_up() {
+  let lookup = Arc::new(Mutex::new(Lookup::default()));
+  let cancel = Arc::new(AtomicBool::new(false));
+  let soon = Duration::from_secs(20);
+  take_turn(&lookup, &cancel, "a", soon).unwrap();
+  assert_eq!(take_turn(&lookup, &cancel, "a", soon).unwrap_err(), RUNNING);
+  assert!(
+    !cancel.load(Ordering::SeqCst),
+    "its own lookup is not stopped by a second press"
+  );
+  let (theirs, stop) = (lookup.clone(), cancel.clone());
+  let old = std::thread::spawn(move || {
+    while !stop.load(Ordering::SeqCst) {
+      std::thread::sleep(Duration::from_millis(5));
+    }
+    lock(&theirs).running = None;
+  });
+  take_turn(&lookup, &cancel, "b", soon).unwrap();
+  old.join().unwrap();
+  assert_eq!(lock(&lookup).running.as_deref(), Some("b"));
+  // One that does not end is not waited for forever.
+  assert_eq!(
+    take_turn(&lookup, &cancel, "c", Duration::from_millis(50)).unwrap_err(),
+    RUNNING
+  );
 }
 
 /// A year that would count as missing again is no answer.

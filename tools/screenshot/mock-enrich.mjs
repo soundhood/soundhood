@@ -4,11 +4,12 @@
 // - `finds`: what a lookup over the library finds (the host's song shape: path, title, artist, year, album,
 //   lyrics); `newFinds`: the same for new downloads, by library path;
 // - `lacking`, `left`: what the look says the songs lack, and the files it could not look at;
-// - `starts`, `applies`, `news`, `stops`, `dismissed`, `looks`: the calls so far;
+// - `starts`, `applies`, `news`, `stops`, `writeStops`, `dismissed`, `looks`: the calls so far;
 // - `holdLookup` / `holdApply`: it goes on until the test calls `finish()`, or it is stopped;
 // - `stopped`: why a lookup ends early ({ code, text }, offline for instance); `startError` / `applyError` /
 //   `newError`: the reason the next call is refused with; `notes`;
 // - `skipped`: { path: reason } a write leaves; `waiting`: results from before a restart wait.
+// Songs whose enrichment was undone are left out of what is found for new downloads, as in the host.
 // Like the host it reads the switches from the settings store: off, nothing starts and nothing is found.
 
 const KEYS = { on: "online_lookups", musicbrainz: "lookups_musicbrainz", lrclib: "lookups_lrclib", new_downloads: "enrich_new_downloads" };
@@ -39,6 +40,7 @@ export function createEnrichMock({ mock, tracks, fixtureRoot, relOf, fileName, e
     news: [],
     looks: 0,
     stops: 0,
+    writeStops: 0,
     dismissed: 0,
     holdLookup: false,
     holdApply: false,
@@ -51,11 +53,13 @@ export function createEnrichMock({ mock, tracks, fixtureRoot, relOf, fileName, e
     waiting: false,
     finish: () => {},
     stop: () => {},
+    stopWriting: () => {},
   };
   mock.enrich = enrich;
 
   let running = null; // { dir, progress }
-  let found = null; // { dir, found }
+  const founds = new Map(); // dir -> found
+  const takenBack = new Set(); // paths
   const fresh = new Map(); // path -> song
   const switches = () => ({
     on: store.get(KEYS.on) === true,
@@ -89,6 +93,7 @@ export function createEnrichMock({ mock, tracks, fixtureRoot, relOf, fileName, e
     years: !!choice.years,
     albums: !!choice.albums,
     lyrics: !!choice.lyrics,
+    recheck: !!choice.recheck,
     ...more,
   });
   const counts = (songs) => ({
@@ -99,7 +104,7 @@ export function createEnrichMock({ mock, tracks, fixtureRoot, relOf, fileName, e
 
   function end(dir, args, songs, stopped, not_reached = 0) {
     running = null;
-    found = { dir, found: view(songs, args, { stopped, not_reached }) };
+    founds.set(dir, view(songs, args, { stopped, not_reached }));
     void emit("enrich:ended", { dir, ...counts(songs), stopped, error: null });
   }
 
@@ -113,8 +118,9 @@ export function createEnrichMock({ mock, tracks, fixtureRoot, relOf, fileName, e
     const dir = args.libraryDir;
     if (dir === fixtureRoot) throw "The songs of the test library are made up, so nothing is looked up for them.";
     if (!switches().on) throw "Online lookups are off in Settings.";
-    if (running) throw "a lookup is running already";
-    found = null;
+    if (running?.dir === dir) throw "a lookup is running already";
+    enrich.stop(); // another library's
+    founds.delete(dir);
     const songs = enrich.stopped ? look(args).slice(0, 1) : look(args);
     const progress = { asking: true, done: 12, total: 48, ...counts(songs.slice(0, 1)) };
     running = { dir, progress };
@@ -154,6 +160,7 @@ export function createEnrichMock({ mock, tracks, fixtureRoot, relOf, fileName, e
     }
     const row = ({ t }) => ({ label: `Enriched ${fileName(t.rel)}`, path_before: t.rel, path_after: t.rel });
     const undo = () => {
+      for (const { t } of entries) takenBack.add(t.rel);
       const going = mock.history.find((h) => h.enriched === entries) ?? { enriched: entries };
       return going.enriched.map(({ s, t, parts, was }) => {
         if (parts.year) t.year = was;
@@ -192,11 +199,11 @@ export function createEnrichMock({ mock, tracks, fixtureRoot, relOf, fileName, e
   }
 
   function apply(args) {
-    if (args.fresh) return { ...write([...fresh.values()], args), found: null };
-    const songs = found?.dir === args.libraryDir ? found.found.songs : [];
-    const report = write(songs, args);
-    if (found) found.found.songs = found.found.songs.filter(has);
-    return { ...report, found: found ? structuredClone(found.found) : null };
+    if (args.fresh) return { ...write([...fresh.values()], { ...args, picks: args.picks.filter((p) => !takenBack.has(p.path)) }), found: null };
+    const found = founds.get(args.libraryDir);
+    const report = write(found?.songs ?? [], args);
+    if (found) found.songs = found.songs.filter(has);
+    return { ...report, found: found ? structuredClone(found) : null };
   }
 
   return {
@@ -206,19 +213,19 @@ export function createEnrichMock({ mock, tracks, fixtureRoot, relOf, fileName, e
         switches: switches(),
         testLibrary: libraryDir === fixtureRoot,
         running: running?.dir === libraryDir ? { ...running.progress } : null,
-        found: found?.dir === libraryDir ? structuredClone(found.found) : null,
+        found: structuredClone(founds.get(libraryDir) ?? null),
         last: last ? { ...last.summary } : null,
       };
     },
     enrich_look({ libraryDir }) {
       enrich.looks++;
       void emit("enrich:look", { done: 12, total: tracks.length });
-      if (enrich.waiting && !found) {
+      if (enrich.waiting && !founds.has(libraryDir)) {
         enrich.waiting = false;
         const all = { years: true, albums: true, lyrics: true };
-        found = { dir: libraryDir, found: view(look({ ...all, recheck: true }), all, { restored: true }) };
+        founds.set(libraryDir, view(look({ ...all, recheck: true }), all, { restored: true }));
       }
-      const here = found?.dir === libraryDir && found.found.songs.length ? structuredClone(found.found) : null;
+      const here = founds.get(libraryDir)?.songs.length ? structuredClone(founds.get(libraryDir)) : null;
       return { total: tracks.length, lacking: structuredClone(enrich.lacking), left: structuredClone(enrich.left), found: here, stopped: false };
     },
     enrich_look_stop: () => null,
@@ -228,9 +235,14 @@ export function createEnrichMock({ mock, tracks, fixtureRoot, relOf, fileName, e
       enrich.stop();
       return null;
     },
-    enrich_dismiss() {
+    enrich_stop_writing() {
+      enrich.writeStops++;
+      enrich.stopWriting();
+      return null;
+    },
+    enrich_dismiss({ libraryDir }) {
       enrich.dismissed++;
-      found = null;
+      founds.delete(libraryDir);
       return null;
     },
     enrich_apply({ args }) {
@@ -245,7 +257,7 @@ export function createEnrichMock({ mock, tracks, fixtureRoot, relOf, fileName, e
       return new Promise((resolve) => {
         enrich.finish = () => resolve(apply(args));
         // Stopped after the first song.
-        enrich.stop = () => resolve({ ...apply({ ...args, picks: args.picks.slice(0, 1) }), stopped: true });
+        enrich.stopWriting = () => resolve({ ...apply({ ...args, picks: args.picks.slice(0, 1) }), stopped: true });
       });
     },
     enrich_new({ args }) {
@@ -257,7 +269,7 @@ export function createEnrichMock({ mock, tracks, fixtureRoot, relOf, fileName, e
       }
       const on = switches();
       if (!on.on || !on.new_downloads || args.libraryDir === fixtureRoot) return { songs: [], stopped: null };
-      const songs = args.paths.map((p) => enrich.newFinds[relOf(p)]).filter(Boolean);
+      const songs = args.paths.map((p) => enrich.newFinds[relOf(p)]).filter((s) => s && !takenBack.has(s.path));
       for (const s of songs) fresh.set(s.path, structuredClone(s));
       return { songs: structuredClone(songs), stopped: enrich.stopped };
     },
