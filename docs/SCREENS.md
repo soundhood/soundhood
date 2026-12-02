@@ -176,8 +176,9 @@ beside "Playing from" with the list's kind and name, worded as on the phone, the
 the artist, its facts (length, format, folder, and its place in the queue, "4 of 12"), and the queue,
 Add to playlist and "more" buttons, in the middle and growing with the area. In an area higher than
 wide (a tablet held upright, or a small window with the queue open) the text is under the artwork. The
-transport and the time line stay in the player bar. It opens from the player bar's open button, Playing in the sidebar or the
-rail, or 4 on the keyboard, and closes with the player bar's button, Esc, or any other screen.
+transport and the time line stay in the player bar. It opens from the player bar's open button, a click
+on the cover or the title in the bar, Playing in the sidebar or the rail, or 4 on the keyboard, and
+closes with the player bar's button, the cover or the title again, Esc, or any other screen.
 
 **Lyrics.** The song's own: a `.lrc` file beside it, else a `.txt`, else the lyrics in its tags
 ([LIBRARY_FORMAT](LIBRARY_FORMAT.md#lyrics)). Nothing is looked up online here; [Enrich songs](#enrich-songs) adds

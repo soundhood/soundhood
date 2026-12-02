@@ -1,5 +1,6 @@
 // PlayerBar (tablet and desktop): 80 px (72 on a tablet) on --bg-1, three zones. Now playing: the
-// 56 px cover with the tint glow, title over artist, add to playlist. The transport over the
+// 56 px cover with the tint glow, title over artist (one button: the full player, as the expand
+// button does), add to playlist. The transport over the
 // position slider with times. Tools: lyrics, queue, the volume icon and a 96 px volume slider, open
 // the full player. On a tablet shell the times and the volume hide (player.css).
 import type { ReactNode } from "react";
@@ -50,16 +51,33 @@ export interface PlayerBarProps {
 
 export function PlayerBar(p: PlayerBarProps) {
   const silent = p.muted || p.volume === 0;
+  const now = (
+    <>
+      <Thumb src={p.cover} />
+      <span className="PlayerBar-text">
+        <span className="PlayerBar-title" aria-live="polite">
+          {p.title}
+        </span>
+        <span className="PlayerBar-artist">{p.artist}</span>
+      </span>
+    </>
+  );
   return (
     <div className={cx("PlayerBar", p.className)} role="region" aria-label="Player">
       <div className="PlayerBar-now">
-        <Thumb src={p.cover} />
-        <div className="PlayerBar-text">
-          <span className="PlayerBar-title" aria-live="polite">
-            {p.title}
-          </span>
-          <span className="PlayerBar-artist">{p.artist}</span>
-        </div>
+        {p.onToggleFull ? (
+          <button
+            type="button"
+            className="PlayerBar-open"
+            aria-label={`${p.fullOpen ? "Hide" : "Show"} Playing: ${p.title}, ${p.artist}`}
+            // A double click would open and close it again.
+            onClick={(e) => e.detail < 2 && p.onToggleFull?.()}
+          >
+            {now}
+          </button>
+        ) : (
+          now
+        )}
         {p.onAddToPlaylist && (
           <IconButton icon="playlistAdd" size={20} label="Add to playlist" className="is-wide-only" onClick={p.onAddToPlaylist} />
         )}

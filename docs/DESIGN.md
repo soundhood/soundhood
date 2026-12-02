@@ -385,7 +385,8 @@ The text is where it plays from, the title (24 to 60 px, following the width; fo
 words break), the artist, facts such as length and format, and the action row.
 
 **PlayerBar** (tablet and desktop). 80 px (72 on a tablet) on `--bg-1`, three zones: now playing (56 px
-cover with the tint glow, title over artist, add to playlist); the transport (shuffle, previous, the
+cover with the tint glow, title over artist, together one button that opens and closes the full
+player, its title underlined under the pointer; add to playlist); the transport (shuffle, previous, the
 40 px aqua play button, next, repeat) over the position slider with times; tools (lyrics, queue, volume
 icon and a 96 px volume slider, open the full player). On a tablet the times and the volume slider
 hide.

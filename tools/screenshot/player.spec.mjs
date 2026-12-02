@@ -326,3 +326,32 @@ test.describe("desktop layout (platform windows)", { tag: "@desktop" }, () => {
     expect(after.rows - before.rows, "song rows rendered again by position ticks").toBe(0);
   });
 });
+
+// Owner, 2026-12-02: Playing opens with a click on the cover or the title in the bar's corner.
+test.describe("the player bar's cover and title @desktop", { tag: "@desktop" }, () => {
+  const openBar = (page) => page.locator(".PlayerBar-open");
+  const full = (page) => page.locator(".FullPlayer").filter({ visible: true });
+
+  test("a click on the cover or the title opens Playing, another closes it; a double click only opens it", async ({ app, page }) => {
+    await app.open();
+    await expect(openBar(page)).toHaveCount(0); // no song, nothing to open
+    await openPlaylist(page, "Late Night");
+    await playSong(app, page, "Static Garden");
+    await page.locator(".PlayerBar-now .Thumb").click();
+    await expect(full(page)).toBeVisible();
+    await expect(openBar(page)).toHaveAccessibleName(/^Hide Playing: Static Garden, /);
+    await page.locator(".PlayerBar-title").click();
+    await expect(full(page)).toHaveCount(0);
+    await page.waitForTimeout(600); // the next click is no double click
+    await page.locator(".PlayerBar-artist").dblclick();
+    await expect(full(page)).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(full(page)).toHaveCount(0);
+    await openBar(page).focus();
+    await page.keyboard.press("Enter");
+    await expect(full(page)).toBeVisible();
+    // Add to playlist beside it is a button of its own.
+    await page.getByRole("button", { name: "Add to playlist", exact: true }).filter({ visible: true }).first().click();
+    await expect(page.getByRole("dialog", { name: /^Add/ })).toBeVisible();
+  });
+});

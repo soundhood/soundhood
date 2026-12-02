@@ -144,6 +144,20 @@
   box-shadow: 0 0 18px 2px var(--tint);
 }
 
+/* Cover and text are one button (open or close the full player). */
+.PlayerBar-open {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-3);
+  min-width: 0;
+  text-align: left;
+  cursor: pointer;
+}
+
+.PlayerBar-open:hover .PlayerBar-title {
+  text-decoration: underline;
+}
+
 .PlayerBar-text {
   display: grid;
   min-width: 0;
