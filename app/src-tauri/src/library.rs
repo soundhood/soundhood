@@ -18,13 +18,16 @@ use soundhood_core::{PlaylistFile, Track};
 use std::path::PathBuf;
 use tauri::AppHandle;
 
-/// Refreshes the index from disk (only changed files are re-read) and returns the track list.
+/// Refreshes the index from disk (only changed files are re-read) and returns the track list. The
+/// details the list does not need are read in the background after it.
 #[tauri::command]
 pub async fn scan_music_folder(app: AppHandle, dir: String) -> Result<Vec<Track>, String> {
   if !is_library_dir(&dir) {
     return Err("Selected path is not a directory".into());
   }
-  with_core(&app, dir, |_, core| core.scan().map_err(reason)).await
+  let tracks = with_core(&app, dir.clone(), |_, core| core.scan().map_err(reason)).await?;
+  crate::details::start(&app, dir);
+  Ok(tracks)
 }
 
 /// Every playlist file in `_Playlists/`, sorted by name; none when the folder is missing.

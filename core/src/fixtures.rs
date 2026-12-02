@@ -182,6 +182,10 @@ pub struct FixtureTrack {
   pub cover: Option<Cover>,
   /// Read back from the written file (truncated seconds, like the old host).
   pub duration_secs: u64,
+  /// The year of the release date written; `None` for a track without one.
+  pub year: Option<i64>,
+  /// The modification time given to the file, unix seconds: when the index takes it as added.
+  pub added_at: i64,
   /// Why this track is unusual, or "" for an ordinary one.
   pub note: String,
 }
@@ -253,7 +257,7 @@ fn plan(spec: &FixtureSpec) -> Result<Vec<Planned>> {
       artist: artist.clone(),
       album: ALBUMS[(i / 4) % ALBUMS.len()].to_string(),
       genre: GENRES[i % GENRES.len()],
-      year: (2015 + i % 10).to_string(),
+      year: release_date(i),
       track_no: (i % 12) as u32 + 1,
       format,
       cover: COVERS[i % COVERS.len()],
@@ -448,7 +452,9 @@ fn fill_tag(tag: &mut Tag, p: &Planned) -> Result<()> {
   }
   tag.set_album(p.album.clone());
   tag.set_genre(p.genre.to_string());
-  tag.insert_text(ItemKey::RecordingDate, p.year.clone());
+  if !p.year.is_empty() {
+    tag.insert_text(ItemKey::RecordingDate, p.year.clone());
+  }
   tag.set_track(p.track_no);
   if let Some((cover, kind)) = p.cover {
     let (data, mime) = cover_bytes(cover, kind, p.inset)?;
@@ -466,17 +472,41 @@ fn abs_of(root: &Path, rel: &str) -> PathBuf {
   rel.split('/').fold(root.to_path_buf(), |p, seg| p.join(seg))
 }
 
-/// Generates the fixture library into `dest` (created if missing). Refuses a non-empty `dest`
-/// without the marker. Re-generating into a marked folder overwrites the generated files and
-/// leaves anything else there (an app's `_Soundhood/`, say) alone.
-/// Fixture tracks get a fixed past modification time (2026-01-01): the write path leaves alone a
-/// file modified in the last 10 s, and a test library must be editable the moment it exists.
-fn backdate(abs: &Path) -> Result<()> {
-  let when = std::time::UNIX_EPOCH + std::time::Duration::from_secs(1_767_225_600);
+/// The release date written to track `i`: a year (2015 to 2024) as most files carry it, `YYYYMMDD` as a
+/// YouTube download does, and none at all on every eighth track (a sort by release date then goes
+/// by the year it was added).
+fn release_date(i: usize) -> String {
+  let year = 2015 + i % 10;
+  match i % 8 {
+    6 => String::new(),
+    2 | 4 => format!("{year}{:02}{:02}", 1 + i % 12, 1 + i % 28),
+    _ => year.to_string(),
+  }
+}
+
+/// When track `i` was added, unix seconds: from 2023-12 to 2026-01-01, in no order the names follow,
+/// a fixed past time (the write path leaves alone a file modified in the last 10 s, and a test library
+/// must be editable the moment it exists). Three sit where a date is easily shown a day off: the
+/// last half hour of a year, and the night the clocks change in spring and in autumn (Europe, 2025).
+fn added_at(i: usize) -> i64 {
+  const LAST: i64 = 1_767_225_600; // 2026-01-01T00:00:00Z
+  match i {
+    4 => LAST - 1800,   // 2025-12-31T23:30:00Z
+    5 => 1_743_296_400, // 2025-03-30T01:00:00Z
+    6 => 1_761_440_400, // 2025-10-26T01:00:00Z
+    _ => LAST - ((i * 17) % 50) as i64 * (15 * 86_400 + 3 * 3600),
+  }
+}
+
+fn backdate(abs: &Path, added_at: i64) -> Result<()> {
+  let when = std::time::UNIX_EPOCH + std::time::Duration::from_secs(u64::try_from(added_at).unwrap_or(0));
   std::fs::OpenOptions::new().write(true).open(abs)?.set_modified(when)?;
   Ok(())
 }
 
+/// Generates the fixture library into `dest` (created if missing). Refuses a non-empty `dest`
+/// without the marker. Re-generating into a marked folder overwrites the generated files and
+/// leaves anything else there (an app's `_Soundhood/`, say) alone.
 pub fn generate(dest: &Path, spec: &FixtureSpec) -> Result<FixtureReport> {
   let planned = plan(spec)?;
   if dest.exists() {
@@ -498,7 +528,7 @@ pub fn generate(dest: &Path, spec: &FixtureSpec) -> Result<FixtureReport> {
   )?;
 
   let mut tracks = Vec::with_capacity(planned.len());
-  for p in &planned {
+  for (i, p) in planned.iter().enumerate() {
     let abs = abs_of(dest, &p.rel);
     if let Some(parent) = abs.parent() {
       std::fs::create_dir_all(parent)?;
@@ -519,7 +549,7 @@ pub fn generate(dest: &Path, spec: &FixtureSpec) -> Result<FixtureReport> {
       .properties()
       .duration()
       .as_secs();
-    backdate(&abs)?;
+    backdate(&abs, added_at(i))?;
     tracks.push(FixtureTrack {
       rel: p.rel.clone(),
       title: if p.tagged { p.title.clone() } else { String::new() },
@@ -528,6 +558,12 @@ pub fn generate(dest: &Path, spec: &FixtureSpec) -> Result<FixtureReport> {
       format: p.format,
       cover: if p.tagged { p.cover.map(|(c, _)| c) } else { None },
       duration_secs,
+      year: if p.tagged {
+        p.year.get(..4).and_then(|y| y.parse().ok())
+      } else {
+        None
+      },
+      added_at: added_at(i),
       note: p.note.to_string(),
     });
   }
@@ -570,8 +606,8 @@ pub fn export_json(report: &FixtureReport) -> String {
 pub const HARNESS_ANDROID_ROOT: &str = "/storage/emulated/0/Music";
 
 /// The same library in the screenshot harness's own format (`tools/screenshot/fixture-library.json`):
-/// `{ about, root, androidRoot, tracks: [{ folder, file, title, artist, duration_secs, cover }],
-/// playlists }`, tracks in generation order, `folder` the file's parent folder ("" in the root),
+/// `{ about, root, androidRoot, tracks: [{ folder, file, title, artist, duration_secs, added_at, year,
+/// cover }], playlists }`, tracks in generation order, `folder` the file's parent folder ("" in the root),
 /// title and artist as the scan shows them. The harness draws its own covers, so `cover` names
 /// one of its patterns in the track's colour family (`aqua-rings`, `grey-grid`, ...), always the
 /// same pattern for the same embedded cover; `null` for a track without art.
@@ -583,6 +619,8 @@ pub fn export_harness_json(report: &FixtureReport) -> String {
     title: String,
     artist: String,
     duration_secs: u64,
+    added_at: i64,
+    year: Option<i64>,
     cover: Option<&'static str>,
   }
   #[derive(Serialize)]
@@ -606,6 +644,8 @@ pub fn export_harness_json(report: &FixtureReport) -> String {
         title: scan.title,
         artist: scan.artist,
         duration_secs: scan.duration_secs,
+        added_at: scan.added_at,
+        year: scan.year,
         cover: t.cover.map(|c| match c {
           Cover::Aqua => "aqua-rings",
           Cover::Purple => "purple-bands",
@@ -679,6 +719,8 @@ fn scanned(report: &FixtureReport) -> Vec<Track> {
         title: t.title.clone(),
         artist,
         duration_secs: t.duration_secs,
+        added_at: t.added_at,
+        year: t.year,
       }
     })
     .collect()
@@ -1181,7 +1223,7 @@ mod tests {
     let mut rels = HashSet::new();
     for (j, fx) in tracks.iter().zip(&r.tracks) {
       let keys: Vec<&str> = j.as_object().unwrap().keys().map(String::as_str).collect();
-      assert_eq!(keys.len(), 6, "{keys:?}");
+      assert_eq!(keys.len(), 8, "{keys:?}");
       let (folder, file) = (j["folder"].as_str().unwrap(), j["file"].as_str().unwrap());
       let rel = if folder.is_empty() {
         file.to_string()
@@ -1192,6 +1234,10 @@ mod tests {
       assert_eq!(rel, fx.rel);
       assert!(t.path().join(&rel).is_file(), "{rel}");
       assert_eq!(j["duration_secs"], fx.duration_secs);
+      assert_eq!(
+        (j["added_at"].as_i64(), j["year"].as_i64()),
+        (Some(fx.added_at), fx.year)
+      );
       match j["cover"].as_str() {
         None => assert!(fx.cover.is_none(), "{rel}"),
         Some(key) => {
@@ -1220,6 +1266,28 @@ mod tests {
       for e in p["entries"].as_array().unwrap() {
         assert!(rels.contains(e.as_str().unwrap()), "{e}");
       }
+    }
+  }
+
+  /// The dates the sorts need: years, dates with a year in front, songs without one, and added dates
+  /// that differ, all in the past; three on a day that is easily shown wrong.
+  #[test]
+  fn the_library_has_dates_to_sort_by() {
+    let t = tempfile::tempdir().unwrap();
+    let r = generate(t.path(), &FixtureSpec::default()).unwrap();
+    let years: HashSet<i64> = r.tracks.iter().filter_map(|t| t.year).collect();
+    assert_eq!(years.len(), 10, "2015 to 2024");
+    assert!(r.tracks.iter().filter(|t| t.year.is_none()).count() >= 6);
+    assert!((0..50).filter(|i| release_date(*i).len() == 8).count() >= 10);
+    let added: HashSet<i64> = r.tracks.iter().map(|t| t.added_at).collect();
+    assert!(added.len() >= 45, "{}", added.len());
+    for (i, at) in [(4, 1_767_223_800), (5, 1_743_296_400), (6, 1_761_440_400)] {
+      assert_eq!(r.tracks[i].added_at, at);
+    }
+    for fx in &r.tracks {
+      let (mtime, _) = crate::fs::stamp(&abs_of(t.path(), &fx.rel)).unwrap();
+      assert_eq!(mtime, fx.added_at, "{}", fx.rel);
+      assert!((1_700_000_000..=1_767_225_600).contains(&fx.added_at), "{}", fx.rel);
     }
   }
 

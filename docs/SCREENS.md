@@ -85,10 +85,18 @@ a song's "Go to artist".
 length" (or "N found" while the search field filters it), and "Test library" while the test library
 is shown. A playlist has a "more" menu with Delete playlist; the phone also has the gear. Under the
 header: **Play**, **Shuffle**, the sort order (Natural order, Title A to Z, Title Z to A, Artist A to
-Z, Longest first, Shortest first; remembered) and **Select**.
+Z, Longest first, Shortest first, Newest added, Oldest added, Newest release, Oldest release;
+remembered) and **Select**. A release order goes by the year a song came out (from its tags); a song
+without one goes by the year it was added. Songs with the same date follow by the day they were added,
+then by title. A new order starts at its first songs.
 
 **Rows.** The cover, title over artist, the folder (desktop), the length and a "more" button (shown
-on hover with a mouse, always on touch). The playing song has an aqua bar beside its cover (in the
+on hover with a mouse, always on touch). In a list sorted by date each row shows the date it is sorted
+by, in the folder's place on the desktop and at the end of the artist's line on narrower shells: the
+day it was added ("3 Nov 2026", the device's own day), or the year it came out ("Added 2024" for a
+song sorted by the year it was added). Years the app reads in the background after a start (see
+[LIBRARY_FORMAT](LIBRARY_FORMAT.md#dates)) appear by themselves; the selection and the place in the
+list stay. The playing song has an aqua bar beside its cover (in the
 row's left margin) and an aqua title with the equaliser. **A tap or a click chooses the song** (that one
 alone, at once, in the aqua wash) and **a double tap or a double click plays it**, on every device. The
 list it plays from becomes what Next and Previous step through, in the order shown (its sort, and
@@ -266,7 +274,7 @@ sheet opens when the setup closes (never under it).
 
 Every dialog is the same sheet: a bottom sheet on the phone, a centred panel on wider shells.
 
-- **Edit tags.** The file name, Title and Artist; **From filename** fills both from "Title - Artist"
+- **Edit tags.** The file name, the dates ("Released 2019, added 3 Nov 2026", to read only), Title and Artist; **From filename** fills both from "Title - Artist"
   in the file name without saving; Cancel, **Save**. A write the core refuses keeps the dialog open
   with the reason in a "Not saved" row (Copy log, Retry).
 - **Delete this song? / Delete N songs?** The songs (the first twelve, then "and N more"). The files

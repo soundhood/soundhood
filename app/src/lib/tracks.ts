@@ -1,4 +1,5 @@
 // Pure helpers over tracks: playlist keys, artist names, display names, sort orders.
+import { addedAt, compareDates, releaseYear } from "./dates";
 import type { Track } from "./types";
 
 export const UNTAGGED = "(untagged)";
@@ -24,7 +25,19 @@ export function splitArtists(artist: string): string[] {
 }
 
 // Track-list sort orders. "natural" = playlist order inside a playlist, filename order elsewhere.
-export const SORT_MODES = ["Natural order", "Title A→Z", "Title Z→A", "Artist A→Z", "Longest first", "Shortest first"] as const;
+// "Release" goes by the year a song came out, else by the year it was added (lib/dates.ts).
+export const SORT_MODES = [
+  "Natural order",
+  "Title A→Z",
+  "Title Z→A",
+  "Artist A→Z",
+  "Longest first",
+  "Shortest first",
+  "Newest added",
+  "Oldest added",
+  "Newest release",
+  "Oldest release",
+] as const;
 export type SortMode = (typeof SORT_MODES)[number];
 
 const collator = new Intl.Collator(undefined, { sensitivity: "base", numeric: true });
@@ -33,6 +46,9 @@ export function sortTracks(list: Track[], mode: SortMode): Track[] {
   if (mode === "Natural order") return list;
   const title = (t: Track) => t.title || displayName(t.name);
   const artist = (t: Track) => t.artist || "￿"; // untagged last
+  const byTitle = (a: Track, b: Track) => collator.compare(title(a), title(b));
+  const byAdded = (a: Track, b: Track, newest: boolean) => compareDates(addedAt(a), addedAt(b), newest) || byTitle(a, b);
+  const byRelease = (a: Track, b: Track, newest: boolean) => compareDates(releaseYear(a), releaseYear(b), newest) || byAdded(a, b, newest);
   const out = [...list];
   switch (mode) {
     case "Title A→Z": out.sort((a, b) => collator.compare(title(a), title(b))); break;
@@ -40,6 +56,10 @@ export function sortTracks(list: Track[], mode: SortMode): Track[] {
     case "Artist A→Z": out.sort((a, b) => collator.compare(artist(a), artist(b)) || collator.compare(title(a), title(b))); break;
     case "Longest first": out.sort((a, b) => b.duration_secs - a.duration_secs); break;
     case "Shortest first": out.sort((a, b) => a.duration_secs - b.duration_secs); break;
+    case "Newest added": out.sort((a, b) => byAdded(a, b, true)); break;
+    case "Oldest added": out.sort((a, b) => byAdded(a, b, false)); break;
+    case "Newest release": out.sort((a, b) => byRelease(a, b, true)); break;
+    case "Oldest release": out.sort((a, b) => byRelease(a, b, false)); break;
   }
   return out;
 }

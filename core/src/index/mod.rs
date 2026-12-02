@@ -7,10 +7,14 @@
 //! library" (audio hash, fingerprint, loudness) is a separate job and never runs inside a refresh.
 
 pub mod artists;
+mod dates;
 mod db;
+mod fill;
 mod legacy;
 mod refresh;
 mod view;
+
+pub use fill::{FillCursor, FillStep};
 
 use crate::error::Result;
 use crate::model::{Library, RelPath, Track};

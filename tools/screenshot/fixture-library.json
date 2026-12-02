@@ -9,6 +9,8 @@
       "title": "Glass Tide",
       "artist": "Orla Paperwind",
       "duration_secs": 3,
+      "added_at": 1767225600,
+      "year": 2015,
       "cover": "aqua-rings"
     },
     {
@@ -17,6 +19,8 @@
       "title": "Paper Comets",
       "artist": "Neon Pilgrim",
       "duration_secs": 3,
+      "added_at": 1745010000,
+      "year": 2016,
       "cover": "purple-bands"
     },
     {
@@ -25,6 +29,8 @@
       "title": "Velvet Engine",
       "artist": "Anouk Lirr",
       "duration_secs": 3,
+      "added_at": 1722794400,
+      "year": 2017,
       "cover": "grey-grid"
     },
     {
@@ -33,6 +39,8 @@
       "title": "Neon Harbor (Official Music Video)",
       "artist": "The Quiet Engines",
       "duration_secs": 3,
+      "added_at": 1765918800,
+      "year": 2018,
       "cover": null
     },
     {
@@ -41,6 +49,8 @@
       "title": "Quiet Orchard",
       "artist": "Velvet Ferry",
       "duration_secs": 3,
+      "added_at": 1767223800,
+      "year": 2019,
       "cover": "aqua-rings"
     },
     {
@@ -49,6 +59,8 @@
       "title": "Silver Bloom",
       "artist": "Mira Velloux",
       "duration_secs": 3,
+      "added_at": 1743296400,
+      "year": 2020,
       "cover": "grey-bands"
     },
     {
@@ -57,6 +69,8 @@
       "title": "Hollow Signal",
       "artist": "Ilse Marrow",
       "duration_secs": 3,
+      "added_at": 1761440400,
+      "year": null,
       "cover": "grey-rings"
     },
     {
@@ -65,6 +79,8 @@
       "title": "Amber Ferry [Xk3vQ9pLm2A]",
       "artist": "Glasshouse Tide",
       "duration_secs": 3,
+      "added_at": 1742396400,
+      "year": 2022,
       "cover": "aqua-rings"
     },
     {
@@ -73,6 +89,8 @@
       "title": "Static Garden",
       "artist": "Sola Brakke",
       "duration_secs": 3,
+      "added_at": 1720180800,
+      "year": 2023,
       "cover": "purple-bands"
     },
     {
@@ -81,6 +99,8 @@
       "title": "Lunar Lanterns",
       "artist": "Mira Velloux feat. Orrin Tal",
       "duration_secs": 3,
+      "added_at": 1763305200,
+      "year": 2024,
       "cover": "grey-grid"
     },
     {
@@ -89,6 +109,8 @@
       "title": "Glass Comets",
       "artist": "Orrin Tal",
       "duration_secs": 3,
+      "added_at": 1741089600,
+      "year": 2015,
       "cover": null
     },
     {
@@ -97,6 +119,8 @@
       "title": "PAPER ENGINE",
       "artist": "TEODOR FENN",
       "duration_secs": 3,
+      "added_at": 1718874000,
+      "year": 2016,
       "cover": "aqua-rings"
     },
     {
@@ -105,6 +129,8 @@
       "title": "Velvet Harbor",
       "artist": "Orla Paperwind",
       "duration_secs": 3,
+      "added_at": 1761998400,
+      "year": 2017,
       "cover": "grey-bands"
     },
     {
@@ -113,6 +139,8 @@
       "title": "Neon Orchard",
       "artist": "Sola Brakke, Teodor Fenn",
       "duration_secs": 3,
+      "added_at": 1739782800,
+      "year": 2018,
       "cover": "grey-rings"
     },
     {
@@ -121,6 +149,8 @@
       "title": "Quiet Bloom",
       "artist": "Anouk Lirr",
       "duration_secs": 3,
+      "added_at": 1717567200,
+      "year": null,
       "cover": "aqua-rings"
     },
     {
@@ -129,6 +159,8 @@
       "title": "Silver Signal",
       "artist": "",
       "duration_secs": 3,
+      "added_at": 1760691600,
+      "year": 2020,
       "cover": "purple-bands"
     },
     {
@@ -137,6 +169,8 @@
       "title": "Hollow Ferry",
       "artist": "Velvet Ferry",
       "duration_secs": 3,
+      "added_at": 1738476000,
+      "year": 2021,
       "cover": "grey-grid"
     },
     {
@@ -145,6 +179,8 @@
       "title": "Amber Garden",
       "artist": "Mira Velloux",
       "duration_secs": 3,
+      "added_at": 1716260400,
+      "year": 2022,
       "cover": null
     },
     {
@@ -153,6 +189,8 @@
       "title": "Static Lanterns",
       "artist": "Ilse Marrow",
       "duration_secs": 3,
+      "added_at": 1759384800,
+      "year": 2023,
       "cover": "aqua-rings"
     },
     {
@@ -161,6 +199,8 @@
       "title": "Café Lumière",
       "artist": "Señora Nube",
       "duration_secs": 3,
+      "added_at": 1737169200,
+      "year": 2024,
       "cover": "grey-bands"
     },
     {
@@ -169,6 +209,8 @@
       "title": "Glass Engine",
       "artist": "Sola Brakke",
       "duration_secs": 3,
+      "added_at": 1714953600,
+      "year": 2015,
       "cover": "grey-rings"
     },
     {
@@ -177,6 +219,8 @@
       "title": "Paper Harbor",
       "artist": "Kestrel Nine",
       "duration_secs": 3,
+      "added_at": 1758078000,
+      "year": 2016,
       "cover": "aqua-rings"
     },
     {
@@ -185,6 +229,8 @@
       "title": "Velvet Orchard",
       "artist": "Orrin Tal",
       "duration_secs": 3,
+      "added_at": 1735862400,
+      "year": null,
       "cover": "purple-bands"
     },
     {
@@ -193,6 +239,8 @@
       "title": "",
       "artist": "Teodor Fenn",
       "duration_secs": 3,
+      "added_at": 1713646800,
+      "year": null,
       "cover": null
     },
     {
@@ -201,6 +249,8 @@
       "title": "Quiet Signal",
       "artist": "Orla Paperwind",
       "duration_secs": 3,
+      "added_at": 1756771200,
+      "year": 2019,
       "cover": null
     },
     {
@@ -209,6 +259,8 @@
       "title": "Silver Ferry",
       "artist": "Neon Pilgrim",
       "duration_secs": 3,
+      "added_at": 1734555600,
+      "year": 2020,
       "cover": "aqua-rings"
     },
     {
@@ -217,6 +269,8 @@
       "title": "Hollow Garden",
       "artist": "Anouk Lirr",
       "duration_secs": 3,
+      "added_at": 1712340000,
+      "year": 2021,
       "cover": "grey-bands"
     },
     {
@@ -225,6 +279,8 @@
       "title": "Hollow Garden",
       "artist": "Anouk Lirr",
       "duration_secs": 3,
+      "added_at": 1755464400,
+      "year": 2021,
       "cover": "grey-bands"
     },
     {
@@ -233,6 +289,8 @@
       "title": "Static Tide",
       "artist": "Velvet Ferry",
       "duration_secs": 3,
+      "added_at": 1733248800,
+      "year": 2023,
       "cover": "aqua-rings"
     },
     {
@@ -241,6 +299,8 @@
       "title": "Lunar Comets",
       "artist": "Mira Velloux",
       "duration_secs": 3,
+      "added_at": 1711033200,
+      "year": 2024,
       "cover": "purple-bands"
     },
     {
@@ -249,6 +309,8 @@
       "title": "Glass Harbor",
       "artist": "Ilse Marrow",
       "duration_secs": 3,
+      "added_at": 1754157600,
+      "year": null,
       "cover": "grey-grid"
     },
     {
@@ -257,6 +319,8 @@
       "title": "Paper Orchard",
       "artist": "Glasshouse Tide",
       "duration_secs": 3,
+      "added_at": 1731942000,
+      "year": 2016,
       "cover": null
     },
     {
@@ -265,6 +329,8 @@
       "title": "Velvet Bloom",
       "artist": "Sola Brakke",
       "duration_secs": 3,
+      "added_at": 1709726400,
+      "year": 2017,
       "cover": "aqua-rings"
     },
     {
@@ -273,6 +339,8 @@
       "title": "Neon Signal",
       "artist": "Kestrel Nine",
       "duration_secs": 3,
+      "added_at": 1752850800,
+      "year": 2018,
       "cover": "grey-bands"
     },
     {
@@ -281,6 +349,8 @@
       "title": "Quiet Ferry",
       "artist": "Orrin Tal",
       "duration_secs": 3,
+      "added_at": 1730635200,
+      "year": 2019,
       "cover": "grey-rings"
     },
     {
@@ -289,6 +359,8 @@
       "title": "Silver Garden",
       "artist": "Teodor Fenn",
       "duration_secs": 3,
+      "added_at": 1708419600,
+      "year": 2020,
       "cover": "aqua-rings"
     },
     {
@@ -297,6 +369,8 @@
       "title": "Hollow Lanterns",
       "artist": "Orla Paperwind",
       "duration_secs": 3,
+      "added_at": 1751544000,
+      "year": 2021,
       "cover": "purple-bands"
     },
     {
@@ -305,6 +379,8 @@
       "title": "Amber Tide",
       "artist": "Neon Pilgrim",
       "duration_secs": 3,
+      "added_at": 1729328400,
+      "year": 2022,
       "cover": "grey-grid"
     },
     {
@@ -313,6 +389,8 @@
       "title": "Static Comets",
       "artist": "Anouk Lirr",
       "duration_secs": 3,
+      "added_at": 1707112800,
+      "year": null,
       "cover": null
     },
     {
@@ -321,6 +399,8 @@
       "title": "Lunar Engine",
       "artist": "The Quiet Engines",
       "duration_secs": 3,
+      "added_at": 1750237200,
+      "year": 2024,
       "cover": "aqua-rings"
     },
     {
@@ -329,6 +409,8 @@
       "title": "Glass Orchard",
       "artist": "Velvet Ferry",
       "duration_secs": 3,
+      "added_at": 1728021600,
+      "year": 2015,
       "cover": "grey-bands"
     },
     {
@@ -337,6 +419,8 @@
       "title": "Paper Bloom",
       "artist": "Mira Velloux",
       "duration_secs": 3,
+      "added_at": 1705806000,
+      "year": 2016,
       "cover": "grey-rings"
     },
     {
@@ -345,6 +429,8 @@
       "title": "Velvet Signal",
       "artist": "Ilse Marrow",
       "duration_secs": 3,
+      "added_at": 1748930400,
+      "year": 2017,
       "cover": "aqua-rings"
     },
     {
@@ -353,6 +439,8 @@
       "title": "Neon Ferry",
       "artist": "Glasshouse Tide",
       "duration_secs": 3,
+      "added_at": 1726714800,
+      "year": 2018,
       "cover": "purple-bands"
     },
     {
@@ -361,6 +449,8 @@
       "title": "Quiet Garden",
       "artist": "Sola Brakke",
       "duration_secs": 3,
+      "added_at": 1704499200,
+      "year": 2019,
       "cover": "grey-grid"
     },
     {
@@ -369,6 +459,8 @@
       "title": "Silver Lanterns",
       "artist": "Kestrel Nine",
       "duration_secs": 3,
+      "added_at": 1747623600,
+      "year": 2020,
       "cover": null
     },
     {
@@ -377,6 +469,8 @@
       "title": "Hollow Tide",
       "artist": "Orrin Tal",
       "duration_secs": 3,
+      "added_at": 1725408000,
+      "year": null,
       "cover": "aqua-rings"
     },
     {
@@ -385,6 +479,8 @@
       "title": "Amber Comets",
       "artist": "Teodor Fenn",
       "duration_secs": 3,
+      "added_at": 1703192400,
+      "year": 2022,
       "cover": "grey-bands"
     },
     {
@@ -393,6 +489,8 @@
       "title": "Static Engine",
       "artist": "Orla Paperwind",
       "duration_secs": 3,
+      "added_at": 1746316800,
+      "year": 2023,
       "cover": "grey-rings"
     },
     {
@@ -401,6 +499,8 @@
       "title": "Lunar Harbor",
       "artist": "Neon Pilgrim",
       "duration_secs": 3,
+      "added_at": 1724101200,
+      "year": 2024,
       "cover": "aqua-rings"
     }
   ],

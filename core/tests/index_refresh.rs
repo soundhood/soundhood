@@ -122,7 +122,7 @@ fn open_records_meta_and_the_root() {
   assert!(idx.fts5_available().unwrap());
   idx.refresh(&f.lib).unwrap();
   let c = sql(&f);
-  assert_eq!(meta(&c, "schema_version"), "1");
+  assert_eq!(meta(&c, "schema_version"), "2");
   assert_eq!(meta(&c, "root_path"), f.lib.root.to_string_lossy());
   assert_eq!(meta(&c, "root_id"), "1");
   assert_eq!(meta(&c, "device_id"), "test-device");
@@ -324,6 +324,8 @@ fn old_scan_dir(root: &Path, dir: &Path, out: &mut Vec<Track>) {
         title: String::new(),
         artist: String::new(),
         duration_secs: 0,
+        added_at: 0,
+        year: None,
       });
     }
   }
@@ -385,6 +387,18 @@ fn old_artist_from_filename(name: &str, known: &HashSet<String>) -> String {
   String::new()
 }
 
+/// The list as the old scan knew it: it had no dates (tests/index_dates.rs checks those).
+fn without_dates(tracks: Vec<Track>) -> Vec<Track> {
+  tracks
+    .into_iter()
+    .map(|t| Track {
+      added_at: 0,
+      year: None,
+      ..t
+    })
+    .collect()
+}
+
 fn old_scan_music_folder(root: &Path) -> Vec<Track> {
   let mut tracks = Vec::new();
   old_scan_dir(root, root, &mut tracks);
@@ -418,7 +432,7 @@ fn tracks_equal_the_old_scan_music_folder() {
   let got = idx.tracks(&f.lib).unwrap();
   let want = old_scan_music_folder(&f.lib.root);
   assert_eq!(got.len(), want.len());
-  for (g, w) in got.iter().zip(&want) {
+  for (g, w) in without_dates(got.clone()).iter().zip(&want) {
     assert_eq!(g, w);
   }
   // The fallback really ran: the untagged track got its artist from its file name.
@@ -626,7 +640,10 @@ fn the_first_refresh_seeds_from_the_legacy_json_cache() {
     .all(|t| !t.title.ends_with("[cached]")));
   assert_eq!(count(&c, "SELECT count(*) FROM tracks WHERE codec IS NULL"), 0);
   // After a rebuild the list is the old scan's list again.
-  assert_eq!(idx.tracks(&f.lib).unwrap(), old_scan_music_folder(&f.lib.root));
+  assert_eq!(
+    without_dates(idx.tracks(&f.lib).unwrap()),
+    old_scan_music_folder(&f.lib.root)
+  );
 }
 
 #[test]
@@ -641,7 +658,10 @@ fn seed_from_legacy_json_converts_keys_and_skips_strays() {
   // An explicitly loaded seed is used by the next refresh even without a cache dir set.
   let r = idx.refresh(&f.lib).unwrap();
   assert_eq!((r.total, r.read), (50, 0));
-  assert_eq!(idx.tracks(&f.lib).unwrap(), old_scan_music_folder(&f.lib.root));
+  assert_eq!(
+    without_dates(idx.tracks(&f.lib).unwrap()),
+    old_scan_music_folder(&f.lib.root)
+  );
 
   // A cache that is not JSON is an error from the explicit call, and a plain read in refresh.
   let f2 = fixture(&FixtureSpec {

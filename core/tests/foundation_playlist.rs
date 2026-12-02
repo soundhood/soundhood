@@ -161,6 +161,7 @@ fn stamp(r: &str) -> FileStamp {
   FileStamp {
     rel: rel(r),
     mtime: 0,
+    created: None,
     size: 0,
   }
 }
