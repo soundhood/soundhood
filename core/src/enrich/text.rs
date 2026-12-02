@@ -5,6 +5,13 @@ use std::collections::BTreeSet;
 use unicode_normalization::char::is_combining_mark;
 use unicode_normalization::UnicodeNormalization;
 
+/// Longest title, artist, album or comment that is read, in characters. A longer one is no name.
+pub(crate) const MAX_TEXT: usize = 500;
+
+pub(crate) fn too_long(s: &str) -> bool {
+  s.len() > MAX_TEXT && s.chars().nth(MAX_TEXT).is_some()
+}
+
 /// Comparison text: compatibility-decomposed, lower-cased, Latin, Greek and Cyrillic accents removed,
 /// punctuation turned into single spaces. Marks that change a letter in other scripts (Japanese
 /// voicing marks, Indic vowel signs) are kept.
@@ -112,6 +119,8 @@ pub(crate) struct Title {
   pub words: BTreeSet<String>,
   /// The extras that name the version, as written ("Live at Wembley"), for a lyrics lookup.
   pub version_text: Vec<String>,
+  /// An extra says "remaster".
+  pub remaster: bool,
 }
 
 impl Title {
@@ -126,7 +135,8 @@ impl Title {
 
   fn take(&mut self, text: &str, extra: Extra) {
     match extra {
-      Extra::Unknown | Extra::Same => {}
+      Extra::Unknown => {}
+      Extra::Same => self.remaster |= says_remaster(text),
       Extra::Feat(names) => self.feats.extend(names),
       Extra::Version(kinds, words) => {
         self.kinds.extend(kinds);
@@ -183,13 +193,13 @@ fn plain_dashes(s: &str) -> String {
 /// know stays in the title.
 pub(crate) fn parse_title(raw: &str) -> Title {
   let mut t = Title::default();
-  let s: String = plain_dashes(&raw.nfc().collect::<String>());
+  let s: String = plain_dashes(&raw.nfc().take(MAX_TEXT).collect::<String>());
   let chars: Vec<char> = s.chars().collect();
+  let closing = brackets(&chars);
   let mut kept = String::new();
   let mut i = 0;
   while i < chars.len() {
-    let close = PAIRS.iter().find(|p| p.0 == chars[i]).map(|p| p.1);
-    let Some(end) = close.and_then(|close| matching(&chars, i, chars[i], close)) else {
+    let Some(end) = closing[i] else {
       kept.push(chars[i]);
       i += 1;
       continue;
@@ -223,31 +233,37 @@ pub(crate) fn parse_title(raw: &str) -> Title {
     }
   }
   if let Some((at, len)) = feat_at(&base) {
-    let names = names_in(&base[at + len..]);
-    if !names.is_empty() && !base[..at].trim().is_empty() {
+    // In "Artist feat. X - Title" the guest ends at the dash.
+    let rest = &base[at + len..];
+    let (guest, title) = rest.split_once(" - ").map_or((rest, None), |(g, t)| (g, Some(t)));
+    let names = names_in(guest);
+    let head = base[..at].trim_end();
+    if !names.is_empty() && !head.is_empty() {
       t.feats.extend(names);
-      base.truncate(at);
+      base = title.map_or(head.to_string(), |title| format!("{head} - {title}"));
     }
   }
   base = strip_noise_tail(base.trim());
-  t.base = if base.is_empty() { squeeze(raw) } else { base };
+  t.base = if base.is_empty() { squeeze(&s) } else { base };
   t
 }
 
-/// The index of the bracket that closes the one at `open`.
-fn matching(chars: &[char], open: usize, a: char, b: char) -> Option<usize> {
-  let mut depth = 0usize;
-  for (i, c) in chars.iter().enumerate().skip(open) {
-    if *c == a {
-      depth += 1;
-    } else if *c == b {
-      depth -= 1;
-      if depth == 0 {
-        return Some(i);
+/// For every opening bracket the index of the one that closes it, found in one pass.
+fn brackets(chars: &[char]) -> Vec<Option<usize>> {
+  let mut closing = vec![None; chars.len()];
+  let mut open: [Vec<usize>; PAIRS.len()] = Default::default();
+  for (i, c) in chars.iter().enumerate() {
+    for (pair, open) in PAIRS.iter().zip(&mut open) {
+      if *c == pair.0 {
+        open.push(i);
+      } else if *c == pair.1 {
+        if let Some(start) = open.pop() {
+          closing[start] = Some(i);
+        }
       }
     }
   }
-  None
+  closing
 }
 
 fn squeeze(s: &str) -> String {
@@ -292,6 +308,13 @@ fn feat_at(s: &str) -> Option<(usize, usize)> {
   }
   None
 }
+
+/// What may stand between two names. "Simon & Garfunkel" is one name all the same: whole texts are
+/// compared as well.
+#[rustfmt::skip]
+const LOOSE: &[&str] = &[
+  ", ", ";", "\u{3001}", " & ", " and ", " x ", " vs. ", " vs ", " with ", "/", " + ",
+];
 
 fn names_in(s: &str) -> Vec<String> {
   Artists::parse(s).split
@@ -403,9 +426,15 @@ pub(crate) fn classify(text: &str, place: Place) -> Extra {
   let Some(first) = words.first().copied() else {
     return Extra::Same; // "( )" says nothing
   };
+  // "feat. X", "feat.X", "featuring: X": what follows the marker. Without a name it is no guest.
   let after_first = || {
-    let rest = text.trim().split_once(char::is_whitespace);
-    Extra::Feat(names_in(rest.map(|x| x.1).unwrap_or_default()))
+    let rest = text.trim().trim_start_matches(char::is_alphabetic);
+    let names = names_in(rest.trim_start_matches(|c: char| c.is_whitespace() || matches!(c, '.' | ':')));
+    if names.is_empty() {
+      Extra::Unknown
+    } else {
+      Extra::Feat(names)
+    }
   };
   if words.len() > 1 && matches!(first, "feat" | "ft" | "featuring") {
     return after_first();
@@ -413,8 +442,11 @@ pub(crate) fn classify(text: &str, place: Place) -> Extra {
 
   let kinds = version_kinds(&folded, &words);
   if !kinds.is_empty() && (place != Place::Tail || tail_shape(&words)) {
-    let named = words.iter().filter(|w| !GENERIC.contains(*w));
-    return Extra::Version(kinds, named.map(|w| w.to_string()).collect());
+    // The year of a remaster is not the year of the recording.
+    let remaster = |i: Option<usize>| i.and_then(|i| words.get(i)).is_some_and(|w| REMASTER.contains(w));
+    let of_remaster = |i: usize| is_number(words[i]) && (remaster(i.checked_sub(1)) || remaster(Some(i + 1)));
+    let named = (0..words.len()).filter(|i| !GENERIC.contains(&words[*i]) && !of_remaster(*i));
+    return Extra::Version(kinds, named.map(|i| words[i].to_string()).collect());
   }
   if !kinds.is_empty() {
     return Extra::Unknown;
@@ -436,6 +468,11 @@ pub(crate) fn classify(text: &str, place: Place) -> Extra {
     return after_first();
   }
   Extra::Unknown
+}
+
+/// Whether a title, a bracket or a comment says "remaster".
+pub(crate) fn says_remaster(text: &str) -> bool {
+  fold(text).split(' ').any(|w| REMASTER.contains(&w))
 }
 
 fn tail_shape(words: &[&str]) -> bool {
@@ -529,6 +566,8 @@ fn version_kinds(folded: &str, words: &[&str]) -> BTreeSet<Kind> {
 pub(crate) struct Artists {
   /// The whole text, cleaned of channel endings, as written.
   pub whole: String,
+  /// The same without the "feat." part.
+  main_text: String,
   /// Main names, split at commas, semicolons and "feat." only (the house rule for tags).
   pub main: Vec<String>,
   /// Main names, also split at "&", "and", "x", "vs", "with", "/".
@@ -537,32 +576,49 @@ pub(crate) struct Artists {
   pub feats: Vec<String>,
 }
 
-const NOBODY: [&str; 5] = ["unknownartist", "variousartists", "various", "unknown", "va"];
+/// Names that stand for nobody in particular, as keys.
+#[rustfmt::skip]
+const NOBODY: &[&str] = &[
+  "unknownartist", "unknownartists", "unknown", "variousartists", "various", "variousartist", "va", "vvaa",
+  "traditional", "trad", "tradicional", "traditionnel", "traditionell", "tradizionale", "volksweise", "folksong",
+  "anonymous", "anon", "anonym", "anonyme", "anonimo", "noartist", "noartists", "none", "na", "unbekannt",
+  "unbekannterkunstler", "artistadesconocido", "desconocido", "artisteinconnu", "inconnu", "sconosciuto",
+  "variosartistas", "varios", "artistesdivers", "verschiedene", "verschiedeneinterpreten", "verschiedenekunstler",
+  "artistivari", "autorivari", "publicdomain", "dialogue", "data",
+];
+
+/// "Traditional", "[unknown]", "Various Artists": names under which many artists are listed. A name
+/// wholly in square brackets is MusicBrainz' way of saying so.
+pub(crate) fn is_stand_in(name: &str) -> bool {
+  let name = name.trim();
+  (name.starts_with('[') && name.ends_with(']')) || NOBODY.contains(&key(name).as_str())
+}
 
 impl Artists {
-  /// Empty for "Unknown Artist", "Various Artists" and the like.
+  /// Empty for "Unknown Artist", "Traditional" and the like, also when only one of the names is that.
   pub fn parse(raw: &str) -> Artists {
+    if too_long(raw) {
+      return Artists::default();
+    }
     let s = squeeze(&plain_dashes(&raw.nfc().collect::<String>()));
     let cleaned = clean_channel(&s);
-    if NOBODY.contains(&key(&cleaned).as_str()) {
+    if is_stand_in(&cleaned) {
       return Artists::default();
     }
     let (main, feat) = split_feat(&cleaned);
     let comma = |t: &str| pieces(t, &[", ", ";", "\u{3001}"]);
-    let loose = |t: &str| {
-      pieces(
-        t,
-        &[
-          ", ", ";", "\u{3001}", " & ", " and ", " x ", " vs. ", " vs ", " with ", "/", " + ",
-        ],
-      )
-    };
-    Artists {
+    let loose = |t: &str| pieces(t, LOOSE);
+    let all = Artists {
       main: comma(&main),
       split: loose(&main),
       feats: loose(&feat),
+      main_text: main,
       whole: cleaned,
+    };
+    if all.main.iter().any(|n| is_stand_in(n)) {
+      return Artists::default();
     }
+    all
   }
 
   pub fn is_empty(&self) -> bool {
@@ -632,14 +688,56 @@ fn pieces(s: &str, seps: &[&str]) -> Vec<String> {
   named.map(String::from).collect()
 }
 
-/// How sure two artist texts name the same artists.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
+/// How sure two artist texts name the same artists. A named guest is part of which version it is.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, PartialOrd, Ord)]
 pub(crate) enum Agree {
+  #[default]
   No,
-  /// The first artist is the same, the others differ.
-  Lead,
-  /// Every main artist on both sides is accounted for.
+  /// The first artist is the same, but the answer does not name everyone our side does.
+  Missing,
+  /// Everyone our side names is there, and the answer names more.
+  Extra,
+  /// Every name on both sides is accounted for.
   All,
+}
+
+/// Somebody only the answer names.
+#[derive(Clone, Debug, PartialEq)]
+pub(crate) struct Guest {
+  pub name: String,
+  /// Keys of every name the guest goes by.
+  keys: BTreeSet<String>,
+}
+
+#[derive(Clone, Debug, Default, PartialEq)]
+pub(crate) struct Agreed {
+  pub level: Agree,
+  /// Whom the answer names on top.
+  pub guests: Vec<Guest>,
+  /// The answer names the artist of a tag that is not read as the artist (`Reading::tag`).
+  pub tagged: bool,
+}
+
+impl Agreed {
+  /// Whether the answer may be this song: everyone our side names is there.
+  pub fn fits(&self) -> bool {
+    self.level >= Agree::Extra
+  }
+
+  fn better(self, other: Agreed) -> Agreed {
+    let rank = |a: &Agreed| (a.level, usize::MAX - a.guests.len());
+    if rank(&other) > rank(&self) {
+      other
+    } else {
+      self
+    }
+  }
+}
+
+/// Whether two answers name the same people on top of ours.
+pub(crate) fn same_guests(a: &[Guest], b: &[Guest]) -> bool {
+  let in_b = |g: &Guest| b.iter().any(|h| !g.keys.is_disjoint(&h.keys));
+  a.len() == b.len() && a.iter().all(in_b)
 }
 
 /// One credited artist with every name it goes by.
@@ -648,61 +746,126 @@ pub(crate) struct Credit {
   pub names: Vec<String>,
   pub featured: bool,
   pub id: String,
+  /// The artist is listed as a composer.
+  pub composer: bool,
 }
 
 impl Credit {
-  fn is(&self, name: &str) -> bool {
-    let k = name_key(name);
-    self.names.iter().any(|n| name_key(n) == k)
+  fn named(name: &str, featured: bool) -> Credit {
+    Credit {
+      names: vec![name.to_string()],
+      featured,
+      ..Credit::default()
+    }
   }
 }
 
-/// Compares a tag (with the "feat." names of its title) to a credit list. `phrase`: the credit as
-/// one text, `also`: names the credited title features.
-pub(crate) fn agree(ours: &Artists, our_feats: &[String], credits: &[Credit], phrase: &str, also: &[String]) -> Agree {
-  if ours.is_empty() || credits.is_empty() {
-    return Agree::No;
-  }
-  if name_key(&ours.whole) == name_key(phrase) {
-    return Agree::All;
-  }
-  let whole = vec![ours.whole.clone()];
-  let mains: Vec<&Credit> = credits.iter().filter(|c| !c.featured).collect();
-  for names in [&whole, &ours.main, &ours.split] {
-    let known = |c: &Credit| ours.feats.iter().chain(our_feats).chain(names.iter()).any(|n| c.is(n));
-    let covered = names.iter().all(|n| {
-      let k = name_key(n);
-      credits.iter().any(|c| c.is(n)) || also.iter().any(|a| name_key(a) == k)
-    });
-    // The first name must be a main artist: a guest is not the artist of the song.
-    let led = names.first().is_some_and(|n| mains.iter().any(|c| c.is(n)));
-    if covered && led && mains.iter().all(|c| known(c)) {
-      return Agree::All;
+/// A credit with its keys worked out.
+struct Person<'a> {
+  credit: &'a Credit,
+  /// Named only by the answer's title or comment.
+  by_title: bool,
+  keys: BTreeSet<String>,
+  /// Names that can be read as several: "Tyler, The Creator".
+  pieces: Vec<BTreeSet<String>>,
+}
+
+impl Person<'_> {
+  fn new(credit: &Credit, by_title: bool) -> Person<'_> {
+    let split = |n: &String| -> BTreeSet<String> { pieces(n, LOOSE).iter().map(|p| name_key(p)).collect() };
+    Person {
+      credit,
+      by_title,
+      keys: credit.names.iter().map(|n| name_key(n)).collect(),
+      pieces: credit.names.iter().map(split).filter(|p| p.len() > 1).collect(),
     }
   }
-  let lead = |n: Option<&String>| n.is_some_and(|n| mains.first().is_some_and(|c| c.is(n)));
-  if lead(ours.main.first()) || lead(whole.first()) {
-    return Agree::Lead;
+
+  /// Whether a guest's key names this person, or a part of the name.
+  fn answers_to(&self, key: &str) -> bool {
+    self.keys.contains(key) || self.pieces.iter().any(|p| p.contains(key))
   }
-  Agree::No
+
+  /// Whether one of these keys, or several together, name this person.
+  fn is_known(&self, keys: &BTreeSet<String>) -> bool {
+    !self.keys.is_disjoint(keys) || self.pieces.iter().any(|p| p.is_subset(keys))
+  }
+}
+
+/// Compares a tag (with the guests our title names) to a credit list. `phrase`: the credit as one
+/// text, `also`: names the credited title features.
+pub(crate) fn agree(ours: &Artists, our_feats: &[String], credits: &[Credit], phrase: &str, also: &[String]) -> Agreed {
+  if ours.is_empty() || credits.is_empty() {
+    return Agreed::default();
+  }
+  let mut people: Vec<Person> = credits.iter().map(|c| Person::new(c, false)).collect();
+  let also: Vec<Credit> = also.iter().map(|n| Credit::named(n, true)).collect();
+  for c in &also {
+    let k = name_key(&c.names[0]);
+    if !people.iter().any(|p| p.answers_to(&k)) {
+      people.push(Person::new(c, true));
+    }
+  }
+  let guests: BTreeSet<String> = ours.feats.iter().chain(our_feats).map(|n| name_key(n)).collect();
+  let guests_named = guests.iter().all(|g| people.iter().any(|p| p.answers_to(g)));
+  let judge = |known: &dyn Fn(&Person) -> bool, covered: bool, first: bool| {
+    let more = people.iter().filter(|p| !known(p)).map(|p| Guest {
+      name: p.credit.names.first().cloned().unwrap_or_default(),
+      keys: p.keys.clone(),
+    });
+    let more: Vec<Guest> = more.collect();
+    let named = covered && guests_named;
+    let level = match (named, first) {
+      (true, _) if more.is_empty() => Agree::All,
+      (_, false) => Agree::No,
+      (true, true) => Agree::Extra,
+      (false, true) => Agree::Missing,
+    };
+    Agreed {
+      level,
+      guests: if level == Agree::No { Vec::new() } else { more },
+      tagged: false,
+    }
+  };
+
+  let mut best = Agreed::default();
+  let whole = name_key(phrase);
+  if [&ours.whole, &ours.main_text].iter().any(|t| name_key(t) == whole) {
+    // The credit as a whole is the tag; only names in the answer's title can be more.
+    best = judge(&|p| !p.by_title || p.is_known(&guests), true, true);
+  }
+  let text = vec![ours.main_text.clone()];
+  for names in [&text, &ours.main, &ours.split] {
+    let keys: Vec<String> = names.iter().map(|n| name_key(n)).collect();
+    let Some(lead) = keys.first() else { continue };
+    // The first name must be a main artist: a guest is not the artist of the song.
+    let mut mains = people.iter().filter(|p| !p.credit.featured);
+    let first = mains.next().is_some_and(|p| p.keys.contains(lead));
+    if !first && !mains.any(|p| p.keys.contains(lead)) {
+      continue;
+    }
+    let covered = keys.iter().all(|k| people.iter().any(|p| p.keys.contains(k)));
+    let all: BTreeSet<String> = keys.iter().chain(&guests).cloned().collect();
+    best = best.better(judge(&|p| p.is_known(&all), covered, first));
+  }
+  best
 }
 
 /// The same for a credit that is only text ("A, B feat. C"): each way of splitting it is tried, the
 /// best agreement counts.
-pub(crate) fn agree_text(ours: &Artists, our_feats: &[String], theirs: &str, also: &[String]) -> Agree {
+pub(crate) fn agree_text(ours: &Artists, our_feats: &[String], theirs: &str, also: &[String]) -> Agreed {
   let t = Artists::parse(theirs);
-  let whole = vec![t.whole.clone()];
-  let credit = |n: &String, featured| Credit {
-    names: vec![n.clone()],
-    featured,
-    id: String::new(),
-  };
-  let ways = [&whole, &t.main, &t.split].into_iter().map(|names| {
-    let mains = names.iter().map(|n| credit(n, false));
-    let credits: Vec<Credit> = mains.chain(t.feats.iter().map(|n| credit(n, true))).collect();
-    agree(ours, our_feats, &credits, &t.whole, also)
-  });
-  ways.max().unwrap_or(Agree::No)
+  if t.is_empty() {
+    return Agreed::default();
+  }
+  let text = vec![t.main_text.clone()];
+  let mut best = Agreed::default();
+  for names in [&text, &t.main, &t.split] {
+    let mains = names.iter().map(|n| Credit::named(n, false));
+    let credits: Vec<Credit> = mains.chain(t.feats.iter().map(|n| Credit::named(n, true))).collect();
+    best = best.better(agree(ours, our_feats, &credits, &t.whole, also));
+  }
+  best
 }
 
 #[rustfmt::skip]
@@ -720,6 +883,39 @@ pub(crate) fn is_generic_title(base: &str) -> bool {
   any(&words, GENERIC_TITLES) && all(&words, GENERIC_TITLES)
 }
 
+/// What tells one album from another: its title without edition and "live", and the words that name
+/// a version ("Taylor's", "Wembley"). Empty for no album, and for a text too long to be one.
+pub(crate) fn album_key(title: &str) -> String {
+  if too_long(title) {
+    return String::new();
+  }
+  let t = parse_title(title);
+  let base = t.key();
+  if base.is_empty() || t.words.is_empty() {
+    return base;
+  }
+  let words: Vec<&str> = t.words.iter().map(String::as_str).collect();
+  format!("{base} {}", words.join(" "))
+}
+
+/// The kinds an album title gives every song on it ("Live at X", "The Remixes").
+pub(crate) fn album_kinds(album: &str) -> BTreeSet<Kind> {
+  if too_long(album) {
+    return BTreeSet::new();
+  }
+  let mut kinds = parse_title(album).kinds;
+  if let Extra::Version(k, _) = classify(album, Place::Tail) {
+    kinds.extend(k);
+  }
+  let folded = fold(album);
+  if folded.split(' ').any(|w| matches!(w, "unplugged" | "concert")) {
+    kinds.insert(Kind::Live);
+  }
+  // "Covers", "The Sessions", a language: such an album's name says nothing about each song.
+  kinds.retain(|k| !matches!(k, Kind::DjMix | Kind::Language | Kind::Cover | Kind::Demo));
+  kinds
+}
+
 /// One way to read a song's title and artist.
 #[derive(Clone, Debug)]
 pub(crate) struct Reading {
@@ -727,7 +923,66 @@ pub(crate) struct Reading {
   pub artist: Artists,
   /// False: the artist was taken out of the title ("Artist - Title"), not out of the artist tag.
   pub sure: bool,
+  /// Guests known only from the file name or the album. They must be in an answer like the title's
+  /// own, but they are never sent.
+  pub hinted: Vec<String>,
+  /// The artist tag when it is not read as the artist: an uploader, or a guest.
+  pub tag: Vec<String>,
 }
+
+impl Reading {
+  /// Compares with a credit list; see [`agree`].
+  pub fn agree(&self, credits: &[Credit], phrase: &str, also: &[String]) -> Agreed {
+    self.with_tag(&|feats| agree(&self.artist, feats, credits, phrase, also))
+  }
+
+  /// Compares with a credit that is only text.
+  pub fn agree_text(&self, theirs: &str, also: &[String]) -> Agreed {
+    self.with_tag(&|feats| agree_text(&self.artist, feats, theirs, also))
+  }
+
+  fn with_tag(&self, ask: &dyn Fn(&[String]) -> Agreed) -> Agreed {
+    let mut feats: Vec<String> = self.title.feats.iter().chain(&self.hinted).cloned().collect();
+    let agreed = ask(&feats);
+    if self.tag.is_empty() {
+      return agreed;
+    }
+    feats.extend(self.tag.iter().cloned());
+    match ask(&feats) {
+      with if with.fits() => Agreed { tagged: true, ..with },
+      _ => agreed,
+    }
+  }
+
+  /// A live song that says where or when: words like "Wembley" or "1986", not "tour" or the artist.
+  pub fn names_concert(&self) -> bool {
+    let own = fold(&format!("{} {}", self.artist.whole, self.title.base));
+    let own: Vec<&str> = own.split(' ').collect();
+    let says = |w: &String| {
+      if is_number(w) {
+        return w.len() == 4 && (w.starts_with("19") || w.starts_with("20"));
+      }
+      !LIVE_ANYWHERE.contains(&w.as_str()) && !own.contains(&w.as_str()) && (!w.is_ascii() || w.len() > 2)
+    };
+    self.title.kinds.contains(&Kind::Live) && self.title.words.iter().any(says)
+  }
+}
+
+/// Words that fit any concert, so they prove nothing.
+#[rustfmt::skip]
+const LIVE_ANYWHERE: &[&str] = &[
+  "concert", "concerts", "concierto", "konzert", "tour", "show", "gig", "stage", "onstage", "tv", "television", "radio",
+  "broadcast", "bbc", "studio", "band", "solo", "duet", "piano", "guitar", "orchestra", "unplugged", "festival", "arena",
+  "stadium", "theatre", "theater", "hall", "venue", "vivo", "directo", "dal", "public", "publico", "publique", "full",
+  "long", "short", "extended", "edit", "cut", "take", "part", "set", "encore", "intro", "outro", "medley", "bonus",
+  "deluxe", "edition", "single", "album", "new", "old", "early", "late", "first", "second", "last", "final", "best",
+  "night", "day", "morning", "evening", "world", "summer", "winter", "spring", "autumn", "fall", "january", "february",
+  "march", "april", "may", "june", "july", "august", "september", "october", "november", "december", "monday",
+  "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday", "music", "song", "songs", "recordings",
+  "performed", "performing", "for", "out", "off", "this", "that", "his", "her", "our", "your", "all", "one", "two",
+  "reverb", "slowed", "sped", "remixed", "stripped", "cover", "feat", "featuring", "clip", "streaming", "stream",
+  "lockdown", "quarantine", "youtube", "spotify", "apple", "amazon", "vevo", "exclusive",
+];
 
 /// The ways to read `title` and `artist`, best first, at most two. Empty: no title or no artist.
 pub(crate) fn readings(title: &str, artist: &str) -> Vec<Reading> {
@@ -750,26 +1005,38 @@ pub(crate) fn readings(title: &str, artist: &str) -> Vec<Reading> {
       ..whole.clone()
     };
     title.feats.extend(feats.iter().cloned());
-    Reading { title, artist, sure }
+    Reading {
+      title,
+      artist,
+      sure,
+      hinted: Vec::new(),
+      tag: if sure { Vec::new() } else { ours.split.clone() },
+    }
   };
   let sides = whole.base.split_once(" - ").map(|(l, r)| (l.trim(), r.trim()));
   let Some((l, r)) = sides.filter(|(l, r)| !l.is_empty() && !r.is_empty()) else {
     if ours.is_empty() {
       return Vec::new();
     }
-    return vec![reading(&whole.base, ours, &[], true)];
+    return vec![reading(&whole.base, ours.clone(), &[], true)];
   };
-  let (left, right) = (Artists::parse(l), Artists::parse(r));
-  let is_ours = |side: &str| !ours.is_empty() && agree_text(&ours, &whole.feats, side, &[]) != Agree::No;
-  if is_ours(l) {
-    return vec![reading(r, ours, &left.feats, true)];
+  // The artist on one side of the dash: ours, perhaps with guests the tag leaves out.
+  let as_ours = |side: &str| {
+    let agreed = agree_text(&ours, &[], side, &[]);
+    let more = agreed.guests.iter().map(|g| g.name.clone());
+    let feats: Vec<String> = more.chain(Artists::parse(side).feats).collect();
+    (agreed.level != Agree::No).then_some(feats)
+  };
+  if let Some(feats) = as_ours(l) {
+    return vec![reading(r, ours.clone(), &feats, true)];
   }
-  if is_ours(r) {
-    return vec![reading(l, ours, &right.feats, true)];
+  if let Some(feats) = as_ours(r) {
+    return vec![reading(l, ours.clone(), &feats, true)];
   }
+  let left = Artists::parse(l);
   let mut out = Vec::new();
   if !ours.is_empty() {
-    out.push(reading(&whole.base, ours, &[], true));
+    out.push(reading(&whole.base, ours.clone(), &[], true));
   }
   if !left.is_empty() {
     out.push(reading(r, left.clone(), &left.feats, false));
@@ -898,11 +1165,11 @@ mod tests {
     let credit = |names: &[&str], featured| Credit {
       names: names.iter().map(|s| s.to_string()).collect(),
       featured,
-      id: String::new(),
+      ..Credit::default()
     };
     let check = |tag: &str, credits: &[Credit], phrase: &str, want: Agree| {
       let got = agree(&Artists::parse(tag), &[], credits, phrase, &[]);
-      assert_eq!(got, want, "{tag} / {phrase}");
+      assert_eq!(got.level, want, "{tag} / {phrase}");
     };
     let duo = [credit(&["Simon & Garfunkel"], false)];
     check("Simon and Garfunkel", &duo, "Simon & Garfunkel", Agree::All);
@@ -910,14 +1177,16 @@ mod tests {
     let two = [credit(&["Queen"], false), credit(&["David Bowie"], false)];
     check("Queen & David Bowie", &two, "Queen & David Bowie", Agree::All);
     check("David Bowie, Queen", &two, "Queen & David Bowie", Agree::All);
-    check("Queen", &two, "Queen & David Bowie", Agree::Lead);
+    check("Queen", &two, "Queen & David Bowie", Agree::Extra);
+    check("Queen, Elton John", &two, "Queen & David Bowie", Agree::Missing);
     check("David Bowie", &two, "Queen & David Bowie", Agree::No);
     let feat = [
       credit(&["Beyonc\u{e9}"], false),
       credit(&["JAY\u{2010}Z", "Jay Z"], true),
     ];
     let phrase = "Beyonc\u{e9} feat. JAY\u{2010}Z";
-    check("Beyonce", &feat, phrase, Agree::All);
+    check("Beyonce", &feat, phrase, Agree::Extra);
+    check("Beyonce feat. Nas", &feat, phrase, Agree::Missing);
     check("Beyonce, Jay-Z", &feat, phrase, Agree::All);
     check("Beyonce feat. Jay-Z", &feat, phrase, Agree::All);
     check("Jay-Z", &feat, phrase, Agree::No);
@@ -930,7 +1199,18 @@ mod tests {
     // An alias in another script.
     let sakamoto = [credit(&["\u{5742}\u{672c}\u{4e5d}", "Kyu Sakamoto"], false)];
     check("Kyu Sakamoto", &sakamoto, "\u{5742}\u{672c}\u{4e5d}", Agree::All);
-    let text = |tag: &str, feats: &[String], theirs: &str| agree_text(&Artists::parse(tag), feats, theirs, &[]);
+    // A name that looks like two, as a guest and as the artist.
+    let tyler = [credit(&["Kali Uchis"], false), credit(&["Tyler, The Creator"], true)];
+    let phrase = "Kali Uchis feat. Tyler, The Creator";
+    check("Kali Uchis feat. Tyler, The Creator", &tyler, phrase, Agree::All);
+    check("Kali Uchis", &tyler, phrase, Agree::Extra);
+    check(
+      "Tyler, the Creator",
+      &[credit(&["Tyler, The Creator"], false)],
+      "Tyler, The Creator",
+      Agree::All,
+    );
+    let text = |tag: &str, feats: &[String], theirs: &str| agree_text(&Artists::parse(tag), feats, theirs, &[]).level;
     assert_eq!(
       text("Beyonc\u{e9}", &["JAY-Z".into()], "Beyonc\u{e9}, JAY-Z"),
       Agree::All
@@ -981,6 +1261,75 @@ mod tests {
     );
     assert_eq!(got("Bohemian Rhapsody", ""), []);
     assert_eq!(got("", "Queen"), []);
+  }
+
+  #[test]
+  fn brackets_are_paired_in_one_pass() {
+    let pairs = |s: &str| brackets(&s.chars().collect::<Vec<_>>());
+    assert_eq!(pairs("a(b(c)d)")[1], Some(7));
+    assert_eq!(pairs("a(b(c)d)")[3], Some(5));
+    assert_eq!(pairs(")("), [None, None]);
+    assert_eq!(pairs("([)]")[..2], [Some(2), Some(3)]);
+    // Going through the rest of the text for every bracket would take hours.
+    let many = vec!['('; 2_000_000];
+    assert!(brackets(&many).iter().all(Option::is_none));
+    // A text longer than any title is cut.
+    assert_eq!(parse_title(&"(".repeat(100_000)).base.len(), MAX_TEXT);
+    assert!(Artists::parse(&"a".repeat(MAX_TEXT + 1)).is_empty());
+    assert!(!too_long(&"\u{e9}".repeat(MAX_TEXT)) && too_long(&"\u{e9}".repeat(MAX_TEXT + 1)));
+  }
+
+  #[test]
+  fn guests_in_titles() {
+    let feats = |s: &str| parse_title(s).feats;
+    for s in [
+      "Song (feat. A)",
+      "Song (feat.A)",
+      "Song [Featuring: A]",
+      "Song (with A)",
+      "Song ft. A",
+    ] {
+      assert_eq!(feats(s), ["A"], "{s}");
+    }
+    let t = parse_title("Dua Lipa ft. A - Song");
+    assert_eq!((t.base.as_str(), t.feats), ("Dua Lipa - Song", vec!["A".to_string()]));
+    // A marker without a name is no guest, and the title keeps it.
+    assert_eq!(parse_title("Song (feat. ...)").base, "Song (feat. ...)");
+  }
+
+  #[test]
+  fn album_names() {
+    let same = |a: &str, b: &str| album_key(a) == album_key(b);
+    assert!(same("Thriller (25th Anniversary Edition)", "Thriller"));
+    assert!(same("Hell Freezes Over (Remastered) [Live]", "Hell Freezes Over"));
+    assert!(!same("Queen (Live in Rome)", "Queen (Live in Oslo)"));
+    assert!(!same("Red (Taylor's Version)", "Red"));
+    assert_eq!(album_key(""), "");
+    let kinds = |s: &str| album_kinds(s).into_iter().collect::<Vec<_>>();
+    assert_eq!(kinds("Red (Taylor's Version)"), [Kind::Rerecorded]);
+    assert_eq!(kinds("MTV Unplugged in New York"), [Kind::Live]);
+    assert_eq!(kinds("The Concert in Central Park"), [Kind::Live]);
+    assert_eq!(kinds("Covers"), []);
+  }
+
+  #[test]
+  fn concerts_are_named_by_place_or_year() {
+    let names = |title: &str| readings(title, "Queen")[0].names_concert();
+    for t in ["Song (Live at Wembley)", "Song - Live 1986", "Song (Live in Rio)"] {
+      assert!(names(t), "{t}");
+    }
+    for t in [
+      "Song (Live)",
+      "Song (Live / Remastered 2011)",
+      "Song - Live - 2011 Remaster",
+      "Song (Live at the BBC)",
+      "Song (Live on Tour)",
+      "Song (Queen Live)",
+      "Song (Live, 12)",
+      "Song at Wembley",
+    ] {
+      assert!(!names(t), "{t}");
+    }
   }
 
   #[test]

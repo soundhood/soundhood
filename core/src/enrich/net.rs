@@ -1,7 +1,7 @@
 //! The only place that talks to the network: what may be asked ([`Request`]), how it is carried
 //! ([`Transport`]), and the waiting, retrying and giving up ([`Gate`]).
 
-use super::{Reason, ReasonCode, Stop, StopCode};
+use super::{Allowed, Reason, ReasonCode, Stop, StopCode};
 use crate::error::{Error, Result};
 use std::io::Read;
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -76,10 +76,10 @@ impl Request {
     }
   }
 
-  /// Largest answer read. The biggest real ones are about 0.5 MB (a song on 350 releases).
+  /// Largest answer read. The biggest real page is about 0.5 MB (a song on 350 releases).
   pub fn max_bytes(&self) -> usize {
     match self {
-      Request::Recordings { .. } => 8 << 20,
+      Request::Recordings { .. } => 2 << 20,
       Request::ReleaseGroup { .. } => 256 << 10,
       Request::LyricsGet { .. } => 1 << 20,
       Request::LyricsSearch { .. } => 4 << 20,
@@ -358,8 +358,23 @@ struct GateState {
   paused: Option<(u64, String)>,
 }
 
+impl GateState {
+  /// No request before `at`; of two waits the later one counts.
+  fn wait_for(&mut self, at: u64) {
+    self.not_before = self.not_before.max(at);
+  }
+
+  fn pause(&mut self, until: u64, why: &str) {
+    if self.paused.as_ref().is_none_or(|p| p.0 < until) {
+      self.paused = Some((until, why.to_string()));
+    }
+  }
+}
+
 /// What a request needs around it.
 pub(crate) struct Net<'a> {
+  /// Looked at before every request.
+  pub allowed: &'a Allowed,
   pub transport: &'a dyn Transport,
   pub clock: &'a dyn Clock,
   pub cancel: &'a AtomicBool,
@@ -368,17 +383,24 @@ pub(crate) struct Net<'a> {
 }
 
 impl Net<'_> {
-  fn check_cancel(&self) -> std::result::Result<(), CallError> {
+  /// Whether a request may still be made: not cancelled, and not switched off since.
+  fn check(&self, service: Service) -> std::result::Result<(), CallError> {
     if self.cancel.load(Ordering::Relaxed) {
       return Err(CallError::Stop(Stop::new(StopCode::Cancelled)));
+    }
+    if !self.allowed.any() {
+      return Err(CallError::Stop(Stop::new(StopCode::SwitchedOff)));
+    }
+    if !self.allowed.service(service) {
+      return Err(CallError::Answer(Reason::about(ReasonCode::ServiceOff, service)));
     }
     Ok(())
   }
 
-  /// Waits in short steps, so a cancel takes effect at once.
-  fn wait_until(&self, at: u64) -> std::result::Result<(), CallError> {
+  /// Waits in short steps, so a cancel or the switch takes effect at once.
+  fn wait_until(&self, service: Service, at: u64) -> std::result::Result<(), CallError> {
     loop {
-      self.check_cancel()?;
+      self.check(service)?;
       let left = at.saturating_sub(self.clock.now_ms());
       if left == 0 {
         return Ok(());
@@ -414,7 +436,7 @@ impl Gate {
 
   fn lock(&self, net: &Net) -> std::result::Result<MutexGuard<'_, GateState>, CallError> {
     loop {
-      net.check_cancel()?;
+      net.check(self.service)?;
       match self.state.try_lock() {
         Ok(state) => return Ok(state),
         Err(TryLockError::Poisoned(p)) => return Ok(p.into_inner()),
@@ -434,59 +456,89 @@ impl Gate {
     let mut tries = 0u32;
     loop {
       tries += 1;
-      let reply = self.send(net, request)?;
-      let step = self.judge(reply, tries, net.clock.unix(), &parse);
-      let mut state = self.lock(net)?;
-      let now = net.clock.now_ms();
-      match step {
-        Step::Answer(answer) => {
-          state.failures = 0;
-          return Ok(answer);
-        }
-        Step::Again(wait) => state.not_before = now + wait.as_millis() as u64,
-        Step::Failed(code) => {
-          state.failures += 1;
-          if state.failures >= FAILURES_TO_PAUSE {
-            let text = format!("{} does not answer properly right now.", self.service.name());
-            state.failures = 0;
-            state.paused = Some((now + PAUSE.as_millis() as u64, text.clone()));
-            return Err(CallError::ServiceOut(text));
-          }
-          return Err(CallError::Answer(Reason::about(code, self.service)));
-        }
-        Step::Pause(time, text) => {
-          state.paused = Some((now + time.as_millis() as u64, text.clone()));
-          return Err(CallError::ServiceOut(text));
-        }
-        Step::Stop(code) => return Err(CallError::Stop(Stop::about(code, self.service))),
+      if let Some(done) = self.turn(net, request, tries, &parse) {
+        return done;
       }
     }
   }
 
-  /// One request, alone and spaced: the lock is held from the wait to the end of the answer.
-  fn send(&self, net: &Net, request: &Request) -> std::result::Result<std::result::Result<Reply, NetError>, CallError> {
-    let mut state = self.lock(net)?;
+  /// One request, alone and spaced. The lock is held from the wait until everything the answer says
+  /// about later requests is stored, so nothing of it is lost when the song fails, the run is
+  /// cancelled or another run is waiting. `None`: ask again.
+  fn turn<T>(
+    &self,
+    net: &Net,
+    request: &Request,
+    tries: u32,
+    parse: &impl Fn(&[u8]) -> Option<T>,
+  ) -> Option<std::result::Result<Option<T>, CallError>> {
+    let mut state = match self.lock(net) {
+      Ok(state) => state,
+      Err(e) => return Some(Err(e)),
+    };
     if let Some((until, why)) = &state.paused {
       let left = until.saturating_sub(net.clock.now_ms());
       if left > 0 {
         let minutes = left.div_ceil(60_000);
         let unit = if minutes == 1 { "minute" } else { "minutes" };
-        return Err(CallError::ServiceOut(format!("{why} Try again in {minutes} {unit}.")));
+        let text = format!("{why} Try again in {minutes} {unit}.");
+        return Some(Err(CallError::ServiceOut(text)));
       }
       state.paused = None;
     }
-    net.wait_until(state.not_before)?;
+    if let Err(e) = net.wait_until(self.service, state.not_before) {
+      return Some(Err(e));
+    }
     net.requests.set(net.requests.get() + 1);
     let reply = net.transport.get(request);
-    state.not_before = net.clock.now_ms() + self.spacing.as_millis() as u64;
-    Ok(reply)
+    let now = net.clock.now_ms();
+    state.wait_for(now + self.spacing.as_millis() as u64);
+    // Whatever the answer is, a wait it asks for holds. A 511 is a Wi-Fi's, not the service's.
+    let asked = match &reply {
+      Ok(r) if r.status >= 400 && r.status != 511 => retry_after(&r.retry_after, net.clock.unix()),
+      _ => None,
+    };
+    if let Some(wish) = asked {
+      let until = now + wish.as_millis() as u64;
+      if wish > MAX_WAIT {
+        state.pause(until, &format!("{} asked for a break.", self.service.name()));
+      } else {
+        state.wait_for(until);
+      }
+    }
+    Some(match self.judge(reply, tries, asked, parse) {
+      Step::Answer(answer) => {
+        state.failures = 0;
+        Ok(answer)
+      }
+      Step::Again(wait) => {
+        state.wait_for(now + wait.as_millis() as u64);
+        return None;
+      }
+      Step::Failed(code) => {
+        state.failures += 1;
+        if state.failures >= FAILURES_TO_PAUSE {
+          let text = format!("{} does not answer properly right now.", self.service.name());
+          state.failures = 0;
+          state.pause(now + PAUSE.as_millis() as u64, &text);
+          Err(CallError::ServiceOut(text))
+        } else {
+          Err(CallError::Answer(Reason::about(code, self.service)))
+        }
+      }
+      Step::Pause(time, text) => {
+        state.pause(now + time.as_millis() as u64, &text);
+        Err(CallError::ServiceOut(text))
+      }
+      Step::Stop(code) => Err(CallError::Stop(Stop::about(code, self.service))),
+    })
   }
 
   fn judge<T>(
     &self,
     reply: std::result::Result<Reply, NetError>,
     tries: u32,
-    unix: i64,
+    asked: Option<Duration>,
     parse: &impl Fn(&[u8]) -> Option<T>,
   ) -> Step<T> {
     let again_once = |wait: u64, otherwise| match tries {
@@ -503,6 +555,7 @@ impl Gate {
       Err(NetError::TooBig) => return Step::Failed(ReasonCode::BadAnswer),
     };
     let web_page = is_web_page(&r);
+    let long_wish = asked.filter(|w| *w > MAX_WAIT);
     match r.status {
       200 if web_page => Step::Stop(StopCode::SignInPage),
       300..=399 | 511 => Step::Stop(StopCode::SignInPage),
@@ -512,25 +565,26 @@ impl Gate {
       },
       404 if !web_page => Step::Answer(None),
       429 | 503 => {
-        let asked = retry_after(&r.retry_after, unix);
         let wait = asked
           .unwrap_or_default()
           .max(Duration::from_millis(1500 << (tries - 1).min(4)));
         // MusicBrainz sheds load often (503 with "Retry-After: 1"); a 429 says this app is too fast.
         let most = if r.status == 503 { 5 } else { 3 };
-        if asked.is_some_and(|w| w > MAX_WAIT) {
-          let wait = wait.min(Duration::from_secs(24 * 60 * 60));
-          Step::Pause(wait, format!("{} asked for a break.", self.service.name()))
+        if let Some(wish) = long_wish {
+          Step::Pause(wish, format!("{} asked for a break.", self.service.name()))
         } else if tries < most {
           Step::Again(wait.min(MAX_WAIT))
         } else {
           Step::Failed(ReasonCode::ServiceBusy)
         }
       }
-      500..=599 => again_once(4, Step::Failed(ReasonCode::ServiceBusy)),
+      500..=599 => match long_wish {
+        Some(wish) => Step::Pause(wish, format!("{} asked for a break.", self.service.name())),
+        None => again_once(4, Step::Failed(ReasonCode::ServiceBusy)),
+      },
       400 | 414 | 404 => Step::Failed(ReasonCode::BadAnswer),
       s => Step::Pause(
-        REFUSED_PAUSE,
+        REFUSED_PAUSE.max(asked.unwrap_or_default()),
         format!("{} refused the request ({s}).", self.service.name()),
       ),
     }

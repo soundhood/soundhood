@@ -15,7 +15,7 @@ pub const FOUND_DAYS: i64 = 180;
 /// Oldest answers beyond this many are dropped.
 const MAX_ROWS: i64 = 50_000;
 /// Part of every key: raise it when the matching rules change, so old decisions are made again.
-const RULES: u32 = 1;
+const RULES: u32 = 2;
 const SCHEMA: i32 = 1;
 const DAY: i64 = 24 * 60 * 60;
 

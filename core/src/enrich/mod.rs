@@ -26,6 +26,8 @@ pub use run::{Enricher, Progress, RunReport};
 
 use crate::error::{Error, Result};
 use serde::{Deserialize, Serialize};
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::Arc;
 
 /// The user's settings for online lookups, as the host read them.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -40,12 +42,21 @@ pub struct Switches {
 /// reach the network takes one, so a call without the user's setting does not compile:
 ///
 /// ```compile_fail
-/// let allowed = soundhood_core::enrich::Allowed { musicbrainz: true, lrclib: true };
+/// let allowed = soundhood_core::enrich::Allowed { on: Default::default() };
 /// ```
+///
+/// It is looked at again before every request: with the [`OffSwitch`] kept from
+/// [`Allowed::off_switch`], switching off in Settings also ends a run that is under way.
 #[derive(Debug)]
 pub struct Allowed {
-  musicbrainz: bool,
-  lrclib: bool,
+  on: Arc<OnFlags>,
+}
+
+/// Shared between a run and the host's settings. A flag only ever goes from on to off.
+#[derive(Debug)]
+struct OnFlags {
+  musicbrainz: AtomicBool,
+  lrclib: AtomicBool,
 }
 
 impl Allowed {
@@ -57,16 +68,45 @@ impl Allowed {
     if !s.musicbrainz && !s.lrclib {
       return Err(Error::Refused("Every online lookup service is off in Settings.".into()));
     }
-    Ok(Allowed {
-      musicbrainz: s.musicbrainz,
-      lrclib: s.lrclib,
-    })
+    let on = OnFlags {
+      musicbrainz: AtomicBool::new(s.musicbrainz),
+      lrclib: AtomicBool::new(s.lrclib),
+    };
+    Ok(Allowed { on: Arc::new(on) })
+  }
+
+  /// The other end of this permission, for the host to keep while a run is under way.
+  pub fn off_switch(&self) -> OffSwitch {
+    OffSwitch { on: self.on.clone() }
   }
 
   pub(crate) fn service(&self, s: Service) -> bool {
     match s {
-      Service::Musicbrainz => self.musicbrainz,
-      Service::Lrclib => self.lrclib,
+      Service::Musicbrainz => self.on.musicbrainz.load(Ordering::SeqCst),
+      Service::Lrclib => self.on.lrclib.load(Ordering::SeqCst),
+    }
+  }
+
+  pub(crate) fn any(&self) -> bool {
+    self.service(Service::Musicbrainz) || self.service(Service::Lrclib)
+  }
+}
+
+/// Takes a permission back while it is in use. It cannot give one: what the user switches on again
+/// needs a new [`Allowed`].
+#[derive(Clone, Debug)]
+pub struct OffSwitch {
+  on: Arc<OnFlags>,
+}
+
+impl OffSwitch {
+  /// Takes over the user's new settings: what is off in them gets no further request.
+  pub fn apply(&self, s: &Switches) {
+    if !s.online_lookups || !s.musicbrainz {
+      self.on.musicbrainz.store(false, Ordering::SeqCst);
+    }
+    if !s.online_lookups || !s.lrclib {
+      self.on.lrclib.store(false, Ordering::SeqCst);
     }
   }
 }
@@ -178,7 +218,8 @@ pub enum Part<T> {
 }
 
 /// Both are safe to propose. `High`: everything agrees exactly. `Medium`: it agrees, with a detail
-/// the user may want to see (a length 2 to 5 seconds off, an artist taken from a video title).
+/// the user may want to see (a length 2 to 5 seconds off, an artist taken from a video title, a guest
+/// only the answer names, a live recording known by its album alone).
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum Confidence {
@@ -291,6 +332,8 @@ pub struct Stop {
 #[serde(rename_all = "snake_case")]
 pub enum StopCode {
   Cancelled,
+  /// The user switched online lookups off while the run was under way.
+  SwitchedOff,
   Offline,
   /// A web page came instead of data: usually a Wi-Fi sign-in page.
   SignInPage,
@@ -303,6 +346,7 @@ impl Stop {
   pub(crate) fn new(code: StopCode) -> Stop {
     let text = match code {
       StopCode::Cancelled => "Stopped. What was found so far is kept.",
+      StopCode::SwitchedOff => "Online lookups were switched off. What was found so far is kept.",
       StopCode::Offline => "No internet connection.",
       StopCode::SignInPage => {
         "The network answered with a web page instead of data, often a Wi-Fi sign-in page. Sign in and start again."

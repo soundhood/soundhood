@@ -9,6 +9,8 @@ use std::sync::atomic::{AtomicBool, AtomicU64, AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
+mod review;
+
 /// A clock that only moves when somebody sleeps. Past `cancel_at` it sets the flag.
 #[derive(Default)]
 struct TestClock {
@@ -299,8 +301,19 @@ fn recorded_answers() {
   // The studio song among 35 recordings; its album says the same.
   check(HOTEL, 1976, song("Hotel California", "The Eagles", 391_000), Ok(1976));
   // The live one of 1994: MusicBrainz' own date for that recording is 1976, its releases are not.
+  // The place, the year or the album must say so: any concert has the song in about this length.
   let live = song("Hotel California (Live)", "Eagles", 432_500);
-  check(HOTEL, 1976, live.clone(), Ok(1994));
+  check(HOTEL, 1994, live.clone(), Err(ReasonCode::Ambiguous));
+  let named = song("Hotel California (Live 1994)", "Eagles", 432_500);
+  check(HOTEL, 1994, named, Ok(1994));
+  // One with more words of its own is known only from a compilation.
+  let named = song("Hotel California (Live on MTV, 1994)", "Eagles", 432_500);
+  check(HOTEL, 1994, named, Err(ReasonCode::OnlyCompilations));
+  let by_title_and_album = SongFacts {
+    album: "Hell Freezes Over".into(),
+    ..live.clone()
+  };
+  assert_eq!(year(&music(HOTEL, 1994).one(&by_title_and_album, &YEARS)), Ok(1994));
   // The same without the word in the title, but with a file name or an album that says it.
   let quiet = SongFacts {
     title: "Hotel California".into(),
@@ -310,19 +323,37 @@ fn recorded_answers() {
     file_name: "Hotel California (Live) - Eagles.m4a".into(),
     ..quiet.clone()
   };
-  check(HOTEL, 1976, by_file, Ok(1994));
+  check(HOTEL, 1994, by_file, Err(ReasonCode::Ambiguous));
   let by_album = SongFacts {
     album: "Hell Freezes Over (Live)".into(),
     ..quiet.clone()
   };
-  assert_eq!(year(&music(HOTEL, 1976).one(&by_album, &YEARS)), Ok(1994));
+  assert_eq!(year(&music(HOTEL, 1994).one(&by_album, &YEARS)), Ok(1994));
   // Without any such word the length fits no studio recording that is on an album of its own.
   check(HOTEL, 1976, quiet, Err(ReasonCode::OnlyCompilations));
-  // Japanese: the single of 1961 is the first; 6 seconds longer it would be 1963, so no year.
+  // Japanese: the single of 1961 is the first, but he recorded the song again and again until 1974,
+  // so only the album tells. 6 seconds longer, on an album of 1963, the single speaks against it.
   let sakamoto = "\u{5742}\u{672c}\u{4e5d}";
   let title = "\u{4e0a}\u{3092}\u{5411}\u{3044}\u{3066}\u{6b69}\u{3053}\u{3046}";
-  check(SUKIYAKI, 1961, song(title, sakamoto, 185_500), Ok(1961));
-  check(SUKIYAKI, 1963, song(title, sakamoto, 191_500), Err(ReasonCode::Unsure));
+  check(
+    SUKIYAKI,
+    1961,
+    song(title, sakamoto, 185_500),
+    Err(ReasonCode::Ambiguous),
+  );
+  let by_album = SongFacts {
+    album: title.into(),
+    ..song(title, sakamoto, 185_500)
+  };
+  assert_eq!(year(&music(SUKIYAKI, 1961).one(&by_album, &YEARS)), Ok(1961));
+  let later = SongFacts {
+    album: "\u{4e5d}\u{3061}\u{3083}\u{3093}\u{306e}\u{6b4c}".into(),
+    ..song(title, sakamoto, 191_500)
+  };
+  assert_eq!(
+    year(&music(SUKIYAKI, 1963).one(&later, &YEARS)),
+    Err(ReasonCode::Unsure)
+  );
   // The title in Latin letters is not what MusicBrainz has.
   check(
     SUKIYAKI,
@@ -442,7 +473,7 @@ fn tricky_cases() {
       Ok(1985),
     ),
     (
-      "compilation a year older: the album, not sure",
+      "compilation a year older: the album's year is known to be late",
       s("Song"),
       one(rec(
         "Song",
@@ -450,7 +481,7 @@ fn tricky_cases() {
         200_000,
         &[rel("Album+Compilation", "Sampler", "1984"), album85()],
       )),
-      Ok(1985),
+      Err(ReasonCode::Unsure),
     ),
     (
       "compilation years older: the album's year is wrong",
@@ -519,8 +550,22 @@ fn tricky_cases() {
       Err(ReasonCode::NotKnown),
     ),
     (
-      "live song, one live recording",
+      "live song, one live recording, nothing that says which",
       s("Song (Live)"),
+      one(noted(
+        rec(
+          "Song",
+          &["Band"],
+          200_500,
+          &[rel("Album+Live", "On Stage", "1990-01-01")],
+        ),
+        "live, 1989-05-05: Hall, Town",
+      )),
+      Err(ReasonCode::Ambiguous),
+    ),
+    (
+      "live song that names the year of the concert",
+      s("Song (Live 1989)"),
       answer(&[
         studio(200_000),
         noted(
@@ -658,7 +703,7 @@ fn tricky_cases() {
       Err(ReasonCode::Unsure),
     ),
     (
-      "only the first artist agrees",
+      "a guest only the answer names",
       s("Song"),
       one(rec("Song", &["Band", "Guest"], 200_000, &[album85()])),
       Ok(1985),
@@ -772,13 +817,9 @@ fn a_later_edition_of_an_older_album_gives_no_year() {
     _ => ok(data2.clone()),
   });
   assert_eq!(sureness(&b.one(&s, &YEARS)), Confidence::Medium);
-  // Two albums and singles from that year speak for each other: no second question.
-  let both = answer(&[rec(
-    "Song",
-    &["Band"],
-    200_000,
-    &[rel("Album", "First Album", "2011"), rel("Single", "Song", "2011")],
-  )]);
+  // Two singles from that year speak for each other: no second question.
+  let singles = [rel("Single", "Song", "2011"), rel("Single", "Song / Other", "2011")];
+  let both = answer(&[rec("Song", &["Band"], 200_000, &singles)]);
   let b = music(&both, 1976);
   assert_eq!(year(&b.one(&s, &YEARS)), Ok(2011));
   assert_eq!(b.requests(), 1);
@@ -905,7 +946,7 @@ fn more_than_one_page() {
     let (title, year) = if *offset == 100 {
       ("Song", "1985")
     } else {
-      ("Song", "1999")
+      ("Song", "1990")
     };
     let recordings: Vec<Value> = (0..100)
       .map(|_| rec(title, &["Band"], 200_000, &[rel("Album", year, year)]))
@@ -953,9 +994,17 @@ fn lyrics_by_the_direct_question() {
       lrc: entry["syncedLyrics"].as_str().unwrap().into()
     }
   );
-  // Without an album, and with a guest the service does not name.
-  let b = Bench::new(|_, _| ok(GET_NO_ALBUM));
-  assert!(lyrics(&b.one(&song("Crazy in Love (feat. JAY-Z)", "Beyonce", 236_000), &LYRICS)).is_ok());
+  // Without an album. With a guest the service does not name it is another version.
+  let no_album = || {
+    Bench::new(|r, _| match r {
+      Request::LyricsGet { .. } => ok(GET_NO_ALBUM),
+      _ => ok("[]"),
+    })
+  };
+  let s = song("Crazy in Love", "Beyonce", 236_000);
+  assert!(lyrics(&no_album().one(&s, &LYRICS)).is_ok());
+  let s = song("Crazy in Love (feat. JAY-Z)", "Beyonce", 236_000);
+  assert_eq!(lyrics(&no_album().one(&s, &LYRICS)), Err(ReasonCode::NoMatch));
   // The service answers with another song: checked, refused, then searched.
   for other in [
     song("Bohemian Rhapsody", "Another", 354_500),
@@ -968,7 +1017,7 @@ fn lyrics_by_the_direct_question() {
       Request::LyricsGet { .. } => ok(GET),
       _ => ok("[]"),
     });
-    assert_eq!(lyrics(&b.one(&other, &LYRICS)), Err(ReasonCode::NotKnown), "{other:?}");
+    assert_eq!(lyrics(&b.one(&other, &LYRICS)), Err(ReasonCode::NoMatch), "{other:?}");
   }
 }
 
@@ -1129,7 +1178,9 @@ fn one_request_at_a_time_for_the_whole_process() {
       let (gate, slow) = (gate.clone(), slow.clone());
       scope.spawn(move || {
         let (clock, cancel, requests) = (TestClock::default(), AtomicBool::new(false), std::cell::Cell::new(0));
+        let allowed = allowed();
         let net = super::net::Net {
+          allowed: &allowed,
           transport: slow.as_ref(),
           clock: &clock,
           cancel: &cancel,
@@ -1347,7 +1398,7 @@ fn a_second_run_asks_only_for_what_is_new() {
   let mut songs = vec![song("Known Song", "Band", 200_000), song("Lost Song", "Band", 200_000)];
   let b = bench();
   let (first, _) = b.run(&songs, &Ask::missing());
-  assert_eq!(b.requests(), 6);
+  assert_eq!(b.requests(), 7);
   drop(b);
   songs.push(song("Known Newcomer", "Band", 200_000));
   let b = bench();

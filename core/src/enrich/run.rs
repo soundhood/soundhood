@@ -9,7 +9,7 @@ use super::{Stop, StopCode, Transport, YearFound};
 use crate::error::Result;
 use serde::{Deserialize, Serialize};
 use std::cell::Cell;
-use std::collections::HashMap;
+use std::collections::{BTreeSet, HashMap};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
 
@@ -47,8 +47,8 @@ pub struct RunReport {
   pub notes: Vec<String>,
 }
 
-/// Looks songs up. Make one per run: it holds the user's permission as it was then. It can be moved
-/// to another thread.
+/// Looks songs up. Make one per run: it holds the user's permission, which the host can take back at
+/// any time ([`Allowed::off_switch`]). It can be moved to another thread.
 pub struct Enricher {
   allowed: Allowed,
   transport: Box<dyn Transport>,
@@ -100,6 +100,7 @@ impl Enricher {
     self.cache.tidy(self.clock.unix());
     let requests = Cell::new(0);
     let net = Net {
+      allowed: &self.allowed,
       transport: self.transport.as_ref(),
       clock: self.clock.as_ref(),
       cancel,
@@ -127,6 +128,10 @@ impl Enricher {
     for (i, song) in songs.iter().enumerate() {
       if cancel.load(Ordering::Relaxed) {
         report.stopped = Some(Stop::new(StopCode::Cancelled));
+        break;
+      }
+      if !self.allowed.any() {
+        report.stopped = Some(Stop::new(StopCode::SwitchedOff));
         break;
       }
       let needs = left[i];
@@ -240,7 +245,7 @@ impl Run<'_> {
       }
     };
     if needs.year || needs.album {
-      match self.kept(song, "year", |run| run.year(song, &readings)) {
+      match self.kept(song, "year", |_| true, |run| run.year(song, &readings)) {
         Ok(Ok(found)) => fill_year(&mut p, found, song, needs),
         Ok(Err(reason)) | Err(Halt::Reason(reason)) => {
           if needs.year {
@@ -254,7 +259,9 @@ impl Run<'_> {
       }
     }
     if needs.lyrics {
-      p.lyrics = match self.kept(song, "lyrics", |run| run.lyrics(song, &readings)) {
+      // "No words" is asked again sooner: somebody may add them.
+      let lasting = |f: &lrclib::Found| f.lyrics != super::Lyrics::Instrumental;
+      p.lyrics = match self.kept(song, "lyrics", lasting, |run| run.lyrics(song, &readings)) {
         Ok(Ok(found)) => Part::Found {
           value: found.lyrics,
           source: Service::Lrclib,
@@ -268,11 +275,12 @@ impl Run<'_> {
     Ok(p)
   }
 
-  /// The answer from the cache, or `ask`ed for and kept.
+  /// The answer from the cache, or `ask`ed for and kept: 180 days when it is `lasting`, else 30.
   fn kept<T: Serialize + for<'d> Deserialize<'d>>(
     &mut self,
     song: &SongFacts,
     what: &str,
+    lasting: impl Fn(&T) -> bool,
     ask: impl FnOnce(&mut Self) -> std::result::Result<std::result::Result<T, Reason>, Halt>,
   ) -> std::result::Result<std::result::Result<T, Reason>, Halt> {
     let seconds = (song.duration_ms / 1000).to_string();
@@ -284,7 +292,8 @@ impl Run<'_> {
     }
     let answer = ask(self)?;
     if !matches!(&answer, Err(r) if r.code.is_temporary()) {
-      self.enricher.cache.put(&key, answer.is_ok(), &answer, now);
+      let lasting = answer.as_ref().is_ok_and(lasting);
+      self.enricher.cache.put(&key, lasting, &answer, now);
     }
     Ok(answer)
   }
@@ -292,6 +301,9 @@ impl Run<'_> {
   /// One question to one service.
   fn call<T>(&mut self, request: &Request, parse: impl Fn(&[u8]) -> Option<T>) -> std::result::Result<Option<T>, Halt> {
     let service = request.service();
+    if !self.enricher.allowed.any() {
+      return Err(Halt::Stop(Stop::new(StopCode::SwitchedOff)));
+    }
     if !self.enricher.allowed.service(service) {
       return Err(Halt::Reason(Reason::about(ReasonCode::ServiceOff, service)));
     }
@@ -312,17 +324,13 @@ impl Run<'_> {
   fn year(&mut self, song: &SongFacts, readings: &[Reading]) -> std::result::Result<YearAnswer, Halt> {
     let mut first_miss = None;
     for reading in readings {
-      let want = musicbrainz::Wanted {
-        reading,
-        album: &song.album,
-        duration_ms: song.duration_ms,
-      };
+      let want = musicbrainz::Wanted::new(reading, &song.album, song.duration_ms);
       let answer = match self.recordings(&want)? {
-        Ok(recordings) => musicbrainz::decide(&want, &recordings),
+        Ok(pile) => musicbrainz::decide(&want, pile),
         Err(reason) => Err(reason),
       };
       match answer {
-        Ok(found) => return self.check_group(found),
+        Ok(found) => return self.check_groups(found),
         // Only a song that is not there is worth a second reading; an unsure one stays unsure.
         Err(r) if matches!(r.code, ReasonCode::NotKnown | ReasonCode::NoMatch) => {
           first_miss.get_or_insert(r);
@@ -333,12 +341,13 @@ impl Run<'_> {
     Ok(Err(first_miss.unwrap_or_else(no_artist)))
   }
 
-  /// Every recording that fits the question, over as many pages as it takes.
+  /// Every recording that fits the question, over as many pages as it takes. Of each page only what
+  /// the decision needs is kept.
   fn recordings(
     &mut self,
     want: &musicbrainz::Wanted,
-  ) -> std::result::Result<std::result::Result<Vec<musicbrainz::Recording>, Reason>, Halt> {
-    let mut all = Vec::new();
+  ) -> std::result::Result<std::result::Result<musicbrainz::Pile, Reason>, Halt> {
+    let mut all = musicbrainz::Pile::default();
     for page in 0..MAX_PAGES {
       let request = Request::Recordings {
         title: want.reading.title.base.clone(),
@@ -348,15 +357,15 @@ impl Run<'_> {
         studio: want.reading.title.is_plain(),
         offset: page * PAGE,
       };
-      let found = self.call(&request, |b| serde_json::from_slice::<musicbrainz::Search>(b).ok())?;
+      let found = self.call(&request, musicbrainz::Search::read)?;
       let Some(found) = found else { break };
-      let empty = found.recordings.is_empty();
-      all.extend(found.recordings);
-      if empty || all.len() as u64 >= found.count {
+      let (empty, count) = (found.recordings.is_empty(), found.count);
+      all.add(want, found);
+      if empty || all.seen >= count {
         return Ok(Ok(all));
       }
     }
-    if all.is_empty() {
+    if all.seen == 0 {
       return Ok(Ok(all));
     }
     Ok(Err(Reason::new(
@@ -365,38 +374,37 @@ impl Run<'_> {
     )))
   }
 
-  /// A year that rests on one album only is compared with that album's own first year: a song that
-  /// first shows up on a later edition of an older album may be older than its recording says.
-  fn check_group(&mut self, mut found: musicbrainz::Found) -> std::result::Result<YearAnswer, Halt> {
-    let Some(id) = found.check_group.take() else {
-      return Ok(Ok(found));
-    };
-    let key = cache::key(&["group", &id]);
-    let now = self.enricher.clock.unix();
-    let first = match self.enricher.cache.get::<Option<i32>>(&key, now) {
-      Some(first) => first,
-      None => {
-        let parse = |b: &[u8]| serde_json::from_slice::<musicbrainz::Group>(b).ok();
-        let group = self.call(&Request::ReleaseGroup { id }, parse)?;
-        let first = group.and_then(|g| g.year());
-        self.enricher.cache.put(&key, first.is_some(), &first, now);
-        first
-      }
-    };
-    match first {
-      Some(y) if y < found.year => Ok(Err(Reason::new(
-        ReasonCode::Unsure,
-        format!(
-          "The song is known only from a {} edition of an album from {y}.",
-          found.year
-        ),
-      ))),
-      Some(y) if y == found.year => Ok(Ok(found)),
-      _ => {
-        found.confidence = super::Confidence::Medium;
-        Ok(Ok(found))
+  /// The albums a year rests on are compared with their own first year: a song that first shows up on
+  /// a later edition of an older album may be older than its recording says.
+  fn check_groups(&mut self, mut found: musicbrainz::Found) -> std::result::Result<YearAnswer, Halt> {
+    for id in std::mem::take(&mut found.check_groups) {
+      let key = cache::key(&["group", &id]);
+      let now = self.enricher.clock.unix();
+      let first = match self.enricher.cache.get::<Option<i32>>(&key, now) {
+        Some(first) => first,
+        None => {
+          let parse = |b: &[u8]| serde_json::from_slice::<musicbrainz::Group>(b).ok();
+          let group = self.call(&Request::ReleaseGroup { id }, parse)?;
+          let first = group.and_then(|g| g.year());
+          self.enricher.cache.put(&key, first.is_some(), &first, now);
+          first
+        }
+      };
+      match first {
+        Some(y) if y < found.year => {
+          return Ok(Err(Reason::new(
+            ReasonCode::Unsure,
+            format!(
+              "The song is known only from a {} edition of an album from {y}.",
+              found.year
+            ),
+          )))
+        }
+        Some(y) if y == found.year => {}
+        _ => found.confidence = super::Confidence::Medium,
       }
     }
+    Ok(Ok(found))
   }
 
   fn lyrics(&mut self, song: &SongFacts, readings: &[Reading]) -> std::result::Result<LyricsAnswer, Halt> {
@@ -408,24 +416,35 @@ impl Run<'_> {
           "The title says the song has no words.",
         )));
       }
-      let title = lrclib::ask_title(reading);
+      let want = lrclib::Wanted::new(reading, &song.album, song.duration_ms);
       let get = Request::LyricsGet {
-        title: title.clone(),
+        title: lrclib::ask_title(reading),
         artist: reading.artist.whole.clone(),
         album: song.album.clone(),
         seconds: (song.duration_ms + 500) / 1000,
       };
       let entry = self.call(&get, |b| serde_json::from_slice::<lrclib::Entry>(b).ok())?;
-      if let Some(found) = entry.and_then(|e| lrclib::from_get(reading, song.duration_ms, &e)) {
+      if let Some(found) = entry.as_ref().and_then(|e| lrclib::from_get(&want, e)) {
         return Ok(Ok(found));
       }
-      let search = Request::LyricsSearch {
-        title,
-        artist: reading.artist.lead().to_string(),
-      };
-      let parse = |b: &[u8]| serde_json::from_slice::<Vec<lrclib::Entry>>(b).ok();
-      let entries = self.call(&search, parse)?.unwrap_or_default();
-      match lrclib::from_search(reading, song.duration_ms, &entries) {
+      // What the direct question gave is weighed with the rest.
+      let mut entries: Vec<lrclib::Entry> = entry.into_iter().collect();
+      let mut answer = Err(no_artist());
+      for title in lrclib::search_titles(reading) {
+        let search = Request::LyricsSearch {
+          title,
+          artist: reading.artist.lead().to_string(),
+        };
+        lrclib::merge(
+          &mut entries,
+          self.call(&search, lrclib::read_search)?.unwrap_or_default(),
+        );
+        answer = lrclib::from_search(&want, &entries);
+        if !matches!(&answer, Err(r) if matches!(r.code, ReasonCode::NotKnown | ReasonCode::NoMatch)) {
+          break;
+        }
+      }
+      match answer {
         Ok(found) => return Ok(Ok(found)),
         Err(r) if matches!(r.code, ReasonCode::NotKnown | ReasonCode::NoMatch) => {
           first_miss.get_or_insert(r);
@@ -452,6 +471,12 @@ fn readings(song: &SongFacts) -> std::result::Result<Vec<Reading>, Reason> {
       "The song has no title, so nothing can be looked up.",
     ));
   }
+  if text::too_long(&song.title) {
+    return Err(Reason::new(
+      ReasonCode::NoTitle,
+      "The song's title is too long to be one, so nothing can be looked up.",
+    ));
+  }
   if song.duration_ms == 0 {
     return Err(Reason::new(
       ReasonCode::NoDuration,
@@ -463,16 +488,40 @@ fn readings(song: &SongFacts) -> std::result::Result<Vec<Reading>, Reason> {
     return Err(no_artist());
   }
   let stem = song.file_name.rsplit(['/', '\\']).next().unwrap_or_default();
-  let stem = stem.rsplit_once('.').map_or(stem, |s| s.0);
-  let mut hints = text::parse_title(stem).kinds;
-  hints.extend(lrclib::album_kinds(&song.album));
+  // "Song (feat. X)" without an ending keeps its "X)".
+  let ending = |s: &str| s.len() <= 5 && s.chars().all(|c| c.is_ascii_alphanumeric());
+  let stem = stem.rsplit_once('.').filter(|s| ending(s.1)).map_or(stem, |s| s.0);
+  let stem: String = stem.chars().take(text::MAX_TEXT).collect();
+  let file = text::parse_title(&stem);
+  // Without the artist's name at its end, a version after a dash shows: "Song - Live in X - Band".
+  let inner = text::readings(&stem, &song.artist).into_iter().next().map(|r| r.title);
+  let names: Vec<&text::Title> = [Some(&file), inner.as_ref()].into_iter().flatten().collect();
+  let album = text::parse_title(&song.album);
+  let album_kinds = text::album_kinds(&song.album);
   for r in &mut all {
     // A band called "Live" in the file name is no live recording.
     let of_artist = match text::classify(r.artist.lead(), Place::Tail) {
       Extra::Version(kinds, _) => kinds,
       _ => Default::default(),
     };
-    r.title.kinds.extend(hints.difference(&of_artist).copied());
+    let stated = r.title.kinds.clone();
+    let new = |kinds: &BTreeSet<Kind>| kinds.iter().any(|k| !stated.contains(k) && !of_artist.contains(k));
+    for t in &names {
+      r.title.kinds.extend(t.kinds.difference(&of_artist).copied());
+      // The words of a live song say where it was; those of another version, which one it is.
+      if (t.kinds.contains(&Kind::Live) && r.title.kinds.contains(&Kind::Live)) || new(&t.kinds) {
+        r.title.words.extend(t.words.iter().cloned());
+      }
+      r.hinted.extend(t.feats.iter().cloned());
+    }
+    if !album_kinds.contains(&Kind::Live) && new(&album_kinds) {
+      r.title.words.extend(album.words.iter().cloned());
+    }
+    r.title.kinds.extend(album_kinds.difference(&of_artist).copied());
+    // "Song (feat. X) - Single" names the guest of the song it is named after.
+    if album.key() == r.title.key() {
+      r.hinted.extend(album.feats.iter().cloned());
+    }
   }
   Ok(all)
 }
