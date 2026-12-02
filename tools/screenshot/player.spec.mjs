@@ -36,6 +36,59 @@ test.describe("phone layout (platform android)", { tag: "@phone" }, () => {
     await expect(times.locator(".SliderRow-start")).toHaveText("0:01");
   });
 
+  // Android's media controls (lock screen, notification, headphones): what they are told, and that a
+  // press on them does what the player's own buttons do.
+  test("Android's media controls show the song, and their buttons work", async ({ app, page }) => {
+    await app.open();
+    await openPlaylist(page, "Late Night");
+    await playSong(app, page, "Static Garden");
+    const told = () => page.evaluate(() => window.__soundhoodMock.playback.at(-1));
+    const press = (action, position) =>
+      page.evaluate(([a, p]) => window.__soundhoodMock.pluginEvent("media", { action: a, position: p }), [action, position]);
+    const audio = (what) => page.evaluate((w) => document.querySelector("audio")[w], what);
+    await expect.poll(told).toMatchObject({ state: "playing", title: "Static Garden", duration: 3 });
+    const first = await told();
+    expect(first.path, "the cover is read from the song's file").toMatch(/Static Garden/);
+    expect(first.artist, "the title and the artist apart, as the player shows them").toBe("Sola Brakke");
+
+    await press("pause");
+    await expect.poll(told).toMatchObject({ state: "paused", title: "Static Garden" });
+    await press("pause"); // a second press on a stale button changes nothing
+    await expect.poll(told).toMatchObject({ state: "paused", title: "Static Garden" });
+
+    // Paused, so the 3-second song cannot end in between.
+    await press("seek", 2.5);
+    await expect.poll(told).toMatchObject({ state: "paused", position: 2.5 });
+    expect(await audio("currentTime")).toBe(2.5);
+    await press("seek"); // to nowhere
+    expect(await audio("currentTime")).toBe(2.5);
+    await press("seek", 0);
+    await expect.poll(told).toMatchObject({ state: "paused", title: "Static Garden", position: 0 });
+    await press("play");
+    await expect.poll(told).toMatchObject({ state: "playing", title: "Static Garden" });
+
+    // A file that takes a moment to read, as on a phone.
+    await page.evaluate(() => { window.__soundhoodMock.delay.read_file_bytes = 300; });
+    await press("next");
+    await expect.poll(async () => (await told()).title).not.toBe("Static Garden");
+    await expect.poll(told).toMatchObject({ state: "playing" });
+    const second = (await told()).title;
+    const states = await page.evaluate((t) => window.__soundhoodMock.playback.filter((n) => n.title === t).map((n) => n.state), second);
+    expect([...new Set(states)], "on its way, then playing: never paused in between").toEqual(["loading", "playing"]);
+    await press("previous");
+    await expect.poll(told).toMatchObject({ state: "playing", title: "Static Garden" });
+
+    // Pause pressed while the next song is still on its way: it comes, and waits.
+    await press("next");
+    await expect.poll(told).toMatchObject({ state: "loading", title: second });
+    await press("pause");
+    await expect.poll(told).toMatchObject({ state: "paused", title: second });
+    await page.waitForTimeout(600);
+    expect(await told()).toMatchObject({ state: "paused", title: second });
+    await press("play");
+    await expect.poll(told).toMatchObject({ state: "playing", title: second });
+  });
+
   test("the full player slides back down when closed", async ({ app, page }, testInfo) => {
     test.skip(testInfo.project.use.viewport.width >= 720, "on wider shells the player is a pane and closes at once");
     await app.open();

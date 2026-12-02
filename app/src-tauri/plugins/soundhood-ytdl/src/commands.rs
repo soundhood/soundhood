@@ -177,7 +177,8 @@ pub(crate) async fn proton_logout<R: Runtime>(app: AppHandle<R>) -> Result<()> {
   }
 }
 
-/// Tells Android that music plays (or stopped), so the next song may start with the phone locked.
+/// Tells Android what plays: the next song may start with the phone locked, and Android's media
+/// controls show it. Their presses come back as the plugin's "media" event.
 #[command]
 pub(crate) async fn playback<R: Runtime>(app: AppHandle<R>, args: PlaybackArgs) -> Result<()> {
   #[cfg(mobile)]

@@ -1,7 +1,10 @@
 package com.mgmat.soundhood.ytdl
 
 import android.app.Activity
+import android.os.Handler
+import android.os.Looper
 import android.util.Log
+import android.view.View
 import android.webkit.WebView
 import app.tauri.annotation.Command
 import app.tauri.annotation.InvokeArg
@@ -42,9 +45,16 @@ class ProtonSyncArgs {
 
 @InvokeArg
 class PlaybackArgs {
-  var playing: Boolean = false
+  /** "playing", "paused", "loading" (the next song is on its way) or "none". */
+  var state: String = "none"
   var title: String = ""
   var artist: String = ""
+  var album: String = ""
+  /** The song's file: its cover is read from it. */
+  var path: String = ""
+  /** Seconds; 0 = unknown. */
+  var duration: Double = 0.0
+  var position: Double = 0.0
 }
 
 @InvokeArg
@@ -59,6 +69,9 @@ class CancelArgs {
  */
 private const val TAG = "SoundhoodYtdl"
 
+/** How long a press on Android's media controls keeps a hidden page awake: time to load a song. */
+private const val PAGE_AWAKE_MS = 10_000L
+
 /** The file that marks a generated fixture library (soundhood_core::fixtures::MARKER). */
 private const val FIXTURE_MARKER = ".soundhood-fixture"
 
@@ -68,7 +81,52 @@ class YtdlPlugin(private val activity: Activity) : Plugin(activity) {
   @Volatile private var initError: String? = null
   private val initLock = Object()
 
+  private val main = Handler(Looper.getMainLooper())
+  private var page: WebView? = null
+  private var onScreen = false
+  private val hidePage = Runnable {
+    val view = page
+    if (view != null && !onScreen) {
+      view.dispatchWindowVisibilityChanged(view.windowVisibility)
+      view.onPause()
+    }
+  }
+
+  /**
+   * A page that is hidden and silent for some minutes is put to sleep by the WebView: whatever is sent
+   * to it waits until the app is opened. So before a press is handed to it, the page is told it is
+   * visible for a moment; once it plays, its sound keeps it awake.
+   */
+  private fun wakePage() {
+    val view = page ?: return
+    if (onScreen) return
+    view.onResume()
+    view.dispatchWindowVisibilityChanged(View.VISIBLE)
+    main.removeCallbacks(hidePage)
+    main.postDelayed(hidePage, PAGE_AWAKE_MS)
+  }
+
+  @Deprecated("Tauri's newer overload takes an AppCompatActivity, which this module does not see")
+  override fun onResume() {
+    onScreen = true
+    main.removeCallbacks(hidePage)
+  }
+
+  @Deprecated("Tauri's newer overload takes an AppCompatActivity, which this module does not see")
+  override fun onPause() {
+    onScreen = false
+  }
+
   override fun load(webView: WebView) {
+    page = webView
+    // A press on Android's media controls goes to the page, which holds the player and the queue.
+    PlaybackService.onAsk = { what, positionMs ->
+      wakePage()
+      trigger("media", JSObject().apply {
+        put("action", what)
+        if (positionMs != null) put("position", positionMs / 1000.0)
+      })
+    }
     // Unpacking python on first run takes a few seconds, so never on the UI thread.
     thread(name = "ytdl-init") { ensureInit() }
   }
@@ -400,14 +458,36 @@ step("https youtube robots", lambda: urllib.request.urlopen("https://www.youtube
     }
   }
 
-  /** The player started, paused or ended a song (PlaybackService). */
+  /** The player started, paused, ended or moved within a song (PlaybackService). */
   @Command
   fun playback(invoke: Invoke) {
     val args = invoke.parseArgs(PlaybackArgs::class.java)
+    val now = NowPlaying(
+      state = when (args.state) {
+        "playing" -> NowPlaying.State.PLAYING
+        "paused" -> NowPlaying.State.PAUSED
+        "loading" -> NowPlaying.State.LOADING
+        else -> NowPlaying.State.NONE
+      },
+      title = args.title,
+      artist = args.artist,
+      album = args.album,
+      path = args.path,
+      durationMs = (args.duration * 1000).toLong().coerceAtLeast(0),
+      positionMs = (args.position * 1000).toLong().coerceAtLeast(0),
+    )
     activity.runOnUiThread {
-      PlaybackService.update(activity.applicationContext, args.playing, args.title, args.artist)
+      PlaybackService.update(activity.applicationContext, now)
       invoke.resolve(JSObject().apply { put("ok", true) })
     }
+  }
+
+  /** The page that plays the music goes with the app's screen; so do the controls. */
+  @Deprecated("Tauri's newer overload takes an AppCompatActivity, which this module does not see")
+  override fun onDestroy() {
+    main.removeCallbacks(hidePage)
+    page = null
+    PlaybackService.update(activity.applicationContext, NowPlaying(NowPlaying.State.NONE))
   }
 
   @Command

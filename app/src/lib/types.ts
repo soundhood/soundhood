@@ -36,7 +36,7 @@ export type ProtonStatus = { bundled: boolean; connected: boolean; username: str
 export type ProtonForm = { username: string; password: string; twofa: string };
 
 /** What the player held when it let go of a file that is about to be rewritten or moved. */
-export type HeldPlayback = { pos: number; wasPlaying: boolean; viaBytes: boolean };
+export type HeldPlayback = { pos: number; wasPlaying: boolean; viaBytes: boolean; ticket: number };
 
 /** Which developer tool is running ("" = none). */
 export type DevBusy = "" | "fixture" | "selftest" | "rebuild";

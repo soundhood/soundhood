@@ -1,4 +1,4 @@
-// register_listener / remove_listener: the webview subscribes to the plugin's "progress" events through them
+// register_listener / remove_listener: the webview subscribes to the plugin's events ("progress", "sync", "media") through them
 const COMMANDS: &[&str] = &["download", "cancel", "ytdlp_version", "ytdlp_update", "netcheck", "proton_status", "proton_login", "proton_sync", "proton_logout", "playback", "register_listener", "remove_listener"];
 
 fn main() {

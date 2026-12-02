@@ -82,15 +82,34 @@ pub struct ProtonSyncArgs {
 fn default_remote_dir() -> String { "Music".into() }
 fn default_direction() -> String { "both".into() }
 
-/// What the player is doing, for the Android playback service.
+/// What the player is doing, for the Android playback service and its media controls.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct PlaybackArgs {
-  pub playing: bool,
+  pub state: PlaybackState,
   #[serde(default)]
   pub title: String,
   #[serde(default)]
   pub artist: String,
+  #[serde(default)]
+  pub album: String,
+  /// The song's file; Kotlin reads the cover from it.
+  #[serde(default)]
+  pub path: String,
+  /// Seconds; 0 = unknown.
+  #[serde(default)]
+  pub duration: f64,
+  #[serde(default)]
+  pub position: f64,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum PlaybackState {
+  None,
+  Loading,
+  Playing,
+  Paused,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]

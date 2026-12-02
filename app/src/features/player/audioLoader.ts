@@ -90,6 +90,10 @@ export type Loader = ReturnType<typeof createLoader>;
 export function createLoader(d: LoaderDeps) {
   let ticket = 0;
   let attempt: AbortController | null = null;
+  /** The load whose bytes are on their way; until they are here the element holds the song before. */
+  let reading: { autoplay: boolean } | null = null;
+  /** The newest song's file could not be read: the element is empty. */
+  let failed = false;
   const bytes = createUrlSlot(d.revokeUrl);
 
   /** Drops the listeners of the attempt before (the file URL's, when the bytes route takes over). */
@@ -102,14 +106,18 @@ export function createLoader(d: LoaderDeps) {
   /** Starts a load: everything older is cancelled. */
   function begin(): LoadTicket {
     const mine = ++ticket;
+    reading = null;
+    failed = false;
     return { live: () => mine === ticket, signal: newAttempt() };
   }
 
-  /** Cancels whatever is pending without loading anything. */
-  function cancel() {
-    ticket++;
+  /** Cancels whatever is pending without loading anything; `isNewest(result)` until the next load. */
+  function cancel(): number {
+    reading = null;
+    failed = false;
     attempt?.abort();
     attempt = null;
+    return ++ticket;
   }
 
   /** Loads `item`; plays it when `autoplay` (else it waits, paused). */
@@ -160,6 +168,8 @@ export function createLoader(d: LoaderDeps) {
     const audio = d.audio();
     if (!audio) return;
     const signal = newAttempt();
+    const mine = { autoplay };
+    reading = mine;
     d.setStatus("Loading…");
     let size = 0;
     try {
@@ -187,9 +197,10 @@ export function createLoader(d: LoaderDeps) {
         },
         { signal },
       );
+      reading = null;
       audio.src = bytes.get();
       audio.load();
-      if (!autoplay) {
+      if (!mine.autoplay) {
         d.setPlaying(false);
         d.setStatus(`Ready (${(size / 1e6).toFixed(1)} MB)`);
         return;
@@ -200,6 +211,15 @@ export function createLoader(d: LoaderDeps) {
       d.setStatus(`Playing (${(size / 1e6).toFixed(1)} MB)`);
     } catch (e) {
       if (!t.live()) return;
+      if (reading === mine) {
+        // Never in the element: the song before it must not play on (or again) under this one's name.
+        reading = null;
+        failed = true;
+        audio.pause();
+        audio.removeAttribute("src");
+        audio.load();
+        bytes.clear();
+      }
       d.setPlaying(false);
       if (isInterrupted(e)) return;
       d.setStatus(`Can't play "${item.label}": ${(e as Error)?.message || e} · first: ${firstError}`);
@@ -223,6 +243,14 @@ export function createLoader(d: LoaderDeps) {
     begin,
     cancel,
     empty,
+    isNewest: (n: number) => n === ticket,
+    /** The song's bytes are on their way (the element still holds the one before). */
+    reading: () => reading !== null,
+    /** Pause or Play pressed meanwhile: should the song play once its bytes are here? */
+    setAutoplay(on: boolean) {
+      if (reading) reading.autoplay = on;
+    },
+    failed: () => failed,
     /** Keeps `url` as the bytes of the playing song (a reload after a write). */
     holdBytes: (url: string) => bytes.set(url),
   };

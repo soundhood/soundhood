@@ -139,4 +139,14 @@ your files. Tests 1 and 2 above ("looks as before") are replaced by tests 8 and 
     lock the phone and listen to four or more songs without touching it.
     *Expected:* every next song starts by itself.
 
+## 0.3.2: media controls
+
+19. **The buttons outside the app.** Install 0.3.2 on the phone, play a playlist, lock the phone and
+    wake its screen. On the lock screen press Next, Previous, Pause and Play, and drag the seek bar.
+    Unlock, pull down the notifications and do the same there. Then the buttons of your headphones or
+    the car.
+    *Expected:* title, artist and cover are the playing song's; every press acts at once; the song's
+    position goes on from where it was. Previous starts the song again when it is past 3 seconds and
+    goes to the song before otherwise.
+
 When a test fails, open Settings, Tools, **Copy log** on that device and send the log with the test number.

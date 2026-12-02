@@ -1,19 +1,20 @@
 // The player: the audio element, the play queue (features/queue/queueModel.ts) and what moves
 // through it (play, pause, Previous, Next, the end of a song, Shuffle, Repeat), seeking, volume and
 // mute, letting go of a file before it is rewritten and picking it up again, cover art and the Media
-// Session. Loading a song (the file URL on the PC, the bytes on the phone; only the newest load
+// Session (Android's own media controls are hooks/usePhoneControls.ts). Loading a song (the file URL on the PC, the bytes on the phone; only the newest load
 // plays) is features/player/audioLoader.ts. The position and the length live in a clock outside
 // React state (features/player/playbackClock.ts): a tick re-renders only what shows them.
 import { useEffect, useMemo, useRef, useState, type SetStateAction } from "react";
 import { convertFileSrc, invoke } from "@tauri-apps/api/core";
 import { createLoader, createUrlSlot, mimeFor } from "../features/player/audioLoader";
+import { trackArtist, trackTitle } from "../features/library/trackInfo";
 import { createClock } from "../features/player/playbackClock";
-import { createPlaybackNotice } from "../features/player/playbackNotice";
 import * as Q from "../features/queue/queueModel";
 import { clamp } from "../lib/format";
 import { KEY_VOLUME, storePromise } from "../lib/store";
 import { displayName } from "../lib/tracks";
 import type { HeldPlayback, Setter, Track } from "../lib/types";
+import { usePhoneControls } from "./usePhoneControls";
 
 export type Player = ReturnType<typeof usePlayer>;
 
@@ -45,6 +46,8 @@ export function usePlayer({ isMobile, setStatus, allTracks, filteredTracks, open
   currentPathRef.current = currentPath;
 
   const [isPlaying, setIsPlaying] = useState<boolean>(false);
+  /** A song is on its way and will play (Android's controls show it as loading, not as paused). */
+  const [starting, setStarting] = useState<boolean>(false);
   const [clock] = useState(createClock);
   const [loader] = useState(() =>
     createLoader({
@@ -59,7 +62,10 @@ export function usePlayer({ isMobile, setStatus, allTracks, filteredTracks, open
       },
       objectUrl: (bytes, mime) => URL.createObjectURL(new Blob([bytes], { type: mime })),
       revokeUrl: (url) => URL.revokeObjectURL(url),
-      setPlaying: setIsPlaying,
+      setPlaying: (playing) => {
+        setIsPlaying(playing);
+        setStarting(false);
+      },
       setStatus,
     }),
   );
@@ -156,6 +162,7 @@ export function usePlayer({ isMobile, setStatus, allTracks, filteredTracks, open
     showPath(path);
     setCurrentName(label);
     setCurrentPlaylist(t?.playlist || "(root)");
+    setStarting(play);
     loader.load({ path, label }, play);
   }
 
@@ -204,9 +211,10 @@ export function usePlayer({ isMobile, setStatus, allTracks, filteredTracks, open
   function releasePlayingTrack(path: string): HeldPlayback | null {
     const audio = audioRef.current;
     if (!audio || !path || path !== currentPathRef.current) return null;
-    loader.cancel();
+    setStarting(false);
     // The phone always plays from the file's bytes; the desktop too once the file URL was refused.
-    const held = { pos: audio.currentTime || 0, wasPlaying: !audio.paused, viaBytes: isMobile || audio.src.startsWith("blob:") };
+    const viaBytes = isMobile || audio.src.startsWith("blob:");
+    const held = { pos: audio.currentTime || 0, wasPlaying: !audio.paused, viaBytes, ticket: loader.cancel() };
     audio.pause();
     audio.removeAttribute("src");
     audio.load();
@@ -217,7 +225,8 @@ export function usePlayer({ isMobile, setStatus, allTracks, filteredTracks, open
   /** Loads `path` into the released player the same way it was playing, at the saved position. */
   async function reloadHeldTrack(held: HeldPlayback, path: string) {
     const audio = audioRef.current;
-    if (!audio) return;
+    // Another song was chosen while the file was written (Next on the headphones): it stays.
+    if (!audio || !loader.isNewest(held.ticket)) return;
     const t = loader.begin(); // a newer song chosen meanwhile wins over this reload
     try {
       let src: string;
@@ -249,6 +258,7 @@ export function usePlayer({ isMobile, setStatus, allTracks, filteredTracks, open
   function stopPlayer() {
     loader.empty();
     setIsPlaying(false);
+    setStarting(false);
     showPath("");
     setCurrentName("");
     setCurrentPlaylist("");
@@ -263,26 +273,40 @@ export function usePlayer({ isMobile, setStatus, allTracks, filteredTracks, open
     return audio.currentTime / audio.duration;
   }
 
-  /** Play or pause; with nothing loaded, the queue's next song (if any). */
-  function togglePlay() {
+  /** Plays the loaded song; with nothing loaded, the queue's next (if any). */
+  function resume() {
     const audio = audioRef.current;
     if (!audio) return;
     if (!currentPathRef.current) {
       if (Q.upcomingCount(queueRef.current) > 0) playNext();
       return;
     }
-    if (isPlaying) {
-      audio.pause();
-      setIsPlaying(false);
-    } else {
-      audio.play().then(() => setIsPlaying(true)).catch(() => setIsPlaying(false));
+    if (loader.reading()) {
+      loader.setAutoplay(true);
+      setStarting(true);
+      return;
     }
+    if (loader.failed()) return loadPath(currentPathRef.current, true); // once more
+    audio.play().then(() => setIsPlaying(true)).catch(() => setIsPlaying(false));
+  }
+
+  /** Pauses; a song still on its way then waits, paused. */
+  function pause() {
+    loader.setAutoplay(false);
+    setStarting(false);
+    audioRef.current?.pause();
+    setIsPlaying(false);
+  }
+
+  function togglePlay() {
+    if (isPlaying) pause();
+    else resume();
   }
 
   /** Previous: the song again when it is past 3 s, else the song before it. */
   function playPrev() {
     const audio = audioRef.current;
-    if (audio && currentPathRef.current && audio.currentTime > RESTART_AFTER) {
+    if (audio && currentPathRef.current && !loader.reading() && audio.currentTime > RESTART_AFTER) {
       restart(isPlaying);
       return;
     }
@@ -347,13 +371,17 @@ export function usePlayer({ isMobile, setStatus, allTracks, filteredTracks, open
     commitQueue({ ...q, repeat: Q.nextRepeat(q.repeat) });
   }
 
+  /** To this many seconds into the song. */
+  function seek(to: number) {
+    const audio = audioRef.current;
+    if (!audio || loader.reading()) return; // it still holds the song before
+    audio.currentTime = clamp(to, 0, audio.duration || 0);
+    clock.set({ position: audio.currentTime });
+  }
+
   /** The seek bar moved (desktop player bar and phone player alike). */
   function seekTo(value: string) {
-    const audio = audioRef.current;
-    if (!audio) return;
-    const v = Number(value);
-    audio.currentTime = clamp(v, 0, audio.duration || 0);
-    clock.set({ position: audio.currentTime });
+    seek(Number(value));
   }
 
   // A song whose file left the library leaves the queue (the playing one is stopped elsewhere).
@@ -362,9 +390,9 @@ export function usePlayer({ isMobile, setStatus, allTracks, filteredTracks, open
   }, [trackByPath]);
 
   // The handlers the element and the Media Session call between renders: always the newest.
-  const handlers = useRef({ onEnded, playPrev, playNext });
+  const handlers = useRef({ onEnded, playPrev, playNext, resume, pause, seek });
   useEffect(() => {
-    handlers.current = { onEnded, playPrev, playNext };
+    handlers.current = { onEnded, playPrev, playNext, resume, pause, seek };
   });
 
   // The position, the song's length and the end of a song, whichever route loaded the file (direct
@@ -443,14 +471,23 @@ export function usePlayer({ isMobile, setStatus, allTracks, filteredTracks, open
   }, [currentPath, cover]);
   useEffect(() => () => cover.clear(), [cover]);
 
-  // The phone: Android is told that music plays, so the next song may start while it is locked.
-  const [tellPhone] = useState(() => createPlaybackNotice((args) => invoke("plugin:soundhood-ytdl|playback", { args })));
-  useEffect(() => {
-    if (isMobile) tellPhone({ playing: isPlaying, title: currentName, artist: currentTrack?.artist || "" });
-  }, [isMobile, isPlaying, currentName, currentTrack?.artist, tellPhone]);
+  // The phone's lock screen, notification, headphones and car. The folder stands in for the album.
+  usePhoneControls({
+    isMobile,
+    audioRef,
+    clock,
+    song: {
+      state: !currentPath ? "none" : starting ? "loading" : isPlaying ? "playing" : "paused",
+      title: currentTrack ? trackTitle(currentTrack) : currentName,
+      artist: currentTrack ? trackArtist(currentTrack) : "",
+      album: currentPlaylist === "(root)" ? "" : currentPlaylist,
+      path: currentPath,
+    },
+    listedDuration: currentTrack?.duration_secs || 0,
+    controls: { play: resume, pause, next: playNext, previous: playPrev, seek },
+  });
 
-  // Lock screen / headset / notification controls (Media Session API). The phone shows the song
-  // and artist and routes play/pause/next/previous/seek back into the app; same on desktop.
+  // The PC's media keys and media overlay (Media Session API; Android's WebView does not pass it on).
   useEffect(() => {
     const ms = (navigator as any).mediaSession as MediaSession | undefined;
     if (!ms) return;
@@ -468,21 +505,16 @@ export function usePlayer({ isMobile, setStatus, allTracks, filteredTracks, open
     const ms = (navigator as any).mediaSession as MediaSession | undefined;
     if (!ms) return;
     const set = (a: MediaSessionAction, h: MediaSessionActionHandler | null) => { try { ms.setActionHandler(a, h); } catch { /* unsupported action */ } };
-    const seek = (to: number) => {
-      const a = audioRef.current;
-      if (!a) return;
-      a.currentTime = clamp(to, 0, a.duration || 0);
-      clock.set({ position: a.currentTime });
-    };
-    set("play", () => { const a = audioRef.current; if (a && a.src) a.play().then(() => setIsPlaying(true)).catch(() => {}); });
-    set("pause", () => { const a = audioRef.current; if (a) { a.pause(); setIsPlaying(false); } });
+    const seek = (to: number) => handlers.current.seek(to);
+    set("play", () => handlers.current.resume());
+    set("pause", () => handlers.current.pause());
     set("previoustrack", () => handlers.current.playPrev());
     set("nexttrack", () => handlers.current.playNext());
     set("seekto", (d) => { if (typeof d.seekTime === "number") seek(d.seekTime); });
     set("seekbackward", (d) => seek((audioRef.current?.currentTime ?? 0) - (d.seekOffset || 10)));
     set("seekforward", (d) => seek((audioRef.current?.currentTime ?? 0) + (d.seekOffset || 10)));
     return () => { for (const a of ["play", "pause", "previoustrack", "nexttrack", "seekto", "seekbackward", "seekforward"] as MediaSessionAction[]) set(a, null); };
-  }, [clock]);
+  }, []);
   useEffect(
     () =>
       clock.subscribe(() => {

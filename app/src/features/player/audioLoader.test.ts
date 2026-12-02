@@ -182,6 +182,50 @@ describe("the routes", () => {
     expect(log.revoked).toEqual(["blob:1", "blob:2"]);
   });
 
+  it("a pause while the bytes are read: the song waits; a play: it plays after all", async () => {
+    for (const presses of [[false], [false, true]]) {
+      const { loader, audio, plays } = setup({ bytesOnly: () => true });
+      loader.load({ path: "A", label: "A" }, true);
+      expect(loader.reading()).toBe(true);
+      for (const on of presses) loader.setAutoplay(on);
+      await flush();
+      expect(loader.reading()).toBe(false);
+      expect(audio.src).toBe("blob:1");
+      expect(plays.length).toBe(presses[presses.length - 1] ? 1 : 0);
+    }
+  });
+
+  it("a file that cannot be read empties the player: the song before does not play on under its name", async () => {
+    let bad = false;
+    const { loader, audio, log } = setup({
+      bytesOnly: () => true,
+      readBytes: async () => {
+        if (bad) throw new Error("no such file");
+        return new ArrayBuffer(8);
+      },
+    });
+    loader.load({ path: "A", label: "A" }, true);
+    await flush();
+    expect(audio.src).toBe("blob:1");
+    bad = true;
+    loader.load({ path: "B", label: "B" }, true);
+    await flush();
+    expect(audio.src).toBe("");
+    expect(log.revoked).toEqual(["blob:1"]);
+    expect(loader.failed()).toBe(true);
+    bad = false;
+    loader.load({ path: "B", label: "B" }, true);
+    expect(loader.failed()).toBe(false);
+  });
+
+  it("knows whether a song was chosen since it let go of one", () => {
+    const { loader } = setup();
+    const ticket = loader.cancel();
+    expect(loader.isNewest(ticket)).toBe(true);
+    loader.load({ path: "A", label: "A" }, true);
+    expect(loader.isNewest(ticket)).toBe(false);
+  });
+
   it("names the file types", () => {
     expect(mimeFor("x.M4A")).toBe("audio/mp4");
     expect(mimeFor("x.opus")).toBe("audio/ogg");

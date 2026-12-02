@@ -39,6 +39,8 @@ const FIXTURE_ROOT =
  * - `delay`: { command: ms } answers that command only after ms (a slow host, for double presses);
  * - `deleteRefused`: file names delete_track refuses ("file in use"); `writeTagsError`: the reason
  *   write_tags refuses with;
+ * - `playback`: what the phone's playback service was told, oldest first;
+ *   __soundhoodMock.pluginEvent("media", { action: "next" }) is a press on Android's media controls;
  * - `holdPhoneDownload`: the phone's download runs until `finishPhoneDownload()`; `cancels`: every
  *   cancel call; `pickFolder`: what the folder picker (plugin:dialog|open) answers, null = closed;
  * - `addPlaylists(names)`: empty playlists of these names join the library (a library with many).
@@ -59,6 +61,9 @@ const mock = {
   holdPhoneDownload: false,
   cancels: [],
   pickFolder: null,
+  playback: [],
+  listeners: [],
+  pluginEvent: (event, payload) => mock.listeners.filter((l) => l.event === event).forEach((l) => l.handler.onmessage(payload)),
 };
 window.__soundhoodMock = mock;
 window.__soundhoodEmit = (event, payload) => emit(event, payload);
@@ -374,9 +379,13 @@ function answer(cmd, args) {
     case "plugin:dialog|open":
       return mock.pickFolder;
     case "plugin:soundhood-ytdl|playback":
+      mock.playback.push(structuredClone(args.args));
       return null;
     case "plugin:soundhood-ytdl|register_listener":
+      mock.listeners.push({ event: args.event, handler: args.handler });
+      return null;
     case "plugin:soundhood-ytdl|remove_listener":
+      mock.listeners = mock.listeners.filter((l) => l.handler.id !== args.channelId);
       return null;
     case "plugin:soundhood-ytdl|proton_status":
       return structuredClone(mock.proton);

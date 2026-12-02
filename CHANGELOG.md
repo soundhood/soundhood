@@ -9,6 +9,7 @@ phase's number, and only Phase 7 sets 1.0.0 ([DEV](docs/DEV.md#versions-and-rele
 
 | Version | Phase | Tagged |
 |---|---|---|
+| 0.3.2 | media controls on the phone, after Phase 1 | not tagged yet |
 | 0.3.1 | fix after Phase 1 | not tagged yet |
 | 0.3.0 | Phase 1: design system and PC/phone parity | not tagged yet |
 | 0.2.1 | fix after Phase 0 | v0.2.1, 2026-11-06 (local) |
@@ -16,6 +17,26 @@ phase's number, and only Phase 7 sets 1.0.0 ([DEV](docs/DEV.md#versions-and-rele
 | 0.1.0 | the app before the rebuild | never tagged |
 
 ## [Unreleased]
+
+## [0.3.2]
+
+### Added
+
+- Phone: Android's own media controls. While a song is loaded, the lock screen and the notification
+  shade show its title, artist, cover and position, with Previous, Play or Pause, Next and a seek bar;
+  the buttons of headphones and of a car's Bluetooth work too. They do what the player's own buttons
+  do (Previous starts the song again when it is past 3 seconds). No notification permission is needed.
+  The controls go away 10 minutes after a pause, when nothing is loaded any more, and when the app is
+  swiped away.
+
+### Fixed
+
+- Pause pressed while the next song was still being read was ignored, and the song started anyway. It
+  now waits, paused. Previous and seeking no longer act on the song before during that moment.
+- A song whose file could not be read left the song before in the player under the new name. The player
+  is now empty, and Play tries the file again.
+- Next pressed while the playing song's tags were being saved, or its file moved, could bring the old
+  song back under the new song's name.
 
 ## [0.3.1]
 

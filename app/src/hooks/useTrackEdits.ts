@@ -140,8 +140,11 @@ export function useTrackEdits({
       });
 
       if (held) {
-        setCurrentPath(moved.path);
-        setCurrentPlaylist(moved.playlist);
+        // Unless another song was chosen while the file moved.
+        if (currentPathRef.current === fromPath) {
+          setCurrentPath(moved.path);
+          setCurrentPlaylist(moved.playlist);
+        }
         await reloadHeldTrack(held, moved.path);
       }
       await loadPlaylists(lib); // playlist files were updated on the Rust side
