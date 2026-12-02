@@ -1,8 +1,7 @@
-use tauri::{command, AppHandle, Runtime};
-#[cfg(mobile)]
-use tauri::Manager;
+use tauri::{command, AppHandle, Runtime, State};
 
-use crate::rules::{is_channel_link, is_fixture_library, CHANNEL_REFUSED, SYNC_OFF_FOR_FIXTURE};
+use crate::check::{CheckOutcome, Checking};
+use crate::rules::{is_channel_link, is_fixture_library, CHANNEL_REFUSED, CHECK_OFF_FOR_FIXTURE};
 #[cfg(desktop)]
 use crate::YtdlExt;
 use crate::{models::*, Result};
@@ -30,10 +29,10 @@ fn check_download(args: &DownloadArgs) -> Result<()> {
   Ok(())
 }
 
-/// Refuses to sync the generated fixture library with the real Proton Drive library.
-fn check_sync(args: &ProtonSyncArgs) -> Result<()> {
+/// Refuses to hold the generated fixture library against the real Proton Drive library.
+fn check_library(args: &ProtonCheckArgs) -> Result<()> {
   if is_fixture_library(std::path::Path::new(&args.library_dir)) {
-    return Err(crate::Error::Message(SYNC_OFF_FOR_FIXTURE.into()));
+    return Err(crate::Error::Message(CHECK_OFF_FOR_FIXTURE.into()));
   }
   Ok(())
 }
@@ -133,20 +132,44 @@ pub(crate) async fn proton_login<R: Runtime>(app: AppHandle<R>, args: ProtonLogi
   }
 }
 
+/// "Check Proton Drive": looks, and changes nothing anywhere (check.rs). Goes on until it is done or stopped.
 #[command]
-pub(crate) async fn proton_sync<R: Runtime>(app: AppHandle<R>, args: ProtonSyncArgs) -> Result<ProtonSyncResult> {
-  check_sync(&args)?;
+pub(crate) async fn proton_check<R: Runtime>(
+  app: AppHandle<R>,
+  checking: State<'_, Checking>,
+  args: ProtonCheckArgs,
+) -> Result<CheckOutcome> {
+  check_library(&args)?;
   #[cfg(mobile)]
   {
-    // Whose journal is whose is this device's own knowledge, never the page's.
-    let data_dir = app.path().app_data_dir().map_err(|e| crate::Error::Message(e.to_string()))?;
-    let device = soundhood_core::fs::device_id(&data_dir).map_err(|e| crate::Error::Message(e.reason()))?;
-    run_kotlin(&app, "protonSync", crate::sync::job(&args, &device.0)?).await
+    let turn = checking.begin()?;
+    tauri::async_runtime::spawn_blocking(move || crate::mobile::check(&app, &args, turn))
+      .await
+      .map_err(|e| crate::Error::Message(e.to_string()))
   }
   #[cfg(desktop)]
   {
-    let _ = (app, args);
+    let _ = (app, checking);
     Err(crate::Error::Message("not on desktop".into()))
+  }
+}
+
+/// Cancel: ends rclone if it runs, else the check at its next step.
+#[command]
+pub(crate) async fn proton_check_stop<R: Runtime>(app: AppHandle<R>, checking: State<'_, Checking>) -> Result<()> {
+  let Some(run) = checking.ask_to_stop() else {
+    return Ok(());
+  };
+  #[cfg(mobile)]
+  {
+    run_kotlin::<R, LookArgs, serde_json::Value>(&app, "protonLookStop", LookArgs { run, words: vec![] })
+      .await
+      .map(|_| ())
+  }
+  #[cfg(desktop)]
+  {
+    let _ = (app, run);
+    Ok(())
   }
 }
 
@@ -254,17 +277,15 @@ mod tests {
   }
 
   #[test]
-  fn the_fixture_library_is_never_synced() {
-    let tmp = std::env::temp_dir().join(format!("soundhood-ytdl-sync-{}", std::process::id()));
+  fn the_fixture_library_never_meets_proton_drive() {
+    let tmp = std::env::temp_dir().join(format!("soundhood-ytdl-check-{}", std::process::id()));
     std::fs::create_dir_all(&tmp).unwrap();
-    let sync = ProtonSyncArgs {
+    let args = ProtonCheckArgs {
       library_dir: tmp.to_string_lossy().into_owned(),
-      remote_dir: "Music".into(),
-      direction: "up".into(),
     };
-    assert!(check_sync(&sync).is_ok());
+    assert!(check_library(&args).is_ok());
     std::fs::write(tmp.join(crate::FIXTURE_MARKER), b"").unwrap();
-    assert_eq!(check_sync(&sync).unwrap_err().to_string(), SYNC_OFF_FOR_FIXTURE);
+    assert_eq!(check_library(&args).unwrap_err().to_string(), CHECK_OFF_FOR_FIXTURE);
     std::fs::remove_dir_all(&tmp).unwrap();
   }
 }

@@ -136,7 +136,7 @@ export function useEnrich({
   const blocked = dlBusy
     ? "A download is running. Writing can start when it has ended."
     : syncBusy
-      ? "A sync is running. Writing can start when it has ended."
+      ? "Proton Drive is in use. Writing can start when that has ended."
       : edits.writing || undoBusy || devBusy
         ? "Another change is being written. Writing can start when it has ended."
         : "";

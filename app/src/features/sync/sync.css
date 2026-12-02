@@ -1,0 +1,21 @@
+/* Check Proton Drive: what the result means, its numbers and its names. Tokens only. */
+
+.CheckMeaning {
+  margin: 0;
+  padding: var(--sp-2) var(--gutter) 0;
+  font: var(--t-body-strong);
+}
+
+.CheckNumber > span {
+  font: var(--t-body);
+  font-variant-numeric: tabular-nums;
+}
+
+.CheckNames .SettingRow-help {
+  overflow-wrap: anywhere;
+}
+
+/* The numbers count up in place. */
+.CheckProgress {
+  font-variant-numeric: tabular-nums;
+}

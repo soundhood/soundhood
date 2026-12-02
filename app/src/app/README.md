@@ -5,7 +5,7 @@ comments there) and hands everything to the screens through `AppContext` (`conte
 `useApp()`). `AppShell.tsx` fills the design system's `Shell` slots; the Shell's container query on
 its own width decides which slots show (phone under 720 px, tablet 720 to 1079, desktop from 1080).
 Nothing here asks which platform it runs on to pick a layout: `isMobile` only says what the host can
-do (Proton sync, the app's own bin instead of the Recycle Bin, a typed music folder instead of the
+do (Proton Drive, the app's own bin instead of the Recycle Bin, a typed music folder instead of the
 folder picker, the download helper's version and Update, cancelling a download, and which gesture
 shows the developer section). The screens as the user sees them: [SCREENS](../../../docs/SCREENS.md).
 
@@ -47,9 +47,9 @@ layout despite the name).
 
 - **Settings**: `features/settings/SettingsSheet.tsx`, mounted first in `Overlays.tsx`. Its groups
   come from their features: `LibraryGroup` (`features/settings`), `YouTubeGroup` (`features/ingest`),
-  `ProtonGroup` (`features/sync`, phone only); Appearance, Tools, About and the hidden Developer
-  group are in the sheet itself. Its sub-sheets are View log (`features/log/LogSheet.tsx`) and Links
-  waiting (`features/ingest/LinksWaitingSheet.tsx`). The sheet registers Ctrl+comma;
+  `ProtonGroup` (`features/sync`, phone only, with Check Proton Drive: `CheckRows`, `useProtonCheck`); Appearance, Tools, About and the hidden Developer
+  group are in the sheet itself. Its sub-sheets are View log (`features/log/LogSheet.tsx`), Links
+  waiting (`features/ingest/LinksWaitingSheet.tsx`) and the check's result (`features/sync/CheckSheet.tsx`). The sheet registers Ctrl+comma;
   `actions.openSettings()` opens it from anywhere (the sidebar, the rail, the phone's header button,
   the "downloader is off" toast). `useProton` refreshes while it is open (`phone.mSettings`). The
   Appearance switch "Show the queue beside the list" appears only when the sheet is given a

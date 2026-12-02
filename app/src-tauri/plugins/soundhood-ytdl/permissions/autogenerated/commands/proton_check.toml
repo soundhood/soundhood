@@ -1,0 +1,13 @@
+# Automatically generated - DO NOT EDIT!
+
+"$schema" = "../../schemas/schema.json"
+
+[[permission]]
+identifier = "allow-proton-check"
+description = "Enables the proton_check command without any pre-configured scope."
+commands.allow = ["proton_check"]
+
+[[permission]]
+identifier = "deny-proton-check"
+description = "Denies the proton_check command without any pre-configured scope."
+commands.deny = ["proton_check"]

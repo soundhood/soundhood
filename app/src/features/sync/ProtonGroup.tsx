@@ -1,18 +1,17 @@
-// Settings, Proton Drive: only where the host syncs by itself (the phone; on the PC the Proton Drive
-// app mirrors the library). Checking, no sync engine, the login (email, a password used once, a 2FA
-// code), or connected: the account with Disconnect, Sync now, Get new, Send new and the last sync.
-// A login or a sync that failed shows an error row with Copy log and Retry. Off while the test
-// library is shown, so it never reaches the real Proton Drive folder.
+// Settings, Proton Drive: only where the host talks to Proton Drive (the phone; on the PC the Proton
+// Drive app mirrors the library). Checking, no sync engine, the login (email, a password used once, a
+// 2FA code), or connected: the account with Disconnect, that sync is being rebuilt, and Check Proton
+// Drive. A login or a check that failed shows an error row with Copy log and Retry. The check is off
+// while the test library is shown: that library has nothing to do with Proton Drive.
 import { Button, ErrorRow, SettingGroup, SettingRow, TextField } from "../../design";
 import { useApp } from "../../app/context";
-import { SYNC_OFF_LINE } from "../../testLibrary";
+import { CheckRows } from "./CheckRows";
+import { SYNC_REBUILT } from "./checkWords";
 
 export function ProtonGroup() {
-  const { isMobile, proton: p, dl, edits, lib, log } = useApp();
+  const { isMobile, proton: p, log } = useApp();
   if (!isMobile) return null;
   const status = p.proton;
-  const syncOff = p.protonBusy !== "" || dl.dlBusy || edits.undoBusy || lib.fixtureOn;
-  const last = p.lastSync ? `Last sync ${new Date(p.lastSync).toLocaleString()}` : "Never synced";
   const form = p.protonForm;
 
   return (
@@ -29,26 +28,13 @@ export function ProtonGroup() {
               Disconnect
             </Button>
           </SettingRow>
-          <SettingRow label="Sync" help={lib.fixtureOn ? SYNC_OFF_LINE : `Copies both ways and never deletes. ${last}`}>
-            <Button small onClick={() => void p.protonSync("both")} disabled={syncOff}>
-              {p.protonBusy === "sync" ? "Syncing" : "Sync now"}
-            </Button>
-          </SettingRow>
-          <SettingRow label="Only fetch" help="What the PC added">
-            <Button small onClick={() => void p.protonSync("down")} disabled={syncOff}>
-              Get new
-            </Button>
-          </SettingRow>
-          <SettingRow label="Only send" help="What the phone added">
-            <Button small onClick={() => void p.protonSync("up")} disabled={syncOff}>
-              Send new
-            </Button>
-          </SettingRow>
+          <SettingRow label="Sync" help={SYNC_REBUILT} />
+          <CheckRows />
         </>
       ) : (
         <SettingRow
           label="Connect"
-          help="The password is used once to open the session and is not stored; the app keeps only Proton's session tokens, on this phone. Sync copies in both directions and never deletes."
+          help={`The password is used once to open the session and is not stored; the app keeps only Proton's session tokens, on this phone. ${SYNC_REBUILT}`}
           stacked
         >
           <div className="ProtonLogin">

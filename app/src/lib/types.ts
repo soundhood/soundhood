@@ -48,4 +48,4 @@ export type HeldPlayback = { pos: number; wasPlaying: boolean; viaBytes: boolean
 export type DevBusy = "" | "fixture" | "selftest" | "rebuild";
 
 /** Which Proton Drive action is running ("" = none). */
-export type ProtonBusy = "" | "login" | "sync";
+export type ProtonBusy = "" | "login" | "check";

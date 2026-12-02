@@ -1,13 +1,12 @@
 // ---------- Proton Drive (phone: rclone inside the app; PC: the Proton Drive app mirrors the folder) ----------
-// The phone's Proton Drive settings (status, login, sync both ways) and its in-app yt-dlp tools
-// (version, update, network check). Results are toasts; a login or a sync that failed also leaves
-// `error`, which Settings shows as an error row with Copy log and Retry.
+// The phone's Proton Drive settings (status, login, the check; sync itself is being rebuilt) and its in-app
+// yt-dlp tools (version, update, network check). Results are toasts; a login or a check that failed also
+// leaves `error`, which Settings shows as an error row with Copy log and Retry.
 import { useEffect, useRef, useState } from "react";
 import type { MutableRefObject } from "react";
 import { addPluginListener, invoke } from "@tauri-apps/api/core";
-import { SYNC_OFF_LINE, isTestLibrary } from "../testLibrary";
-import { KEY_LAST_SYNC, storePromise } from "../lib/store";
-import type { PlaylistFile, ProtonBusy, ProtonForm, ProtonStatus, Setter, Track } from "../lib/types";
+import { useProtonCheck } from "../features/sync/useProtonCheck";
+import type { ProtonBusy, ProtonForm, ProtonStatus, Setter } from "../lib/types";
 import type { Notices } from "./useNotices";
 
 /** A Proton action that failed: what the error row says and how to try again. */
@@ -22,11 +21,8 @@ type ProtonArgs = {
   folderRef: MutableRefObject<string>;
   fixtureRoot: string;
   setDlLogs: Setter<string>;
-  setAllTracks: Setter<Track[]>;
-  loadPlaylists: (lib: string) => Promise<PlaylistFile[] | null>;
-  loadQueueFromLibrary: (lib: string) => Promise<void>;
-  refreshLastChange: (lib?: string) => Promise<void>;
-  /** Why no sync may start now, "" when it may (song files are being cleaned up, or put back). */
+  appendLog: (lines: string[]) => void;
+  /** Why no check may start now, "" when it may (song files are being cleaned up, or put back). */
   busyRef: MutableRefObject<string>;
 };
 
@@ -37,19 +33,15 @@ export function useProton({
   folderRef,
   fixtureRoot,
   setDlLogs,
-  setAllTracks,
-  loadPlaylists,
-  loadQueueFromLibrary,
-  refreshLastChange,
+  appendLog,
   busyRef,
 }: ProtonArgs) {
   const [ytdlpBusy, setYtdlpBusy] = useState<boolean>(false);
   const [proton, setProton] = useState<ProtonStatus | null>(null);
   const [protonForm, setProtonForm] = useState<ProtonForm>({ username: "", password: "", twofa: "" });
   const [protonBusy, setProtonBusy] = useState<ProtonBusy>("");
-  // A sync goes, as of now: what must not write meanwhile cannot wait for a render.
-  const syncing = useRef(false);
-  const [lastSync, setLastSync] = useState<number>(0);
+  // What goes, as of now: what must not start meanwhile cannot wait for a render.
+  const going = useRef<ProtonBusy>("");
   const [error, setError] = useState<ProtonError | null>(null);
   const notify = notices.notify;
   async function refreshProton() {
@@ -67,10 +59,33 @@ export function useProton({
     return () => { active = false; if (un) un(); };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isMobile]);
+  function begin(what: ProtonBusy): boolean {
+    if (going.current) return false;
+    going.current = what;
+    setProtonBusy(what);
+    setError(null);
+    return true;
+  }
+  function end() {
+    going.current = "";
+    setProtonBusy("");
+    void refreshProton();
+  }
+  const check = useProtonCheck({
+    isMobile,
+    settingsOpen: mSettings,
+    notices,
+    folderRef,
+    fixtureRoot,
+    busyRef,
+    appendLog,
+    begin,
+    end,
+    onError: (detail, retry) => setError({ title: "The check did not work", detail, retry }),
+  });
   async function protonLogin() {
     if (!protonForm.username.trim() || !protonForm.password) { notify({ text: "Proton: email and password needed" }); return; }
-    setProtonBusy("login");
-    setError(null);
+    if (!begin("login")) return;
     setDlLogs((prev) => prev + "[proton] connecting…\n");
     try {
       const r = await invoke<{ connected: boolean; username: string; folders: string }>("plugin:soundhood-ytdl|proton_login", {
@@ -84,43 +99,16 @@ export function useProton({
       setError({ title: "Proton login failed", detail: firstLine(e), retry: protonLogin });
       setDlLogs((prev) => prev + `[proton] ${String(e)}\n`);
     }
-    setProtonBusy("");
-    refreshProton();
+    end();
   }
   async function protonLogout() {
-    try { await invoke("plugin:soundhood-ytdl|proton_logout"); } catch { /* ignore */ }
-    notify({ text: "Disconnected from Proton Drive" });
-    refreshProton();
-  }
-  async function protonSync(direction: "down" | "up" | "both" = "both") {
-    const lib = folderRef.current;
-    if (!lib) { notify({ text: "Choose your Music folder first (Settings, Library)" }); return; }
-    // The test library must never meet the real Proton Drive folder (the buttons are off too).
-    if (isTestLibrary(lib, fixtureRoot)) { notify({ text: SYNC_OFF_LINE }); return; }
-    if (busyRef.current) { notify({ text: `Not started: ${busyRef.current}` }); return; }
-    syncing.current = true;
-    setProtonBusy("sync");
-    setError(null);
-    const retry = () => void protonSync(direction);
     try {
-      const r = await invoke<{ ok: boolean; log: string }>("plugin:soundhood-ytdl|proton_sync", { args: { libraryDir: lib, remoteDir: "Music", direction } });
-      const now = Date.now();
-      setLastSync(now);
-      try { const store = await storePromise; await store.set(KEY_LAST_SYNC, now); await store.save(); } catch { /* ignore */ }
-      // Whatever arrived: new tracks, playlists, the download queue.
-      const found = await invoke<Track[]>("scan_music_folder", { dir: lib });
-      setAllTracks(found);
-      await loadPlaylists(lib);
-      await loadQueueFromLibrary(lib);
-      if (r.ok) notify({ text: `Synced: ${found.length === 1 ? "1 song" : `${found.length} songs`}` });
-      else setError({ title: "Proton sync finished with errors", detail: "Some files did not copy. Copy the log to see which.", retry });
+      await invoke("plugin:soundhood-ytdl|proton_logout");
+      notify({ text: "Disconnected from Proton Drive" });
     } catch (e) {
-      setError({ title: "Proton sync failed", detail: firstLine(e), retry });
-      setDlLogs((prev) => prev + `[proton] ${String(e)}\n`);
+      notify({ text: firstLine(e) });
     }
-    syncing.current = false;
-    setProtonBusy("");
-    await refreshLastChange(lib);
+    refreshProton();
   }
   async function netcheck() {
     setYtdlpBusy(true);
@@ -157,16 +145,13 @@ export function useProton({
     protonForm,
     setProtonForm,
     protonBusy,
-    syncingNow: () => syncing.current,
+    checkingNow: () => going.current === "check",
     error,
-    dismissError: () => setError(null),
-    lastSync,
-    setLastSync,
+    check,
     ytdlpBusy,
     ytdlpVersion,
     protonLogin,
     protonLogout,
-    protonSync,
     netcheck,
     updateYtdlp,
   };

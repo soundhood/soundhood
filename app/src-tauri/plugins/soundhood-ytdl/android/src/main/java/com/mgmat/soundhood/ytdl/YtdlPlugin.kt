@@ -37,14 +37,11 @@ class ProtonLoginArgs {
 }
 
 @InvokeArg
-class ProtonSyncArgs {
-  lateinit var libraryDir: String
-  /**
-   * rclone's arguments for Proton → phone and for phone → Proton, as the Rust side worked them out
-   * (src/sync.rs, with its tests); empty = not asked for. Down is run before up. Nothing is ever deleted.
-   */
-  var down: List<String> = emptyList()
-  var up: List<String> = emptyList()
+class ProtonLookArgs {
+  /** Which check; a Cancel names the same one. */
+  var run: Long = 0
+  /** rclone's words, as the Rust side worked them out (src/look.rs). */
+  var words: List<String> = emptyList()
 }
 
 @InvokeArg
@@ -80,9 +77,6 @@ private const val TAG = "SoundhoodYtdl"
 
 /** How long a press on Android's media controls keeps a hidden page awake: time to load a song. */
 private const val PAGE_AWAKE_MS = 10_000L
-
-/** The file that marks a generated fixture library (soundhood_core::fixtures::MARKER). */
-private const val FIXTURE_MARKER = ".soundhood-fixture"
 
 @TauriPlugin
 class YtdlPlugin(private val activity: Activity) : Plugin(activity) {
@@ -397,8 +391,11 @@ step("https youtube robots", lambda: urllib.request.urlopen("https://www.youtube
     val args = invoke.parseArgs(ProtonLoginArgs::class.java)
     thread(name = "proton-login") {
       val ctx = activity.applicationContext
+      var taken = false
       try {
         if (!Rclone.isBundled(ctx)) { invoke.reject("rclone is not bundled in this build"); return@thread }
+        if (!Rclone.take()) { invoke.reject(Rclone.TAKEN); return@thread }
+        taken = true
         val obscured = Rclone.obscure(ctx, args.password)
         if (obscured.isNullOrEmpty()) { invoke.reject("could not prepare the password (rclone obscure failed)"); return@thread }
         val env = HashMap<String, String>()
@@ -425,43 +422,37 @@ step("https youtube robots", lambda: urllib.request.urlopen("https://www.youtube
       } catch (e: Throwable) {
         Log.e(TAG, "proton login failed", e)
         invoke.reject(e.message ?: e.toString())
+      } finally {
+        if (taken) Rclone.release()
+      }
+    }
+  }
+
+  /** One list of Proton Drive, for "Check Proton Drive". Called by the Rust side only (src/mobile.rs). */
+  @Command
+  fun protonLook(invoke: Invoke) {
+    val args = invoke.parseArgs(ProtonLookArgs::class.java)
+    thread(name = "proton-look") {
+      try {
+        val r = Rclone.look(activity.applicationContext, args.run, args.words)
+        invoke.resolve(JSObject().apply {
+          put("end", r.end)
+          put("exitCode", r.exitCode)
+          put("millis", r.millis)
+          put("list", r.list?.absolutePath ?: "")
+          put("log", r.log?.absolutePath ?: "")
+        })
+      } catch (e: Throwable) {
+        Log.e(TAG, "proton look failed", e)
+        invoke.reject(e.message ?: e.toString())
       }
     }
   }
 
   @Command
-  fun protonSync(invoke: Invoke) {
-    val args = invoke.parseArgs(ProtonSyncArgs::class.java)
-    // The fixture library ("Use fixture root") must never meet the real Proton Drive library: an
-    // upload would put test tracks and playlists into it, a download would pull the whole library in.
-    if (File(args.libraryDir, FIXTURE_MARKER).isFile) {
-      invoke.reject("Sync is off while the test library is shown")
-      return
-    }
-    thread(name = "proton-sync") {
-      val ctx = activity.applicationContext
-      try {
-        if (!Rclone.isConnected(ctx)) { invoke.reject("Not connected to Proton Drive"); return@thread }
-        val steps = listOf("down" to args.down, "up" to args.up).filter { it.second.isNotEmpty() }
-        val log = StringBuilder()
-        var failed: String? = null
-        for ((kind, cmd) in steps) {
-          rcloneLine(kind, "[soundhood] ${if (kind == "down") "Proton Drive → phone" else "phone → Proton Drive"} …")
-          val r = Rclone.run(ctx, cmd, timeoutSec = 6 * 3600) { rcloneLine(kind, it) }
-          log.append("[$kind] exit ${r.exitCode}\n").append(r.output.takeLast(3000)).append('\n')
-          if (r.exitCode != 0) { failed = kind; break }
-        }
-        if (failed != null) {
-          val needsLogin = log.contains("401") || log.contains("authentication", true) || log.contains("login", true) && log.contains("fail", true)
-          invoke.reject((if (needsLogin) "Proton session expired. Connect again.\n" else "Sync failed ($failed).\n") + log.toString().takeLast(3000))
-          return@thread
-        }
-        invoke.resolve(JSObject().apply { put("ok", true); put("log", log.toString().takeLast(4000)) })
-      } catch (e: Throwable) {
-        Log.e(TAG, "proton sync failed", e)
-        invoke.reject(e.message ?: e.toString())
-      }
-    }
+  fun protonLookStop(invoke: Invoke) {
+    Rclone.stopLook(invoke.parseArgs(ProtonLookArgs::class.java).run)
+    invoke.resolve(JSObject().apply { put("ok", true) })
   }
 
   /** The player started, paused, ended or moved within a song (PlaybackService). */
@@ -512,7 +503,9 @@ step("https youtube robots", lambda: urllib.request.urlopen("https://www.youtube
 
   @Command
   fun protonLogout(invoke: Invoke) {
-    Rclone.forget(activity.applicationContext)
+    // Not under a running rclone, which still writes its tokens into that file.
+    if (!Rclone.take()) { invoke.reject(Rclone.TAKEN); return }
+    try { Rclone.forget(activity.applicationContext) } finally { Rclone.release() }
     invoke.resolve(JSObject().apply { put("connected", false) })
   }
 }

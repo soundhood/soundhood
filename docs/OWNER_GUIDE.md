@@ -93,7 +93,7 @@ one back.
 - **On both devices:** open Settings (the gear icon at the top on the phone, the gear at the bottom
   of the sidebar on the PC, or Ctrl+comma). Under Library, the row **Undo last change** shows in
   plain words the last change made on this device, for example "Edited tags of Song - Artist.m4a",
-  with its **Undo** button. It waits while a download or a Proton sync is running.
+  with its **Undo** button. It waits while a download or a check of Proton Drive is running.
 - **Right after a change:** adding or removing songs in a playlist shows a message at the bottom
   with **Undo** for a few seconds. A tag edit, a move or a delete opens a report that stays until
   you close it, with **Undo this batch**.
@@ -114,9 +114,7 @@ together: a deleted track comes back in the same folder and the same playlists.
 - Press it again to undo the change before that one.
 - It undoes changes made on the device you are holding. A change made on the PC is undone on the PC.
 - The first change creates the folder `_Soundhood\journal` inside your music folder. Soundhood keeps
-  its list of changes there; leave it. Each device has its own list. The phone's sync sends the phone's
-  list to Proton Drive and brings the other lists to the phone, never the other way round, so a sync
-  cannot put an old list over a newer one.
+  its list of changes there; leave it. Each device has its own list.
 
 ## Enrich songs
 
@@ -138,22 +136,11 @@ shown under **Please check**. Some old files keep their year or album in a form 
 as they are.
 
 **Enrich new downloads** (Settings, Online lookups) does this by itself about 11 seconds after each download, only with
-answers that are certain; a message says what was added, with **Undo**. While a download or a sync runs, the Undo waits:
-the message comes back. A song you undid is not enriched by itself again.
+answers that are certain; a message says what was added, with **Undo**. While a download or a check of Proton Drive runs, the Undo
+waits: the message comes back. A song you undid is not enriched by itself again.
 
-Do it on the PC. The new lyrics files reach the phone with the next sync. A new year or album often does not, for the
-reason given at the end of [Clean up song files](#clean-up-song-files): run Enrich songs on the phone too.
-
-**What the phone's sync can take back.** Until sync is rebuilt, know these three things:
-
-- It brings songs down before it sends any up. A song that is on Proton Drive already and gets a new year or album **only
-  on the phone** can change its size. The next sync then puts the old file back, without a message. So do such songs on
-  the PC first, wait until Proton Drive has synced, sync the phone, and only then run Enrich songs on the phone for what
-  it still lacks. New downloads on the phone are safe: they are written before the first sync takes them up, or they get
-  their lyrics only.
-- **An undo on the phone can be put back by the next sync** for the same reason, if the song was synced in between.
-- **Lyrics you undo on one device come back** from the other: sync never deletes a file. To be rid of them, delete the
-  lyrics file on both.
+Sync is off for now ([below](#sync-on-the-phone-is-off-for-now)), so nothing that is added on one device reaches the
+other. Run Enrich songs on both.
 
 ## Clean up song files
 
@@ -170,25 +157,49 @@ artist, album, year, cover, lyrics and chapters stay.
 5. The report says what was done. **Undo this batch** puts every file back exactly as it was. Later you
    find the same undo on the first page of **Clean up song files**, under **Last clean-up**. It is still
    there after you install the app again. While a whole clean-up is put back, the button counts the songs;
-   downloads, sync and other changes wait until it is done.
+   downloads, the check of Proton Drive and other changes wait until it is done.
 
 Songs that are online only on your PC (you freed up their space) are left alone, so nothing is downloaded.
 To clean them, make them available on the PC first.
 
-The phone's sync compares file sizes, and a cleaned file keeps its size. So the phone does not fetch the
-files you cleaned on the PC, and it does not send the ones you cleaned on the phone. When the PC has
-finished syncing, run the clean-up on the phone too: both give exactly the same files. An undo works the
-same way: it puts back the files of the device you press it on.
-
-**Title and artist changes can stay on one device.** For the same reason, a new title or artist often
-does not reach the other device: in most m4a songs, cleaned or not, the change fits into room that is
-already there, and the file keeps its size. After a clean-up this is true for nearly every m4a song. The
-phone then keeps the old title, and an edit made on the phone is not sent, without any message. Until sync
-is rebuilt, make the same change on the other device too.
+Sync on the phone is off for now, so the phone does not fetch the files you cleaned on the PC, and it does
+not send the ones you cleaned on the phone. Run the clean-up on the phone too: both give exactly the same
+files. An undo works the same way: it puts back the files of the device you press it on. A new title or
+artist stays on the device you made it on as well: make the same change on the other one.
 
 A song you change afterwards (new title, new artist) cannot be put back by that undo; all others still
 can. The files do not get smaller: the room the extra data took is left empty, so the music itself
 never has to move inside the file.
+
+## Sync on the phone is off for now
+
+Sync is being rebuilt. Until that is done the phone copies nothing from Proton Drive and nothing to it: **Sync
+now**, **Get new** and **Send new** are gone. Your music stays as it is on both sides. The Proton Drive app on
+the PC goes on as before. Stay logged in on the phone: the login is kept for the new sync and for the check
+below.
+
+## Check Proton Drive
+
+This asks one question: can Soundhood on the phone see the files your PC put on Proton Drive? It looks, and
+changes nothing: not on Proton Drive, not on the phone.
+
+1. On the phone, be on Wi-Fi with the VPN off. Open Settings, scroll to **Proton Drive**. If it shows a login
+   instead of your account, log in first.
+2. Press **Check**. Keep the app open; the screen stays on by itself. The list alone can take several minutes.
+   The line shows how far it is. **Cancel** stops it at any time.
+3. A page shows what was found. The first line is the answer: "Soundhood can see your files on Proton Drive.",
+   "Soundhood can see only part of your files on Proton Drive." or "Soundhood cannot see the files your PC put
+   on Proton Drive."
+4. Press **Copy result** and paste it to the team. It holds numbers and a few file names, and nothing about
+   your account.
+
+**Show** under **Last check** brings the page back until you close the app. While a check goes, Undo, Clean up,
+Enrich and the login wait.
+
+If a red row says "The check did not work", it also says why. "Proton Drive needs you to log in again": log in
+again in the same place (press **Disconnect** first if your account still shows). "Proton asks for a check that
+this app cannot show": turn off the VPN and try again. For anything else, press Copy log on that row and paste
+it to the team.
 
 ## Copy log
 
@@ -212,7 +223,7 @@ A hidden set of switches the team uses for tests: **Test library**, **Run self-t
 
 Do the same again to hide it. The **Test library** switch swaps your library for a small test library
 the app makes itself (its line reads "On: the generated test library is shown, and sync is off");
-while it is on, Proton sync is off on the phone. Switch it off to get your own library back.
+while it is on, Check Proton Drive is off on the phone. Switch it off to get your own library back.
 
 ## Take a library snapshot and compare two
 

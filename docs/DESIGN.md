@@ -157,7 +157,7 @@ The shell is a size container (`container: shell / size`). Its width alone picks
 
 The same screens fill the main area at every size: Playlists, Artists, Folders, a list of tracks,
 Playing, Search. Visibility helpers `.is-wide-only` and `.is-narrow-only` switch an element by shell
-width, never by platform. Features that exist only on one platform (Proton sync runs inside the phone
+width, never by platform. Features that exist only on one platform (Proton Drive runs inside the phone
 app; on the PC the Proton Drive app mirrors the library) show or hide by what the host reports, and
 that is listed as such in [SCREENS](SCREENS.md).
 

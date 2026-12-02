@@ -23,7 +23,7 @@ export type CleanStep = "start" | "scanning" | "choose" | "cleaning";
 
 type CleanArgs = {
   folderRef: MutableRefObject<string>;
-  /** Why nothing else may start now, "" when it may (App's; downloads, sync and Undo look at it). */
+  /** Why nothing else may start now, "" when it may (App's; downloads, the Proton Drive check and Undo look at it). */
   busyRef: MutableRefObject<string>;
   edits: TrackEdits;
   dlBusy: boolean;
@@ -102,7 +102,7 @@ export function useClean({
   const blocked = dlBusy
     ? "A download is running. Cleaning can start when it has ended."
     : syncBusy
-      ? "A sync is running. Cleaning can start when it has ended."
+      ? "Proton Drive is in use. Cleaning can start when that has ended."
       : edits.writing || undoBusy || devBusy
         ? "Another change is being written. Cleaning can start when it has ended."
         : "";

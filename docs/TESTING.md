@@ -83,7 +83,7 @@ It has three parts, all in `tools/screenshot/` (the spec table is in
   390x844 and 834x1194 with the mocked host saying `android` and a touch screen, 1280x800 and
   1920x1080 with the host saying `windows` and a mouse. The layout follows the width alone, as in the
   app, so 390x844 is the phone layout, 834x1194 the tablet layout (the rail) and the two wide sizes
-  the desktop layout; the platform only says what the host can do (Proton sync, the app's bin, the
+  the desktop layout; the platform only says what the host can do (Proton Drive, the app's bin, the
   path field on the phone; the folder picker and the Recycle Bin on the PC). Specs tagged `@phone`
   run at the two narrow sizes, `@desktop` at the two wide ones. Each screen is photographed under one
   name at every size, `<width>x<height>-<screen>.png`, so the parity grid can pair them; the rest of
@@ -128,9 +128,12 @@ It has three parts, all in `tools/screenshot/` (the spec table is in
   `core/src/ytdlp/files.rs`; `tools/lint/download-lines.test.mjs` holds the phone's Kotlin to the same list. The host's half (`app/src-tauri/src/enrich/tests.rs`: the
   switches, results, picks, a restart, switching off in the middle) runs over a generated library with answers made in
   the test. Nothing in any of them goes online.
-- **What the phone asks of rclone.** `plugins/soundhood-ytdl/src/sync.rs` puts the arguments together and
-  its tests hold them word for word, with the files each direction may and may not carry: above all no
-  journal over another. rclone itself is not run by a test.
+- **What the phone asks of rclone.** `plugins/soundhood-ytdl/src/look.rs` makes rclone's words, all of them
+  `lsjson`; its tests hold them word for word, hold Kotlin's own list (`LookWords.kt`) to the same words, and
+  fail when any part of the plugin can start the old sync. `check.rs` (a whole check against a stand-in for
+  rclone: every failure, a list that is not whole, a stop at each step, nothing written, no account in what is
+  said) and `core/src/sync/` (which files count, odd lists, the comparing, a changed file, the states) have their
+  tests beside them. `check.spec.mjs` runs the screen. rclone itself is not run by a test.
 - **Keyboard focus and scrollbars.** `focus.spec.mjs` tabs through the main screens and Settings at
   every size and fails on any stop without the 2 px aqua ring. Playwright starts Chromium with
   `--hide-scrollbars`, so no photograph shows a scrollbar; `scrollbars.spec.mjs` starts it without
@@ -188,8 +191,8 @@ Committed screenshots and gate runs on real devices use the fixture library, nev
 - **Test library** (a switch; its help line says which library is shown) installs the generated
   fixture library on the device (under the app's own data) and points the app at it; off goes back
   to the library that was shown before, or to none. While it is on, the folder line in Settings reads
-  "test library", every list screen's header carries a "Test library" badge, and Proton sync (Sync
-  now, Get new, Send new) is switched off, so the test library never reaches the real Proton Drive.
+  "test library", every list screen's header carries a "Test library" badge, and Check Proton Drive
+  is switched off, so the test library never meets the real Proton Drive.
   The same library can be generated on the PC with `soundhood-tools fixture-lib <dir>`.
 - **Run self-test** runs the bundled fixture corpus through the installed app's own Rust code and
   writes pass and fail counts to a toast and the log, so the phone is checked with the same rules as
