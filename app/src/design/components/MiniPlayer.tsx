@@ -2,7 +2,7 @@
 // soft glow of the artwork tint), title over artist, play/pause, next and (with onQueue) the queue.
 // Tap or swipe up opens the full player. The title is a live region, so a new song is announced.
 // Play and pause are both drawn and cross-fade (player.css), like the PlayButton.
-import { useRef, type PointerEvent } from "react";
+import { useRef, type MouseEvent, type PointerEvent } from "react";
 import { cx } from "../lib/cx";
 import { isControlTarget } from "../lib/dom";
 import { Hairline } from "./Hairline";
@@ -20,7 +20,8 @@ export interface MiniPlayerProps {
   onNext?: () => void;
   /** Opens the queue; the button is not shown without it. */
   onQueue?: () => void;
-  onOpen?: () => void;
+  /** Opens the full player; `e` is the click that did it, none for a swipe. */
+  onOpen?: (e?: MouseEvent) => void;
   className?: string;
 }
 
@@ -53,8 +54,8 @@ export function MiniPlayer({
     }
   };
   // A swipe that ended on the bar must not open it a second time through the click after it.
-  const open = (timeStamp: number) => {
-    if (timeStamp - swiped.current > 400) onOpen?.();
+  const open = (e: MouseEvent) => {
+    if (e.timeStamp - swiped.current > 400) onOpen?.(e);
   };
 
   return (
@@ -65,7 +66,7 @@ export function MiniPlayer({
       onPointerDown={onPointerDown}
       onPointerUp={onPointerUp}
       onClick={(e) => {
-        if (!isControlTarget(e.target)) open(e.timeStamp);
+        if (!isControlTarget(e.target)) open(e);
       }}
     >
       <Hairline getProgress={getProgress} />
@@ -73,7 +74,7 @@ export function MiniPlayer({
         type="button"
         className="MiniPlayer-open"
         aria-label={`Open the player: ${title}, ${artist}`}
-        onClick={(e) => open(e.timeStamp)}
+        onClick={open}
       >
         <Thumb src={cover} />
         <span className="MiniPlayer-text">

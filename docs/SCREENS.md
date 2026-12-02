@@ -59,9 +59,9 @@ left out. Play with nothing loaded starts the queue, or else the list on screen.
 
 A card per playlist file: a mosaic of its first four different covers (one cover when it has fewer,
 the playlist icon when it has none), the name, and "N songs, length". The playlist the music was
-started from is aqua, with the equaliser. A tap or click opens it; with a mouse a double click opens it
-and plays it from its first song, with Shuffle as it is set (the same on a playlist in the sidebar and
-in the search results). Its "more" menu holds Play, Shuffle and Delete playlist. The header has **New playlist** (a plus button on narrower shells, a labelled
+started from is aqua, with the equaliser. A tap or click opens it; a double tap or a double click opens
+it and plays it from its first song, with Shuffle as it is set (the same on a playlist in the sidebar
+and in the search results). The second press does only that: it presses nothing on the opened list. Its "more" menu holds Play, Shuffle and Delete playlist. The header has **New playlist** (a plus button on narrower shells, a labelled
 button on the desktop) while a library is open; the desktop also shows the count.
 
 With no library yet the screen says so, with **Open Settings**. With a library but no playlist files,
@@ -152,7 +152,7 @@ play/pause, next and repeat, then the queue button, Lyrics (when the song has an
 a "more" menu for the playing song: Add to playlist, Go to artist (which leaves the player for the
 artist's songs), Edit tags and Delete song, the row menu's items less the ones about the queue and the
 open playlist. The background runs from a dark tint of the cover into the canvas. It opens from the mini
-player or the Playing tab, and closes with the close button, a swipe down or Esc, sliding back down; a
+player or the Playing tab (a second tap on the mini player within 0.4 s presses nothing), and closes with the close button, a swipe down or Esc, sliding back down; a
 tab leaves it for that tab's screen. On a very low screen (split screen) it scrolls.
 
 **Tablet and desktop.** Playing fills the main area, its background from edge to edge: the artwork
@@ -166,7 +166,9 @@ rail, or 4 on the keyboard, and closes with the player bar's button, Esc, or any
 **Lyrics.** The song's own: a `.lrc` file beside it, else a `.txt`, else the lyrics in its tags
 ([LIBRARY_FORMAT](LIBRARY_FORMAT.md#lyrics)). Nothing is looked up online. Lyrics with times follow the song: the
 current line is bright and stays about a third from the top, and a tap or click on a line plays from
-there. Scroll them yourself and they wait; a few seconds later they follow again. Lyrics without
+there. Scroll them yourself and they wait; a few seconds later they follow again. Before the first line,
+also when the song starts again, they are at their top. Lines with the same time (a line and its
+translation) are bright together. A line of a right to left language starts from the right. Lyrics without
 times are plain text to scroll. A "Generated" badge marks lyrics a speech recogniser wrote.
 
 - On the PC and the tablet, where there is room, they are a column beside the artwork and the text (or
@@ -174,7 +176,7 @@ times are plain text to scroll. A "Generated" badge marks lyrics a speech recogn
 - In a small window and on the phone the **Lyrics** button swaps the artwork for them and back; it
   stays that way from song to song until Playing closes.
 - The phone also shows the current line and the next under the artwork when it is high enough (not at
-  360 x 640); a tap on them opens the lyrics.
+  360 x 640), without their translations; a tap on them opens the lyrics.
 - A song without lyrics shows no button and no box.
 
 ## The queue
@@ -190,7 +192,7 @@ click, the focus goes to the screen's heading, so Space plays and pauses and nev
 opened by the queue button of the mini player, the player bar or the full player.
 
 **What it does.** A tap or a click picks a row (a highlight); a double tap, a double click or Enter
-plays it. Rows reorder by dragging the handle with a
+plays it. A screen reader's double tap, which reaches the app as a single one, plays it too. Rows reorder by dragging the handle with a
 mouse, a long press on touch, or Alt+Up and Alt+Down. A swipe left, Delete or X takes a row out, with
 a toast and Undo. **Save as playlist** makes a new playlist of the songs in the queue. **Clear** asks
 first and keeps the playing song (Ctrl+L asks in a small sheet). The queue lives in memory and is not

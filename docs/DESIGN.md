@@ -324,8 +324,10 @@ Play, Play next and Add to queue) for the playing song
 too long) and "N songs, duration" (body-sm, wrapping balanced onto a second line rather than losing
 the duration at a large text size). The playing playlist's name is aqua with the equaliser. Cards
 fill a grid of columns at least 150 px wide (two on the phone, four to six on the desktop). A tap or
-click opens the playlist; a double click with a mouse also plays it: the first click has opened it, and
-the second press is taken for that alone, so it presses nothing on the opened list (`secondPress.ts`).
+click opens the playlist; a double click, or a double tap, also plays it: the first press has opened it,
+and the second one is taken for that alone, so it presses nothing on the opened list (`secondPress.ts`:
+the system's double click with a mouse, on touch a tap near the first one that begins within 400 ms of
+it). The mini player uses the same rule: a second tap presses none of the buttons that came up under it.
 The "more" menu holds Play, Shuffle (both off for an empty playlist) and Delete
 playlist. There is no Rename: the host has no command to rename a playlist yet.
 
@@ -390,7 +392,8 @@ hide.
 (and "Next in queue" for songs added with Play next or Add to queue). Rows drag to reorder (handle with
 a mouse, long-press on touch) and swipe left to remove (Delete or X with a keyboard); a tap or click
 picks a row (the selected wash, which then follows the focus) and a double one, or Enter, plays it, by
-the song rows' rule (`doublePress.ts`); footer buttons
+the song rows' rule (`doublePress.ts`), except that a screen reader's press (one click of no pointer)
+plays it at once, as a row here has no menu; footer buttons
 Save as playlist and Clear (Clear asks first). It lives in the right pane wherever the pane fits (a
 desktop window at least 600 px tall), and Q or the player bar's queue button toggles the pane;
 everywhere else (the phone, the tablet, a short window) it is a 92 % sheet, opened by the queue
@@ -399,7 +402,9 @@ buttons of the mini player, the player bar and the full player.
 **LyricsPane.** Plain or timed lines. Timed lines: the current line in `--fg-0` at h3, the rest
 `--fg-1`, the pane scrolls to keep the current line a third from the top; tapping a line seeks there
 (and leaves the focus where it was, so Space stays play and pause). After the user scrolls the lines
-themselves the pane leaves them alone for 4 s, then follows again. One line is in the tab order; Up,
+themselves the pane leaves them alone for 4 s, then follows again. While no line is current yet it
+is at its top. Lines of one time are current together and the first is placed. Each line runs in its own
+direction (`dir="auto"`). One line is in the tab order; Up,
 Down, Home and End move between the lines. The lines are h2 in the full player's column and h1 in a
 large one, and fade at the pane's edges (not under `prefers-contrast: more`).
 A lilac outline badge "Generated" when the lyrics were not written by a person. Empty state when there

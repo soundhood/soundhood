@@ -6,18 +6,21 @@
 // Reordering: drag the handle with a mouse or pen, long-press a row on touch, or Alt+Up and Alt+Down
 // with the keyboard (Ctrl+Up and Ctrl+Down stay volume). Removing: swipe a row left on touch, or
 // Delete (or X) with the keyboard. A click or a tap picks the row (a highlight, the queue's own, which
-// follows the focus from there); a double click, a double tap or Enter plays it. The owner applies
+// follows the focus from there); a double click, a double tap or Enter plays it, and so does a screen
+// reader's press (one click of no pointer: a row here has no menu with Play in it). The owner applies
 // every change (onMove, onRemove, onPlay); the queue only draws the gesture.
 import { useEffect, useRef, useState, type ReactNode, type RefObject } from "react";
 import { clamp, cssVars, cx } from "../lib/cx";
 import { isControlTarget } from "../lib/dom";
-import { createDoublePress, pressInfo, type PressInfo } from "../lib/doublePress";
+import { createDoublePress, noPointer, pressInfo, type PressInfo } from "../lib/doublePress";
 import { Button } from "./Button";
 import { TrackRow } from "./TrackRow";
 import { VirtualList, type VirtualRowProps } from "./VirtualList";
 
 export interface QueueItem {
   key: string;
+  /** The song's file: the keys that act on a song take the row that has the focus. */
+  path?: string;
   title: string;
   artist: string;
   duration: string;
@@ -261,7 +264,8 @@ function QueueSectionList({ section, scroller, drag, gestures, lastGesture, pick
             onRemove={onRemove ? () => remove(index) : undefined}
             onFocusRow={() => onRowFocus(item.key)}
             onPress={(e) => {
-              if (performance.now() - lastGesture.current > 300 && onPick(item.key, e)) onPlay?.(id, index);
+              if (performance.now() - lastGesture.current <= 300) return;
+              if (onPick(item.key, e) || noPointer(e)) onPlay?.(id, index);
             }}
           />
         )}
@@ -322,6 +326,7 @@ function QueueRow({ item, index, section, count, row, drag, gestures, canMove, p
   return (
     <TrackRow
       {...row}
+      data-path={item.path}
       ref={el}
       title={item.title}
       artist={item.artist}

@@ -1,8 +1,10 @@
 // Choosing and playing on the mocked UI: a click or a tap on a song chooses it and plays nothing; the
 // second press of a double click or a double tap plays it. The list stays still between the two, so
 // one song chosen shows no selection bar; two do. The same in the search results and in the queue. A
-// double click on a playlist (the sidebar, its card, a search result) opens it and plays it, and its
-// second press presses nothing on the opened list. The sidebar's rows are as wide as their list.
+// double click on a playlist (the sidebar, its card, a search result), or a double tap, opens it and
+// plays it, and its second press presses nothing on the opened list; nor does a second tap on the mini
+// player. Away from the list (in the queue, the player bar) the keys leave its choice alone. The
+// sidebar's rows are as wide as their list.
 import { expect, test } from "./harness.mjs";
 import { goTo, openPlaylist, openSettings, playSong, row, searchField } from "./ui.mjs";
 
@@ -317,12 +319,113 @@ test.describe("a song in a list, by touch", { tag: "@phone" }, () => {
     await expect(nowTitle(page)).toHaveText("Amber Garden");
   });
 
-  test("two taps on a playlist's card open it, no more", async ({ app, page }) => {
+  test("a tap on a playlist's card opens it; a second one close by plays it, a slow one or one far away does not", async ({ app, page }) => {
     await app.open();
-    const at = await centre(shown(page.locator(".PlaylistCard-open", { hasText: PLAYLIST })));
+    const card = (name) => shown(page.locator(".PlaylistCard-open", { hasText: name }));
+    const at = await centre(card(PLAYLIST));
     await page.touchscreen.tap(...at);
     await expect(heading(page)).toHaveText(PLAYLIST);
     await nothingPlays(page);
+    // Long after, at the same place: a tap of its own on the opened list.
+    await page.waitForTimeout(LATER);
+    await page.touchscreen.tap(...at);
+    await nothingPlays(page);
+    await goTo(page, "Playlists");
+    await expect(heading(page)).toHaveText("Playlists");
+    await page.waitForTimeout(LATER);
+    // Soon after, but somewhere else.
+    await page.touchscreen.tap(...at);
+    await page.touchscreen.tap(at[0], at[1] + 120);
+    await expect(heading(page)).toHaveText(PLAYLIST);
+    await expect.poll(() => chosen(page)).toHaveLength(1);
+    await nothingPlays(page);
+    await goTo(page, "Playlists");
+    await expect(heading(page)).toHaveText("Playlists");
+    await page.waitForTimeout(LATER);
+    // Soon after, near the same place: it plays, and a third tap does nothing more.
+    await page.touchscreen.tap(...at);
+    await page.touchscreen.tap(at[0] + 12, at[1] - 10);
+    await page.touchscreen.tap(...at);
+    await expect(heading(page)).toHaveText(PLAYLIST);
+    await expect(nowTitle(page)).toHaveText("Amber Comets");
+    expect(await chosen(page)).toEqual([]);
+    // An empty one: it opens and plays nothing.
+    await goTo(page, "Playlists");
+    await expect(heading(page)).toHaveText("Playlists");
+    await page.waitForTimeout(LATER);
+    const empty = await centre(card("Empty"));
+    await page.touchscreen.tap(...empty);
+    await page.touchscreen.tap(...empty);
+    await expect(heading(page)).toHaveText("Empty");
+    await expect(nowTitle(page)).toHaveText("Amber Comets");
+  });
+
+  test("the second tap on a card presses nothing that came under the finger, wherever it lands", async ({ app, page }) => {
+    await app.open();
+    for (const [name, first] of [["Favourites", null], ["Empty", null], [PLAYLIST, "Amber Comets"]]) {
+      await goTo(page, "Playlists");
+      await expect(heading(page)).toHaveText("Playlists");
+      const box = await shown(page.locator(".PlaylistCard", { hasText: name })).boundingBox();
+      for (const across of [0.1, 0.5, 0.9]) {
+        for (const down of [0.04, 0.5]) {
+          const where = `${name} at ${across}, ${down}`;
+          await goTo(page, "Playlists");
+          await expect(heading(page)).toHaveText("Playlists");
+          await page.waitForTimeout(450);
+          const at = [box.x + box.width * across, box.y + box.height * down];
+          await page.touchscreen.tap(...at);
+          await expect(heading(page), where).toHaveText(name);
+          await page.touchscreen.tap(...at);
+          await page.waitForTimeout(100);
+          await expect(heading(page), where).toHaveText(name);
+          expect(await chosen(page), where).toEqual([]);
+          await expect(bar(page), where).toHaveCount(0);
+          await expect(page.locator(".Popover"), where).toHaveCount(0);
+          expect(await page.evaluate(() => document.activeElement?.tagName), where).not.toBe("INPUT");
+          if (first) await expect(nowTitle(page), where).toHaveText(first);
+        }
+      }
+    }
+  });
+
+  test("a second tap on the mini player, quick or slow, presses nothing on the Playing screen", async ({ app, page }) => {
+    await app.open();
+    await openPlaylist(page, PLAYLIST);
+    await playSong(app, page, "Lunar Comets");
+    const mini = shown(page.locator(".MiniPlayer"));
+    test.skip((await mini.count()) === 0, "a tablet has the player bar");
+    const box = await mini.boundingBox();
+    for (const gap of [60, 250]) {
+      for (const across of [0.1, 0.3, 0.5]) {
+        const at = [box.x + box.width * across, box.y + box.height / 2];
+        await page.touchscreen.tap(...at);
+        await page.waitForTimeout(gap);
+        await page.touchscreen.tap(...at);
+        const where = `${gap} ms apart at ${across}`;
+        await expect(page.locator(".FullPlayer"), where).toBeVisible();
+        await page.waitForTimeout(500);
+        await expect(page.locator(".Sheet"), where).toHaveCount(0);
+        await expect(page.locator(".Popover"), where).toHaveCount(0);
+        await expect(page.locator(".FullPlayer"), where).toBeVisible();
+        await page.keyboard.press("Escape");
+        await expect(page.locator(".FullPlayer")).toHaveCount(0);
+      }
+    }
+    // A later tap on that place is a press like any other.
+    await page.touchscreen.tap(box.x + box.width * 0.1, box.y + box.height / 2);
+    await page.waitForTimeout(LATER);
+    await page.locator(".FullPlayer").getByRole("button", { name: "Queue", exact: true }).tap();
+    await expect(page.locator(".QueueSheet")).toBeVisible();
+  });
+
+  test("the queue: one click of no pointer, as a screen reader sends it, plays the row", async ({ app, page }) => {
+    await app.open();
+    await openPlaylist(page, PLAYLIST);
+    await playSong(app, page, "Lunar Comets");
+    await shown(page.getByRole("button", { name: "Queue", exact: true })).first().click();
+    await expect(queue(page)).toBeVisible();
+    await queueRow(page, `Next from ${PLAYLIST}`, "Glass Engine").evaluate((el) => el.click());
+    await expect(nowTitle(page)).toHaveText("Glass Engine");
   });
 });
 
@@ -374,7 +477,109 @@ test.describe("the queue's rows", { tag: ["@desktop", "@phone"] }, () => {
   });
 });
 
+test.describe("the keys away from the list", { tag: "@desktop" }, () => {
+  const tags = (page) => page.getByRole("dialog", { name: "Edit tags" });
+  const inList = (page, title) => page.locator(".Shell-main .TrackRow", { hasText: title });
+  const none = ["Delete", "x", "a", "Shift+A", "Control+s"];
+  /** The keys that act on songs do nothing, and Edit tags is the song that plays. */
+  async function nothingChosen(page, playing) {
+    for (const key of none) await page.keyboard.press(key);
+    await page.waitForTimeout(200);
+    await expect(page.locator(".Toast")).toHaveCount(0);
+    await expect(page.getByRole("dialog")).toHaveCount(0);
+    await page.keyboard.press("Control+e");
+    await expect(tags(page).getByRole("textbox", { name: "Title" })).toHaveValue(playing);
+    await page.keyboard.press("Escape");
+    await expect(page.getByRole("dialog")).toHaveCount(0);
+  }
+
+  test("in the queue the list's choice does not count: the row with the focus does, and Now playing is none", async ({ app, page }) => {
+    await app.open();
+    await openPlaylist(page, PLAYLIST);
+    await playSong(app, page, "Lunar Comets");
+    await page.keyboard.press("q");
+    const pane = page.locator(".RightPane");
+    await expect(page.locator(".RightPane, .QueueSheet")).toHaveCount(1);
+    test.skip((await pane.count()) === 0, "a sheet here, over the list");
+    await inList(page, "Silver Garden").click();
+    await pane.getByRole("listbox", { name: "Now playing" }).locator(".TrackRow").click();
+    await nothingChosen(page, "Lunar Comets");
+    await expect(inList(page, "Silver Garden")).toHaveCount(1);
+
+    const from = `Next from ${PLAYLIST}`;
+    await inList(page, "Silver Garden").click();
+    await queueRow(page, from, "Glass Engine").click();
+    await page.keyboard.press("Control+e");
+    await expect(tags(page).getByRole("textbox", { name: "Title" })).toHaveValue("Glass Engine");
+    await page.keyboard.press("Escape");
+    await expect(page.getByRole("dialog")).toHaveCount(0);
+    await inList(page, "Silver Garden").click();
+    await queueRow(page, from, "Glass Engine").click();
+    await page.keyboard.press("a");
+    await expect(page.locator(".Toast").last()).toContainText("Added Glass Engine to the queue");
+    // Del in the queue takes out of the queue, and the list keeps its songs.
+    await page.keyboard.press("Delete");
+    await expect(page.locator(".Toast").last()).toContainText("Removed Glass Engine from the queue");
+    await expect(inList(page, "Glass Engine")).toHaveCount(1);
+    await expect(inList(page, "Silver Garden")).toHaveCount(1);
+    // Back in the list the keys act on the song chosen there.
+    await inList(page, "Silver Garden").click();
+    await page.keyboard.press("Control+e");
+    await expect(tags(page).getByRole("textbox", { name: "Title" })).toHaveValue("Silver Garden");
+  });
+
+  test("in the player bar the list's choice does not count; with the focus on nothing it does", async ({ app, page }) => {
+    await app.open();
+    await openPlaylist(page, PLAYLIST);
+    await playSong(app, page, "Lunar Comets");
+    await inList(page, "Paper Bloom").click();
+    await page.locator(".PlayerBar").getByRole("button", { name: "Next", exact: true }).click();
+    await expect(nowTitle(page)).toHaveText("Hollow Garden");
+    await nothingChosen(page, "Hollow Garden");
+    await expect(inList(page, "Paper Bloom")).toHaveCount(1);
+    await page.evaluate(() => document.activeElement?.blur());
+    expect(await chosen(page)).toEqual(["Paper Bloom"]);
+    await page.keyboard.press("a");
+    await expect(page.locator(".Toast").last()).toContainText("Added Paper Bloom to the queue");
+  });
+});
+
 test.describe("a double click on a playlist", { tag: "@desktop" }, () => {
+  test("afterwards the keyboard presses buttons and switches as before", async ({ app, page }) => {
+    await app.open();
+    const item = (name) => page.locator(".Sidebar-list .NavItem", { hasText: name });
+    const select = shown(page.getByRole("button", { name: "Select", exact: true })).first();
+    await item(PLAYLIST).dblclick();
+    await expect(nowTitle(page)).toHaveText("Amber Comets");
+    await select.focus();
+    await page.keyboard.press("Enter");
+    await expect(bar(page)).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(bar(page)).toHaveCount(0);
+
+    await item("Focus").dblclick();
+    await expect(nowTitle(page)).toHaveText("Paper Comets");
+    await page.keyboard.press("Control+,");
+    const onOff = page.locator(".SettingsSheet").getByRole("switch").first();
+    await onOff.focus();
+    const before = await onOff.isChecked();
+    await page.keyboard.press("Space");
+    await expect.poll(() => onOff.isChecked()).toBe(!before);
+    await page.keyboard.press("Escape");
+    await expect(page.locator(".SettingsSheet")).toHaveCount(0);
+
+    // The second press let go somewhere else: no click comes of it, and the keyboard still presses.
+    const b = await item(PLAYLIST).boundingBox();
+    await page.mouse.click(b.x + 20, b.y + b.height / 2);
+    await page.mouse.down({ clickCount: 2 });
+    await page.mouse.move(b.x + 600, b.y + 40);
+    await page.mouse.up({ clickCount: 2 });
+    await expect(heading(page)).toHaveText(PLAYLIST);
+    await select.focus();
+    await page.keyboard.press("Enter");
+    await expect(bar(page)).toBeVisible();
+  });
+
   test("in the sidebar: a click opens it, a double click plays it too, from its first song; the focus is on the heading", async ({ app, page }) => {
     await app.open();
     const item = page.locator(".Sidebar-list .NavItem", { hasText: PLAYLIST });

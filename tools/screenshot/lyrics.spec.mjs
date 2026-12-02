@@ -119,6 +119,69 @@ test.describe("lyrics @desktop @phone", { tag: ["@desktop", "@phone"] }, () => {
     await aThird(page, "followed again", 8000);
   });
 
+  test("back at the start, before the first line, the lyrics are at their top again", async ({ app, page }) => {
+    const late = { kind: "timed", generated: false, lines: Array.from({ length: 60 }, (_, i) => ({ time: 1 + i / 30, text: `Line number ${i}` })) };
+    await play(app, page, "Paper Bloom", { lyrics: { [TIMED]: late } });
+    await show(page);
+    await seek(page, 2.9);
+    await aThird(page);
+    expect(await scrollTop(page)).toBeGreaterThan(100);
+    await seek(page, 0.2);
+    await expect(current(page)).toHaveCount(0);
+    await expect.poll(() => scrollTop(page), { message: "the top" }).toBe(0);
+  });
+
+  test("lines of one time are one: both marked, the first one placed; the phone shows the first and the next", async ({ app, page }) => {
+    const two = Array.from({ length: 40 }, (_, i) => [
+      { time: 0.1 + i / 15, text: `Original ${i}` },
+      { time: 0.1 + i / 15, text: `Translation ${i}` },
+    ]).flat();
+    await play(app, page, "Paper Bloom", { lyrics: { [TIMED]: { kind: "timed", generated: false, lines: two } } });
+    await seek(page, 1.1);
+    const peek = page.locator(".LyricsPeek").filter({ visible: true });
+    if (await peek.count()) await expect(peek.locator("span")).toHaveText(["Original 17", "Original 18"]);
+    await show(page);
+    await expect(current(page)).toHaveText(["Original 17", "Translation 17"]);
+    await expect(pane(page).locator('[aria-current="true"]')).toHaveCount(2);
+    await expect(pane(page).locator('[tabindex="0"]')).toHaveText(["Original 17"]);
+    await expect
+      .poll(
+        () =>
+          pane(page).evaluate((p) => {
+            const share = (p.querySelector(".is-current").getBoundingClientRect().top - p.getBoundingClientRect().top) / p.clientHeight;
+            return share > 0.2 && share < 0.42 ? "there" : share;
+          }),
+        { message: "the first one a third from the top" },
+      )
+      .toBe("there");
+  });
+
+  test("a line of a right to left language reads and starts from the right", async ({ app, page }) => {
+    const hebrew = "\u05e9\u05dc\u05d5\u05dd \u05dc\u05da, Anna!";
+    await play(app, page, "Paper Bloom", { lyrics: { [TIMED]: { kind: "timed", generated: false, lines: [{ time: 0.1, text: hebrew }, { time: 2.5, text: "Left to right!" }] } } });
+    await seek(page, 0.5);
+    const peek = page.locator(".LyricsPeek").filter({ visible: true });
+    if (await peek.count()) expect(await peek.locator("span").first().evaluate((el) => getComputedStyle(el).direction)).toBe("rtl");
+    await show(page);
+    const look = (text) =>
+      pane(page)
+        .getByRole("button", { name: text, exact: true })
+        .evaluate((el) => {
+          const range = document.createRange();
+          range.selectNodeContents(el);
+          const words = range.getBoundingClientRect();
+          const box = el.getBoundingClientRect();
+          return { direction: getComputedStyle(el).direction, fromLeft: words.left - box.left, fromRight: box.right - words.right };
+        });
+    const rtl = await look(hebrew);
+    expect(rtl.direction).toBe("rtl");
+    expect(rtl.fromRight).toBeLessThan(2);
+    expect(rtl.fromLeft).toBeGreaterThan(20);
+    const ltr = await look("Left to right!");
+    expect(ltr.direction).toBe("ltr");
+    expect(ltr.fromLeft).toBeLessThan(2);
+  });
+
   test("a press on a line leaves the focus on the title, so Space still plays and pauses", async ({ app, page }) => {
     await play(app, page, "Paper Bloom", { lyrics: { [TIMED]: MANY } });
     await show(page);
@@ -249,6 +312,23 @@ test.describe("lyrics where they have no column @desktop @phone", { tag: ["@desk
     await lyricsButton(page).click();
     await page.keyboard.press("Escape");
     await expect(page.locator(".FullPlayer")).toHaveCount(0);
+  });
+
+  test("a click on the Lyrics button leaves the focus on the title, so Space still plays and pauses", async ({ app, page }, testInfo) => {
+    test.skip(testInfo.project.name !== "desktop-1280x800", "a small window, with a mouse");
+    await play(app, page, "Paper Bloom", { size: { width: 760, height: 520 } });
+    await lyricsButton(page).click();
+    await expect(pane(page)).toBeVisible();
+    expect(await page.evaluate(() => document.activeElement?.matches("h1, h2"))).toBe(true);
+    const button = page.locator(".PlayerBar .PlayButton");
+    const before = await button.getAttribute("aria-label");
+    await page.keyboard.press(" ");
+    await expect(button).not.toHaveAttribute("aria-label", before);
+    await expect(lyricsButton(page)).toHaveAttribute("aria-pressed", "true");
+    // Reached with the keyboard it has the focus, and Space presses it.
+    await lyricsButton(page).focus();
+    await page.keyboard.press(" ");
+    await expect(lyricsButton(page)).toHaveAttribute("aria-pressed", "false");
   });
 
   test("a window made larger gives the lyrics their column and the artwork its place", async ({ app, page }, testInfo) => {

@@ -19,6 +19,9 @@ export interface PressInfo {
   pointerType?: string;
 }
 
+/** A click no pointer made: a screen reader's (its double tap is one click), or a key's. */
+export const noPointer = (e: PressInfo) => e.detail === 0 && !e.pointerType;
+
 export interface DoublePress {
   /** Notes a press on `key`; true when it is the second press of a double one. */
   press: (key: string, e: PressInfo) => boolean;
@@ -34,7 +37,7 @@ export function createDoublePress(): DoublePress {
       const before = last;
       last = null;
       // A screen reader's double tap arrives as one click of no pointer: always a single press.
-      if (e.detail === 0 && !kind) return false;
+      if (noPointer(e)) return false;
       const same = before?.key === key && before.kind === kind;
       const second = kind === "mouse" ? e.detail >= 2 : !!before && e.timeStamp - before.at <= DOUBLE_TAP_MS;
       if (same && second) return true;

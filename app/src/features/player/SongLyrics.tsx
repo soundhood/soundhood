@@ -1,7 +1,7 @@
 // The lyrics on the Playing screen, following the player's clock. Each piece subscribes to the line
 // being sung, not to the position: a tick re-renders it only when the line changes.
 import { memo, useSyncExternalStore } from "react";
-import { LyricsPane, currentLine, type LyricLine } from "../../design";
+import { LyricsPane, currentLine, sameTime, type LyricLine } from "../../design";
 import { useApp } from "../../app/context";
 import type { PlaybackClock } from "./playbackClock";
 import type { SongLyrics } from "./useLyrics";
@@ -20,16 +20,20 @@ export const PlayingLyrics = memo(function PlayingLyrics({ lyrics }: { lyrics: S
   return <LyricsPane lines={lyrics.lines} current={current} generated={lyrics.generated} onSeek={(s) => player.seekTo(String(s))} />;
 });
 
-/** The current line and the next one that has words (timed lyrics only); a tap shows them all. */
+/**
+ * The current line and the next one that has words (timed lyrics only); a tap shows them all. Of lines
+ * of one time (a line and its translation) it shows the first.
+ */
 export const LyricsPeek = memo(function LyricsPeek({ lyrics, onOpen }: { lyrics: SongLyrics; onOpen: () => void }) {
   const { player } = useApp();
   const current = useCurrentLine(player.clock, lyrics.lines);
-  const now = lyrics.lines[current]?.text ?? "";
-  const next = lyrics.lines.slice(current + 1).find((l) => l.text)?.text ?? "";
+  const { lines } = lyrics;
+  const now = lines.find((l, i) => l.text && sameTime(lines, i, current))?.text ?? "";
+  const next = lines.find((l, i) => i > current && l.text && !sameTime(lines, i, current))?.text ?? "";
   return (
     <button type="button" className="LyricsPeek" aria-label={`Show the lyrics. ${now} ${next}`.trim()} onClick={onOpen}>
-      <span>{now || " "}</span>
-      <span>{next || " "}</span>
+      <span dir="auto">{now || " "}</span>
+      <span dir="auto">{next || " "}</span>
     </button>
   );
 });
