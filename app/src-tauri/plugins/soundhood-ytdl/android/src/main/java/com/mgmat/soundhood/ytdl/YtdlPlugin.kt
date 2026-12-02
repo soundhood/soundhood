@@ -92,10 +92,10 @@ class YtdlPlugin(private val activity: Activity) : Plugin(activity) {
 
   private val main = Handler(Looper.getMainLooper())
   private var page: WebView? = null
-  private var onScreen = false
+  private var resumed = false
   private val hidePage = Runnable {
     val view = page
-    if (view != null && !onScreen) {
+    if (view != null && !onScreen(view)) {
       view.dispatchWindowVisibilityChanged(view.windowVisibility)
       view.onPause()
     }
@@ -108,22 +108,29 @@ class YtdlPlugin(private val activity: Activity) : Plugin(activity) {
    */
   private fun wakePage() {
     val view = page ?: return
-    if (onScreen) return
+    if (onScreen(view)) return
     view.onResume()
     view.dispatchWindowVisibilityChanged(View.VISIBLE)
     main.removeCallbacks(hidePage)
     main.postDelayed(hidePage, PAGE_AWAKE_MS)
   }
 
+  /**
+   * The app is open in front of the user. The window is asked too: the plugin is loaded after the
+   * app's first onResume, which it therefore never hears of, and a page hidden by mistake stops
+   * drawing while its music plays on.
+   */
+  private fun onScreen(view: WebView) = resumed || view.windowVisibility == View.VISIBLE
+
   @Deprecated("Tauri's newer overload takes an AppCompatActivity, which this module does not see")
   override fun onResume() {
-    onScreen = true
+    resumed = true
     main.removeCallbacks(hidePage)
   }
 
   @Deprecated("Tauri's newer overload takes an AppCompatActivity, which this module does not see")
   override fun onPause() {
-    onScreen = false
+    resumed = false
   }
 
   override fun load(webView: WebView) {

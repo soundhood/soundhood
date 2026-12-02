@@ -50,6 +50,8 @@ phase's number, and only Phase 7 sets 1.0.0 ([DEV](docs/DEV.md#versions-and-rele
 
 ### Fixed
 
+- Phone: a press on Android's media controls or the headphones while Soundhood was open on screen froze its
+  display 10 seconds later (the music went on), until the app was left and opened again. Since 0.3.2.
 - PC: the background behind a playlist in the sidebar takes the whole width of the list; long names end in an ellipsis and the list no longer scrolls sideways.
 - Songs chosen in a list are no longer acted on by keys pressed on the Playing screen, and Shift+click no longer starts a range from a song clicked in another list.
 - Playing is no longer cropped in a small window (760 x 520 and up): the artwork follows the height, long titles wrap, and the buttons stay in reach.
