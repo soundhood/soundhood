@@ -17,7 +17,8 @@
 //   Ctrl+A             select every listed song (useSelection)
 //   Ctrl+comma         settings, Ctrl+V paste a link: the settings and downloads code registers them
 //
-// The songs a list shortcut acts on: the selection, else the song row that has the focus.
+// The songs a list shortcut acts on: the selection (while the focus is in the main area or on
+// nothing), else the song row that has the focus, in the list or in the queue.
 
 export type Command =
   | "playPause"

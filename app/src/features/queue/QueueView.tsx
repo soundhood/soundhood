@@ -54,6 +54,7 @@ function QueueList({ heading }: { heading?: boolean }) {
       const t = byPath.get(e.path);
       return {
         key: String(e.id),
+        path: e.path,
         title: t ? trackTitle(t) : displayName(e.path.split(/[\\/]/).pop() ?? e.path),
         artist: t ? trackArtist(t) : "",
         duration: t ? trackLength(t) : "",

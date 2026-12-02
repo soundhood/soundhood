@@ -28,6 +28,12 @@ function visibleSearch(): HTMLInputElement | null {
   return [...document.querySelectorAll<HTMLInputElement>(".SearchField input")].find((el) => el.getClientRects().length > 0) ?? null;
 }
 
+/** The focus is in the main area, or on nothing (the page). */
+function onScreen(target: EventTarget | null): boolean {
+  const main = document.querySelector(".Shell-main");
+  return !(target instanceof Element) || !main || main.contains(target) || target.contains(main);
+}
+
 const isRange = (t: EventTarget | null) => t instanceof HTMLInputElement && t.type === "range";
 
 /** The volume one step up or down, kept to whole percent. */
@@ -42,12 +48,16 @@ export function KeyboardShortcuts(): null {
 
   /**
    * The selection on the screen shown (never the one in the list under Playing, or behind a tab),
-   * the song picked in the search results, else the song row that has the focus.
+   * the song picked in the search results, else the song row that has the focus. What is chosen on
+   * the screen counts only while the focus is there, or on nothing: in the queue, the player bar or
+   * the sidebar no key acts on it.
    */
   function songs(target: EventTarget | null): Track[] {
-    if (nav.screen === "detail" && sel.selectedTracks.length > 0) return sel.selectedTracks;
-    const picked = nav.screen === "search" ? player.trackByPath.get(sel.pickedPath) : undefined;
-    if (picked) return [picked];
+    if (onScreen(target)) {
+      if (nav.screen === "detail" && sel.selectedTracks.length > 0) return sel.selectedTracks;
+      const picked = nav.screen === "search" ? player.trackByPath.get(sel.pickedPath) : undefined;
+      if (picked) return [picked];
+    }
     const path = target instanceof Element ? target.closest<HTMLElement>("[data-path]")?.dataset.path : undefined;
     const t = path ? player.trackByPath.get(path) : undefined;
     return t ? [t] : [];

@@ -34,8 +34,11 @@ in. The first-launch setup keeps Tab inside it, as a sheet does. On the phone th
 layer: a tap chooses a song, a double tap plays it.
 
 "The selection" means the songs you have chosen (a click, Ctrl+click, Shift+click, or Select mode),
-or else the row that has the keyboard focus because you moved it there (the arrows, Tab). While one
-song is chosen, moving the focus to another row chooses that one instead; a choice of several stays.
+or else the row that has the keyboard focus because you moved it there (the arrows, Tab). What is
+chosen counts only while the focus is on the screen itself (the main area) or on nothing. In the queue
+the keys act on the queue row that has the focus. In the player bar or the sidebar they act on no song:
+Del takes nothing out, and Ctrl+E edits the playing song. While one song is chosen, moving the focus to
+another row chooses that one instead; a choice of several stays.
 After a change of screen nothing is chosen and no row has the focus; while Playing is open, what is
 chosen in the list under it waits there, and no key acts on it.
 
@@ -87,7 +90,8 @@ the same song within 0.4 s.
 | Click, Enter | Open the playlist (its card, its sidebar item, a search result) |
 | Double click | Open it and play it from its first song, with Shuffle as it is set |
 
-On touch a tap opens a playlist, and a double tap does no more than that.
+On touch a tap opens a playlist, and a double tap (two taps near the same place within 0.4 s) opens it
+and plays it. The second press does only that: it presses nothing on the opened list.
 
 ## Queue
 
@@ -99,7 +103,9 @@ On touch a tap opens a playlist, and a double tap does no more than that.
 | Alt+Up, Alt+Down | Move it up or down |
 | Ctrl+L | Clear the queue (asks first; the playing song stays) |
 
-Ctrl+Up and Ctrl+Down always mean volume. Songs can also be dragged in the queue, and dragged from a
+In the queue beside the list, A, Shift+A, Ctrl+E and Ctrl+S act on the focused song too. The Now playing
+row takes no key but Ctrl+E (Edit tags of the playing song). Ctrl+Up and Ctrl+Down always mean volume.
+Songs can also be dragged in the queue, and dragged from a
 list onto a playlist in the sidebar.
 
 ## Downloads

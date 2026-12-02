@@ -1,7 +1,7 @@
 // Opening a playlist from the sidebar, its card or the search results. A click, a tap or Enter opens
-// it. With a mouse a double click opens it and plays it from its first song: the first click has
-// opened it already, so the second press, which would land on the opened list, is taken for that
-// alone (secondPress.ts). On touch a double tap does no more than a tap.
+// it. A double click, or on touch a double tap, opens it and plays it from its first song: the first
+// press has opened it already, so the second one, which would land on the opened list, is taken for
+// that alone (secondPress.ts).
 import type { MouseEvent } from "react";
 import { focusMainArea } from "../../design/lib/dom";
 import { onSecondPress } from "../../design/lib/secondPress";

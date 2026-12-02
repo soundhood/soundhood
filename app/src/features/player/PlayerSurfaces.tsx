@@ -12,6 +12,7 @@ import { useApp } from "../../app/context";
 import { libraryView, type Detail } from "../../hooks/useNavigation";
 import type { Track } from "../../lib/types";
 import { reducedMotion } from "../../design/lib/dom";
+import { onSecondPress } from "../../design/lib/secondPress";
 import { useQueueUi } from "../queue/QueueUi";
 import { upcomingCount } from "../queue/queueModel";
 import { useSongMenuItems } from "../library/RowMenu";
@@ -66,7 +67,11 @@ export function NowMini() {
       onPlayPause={player.togglePlay}
       onNext={player.playNext}
       onQueue={queue.toggle}
-      onOpen={() => nav.setPlaying(true)}
+      onOpen={(e) => {
+        nav.setPlaying(true);
+        // Playing's buttons come up where the mini player was: a second tap presses none of them.
+        if (e) onSecondPress(e.nativeEvent);
+      }}
     />
   );
 }

@@ -253,7 +253,7 @@
   padding: var(--sp-1) 0;
   border-radius: var(--r-sm);
   font: var(--t-h3);
-  text-align: left;
+  text-align: start;
   overflow-wrap: anywhere;
   color: var(--fg-0);
   transition: color var(--dur-s) var(--ease-standard);

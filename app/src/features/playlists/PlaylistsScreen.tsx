@@ -1,6 +1,7 @@
 // The Playlists tab: a card per playlist file (a mosaic of its first four different covers, the
 // name, the count and length; the playing one in aqua), each with Play, Shuffle and Delete in its
-// menu. A tap or a click opens one; a double click with a mouse also plays it (useOpenPlaylist). With no playlist files yet, the one action that helps: make one per folder.
+// menu. A tap or a click opens one; a double one also plays it (useOpenPlaylist). With no playlist
+// files yet, the one action that helps: make one per folder.
 import { CardGrid, EmptyState, MenuButton, PlaylistCard } from "../../design";
 import { useApp } from "../../app/context";
 import { useMosaics } from "../../hooks/useCovers";

@@ -5,6 +5,8 @@
 // line. One line is in the tab order (the current one, else the first); Up, Down, Home and End move
 // between the lines. A click leaves the focus where it was, so Space stays play and pause. A lilac
 // outline badge "Generated" when no person wrote the lyrics. An empty state when there are none.
+// Lines of one time (a line and its translation) are current together, the first one placed. Each line
+// runs in its own language's direction.
 import { useEffect, useEffectEvent, useLayoutEffect, useRef, useState, type KeyboardEvent } from "react";
 import { cx } from "../lib/cx";
 import { reducedMotion } from "../lib/dom";
@@ -31,13 +33,23 @@ export interface LyricsPaneProps {
 /** How long the pane leaves the lines alone after the user scrolled them. */
 export const LYRICS_HOLD_MS = 4000;
 
-/** Index of the line playing at `position`: the last one that has started, or -1. */
+/**
+ * Index of the line playing at `position`: the last one that has started, or -1. Lines of one time (a
+ * line and its translation) play together: the first of them.
+ */
 export function currentLine(lines: readonly LyricLine[], position: number): number {
   let at = -1;
   lines.forEach((l, i) => {
     if (l.time !== undefined && l.time <= position) at = i;
   });
+  while (at > 0 && sameTime(lines, at - 1, at)) at--;
   return at;
+}
+
+/** True when the lines `a` and `b` are sung together (timed lyrics). */
+export function sameTime(lines: readonly LyricLine[], a: number, b: number): boolean {
+  const time = lines[a]?.time;
+  return time !== undefined && time === lines[b]?.time;
 }
 
 /** True when every line has a time (and there is one). */
@@ -61,10 +73,13 @@ export function LyricsPane({ lines, position = 0, current: given, onSeek, genera
   const place = useEffectEvent((glide: boolean) => {
     const p = pane.current;
     if (!p || held.current) return;
+    const behavior = glide && !reducedMotion() ? "smooth" : "auto";
+    // Before the first line (the song started again): the top.
+    if (timed && current < 0) p.scrollTo({ top: 0, behavior });
     const line = p.querySelector<HTMLElement>(`[data-line="${current}"]`);
     if (!line) return;
     const top = line.offsetTop - p.clientHeight / 3;
-    p.scrollTo({ top: Math.max(0, top), behavior: glide && !reducedMotion() ? "smooth" : "auto" });
+    p.scrollTo({ top: Math.max(0, top), behavior });
   });
 
   // The first placement jumps; later lines glide (unless motion is reduced).
@@ -115,6 +130,7 @@ export function LyricsPane({ lines, position = 0, current: given, onSeek, genera
   }
 
   const stop = Math.max(0, current);
+  const isCurrent = (i: number) => i === current || sameTime(lines, i, current);
   return (
     <div className={cx("LyricsPane", timed && "is-timed", className)}>
       {generated && (
@@ -142,8 +158,9 @@ export function LyricsPane({ lines, position = 0, current: given, onSeek, genera
               key={i}
               type="button"
               data-line={i}
-              className={cx("LyricsLine", i === current && "is-current", !l.text && "is-break")}
-              aria-current={i === current || undefined}
+              dir="auto"
+              className={cx("LyricsLine", isCurrent(i) && "is-current", !l.text && "is-break")}
+              aria-current={isCurrent(i) || undefined}
               tabIndex={i === stop ? 0 : -1}
               onMouseDown={(e) => e.preventDefault()}
               onClick={() => {
@@ -154,7 +171,7 @@ export function LyricsPane({ lines, position = 0, current: given, onSeek, genera
               {l.text || "\u00a0"}
             </button>
           ) : (
-            <p key={i} className={cx("LyricsLine", !l.text && "is-break")}>
+            <p key={i} dir="auto" className={cx("LyricsLine", !l.text && "is-break")}>
               {l.text || "\u00a0"}
             </p>
           ),

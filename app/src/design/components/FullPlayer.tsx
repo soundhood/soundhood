@@ -161,7 +161,15 @@ export function FullPlayer(p: FullPlayerProps) {
         <div className="FullPlayer-actions">
           {p.onQueue && <IconButton icon="queue" label="Queue" onClick={p.onQueue} />}
           {hasLyrics && p.onLyrics && (
-            <IconButton icon="lyrics" label="Lyrics" className="FullPlayer-lyricsButton" pressed={!!p.lyricsOpen} onClick={p.onLyrics} />
+            <IconButton
+              icon="lyrics"
+              label="Lyrics"
+              className="FullPlayer-lyricsButton"
+              pressed={!!p.lyricsOpen}
+              // A click leaves the focus where it was, as on a lyrics line: Space stays play and pause.
+              onMouseDown={(e) => e.preventDefault()}
+              onClick={p.onLyrics}
+            />
           )}
           {p.onAddToPlaylist && <IconButton icon="playlistAdd" label="Add to playlist" onClick={p.onAddToPlaylist} />}
           {p.more}
