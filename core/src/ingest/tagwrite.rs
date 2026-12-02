@@ -63,7 +63,7 @@ pub(crate) const CHANGED_SINCE_UNDO: &str = "changed since, not undone";
 /// The file changed a few seconds ago and may still be arriving from the other device.
 pub(crate) const JUST_CHANGED: &str = "changed a few seconds ago, not changed; try again in a moment";
 const NOT_ATTEMPTED: &str = "not attempted: the batch stopped";
-pub(crate) const UNREADABLE_TAGS: &str = "its tags could not be read, so nothing was changed";
+pub(crate) const UNREADABLE_TAGS: &str = "the tags could not be read, so nothing was changed";
 pub(crate) const NOT_CHECKED_OUT: &str = "not changed: the rewritten copy did not check out";
 /// Start of the note on the line that closes a pre-image the write path gave up on before
 /// changing anything, or that startup recovery found not done; recovery never looks at such an

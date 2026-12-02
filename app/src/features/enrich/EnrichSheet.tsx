@@ -120,7 +120,7 @@ function AskingPage() {
   const { enrich, isMobile } = useApp();
   const p = useLookupProgress();
   const found = countsLine(p);
-  const line = !p.asking ? (p.total > 0 ? `${p.done} of ${songCount(p.total)} read` : "Reading the folder") : `${p.done} of ${songCount(p.total)}. Found so far: ${found || "nothing yet"}`;
+  const line = !p.asking ? (p.total > 0 ? `${p.done} of ${songCount(p.total)} read` : "Reading the folder") : `${p.done} of ${songCount(p.total)} to look up. Found so far: ${found || "nothing yet"}`;
   return (
     <>
       <ProgressBlock

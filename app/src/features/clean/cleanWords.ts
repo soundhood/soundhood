@@ -125,7 +125,7 @@ function bareName(path: string): string {
   return displayName(path.slice(path.lastIndexOf("/") + 1));
 }
 
-/** "2 files: its tags could not be read" per reason, at most `max` of them. */
+/** "2 files: the tags could not be read" per reason, at most `max` of them. */
 export function leftLines(left: readonly NamedCount[], max = 4): string[] {
   const lines = left.slice(0, max).map((l) => `${fileCount(l.files)}: ${l.name}`);
   return left.length > max ? [...lines, `and ${left.length - max} more reasons`] : lines;

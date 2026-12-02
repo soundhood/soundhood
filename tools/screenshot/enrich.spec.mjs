@@ -234,7 +234,7 @@ test.describe("both layouts", { tag: ["@desktop", "@phone"] }, () => {
     await expect(button(page, "Start")).toBeEnabled();
     await button(page, "Start").click();
     await expect(sheet(page).getByRole("progressbar")).toHaveAttribute("aria-valuenow", "12");
-    await expect(sheet(page)).toContainText("12 of 48 songs. Found so far: 1 year, 1 album and lyrics for 1 song");
+    await expect(sheet(page)).toContainText("12 of 48 songs to look up. Found so far: 1 year, 1 album and lyrics for 1 song");
     await expect(sheet(page)).toContainText("Looking up. Nothing is changed.");
     await button(page, "Stop").click();
     await expect(sheet(page)).toContainText("Stopped. What was found so far is kept.");
