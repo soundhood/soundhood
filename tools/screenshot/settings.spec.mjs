@@ -7,14 +7,13 @@
 import { expect, test } from "./harness.mjs";
 import { goTo, openPlaylist, openSettings, playSong, report, row, settingRow, settle, status, tickSongs } from "./ui.mjs";
 
-const SYNC_OFF = "Sync is off while the test library is shown";
+const CHECK_OFF = "The check is off while the test library is shown";
 /** The settings store as the mock holds it. */
 const storeOf = (page) => page.evaluate(() => Object.fromEntries(window.__soundhoodMock.store));
 /** Sends a host event, like the Rust side does. */
 const emit = (page, event, payload) => page.evaluate(([e, p]) => window.__soundhoodEmit(e, p), [event, payload]);
 /** Changes the mock before the app's first script runs. */
 const beforeLoad = (page, fn, arg) => page.addInitScript(fn, arg);
-const ipcCount = (page, field) => page.evaluate((f) => window.__soundhoodMock[f].length, field);
 /** The newest toast with this text. */
 const toast = (page, text) => page.locator(".Toast").filter({ hasText: text }).last();
 const sheet = (page) => page.locator(".SettingsSheet");
@@ -307,7 +306,7 @@ async function openPhoneSettings(app, page) {
 }
 
 test.describe("phone layout (platform android)", { tag: "@phone" }, () => {
-  test("the test library turns Proton sync off and names the library", async ({ app, page }) => {
+  test("the test library turns the Proton Drive check off and names the library", async ({ app, page }) => {
     await beforeLoad(page, () => {
       window.__soundhoodMock.proton = { bundled: true, connected: true, username: "tester@example.com" };
       window.__soundhoodMock.store.set("dev_mode", true);
@@ -315,22 +314,22 @@ test.describe("phone layout (platform android)", { tag: "@phone" }, () => {
     await app.open();
     await goTo(page, "Folders");
     await openPhoneSettings(app, page);
-    const buttons = ["Sync now", "Get new", "Send new"].map((name) => sheet(page).getByRole("button", { name, exact: true }));
-    for (const b of buttons) await expect(b).toBeEnabled();
-    await expect(sheet(page)).not.toContainText(SYNC_OFF);
+    const check = sheet(page).getByRole("button", { name: "Check Proton Drive" });
+    await expect(check).toBeEnabled();
+    await expect(sheet(page)).not.toContainText(CHECK_OFF);
 
     await testSwitch(page).tap();
     await expect(folderLine(page)).toHaveText("test library");
-    for (const b of buttons) await expect(b).toBeDisabled();
-    await expect(sheet(page)).toContainText(SYNC_OFF);
+    await expect(check).toBeDisabled();
+    await expect(sheet(page)).toContainText(CHECK_OFF);
     await expect(page.locator(".TestBadge").filter({ visible: true })).toBeVisible();
     await expect(page.locator("body")).not.toContainText("fixture-library");
-    expect(await ipcCount(page, "protonSyncs")).toBe(0);
+    expect(await page.evaluate(() => window.__soundhoodMock.check.calls.length)).toBe(0);
 
     await testSwitch(page).tap();
     await expect(folderLine(page)).toHaveText(app.data.root);
-    for (const b of buttons) await expect(b).toBeEnabled();
-    await expect(sheet(page)).not.toContainText(SYNC_OFF);
+    await expect(check).toBeEnabled();
+    await expect(sheet(page)).not.toContainText(CHECK_OFF);
   });
 
   test("a failed Proton login shows an error row with Copy log and Retry; Retry logs in", async ({ app, page }) => {

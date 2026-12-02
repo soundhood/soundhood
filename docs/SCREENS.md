@@ -9,8 +9,8 @@ named below:
   1080 px and wider the **desktop** layout ([DESIGN](DESIGN.md#layout)). The phone held upright is
   the phone layout; a PC window 1080 px or wider is the desktop layout, and a narrower PC window
   takes the tablet or phone layout like any other.
-- **What the host can do.** The phone app syncs with Proton Drive itself (on the PC the Proton Drive
-  app mirrors the library), keeps its own bin inside the library (the PC uses the Recycle Bin),
+- **What the host can do.** The phone app talks to Proton Drive itself (on the PC the Proton Drive
+  app mirrors the library; the phone's sync is being rebuilt and off for now), keeps its own bin inside the library (the PC uses the Recycle Bin),
   also takes the music folder as a typed path (for folders Android's picker does not give), updates its
   own download helper and can cancel a download.
 
@@ -18,7 +18,7 @@ Keyboard: [SHORTCUTS](SHORTCUTS.md). Design of every component: [DESIGN](DESIGN.
 are listed at the end.
 
 There is no status line. What you should see now (a result, a refusal, an error) is a toast or a
-report; the rest (the scan count, download output, sync lines) goes to the log, which Settings shows
+report; the rest (the scan count, download output, Proton Drive lines) goes to the log, which Settings shows
 under Tools.
 
 ## The shell
@@ -226,8 +226,8 @@ order:
 - **Library.** Music folder: its path with **Choose** (or **Change**), which opens the folder picker
   ([below](#choosing-the-music-folder)). With a library open: **Rescan** (reads the folder
   again, changes nothing), **Make playlists from folders**, and **Undo last change** with the change
-  named in plain words beside it ("Nothing to undo" otherwise). Undo waits while a download or a sync
-  runs.
+  named in plain words beside it ("Nothing to undo" otherwise). Undo waits while a download or a
+  Proton Drive check runs.
 - **YouTube.** The **Downloader** switch. While it is off the rest of the group, the sidebar's and
   the rail's Download item, Ctrl+V and shared links are all off; a link that arrives anyway gets a
   toast saying where to turn it on. While it is on: the last failed download as an error row (Copy
@@ -241,9 +241,9 @@ order:
   downloads** (off). Switching off ends a lookup that is under way. While the main switch is off the others are not
   shown and keep what they were.
 - **Proton Drive** (phone only). The sync engine's state, then the login (email, a password used once
-  and never stored, a 2FA code, **Connect**), or once connected the account with **Disconnect**, **Sync
-  now**, **Get new**, **Send new** and the last sync time. A failed login or sync shows an error row
-  with Copy log and Retry. Sync is off while the test library is shown.
+  and never stored, a 2FA code, **Connect**), or once connected the account with **Disconnect**, the line
+  "Sync is being rebuilt. Nothing is copied for now." and **Check Proton Drive** ([below](#check-proton-drive)).
+  A failed login or check shows an error row with Copy log and Retry.
 - **Appearance.** **Text size**: 100 %, 115 % or 130 %, for every screen on this device; rows grow with
   the text. **Show the queue beside the list** (a switch) where the right pane fits, a desktop window
   at least 600 px tall (the shell's width and height): the same as the player bar's queue button or Q.
@@ -287,7 +287,7 @@ On the phone:
   name.
 
 Choosing a folder while something runs: a download goes on into the folder it started for and joins no playlist of
-the new one, a sync goes on with the folder it started for, a clean-up or a write of Enrich songs ends in the
+the new one, a Proton Drive check goes on with the folder it started for, a clean-up or a write of Enrich songs ends in the
 folder it started in, and a lookup over the old folder stops (what it found is kept).
 
 ## Downloads
@@ -331,10 +331,9 @@ sheet opens when the setup closes (never under it).
   and a toast that says what ("Added to Paper Bloom: year 1998, album Sea Glass, lyrics", "Enriched 3 songs: ...") with
   Undo. The download never waits for it and never fails because of it; nothing is said when it is off, offline, or
   nothing certain was found. What was found is written about 11 seconds after the download, in a moment when no download,
-  sync, undo or other write goes (in a queue, between two links). A download pressed meanwhile starts right after. A song
+  Proton Drive check, undo or other write goes (in a queue, between two links). A download pressed meanwhile starts right after. A song
   that plays gets its lyrics then and the rest, in the same change, when another song plays. Undo pressed while a download
-  or a sync runs: the toast comes back and says so. What was undone is not added by itself again. On the phone, a song a
-  sync took up first gets its lyrics only.
+  or a Proton Drive check runs: the toast comes back and says so. What was undone is not added by itself again.
 
 ## Dialogs
 
@@ -372,13 +371,13 @@ Settings, the same on the phone and the PC.
   and one example; the always-kept line; the fields the app does not know, which stay; the files it
   could not check, by reason (online only files among them: they are not opened); then the warning. On the
   PC: the files are rewritten and Proton Drive uploads them again; the phone does not fetch them, so run
-  it there too once Proton Drive is done. On the phone: sync does not send them, so run it on the PC too;
+  it there too once Proton Drive is done. On the phone: nothing sends them, so run it on the PC too;
   keep the app open and the screen on. On both: make a backup; a later change to a song blocks Undo for it.
   **Clean N files** counts the files the ticked kinds would change and stays off until **I
   understand these files will be rewritten** is ticked. A library with nothing to take out says
   "Nothing to clean up".
-- **It waits** for a running download, sync or other write, and says for which. While it runs no
-  download, sync or Undo starts (a link is queued instead, a toast says why).
+- **It waits** for a running download, Proton Drive check or other write, and says for which. While it runs no
+  download, check or Undo starts (a link is queued instead, a toast says why).
 - **The run** shows how far it is. **Stop**, Esc and the close button all stop it after the song it is
   at; running it again goes on with the rest. The song that is playing is left for last: the player
   lets go of it for a moment, it is cleaned in the same batch, and it plays on where it was. The phone's
@@ -390,8 +389,33 @@ Settings, the same on the phone and the PC.
   differently afterwards (a second tag behind the first) is skipped and never counts. A run that stopped
   because the record of changes could not be written says that instead.
 - **The undo of a clean-up**, wherever it is pressed, counts on its button ("Undoing 120 of 2400") and
-  keeps the phone's screen on. Until it is done no download and no sync starts and no tag edit, move or
+  keeps the phone's screen on. Until it is done no download and no Proton Drive check starts and no tag edit, move or
   delete is written; a toast says why, before the player lets go of a song. The report can be closed.
+
+## Check Proton Drive
+
+On the phone, Settings, Proton Drive, when logged in. It looks at the list of the files on Proton Drive and compares it
+with the phone. It copies and changes nothing: not on Proton Drive, not in the music folder.
+
+- **The row.** "Looks at the list of your files on Proton Drive and compares it with this phone. Nothing is copied or
+  changed." with **Check**. It waits for a download, a login, an undo and a run of Clean up or Enrich; a login and all of
+  those wait for it. Off while the test library is shown.
+- **While it goes** the line says how far it is: "Reading the list on Proton Drive, 40 s", "Looking through this phone",
+  "Looking for a few folders by name", "Comparing 120 of 1992". **Cancel** (then "Stopping") ends it; once the list is
+  read, what was found until then is shown. A Cancel that has no effect can be pressed again after 15 seconds. Settings
+  can be closed: a toast says when it is done. The screen stays on. A page that is loaded again ends the check it can no
+  longer show; until that has ended, Check says so.
+- **The result** is a sheet over Settings. First what it means, in one line: "Soundhood can see your files on Proton
+  Drive." (or "can see only part of", or "cannot see the files your PC put on Proton Drive"), with what to know about it
+  (the Music folder was not found, the list is not whole, lines of it that could not be read, names Soundhood cannot use,
+  folders not found by name). Then the numbers: songs, lyrics and playlists on both, with another size, only on one side;
+  the songs with the same size compared by their content; how long it took. With a list that is not whole, nothing is said
+  about what is only on the phone, and no folder is looked for by its name. **A closer look** lists each group that holds
+  anything with at most five names. **Copy result** copies all of it as text; it never holds the account, a token or a
+  path. **Last check** shows it again until the app closes.
+- **When it fails** an error row says why in plain words (log in again, a check Proton asks for, busy, offline, Proton
+  Drive changed, no sync engine, nothing sent for 10 minutes), with Copy log and Retry. Offline is said within half a
+  minute, because the connection is tested first. The log's last lines hold no account, address or token.
 
 ## Enrich songs
 
@@ -416,7 +440,7 @@ phone and the PC. It looks up what songs lack and shows it; nothing is changed u
   ticks are about; **Discard results** forgets them and goes back to the first page. "Nothing new found" when there is
   nothing. Results stay until they are written or discarded, also after a restart (then read again from what the lookup
   kept).
-- **Writing** waits for a running download, sync or other write, and says for which (new songs being enriched: a toast). While it runs no download, sync or
+- **Writing** waits for a running download, Proton Drive check or other write, and says for which (new songs being enriched: a toast). While it runs no download, check or
   undo starts. It shows how far it is; **Stop**, Esc and the close button end it after the song it is at, and the rest
   of the results stays. The song that is playing is written last, in the same change, and plays on where it was; the
   phone's screen stays on.

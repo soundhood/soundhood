@@ -13,14 +13,17 @@ mod desktop;
 #[cfg(mobile)]
 mod mobile;
 
+// What only the phone runs is built everywhere, so its tests run on a PC.
+#[cfg_attr(desktop, allow(dead_code))]
+mod check;
 mod commands;
 mod error;
 #[cfg(any(mobile, test))]
 mod folder;
+#[cfg_attr(desktop, allow(dead_code))]
+mod look;
 mod models;
 mod rules;
-#[cfg(any(mobile, test))]
-mod sync;
 
 pub use error::{Error, Result};
 pub use rules::{is_channel_link, CHANNEL_REFUSED, FIXTURE_MARKER};
@@ -50,7 +53,8 @@ pub fn init<R: Runtime>() -> TauriPlugin<R> {
       commands::netcheck,
       commands::proton_status,
       commands::proton_login,
-      commands::proton_sync,
+      commands::proton_check,
+      commands::proton_check_stop,
       commands::proton_logout,
       commands::playback,
       commands::pick_folder
@@ -61,6 +65,7 @@ pub fn init<R: Runtime>() -> TauriPlugin<R> {
       #[cfg(desktop)]
       let ytdl = desktop::init(app, api)?;
       app.manage(ytdl);
+      app.manage(check::Checking::default());
       Ok(())
     })
     .build()

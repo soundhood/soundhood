@@ -55,7 +55,7 @@ bundled webpki roots, because the Android system certificate store is not readab
 | `enrich` | looks up what a song lacks and proposes it, never writes: first release year and album (MusicBrainz), lyrics (LRCLIB); feature `online`; AcoustID and Cover Art Archive later |
 | `lyrics` | a song's lyrics from the `.lrc` or `.txt` beside it or its tags, read only; alignment (Phase 5) |
 | `ytdlp` | argument builder, progress/error parsing, sidecar pins (pure functions) |
-| `sync` | `SyncProvider`, two-round sync planner (Phase 2 stub, Phase 6 full) |
+| `sync` | which files sync is about, reading Proton Drive's list, comparing it with the phone (reads only); the planner is being rebuilt |
 | `snapshot` | the JSON library snapshot the Android playback service reads (Phase 3) |
 | `api.rs` | the surface hosts call; only the lead edits it |
 
@@ -95,14 +95,14 @@ What the user ticks is written through `ingest` (`Core::enrich`). After a restar
 the engine's cache, which is the only place lyrics text is kept.
 
 **New downloads** are looked up by the host after their files are filed; the page starts the write, through its one
-journal (`app/src/lib/journal.ts`), in a moment when no download, sync, undo or other write goes
+journal (`app/src/lib/journal.ts`), in a moment when no download, Proton Drive check, undo or other write goes
 (`app/src/features/enrich/useNewSongs.ts`). So a download never waits for a lookup. One that is pressed during such a
 write keeps its place and starts right after it; no second write goes first.
 
 **Which files a download brought** is decided by names, not by times: the folder is listed before the helper starts, and
 only new names and those the helper says it wrote over are its files (`core/src/ytdlp/files.rs`; `DownloadFiles.kt` on
 the phone). A song the app rewrites just before or during a download is not taken for one of them. An undo that rewrites
-song files waits for a download and a sync. A song whose enrichment was undone is not enriched by itself again; the
+song files waits for a download and a Proton Drive check. A song whose enrichment was undone is not enriched by itself again; the
 journal says which.
 
 ## Hosts
@@ -125,7 +125,21 @@ journal says which.
 Everything under `_Soundhood/` is one file per device (download queue, journal, plays, lyrics queue,
 device state), append-only or union-merged on read. Two devices never write the same file.
 Proton Drive is the only sync: the Proton app mirrors the library root on the PC; on the phone the app
-runs rclone's `protondrive` backend.
+runs rclone's `protondrive` backend. **The phone's sync is being rebuilt and off**: nothing is copied either way, and
+no command of the plugin can start one.
+
+**Check Proton Drive** (phone) only looks. The plugin's Rust side (`look.rs`) can make rclone's words for two things, both
+`lsjson`: the whole music folder, and one folder in it by its path. The page has no say in them, and Kotlin
+(`LookWords.kt`) refuses anything else before rclone starts. rclone's list and log go to files in the app's private cache,
+which are removed as soon as they are read. One rclone runs at a time, the login included, because Proton's tokens work
+once; it is ended by Cancel, or when no byte passed the relay for ten minutes: politely first, so that it can finish
+writing its tokens, then by force. rclone 1.75.1 can empty the saved login after a start that failed, a lost connection
+included (#8135), so before each start `Reach.kt` opens one connection to Proton through the relay and checks its
+certificate; without it rclone is not started and the answer is "offline". This makes a lost login rare, not impossible,
+until the rclone build carries a patch. `check.rs` then compares the list with the phone through `core::sync`, finds up to
+three folders again by their path (rclone's fault #9622; only when the list came without an error) and compares the SHA1
+of the songs whose size is the same. It writes nothing into the music folder, the journal or the index, and nothing but
+rclone itself touches `rclone.conf`.
 
 ## Build and release
 

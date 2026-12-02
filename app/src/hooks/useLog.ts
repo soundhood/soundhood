@@ -57,14 +57,18 @@ export function useLog({ folderRef, isMobile, platform, notices }: LogArgs) {
       head = [`diagnostics: unavailable (${String(e).slice(0, 120)})`];
     }
     // Then the visible log, then the change lines kept out of it (core:batch).
-    const text = copyLogText(head, dlLogs, quietLogRef.current);
+    await copyText(copyLogText(head, dlLogs, quietLogRef.current), "Log copied", "the log");
+  }
+
+  /** Puts `text` on the clipboard and says so (`copied`), or how to copy `what` by hand. */
+  async function copyText(text: string, copied: string, what: string) {
     // What to do by hand when the clipboard refuses: the phone selects with a long press.
     const copyFailed = isMobile
-      ? "Copy failed: long-press the log to select it"
-      : `Copy failed: select the log text and press ${platform === "macos" ? "Cmd" : "Ctrl"}+C`;
+      ? `Copy failed: long-press ${what} to select it`
+      : `Copy failed: select ${what} text and press ${platform === "macos" ? "Cmd" : "Ctrl"}+C`;
     try {
       await navigator.clipboard.writeText(text);
-      notices.notify({ text: "Log copied" });
+      notices.notify({ text: copied });
       return;
     } catch { /* clipboard API refused: fall back to a selection */ }
     try {
@@ -76,13 +80,13 @@ export function useLog({ folderRef, isMobile, platform, notices }: LogArgs) {
       ta.select();
       const ok = document.execCommand("copy");
       document.body.removeChild(ta);
-      notices.notify({ text: ok ? "Log copied" : copyFailed });
+      notices.notify({ text: ok ? copied : copyFailed });
     } catch {
       notices.notify({ text: copyFailed });
     }
   }
 
-  return { dlLogs, setDlLogs, lastLine, appendLog, appendQuietLog, clearLog, copyLog };
+  return { dlLogs, setDlLogs, lastLine, appendLog, appendQuietLog, clearLog, copyLog, copyText };
 }
 
 // Every batch the core applies (tag edit, move, delete, playlist change, undo) is reported by

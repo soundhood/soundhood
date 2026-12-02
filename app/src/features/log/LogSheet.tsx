@@ -38,7 +38,7 @@ export function LogSheet({ onClose }: { onClose: () => void }) {
           {log.dlLogs.replace(/\n+$/, "")}
         </pre>
       ) : (
-        <p className="SheetNote">The log is empty. Downloads, sync, the network check and the self-test write here.</p>
+        <p className="SheetNote">The log is empty. Downloads, Proton Drive, the network check and the self-test write here.</p>
       )}
     </Sheet>
   );

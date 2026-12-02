@@ -77,17 +77,17 @@ const kindShort = (kind: CleanKind): string => WORDS[kind]?.short ?? kind;
 export const ALWAYS_KEPT =
   "Always kept: the sound itself, title, artist, album, album artist, date, track and disc number, front cover, real genres, lyrics, chapters, loudness and gapless info, music database ids.";
 
-/** What to know before a run. On the phone sync does not carry cleaned files: it compares their sizes. */
+/** What to know before a run. The phone's sync, which is being rebuilt, carries no cleaned files. */
 export function warnings(isMobile: boolean): string[] {
   return [
     ...(isMobile
       ? [
-          "The song files are rewritten. Phone sync does not send them, because they keep their size: run the clean-up on the PC too.",
+          "The song files are rewritten. Phone sync does not send them: run the clean-up on the PC too.",
           "Keep the app open and the screen on until the report shows.",
         ]
       : [
           "The song files are rewritten. Proton Drive will upload each of them again.",
-          "The phone does not fetch cleaned songs, because they keep their size. When Proton Drive is done, run the clean-up on the phone too.",
+          "The phone does not fetch cleaned songs. When Proton Drive is done, run the clean-up on the phone too.",
         ]),
     "Make a backup of your music folder first.",
     "Undo puts the files back exactly. A later change to a song, such as new tags, blocks Undo for that song.",

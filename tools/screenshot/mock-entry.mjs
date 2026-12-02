@@ -5,6 +5,7 @@
 // loudly so a new command in the app cannot slip past the suite unmocked.
 import { emit } from "@tauri-apps/api/event";
 import { mockConvertFileSrc, mockIPC } from "@tauri-apps/api/mocks";
+import { createCheckMock } from "./mock-check.mjs";
 import { createCleanMock } from "./mock-clean.mjs";
 import { createEnrichMock } from "./mock-enrich.mjs";
 import { silentWav } from "./wav.mjs";
@@ -29,8 +30,7 @@ const FIXTURE_ROOT =
  * What a test can read and steer through window.__soundhoodMock, set from an init script (before
  * the app loads) or from page.evaluate:
  * - `store`: the settings store (a Map), e.g. delete "library_dir" to start without a library;
- * - `proton`: what proton_status answers; `protonSyncs`: every proton_sync call; `protonLoginError`:
- *   the reason the next proton_login is refused with;
+ * - `proton`: what proton_status answers; `protonLoginError`: the reason the next proton_login is refused with;
  * - `downloads`: every ytdlp_download_audio call (desktop), `phoneDownload`: the next phone result;
  * - `downloadError`: a reason the next ytdlp_download_audio call is refused with, a plain string as
  *   the host's start errors arrive;
@@ -49,7 +49,8 @@ const FIXTURE_ROOT =
  *   `pickError` the reason it fails with; `picks`: where each picker was asked to open;
  * - `scans`: the folders read, oldest first; `unreadable`: those that cannot be, `songsIn`: { folder: n }
  *   those with only the first n songs;
- * - `clean`: "Clean up song files" (mock-clean.mjs); `enrich`: "Enrich songs" (mock-enrich.mjs);
+ * - `clean`: "Clean up song files" (mock-clean.mjs); `enrich`: "Enrich songs" (mock-enrich.mjs); `check`:
+ *   "Check Proton Drive" (mock-check.mjs);
  * - `tracks`: the library's songs as the mock serves them, e.g. with other dates before a core:details
  *   event (the app then asks list_tracks);
  * - `addPlaylists(names)`: empty playlists of these names join the library (a library with many);
@@ -60,7 +61,6 @@ const mock = {
   store,
   fixtureRoot: FIXTURE_ROOT,
   proton: { bundled: true, connected: false, username: "" },
-  protonSyncs: [],
   downloads: [],
   phoneDownload: { exitCode: 0, files: [], log: "" },
   downloadError: "",
@@ -339,6 +339,7 @@ function undoBatch({ batch }) {
 // "Clean up song files": clean_scan, clean_run, clean_stop, clean_last (mock-clean.mjs).
 const clean = createCleanMock({ mock, rels: tracks.map((t) => t.rel), relOf, fileName, emit, journal });
 // "Enrich songs": the enrich_* commands (mock-enrich.mjs).
+const check = createCheckMock({ mock });
 const enrich = createEnrichMock({ mock, tracks, fixtureRoot: FIXTURE_ROOT, relOf, fileName, emit, journal });
 
 const fromBase64 = (b64) => Uint8Array.from(atob(b64), (c) => c.charCodeAt(0));
@@ -440,9 +441,13 @@ function answer(cmd, args) {
       if (mock.protonLoginError) throw mock.protonLoginError;
       mock.proton = { bundled: true, connected: true, username: args.args.username };
       return { connected: true, username: args.args.username, folders: "Music" };
-    case "plugin:soundhood-ytdl|proton_sync":
-      mock.protonSyncs.push(structuredClone(args.args));
-      return { ok: true, log: "" };
+    case "plugin:soundhood-ytdl|proton_logout":
+      mock.proton = { bundled: true, connected: false, username: "" };
+      return null;
+    case "plugin:soundhood-ytdl|proton_check":
+      return check.proton_check(args.args);
+    case "plugin:soundhood-ytdl|proton_check_stop":
+      return check.proton_check_stop();
     case "plugin:soundhood-ytdl|ytdlp_version":
       return { version: fx.ytdlpVersion };
     case "last_change":

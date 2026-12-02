@@ -82,8 +82,10 @@ Only for:
 - on the phone, **Network check** when tapped: a diagnostic that looks up and connects to YouTube, to
   Cloudflare's public test hosts (`1.1.1.1`, `one.one.one.one`) and to one fixed Google address, partly
   outside the app's own relay, to tell a network problem from a YouTube one;
-- Proton Drive on the phone (log in, Sync now, Get new, Send new), when the user runs it. From Phase 6
-  rclone identifies itself to Proton as a third-party client (`--protondrive-app-version`); until then
+- Proton Drive on the phone, when the user presses **Connect** or **Check**. **Check Proton Drive** asks for the
+  list of the files in the Music folder there (names, sizes, SHA1) and copies, changes and deletes nothing. Before
+  each list it opens a connection to `drive-api.proton.me`, sends nothing over it and closes it again, to see whether
+  Proton can be reached; sync is being rebuilt and off. From Phase 6 rclone identifies itself to Proton as a third-party client (`--protondrive-app-version`); until then
   it sends rclone's built-in default identification;
 - online lookups, behind the **Online lookups** switch (off until the user turns it on; each service has
   a switch of its own under it). Only when the user starts **Enrich songs**, or after a download while
@@ -126,7 +128,7 @@ build script and the release workflow download yt-dlp and deno as described abov
 | QuickJS | JavaScript runtime yt-dlp needs | phone (inside youtubedl-android) |
 | ffmpeg | audio extraction and tagging | PC: the system's own on `PATH` (Phase 0), a bundled LGPL build (from Phase 2). Phone: inside youtubedl-android |
 | youtubedl-android | runs yt-dlp on Android | phone |
-| rclone | Proton Drive sync | phone |
+| rclone | Proton Drive: the login and Check Proton Drive (sync is being rebuilt) | phone |
 | WebView2 | draws the window | PC (Windows), part of Windows |
 | Tauri, React, SQLite, lofty | the app itself | both |
 | Inter | the typeface (from Phase 1) | both (bundled) |

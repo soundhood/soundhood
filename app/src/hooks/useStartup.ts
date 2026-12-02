@@ -10,7 +10,6 @@ import {
   KEY_DOWNLOAD_PLAYLISTS,
   KEY_DOWNLOAD_TARGET,
   KEY_FIXTURE_ROOT,
-  KEY_LAST_SYNC,
   KEY_LIBRARY_DIR,
   KEY_SHARE_QUEUE,
   KEY_SORT,
@@ -42,7 +41,6 @@ type StartupArgs = {
   setDlTarget: Setter<string>;
   setDlPlaylists: Setter<string[]>;
   setSortMode: Setter<SortMode>;
-  setLastSync: Setter<number>;
   setShareQueue: Setter<QueuedLink[]>;
   setVolume: Setter<number>;
   settingsLoadedRef: MutableRefObject<boolean>;
@@ -64,7 +62,6 @@ export function useStartup({
   setDlTarget,
   setDlPlaylists,
   setSortMode,
-  setLastSync,
   setShareQueue,
   setVolume,
   settingsLoadedRef,
@@ -119,8 +116,6 @@ export function useStartup({
         const savedSort = await store.get<string>(KEY_SORT);
         if (savedSort && (SORT_MODES as readonly string[]).includes(savedSort)) setSortMode(savedSort as SortMode);
 
-        const savedSync = await store.get<number>(KEY_LAST_SYNC);
-        if (typeof savedSync === "number") setLastSync(savedSync);
         const savedQueue = await store.get<QueuedLink[]>(KEY_SHARE_QUEUE);
         if (Array.isArray(savedQueue)) setShareQueue(savedQueue.filter((q) => q && typeof q.url === "string"));
 

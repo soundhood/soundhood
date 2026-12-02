@@ -3,15 +3,12 @@
 // reads the switch itself; off, offline or with nothing found, nothing happens and nothing is said. Songs whose
 // enrichment was undone before are left out, there too.
 //
-// The download never waits for a lookup. A write waits until nothing else works on song files: a download, a sync,
-// an undo, another write. In a queue that is the moment between two links, and the next link starts when that short
-// write is over (`whenIdle`): a download that waits holds its slot, so no second write goes first. A write also
-// waits until the files are old enough that the core does not take them for still arriving, so that a download is
-// one change and one toast. A song that plays gets its lyrics then and the rest, as part of the same change, once
-// it no longer plays.
-//
-// The phone: a song that a sync took up before it was enriched gets its lyrics only. The sync would see another size
-// next time and bring the plain file back.
+// The download never waits for a lookup. A write waits until nothing else works on song files: a download, a check
+// of Proton Drive, an undo, another write. In a queue that is the moment between two links, and the next link starts
+// when that short write is over (`whenIdle`): a download that waits holds its slot, so no second write goes first. A
+// write also waits until the files are old enough that the core does not take them for still arriving, so that a
+// download is one change and one toast. A song that plays gets its lyrics then and the rest, as part of the same
+// change, once it no longer plays.
 import { useEffect, useLayoutEffect, useRef } from "react";
 import type { MutableRefObject } from "react";
 import { invoke } from "@tauri-apps/api/core";
@@ -39,7 +36,7 @@ type NewSongsArgs = {
   dlBusy: boolean;
   downloadTaken: () => boolean;
   syncBusy: boolean;
-  syncingNow: () => boolean;
+  checkingNow: () => boolean;
   devBusy: boolean;
   currentPath: string;
   currentPathRef: MutableRefObject<string>;
@@ -59,9 +56,6 @@ const TRIES = 5;
  */
 type Group = { lib: string; picks: Pick[]; tries: number; at: number; playing: boolean; batch: string | null };
 
-/** Nothing that would change a song's own file. */
-const lyricsOnly = (picks: Pick[]): Pick[] => picks.filter((p) => p.lyrics).map((p) => ({ ...p, year: false, album: false }));
-
 export function useNewSongs({
   newSongsRef,
   wanted,
@@ -72,7 +66,7 @@ export function useNewSongs({
   dlBusy,
   downloadTaken,
   syncBusy,
-  syncingNow,
+  checkingNow,
   devBusy,
   currentPath,
   currentPathRef,
@@ -81,13 +75,11 @@ export function useNewSongs({
   appendLog,
 }: NewSongsArgs) {
   // Downloads to look up, one after another; what was found and waits to be written.
-  const toAsk = useRef<{ lib: string; paths: string[]; at: number; syncs: number }[]>([]);
+  const toAsk = useRef<{ lib: string; paths: string[]; at: number }[]>([]);
   const asking = useRef(false);
   const toWrite = useRef<Group[]>([]);
   const writing = useRef<Promise<void> | null>(null);
   const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
-  // Syncs begun so far: what was filed under a smaller number has been taken up by one.
-  const syncs = useRef(0);
 
   async function ask() {
     if (asking.current) return;
@@ -96,8 +88,7 @@ export function useNewSongs({
       try {
         const r = await invoke<{ songs: FoundSong[] }>("enrich_new", { args: { libraryDir: next.lib, paths: next.paths } });
         if (!wantedRef.current) continue;
-        const all = r.songs.map((s) => ({ path: s.path, year: !!s.year, album: !!s.album, lyrics: !!s.lyrics }));
-        const picks = next.syncs === syncs.current ? all : lyricsOnly(all);
+        const picks = r.songs.map((s) => ({ path: s.path, year: !!s.year, album: !!s.album, lyrics: !!s.lyrics }));
         if (picks.length) toWrite.current.push({ lib: next.lib, picks, tries: 0, at: next.at + SETTLED_MS, playing: false, batch: null });
         writeRef.current();
       } catch (err) {
@@ -140,9 +131,9 @@ export function useNewSongs({
     if (change) notices.undoable(newSongsText(report.enriched), [change]);
   }
 
-  /** Writes what is ready, if nothing else writes, downloads or syncs at this moment. */
+  /** Writes what is ready, if nothing else writes, downloads or checks at this moment. */
   function write() {
-    const free = !busyRef.current && !edits.busyNow() && !downloadTaken() && !syncingNow() && !devBusy;
+    const free = !busyRef.current && !edits.busyNow() && !downloadTaken() && !checkingNow() && !devBusy;
     if (writing.current || !free) return;
     // Another library is open: a lookup over its songs finds the same again.
     const here = toWrite.current.filter((g) => g.lib === folderRef.current);
@@ -167,30 +158,21 @@ export function useNewSongs({
     });
   }
 
-  /** A download was filed. A sync that goes may be taking it up this moment. */
+  /** A download was filed. */
   function filed(lib: string, paths: string[]) {
     if (!wantedRef.current || !paths.length) return;
-    toAsk.current.push({ lib, paths, at: Date.now(), syncs: syncingNow() ? -1 : syncs.current });
+    toAsk.current.push({ lib, paths, at: Date.now() });
     void askRef.current();
-  }
-
-  /** A sync takes the songs up as they are now. */
-  function synced() {
-    if (!syncingNow()) return;
-    syncs.current++;
-    toWrite.current = toWrite.current.map((g) => ({ ...g, picks: lyricsOnly(g.picks) })).filter((g) => g.picks.length);
   }
 
   const writeRef = useRef(write);
   const askRef = useRef(ask);
   const filedRef = useRef(filed);
-  const syncedRef = useRef(synced);
   const wantedRef = useRef(wanted);
   useLayoutEffect(() => {
     writeRef.current = write;
     askRef.current = ask;
     filedRef.current = filed;
-    syncedRef.current = synced;
     wantedRef.current = wanted;
   });
   useLayoutEffect(() => {
@@ -211,9 +193,6 @@ export function useNewSongs({
     toWrite.current = toWrite.current.map((g) => ({ ...g, playing: false }));
     writeRef.current();
   }, [currentPath]);
-  useEffect(() => {
-    if (syncBusy) syncedRef.current();
-  }, [syncBusy]);
   useEffect(() => {
     if (wanted) return;
     // Switched off: nothing that waits is written any more.

@@ -16,6 +16,7 @@ import { TEXT_SCALES } from "../../hooks/usePrefs";
 import { YouTubeGroup } from "../ingest/YouTubeGroup";
 import { LinksWaitingSheet } from "../ingest/LinksWaitingSheet";
 import { LogSheet } from "../log/LogSheet";
+import { CheckSheet } from "../sync/CheckSheet";
 import { ProtonGroup } from "../sync/ProtonGroup";
 import { EnrichRow } from "../enrich/EnrichRow";
 import { LibraryGroup } from "./LibraryGroup";
@@ -147,7 +148,7 @@ function DeveloperGroup() {
 }
 
 export function SettingsSheet({ queuePane }: { queuePane?: QueuePaneSetting }) {
-  const { phone } = useApp();
+  const { phone, proton } = useApp();
   const open = phone.mSettings;
   const setOpen = phone.setMSettings;
   const [sub, setSub] = useState<"log" | "links" | null>(null);
@@ -181,6 +182,7 @@ export function SettingsSheet({ queuePane }: { queuePane?: QueuePaneSetting }) {
       </Sheet>
       {open && sub === "log" && <LogSheet onClose={() => setSub(null)} />}
       {open && sub === "links" && <LinksWaitingSheet onClose={() => setSub(null)} />}
+      {open && proton.check.shown && <CheckSheet />}
     </>
   );
 }

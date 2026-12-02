@@ -583,7 +583,6 @@ export function useDownloads({
     lastDownloadRef,
     finishDownloadRef,
     noteDlOutput,
-    loadQueueFromLibrary,
     queueLink,
     confirmQueueDraft,
     checkDraftFolder,

@@ -522,9 +522,33 @@ for off in state.lookups.lock().unwrap().iter() { off.apply(&state.switches()); 
 - **Cache**: answers 180 days, "not found" and "no words" 30 days, trouble never. A second run asks only for what is
   new. Raise `RULES` in `cache.rs` when the matching rules change.
 
-## sync: `src/sync/` (Phase 2 stub)
+## sync: `src/sync/`
 
-`SyncProvider` trait only, per the build brief §4.6.
+Phone sync is being rebuilt. What is here reads and compares; it starts no program, uses no network and writes nothing.
+
+```rust
+// scope: one rule for the phone's files and for Proton Drive's list.
+pub enum Scope { Song, Lyrics, Text, Playlist, Cover, Clash, Out }
+pub fn scope(rel: &RelPath) -> Scope;                       // by the path alone; a .txt is lyrics only beside a song
+pub fn is_lyrics_text(rel: &RelPath, songs: &HashSet<String>) -> bool;
+// listing: what `rclone lsjson` wrote. A missing or odd field is "not known"; a bad line costs that line. A name this
+// app cannot use (a backslash, a colon as the second character) is only listed and never becomes a path.
+pub fn read(from: impl BufRead) -> Listing;                 // files, bad, unusable, whole
+// phone: names and sizes; an unreadable root is an error, never an empty library.
+pub fn look(root: &Path) -> Result<PhoneFiles>;
+// compare: by RelPath::key(). A name that is there twice on one side is listed and in no other count.
+pub fn compare(proton: &[RemoteFile], phone: &[PhoneFile]) -> Compared; // counts, at most 5 file names per group, pairs
+// hash: SHA1 of the phone's songs against Proton Drive's. A stop keeps what was found.
+pub fn compare(root: &Path, pairs: &[Pair], progress: &dyn Fn(usize, usize), stop: &dyn Fn() -> bool) -> Hashed;
+// trouble: why rclone failed, as a plain state, and its last lines without accounts, addresses and tokens.
+pub fn trouble(exit: i32, log: &str) -> Trouble;
+pub fn last_lines(log: &str, count: usize, hide: &[String]) -> Vec<String>;
+```
+
+The host side is the plugin's: `proton_check { args: { libraryDir } }` answers a `CheckOutcome { state, report, listMs, log }`
+(`app/src/features/sync/checkWords.ts` is the page's copy of its shape), `proton_check_stop` ends the one that goes (the
+page also calls it when it is loaded), and the event `proton:check { stage, done, total }` says how far it is. There is no
+command that syncs.
 
 ## api: `src/api.rs` (lead)
 

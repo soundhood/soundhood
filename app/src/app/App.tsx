@@ -9,6 +9,7 @@ import { ToastProvider } from "../design";
 import { useClean } from "../features/clean/useClean";
 import { useEnrich } from "../features/enrich/useEnrich";
 import { NO_NEW_SONGS, useNewSongs } from "../features/enrich/useNewSongs";
+import { CHECKING } from "../features/sync/checkWords";
 import { useDevMode } from "../hooks/useDevMode";
 import { useDialogs } from "../hooks/useDialogs";
 import { useDownloads, useYtdlpEvents } from "../hooks/useDownloads";
@@ -135,16 +136,13 @@ function AppRoot() {
     folderRef: lib.folderRef,
     fixtureRoot: lib.fixtureRoot,
     setDlLogs: log.setDlLogs,
-    setAllTracks: lib.setAllTracks,
-    loadPlaylists: lib.loadPlaylists,
-    loadQueueFromLibrary: dl.loadQueueFromLibrary,
-    refreshLastChange: lib.refreshLastChange,
+    appendLog: log.appendLog,
     busyRef,
   });
   const { downloadTaken } = dl;
-  const { syncingNow } = proton;
+  const { checkingNow } = proton;
   useLayoutEffect(() => {
-    goingRef.current = () => (downloadTaken() ? "a download is running" : syncingNow() ? "a sync is running" : "");
+    goingRef.current = () => (downloadTaken() ? "a download is running" : checkingNow() ? CHECKING : "");
   });
   const dev = useDevMode({
     isMobile,
@@ -208,7 +206,7 @@ function AppRoot() {
     dlBusy: dl.dlBusy,
     downloadTaken: dl.downloadTaken,
     syncBusy: proton.protonBusy !== "",
-    syncingNow: proton.syncingNow,
+    checkingNow: proton.checkingNow,
     devBusy: dev.devBusy !== "",
     currentPath: player.currentPath,
     currentPathRef: player.currentPathRef,
@@ -224,7 +222,6 @@ function AppRoot() {
     setDlTarget: dl.setDlTarget,
     setDlPlaylists: dl.setDlPlaylists,
     setSortMode: lib.setSortMode,
-    setLastSync: proton.setLastSync,
     setShareQueue: dl.setShareQueue,
     setVolume: player.setVolume,
     settingsLoadedRef: player.settingsLoadedRef,

@@ -1,10 +1,16 @@
 use serde::de::DeserializeOwned;
+use std::path::Path;
+use std::sync::Mutex;
+use std::time::{Duration, Instant};
 use tauri::{
   plugin::{PluginApi, PluginHandle},
-  AppHandle, Runtime,
+  AppHandle, Emitter, Runtime,
 };
 
+use crate::check::{self, CheckOutcome, Engine, Progress, Ran, Turn};
+use crate::look::Words;
 use crate::models::*;
+use crate::YtdlExt;
 
 #[cfg(target_os = "android")]
 const PLUGIN_IDENTIFIER: &str = "com.mgmat.soundhood.ytdl";
@@ -18,6 +24,62 @@ pub fn init<R: Runtime, C: DeserializeOwned>(
   #[cfg(target_os = "ios")]
   let handle: PluginHandle<R> = unimplemented!("Soundhood has no iOS downloader");
   Ok(Ytdl(handle))
+}
+
+/// rclone as Kotlin runs it for one check.
+struct Phone<'a, R: Runtime> {
+  handle: PluginHandle<R>,
+  turn: &'a Turn,
+}
+
+impl<R: Runtime> Engine for Phone<'_, R> {
+  fn look(&self, words: &Words) -> crate::Result<Ran> {
+    let args = LookArgs {
+      run: self.turn.run,
+      words: words.list().to_vec(),
+    };
+    self.handle.run_mobile_plugin("protonLook", args).map_err(Into::into)
+  }
+}
+
+/// The shortest time between two progress events of one stage.
+const EVERY: Duration = Duration::from_millis(200);
+
+/// Runs a check on this phone, with the screen on: with it off Android may put the app, and rclone with it, to
+/// sleep in the middle. Blocks until it is done.
+pub(crate) fn check<R: Runtime>(app: &AppHandle<R>, args: &ProtonCheckArgs, turn: Turn) -> CheckOutcome {
+  let ytdl = app.ytdl();
+  let engine = Phone {
+    handle: ytdl.handle(),
+    turn: &turn,
+  };
+  let last: Mutex<Option<(check::Stage, Instant)>> = Mutex::new(None);
+  let progress = |p: Progress| {
+    let mut last = last.lock().unwrap_or_else(|e| e.into_inner());
+    if p.done < p.total && last.is_some_and(|(stage, at)| stage == p.stage && at.elapsed() < EVERY) {
+      return;
+    }
+    *last = Some((p.stage, Instant::now()));
+    let _ = app.emit(check::PROGRESS_EVENT, p);
+  };
+  ytdl.keep_screen_on(true);
+  let out = check::run(
+    &engine,
+    Path::new(&args.library_dir),
+    &account(ytdl),
+    &progress,
+    &|| turn.stopped(),
+  );
+  ytdl.keep_screen_on(false);
+  out
+}
+
+/// The account's name, whole and without what follows its "@": neither goes into a log.
+fn account<R: Runtime>(ytdl: &Ytdl<R>) -> Vec<String> {
+  let status = ytdl.0.run_mobile_plugin::<ProtonStatus>("protonStatus", ());
+  let name = status.map(|s| s.username).unwrap_or_default();
+  let first = name.split('@').next().unwrap_or_default().to_string();
+  vec![name, first]
 }
 
 /// Access to the on-device yt-dlp.

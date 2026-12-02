@@ -72,13 +72,18 @@ pub struct ProtonLoginArgs {
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
-pub struct ProtonSyncArgs {
+pub struct ProtonCheckArgs {
   pub library_dir: String,
-  #[serde(default = "default_remote_dir")]
-  pub remote_dir: String,
-  #[serde(default = "default_direction")]
-  pub direction: String,
 }
+
+/// Kotlin's `protonLook` and `protonLookStop`: which run, and rclone's words (look.rs).
+#[cfg(mobile)]
+#[derive(Debug, Clone, Serialize)]
+pub(crate) struct LookArgs {
+  pub run: u64,
+  pub words: Vec<String>,
+}
+
 /// Kotlin's `keepScreenOn`.
 #[cfg(mobile)]
 #[derive(Debug, Clone, Serialize)]
@@ -114,9 +119,6 @@ pub enum PickFolderResult {
   Closed,
   Refused { why: String, type_path: bool },
 }
-
-fn default_remote_dir() -> String { "Music".into() }
-fn default_direction() -> String { "both".into() }
 
 /// What the player is doing, for the Android playback service and its media controls.
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -163,14 +165,6 @@ pub struct ProtonLoginResult {
   pub username: String,
   #[serde(default)]
   pub folders: String,
-  #[serde(default)]
-  pub log: String,
-}
-
-#[derive(Debug, Clone, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
-pub struct ProtonSyncResult {
-  pub ok: bool,
   #[serde(default)]
   pub log: String,
 }

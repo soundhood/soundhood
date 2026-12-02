@@ -7,7 +7,7 @@ import { batchLogLines, copyLogText, undoStatus } from "../../app/src/coreIpc.ts
 import { CHANNEL_REFUSAL, filedStatus, isChannelLink, lastErrorLine, queueEndStatus, queueStopStatus } from "../../app/src/downloads.ts";
 import { checkFolderName, folderNameRefusal } from "../../app/src/folderName.ts";
 import { genreKey } from "../../app/src/lib/genres.ts";
-import { SYNC_OFF_LINE, TEST_LIBRARY_LABEL, isTestLibrary, sameFolder, shownFolder } from "../../app/src/testLibrary.ts";
+import { CHECK_OFF_LINE, TEST_LIBRARY_LABEL, isTestLibrary, sameFolder, shownFolder } from "../../app/src/testLibrary.ts";
 
 // Every string the UI shows must be plain: no en or em dash.
 const DASHES = /[\u2013\u2014]/;
@@ -132,7 +132,7 @@ describe("test library", () => {
     expect(shownFolder(root, root)).toBe(TEST_LIBRARY_LABEL);
     expect(`Folder: ${shownFolder(root, root)}`).toBe("Folder: test library");
     expect(shownFolder("C:/Music", root)).toBe("C:/Music");
-    expect(SYNC_OFF_LINE).toBe("Sync is off while the test library is shown");
+    expect(CHECK_OFF_LINE).toBe("The check is off while the test library is shown");
   });
 });
 

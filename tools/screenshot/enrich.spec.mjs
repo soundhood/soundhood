@@ -1000,56 +1000,57 @@ test.describe("phone layout (platform android)", { tag: "@phone" }, () => {
     await expect(sheet(page)).toContainText("Keep the app open. If Android pauses it, start again later: what was found is kept.");
   });
 
-  test("a new song a sync took up first gets its lyrics only, and an Undo in a toast waits for the sync", async ({ app, page }) => {
+  test("a new song waits for a running Proton Drive check, then gets everything, and an Undo in a toast waits too", async ({ app, page }) => {
     await page.clock.install();
     await page.addInitScript(() => (window.__soundhoodMock.proton = { bundled: true, connected: true, username: "someone" }));
     await open(app, page, ON);
-    const [one, two] = [await newFind(page, 9), await newFind(page, 10)];
+    const one = await newFind(page, 9);
     const phone = (rel) => mock(page, (path) => (window.__soundhoodMock.phoneDownload = { exitCode: 0, files: [path], log: "" }), `${app.data.root}/${rel}`);
     await openSettings(app, page);
     await phone(one);
     await pasteLink(page, LINK);
     await expect.poll(async () => (await state(page, "news")).length).toBe(1);
-    await page.locator(".SettingsSheet").getByRole("button", { name: /^Sync now$/ }).click();
-    await expect.poll(() => page.evaluate(() => window.__soundhoodMock.protonSyncs.length)).toBe(1);
-    await expect(toast(page, "Synced")).toBeVisible();
+    await page.evaluate(() => (window.__soundhoodMock.check.hold = true));
+    const check = page.locator(".SettingsSheet").getByRole("button", { name: "Check Proton Drive" });
+    await check.click();
     await page.clock.runFor(SETTLED);
+    expect((await state(page, "applies")).length).toBe(0);
+    await page.evaluate(() => window.__soundhoodMock.check.finish());
     await expect.poll(async () => (await state(page, "applies")).length).toBe(1);
-    expect((await state(page, "applies"))[0].picks).toEqual([{ path: one, year: false, album: false, lyrics: true }]);
-
-    // Before the sync all of it is written; its Undo waits while one runs.
-    await phone(two);
-    await pasteLink(page, `${LINK}2`);
-    await expect.poll(async () => (await state(page, "news")).length).toBe(2);
-    await page.clock.runFor(SETTLED);
+    expect((await state(page, "applies"))[0].picks).toEqual([{ path: one, year: true, album: true, lyrics: true }]);
     const t = toast(page, "year 1998, album A Found Album, lyrics");
     await expect(t).toBeVisible();
-    await page.evaluate(() => (window.__soundhoodMock.delay = { "plugin:soundhood-ytdl|proton_sync": 20_000 }));
-    await page.locator(".SettingsSheet").getByRole("button", { name: /^Sync now$/ }).click();
+    await page.getByRole("dialog", { name: "Check Proton Drive" }).getByRole("button", { name: "Done" }).click();
+
+    await check.click();
     await page.clock.runFor(500);
     await t.getByRole("button", { name: "Undo" }).click();
-    await expect(toast(page, "Not undone: a sync is running").getByRole("button", { name: "Undo" })).toBeVisible();
-    expect(await mock(page, () => window.__soundhoodMock.history.filter((h) => h.enriched).length)).toBe(2);
+    await expect(toast(page, "Not undone: Proton Drive is being checked").getByRole("button", { name: "Undo" })).toBeVisible();
+    expect(await mock(page, () => window.__soundhoodMock.history.filter((h) => h.enriched).length)).toBe(1);
   });
 
-  test("no sync starts while songs are enriched, and the writes wait for a sync", async ({ app, page }) => {
+  test("no Proton Drive check starts while songs are enriched, and the writes wait for a check", async ({ app, page }) => {
     await page.addInitScript(() => (window.__soundhoodMock.proton = { bundled: true, connected: true, username: "someone" }));
     await open(app, page);
     await openEnrich(app, page);
     await lookUp(app, page);
     await sheet(page).getByRole("button", { name: "Close", exact: true }).first().click();
-    await page.evaluate(() => (window.__soundhoodMock.delay = { "plugin:soundhood-ytdl|proton_sync": 2500 }));
-    await page.locator(".SettingsSheet").getByRole("button", { name: /^Sync now$/ }).click();
+    await page.evaluate(() => (window.__soundhoodMock.check.hold = true));
+    const check = page.locator(".SettingsSheet").getByRole("button", { name: "Check Proton Drive" });
+    await check.click();
     await settingRow(page, "Enrich songs").getByRole("button", { name: "Open" }).click();
-    await expect(sheet(page)).toContainText("A sync is running. Writing can start when it has ended.");
+    await expect(sheet(page)).toContainText("Proton Drive is in use. Writing can start when that has ended.");
     await expect(button(page, "Enrich 4 songs")).toBeDisabled();
-    await expect(button(page, "Enrich 4 songs")).toBeEnabled({ timeout: 10_000 });
+    await page.evaluate(() => window.__soundhoodMock.check.finish());
+    const result = page.getByRole("dialog", { name: "Check Proton Drive" });
+    await result.getByRole("button", { name: "Done" }).click();
+    await expect(button(page, "Enrich 4 songs")).toBeEnabled();
     await button(page, "Enrich 4 songs").click();
     await page.evaluate(() => (window.__soundhoodMock.delay = { undo_batch: 4000 }));
     await report(page).getByRole("button", { name: "Undo this batch" }).click();
     await report(page).getByRole("button", { name: "Done" }).last().click();
-    await expect(page.locator(".SettingsSheet").getByRole("button", { name: /^Sync now$/ })).toBeDisabled();
+    await expect(check).toBeDisabled();
     await expect(report(page).getByRole("heading").first()).toHaveText(/^Undone: Enriched/, { timeout: 10_000 });
-    expect(await page.evaluate(() => window.__soundhoodMock.protonSyncs.length)).toBe(1);
+    expect(await page.evaluate(() => window.__soundhoodMock.check.calls.length)).toBe(1);
   });
 });

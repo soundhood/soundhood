@@ -132,11 +132,9 @@ a reinstall creates a new one.
 | `removed/<device-id>/<entry id>.bin` | what a clean-up took out of a song when it is more than about 1 KB, kept for its undo ([Clean-ups](#clean-ups)) | 0.3.3 on |
 | `conflicts/<device-id>/<rel path>` | remote copies captured by sync, never auto-resolved | planned, Phase 6 |
 
-`.bin/`, `conflicts/` and `snapshots/` never take part in sync. The phone's sync sends its own
-`journal/<device-id>/` and `removed/<device-id>/` up and never brings them down, and brings the other
-devices' down and never sends them up: rclone replaces a file whose size differs, a journal only grows,
-and only its own device has the newest one, so no journal is ever put over another. The device id comes
-from the app's host, not from the page (`sync.rs` in the plugin holds rclone's exact arguments).
+`.bin/`, `conflicts/` and `snapshots/` never take part in sync. The phone's sync is off while it is rebuilt: nothing here
+travels between the phone and Proton Drive. Up to 0.3.5 it sent its own `journal/<device-id>/` and `removed/<device-id>/`
+up and brought the other devices' down, and never the other way round.
 
 The download queue keeps its 0.1.0 shape (2-space indented JSON, UTF-8):
 
@@ -220,7 +218,7 @@ Illustrative pair (hashes and ids shortened):
 **Undo.** "Undo last change" takes the most recent batch on this device that is not itself an undo and
 has not been undone, and replays it in reverse as a new batch with `source: "undo:<batch>"`. Any entry
 whose file or playlist no longer matches the journaled after-state is refused, and the report says
-which and why; nothing is forced. The journal travels with sync, and later it is also the sync
+which and why; nothing is forced. The journal travels with sync (off on the phone for now), and later it is also the sync
 planner's record of renames and deletes ([sync plan](#sync-plan-planned-phase-6)).
 
 ### Clean-ups
@@ -253,7 +251,8 @@ Undo builds the original from `back` and puts it in place only when the file sti
 `file_hash_after` and the result has `file_hash_before`. Because a run can be a whole library, its undo
 may be run again: files an earlier undo of the same batch **on this device** put back (a committed entry
 with source `undo:<batch>` and the same path) are left out. An undo on another device says nothing about
-the files here, because the phone's sync does not carry a file whose size stayed the same. An app version
+the files here, because a phone's sync does not carry them (it is off; before, it passed over a file whose size stayed
+the same). An app version
 that does not know `kind: clean` skips these lines, as it skips any line it cannot read.
 
 **Last clean-up** offers the newest batch of this device with files that are as it left them: not modified
@@ -415,12 +414,11 @@ planned, Phase 2). Characters Windows or Proton Drive reject are replaced, a nam
 ## Sync plan (planned, Phase 6)
 
 On the PC the Proton Drive app mirrors the library root and Soundhood never talks to Proton itself. On
-the phone the app runs rclone's `protondrive` backend. Since 0.1.0 the phone runs `rclone copy` down and
+the phone the app runs rclone's `protondrive` backend. **The phone's sync is off while it is rebuilt**: the app only
+looks (Check Proton Drive in [SCREENS](SCREENS.md#check-proton-drive)). Up to 0.3.5 it ran `rclone copy` down and
 then up with `--size-only`. That is not "never overwrite": `rclone copy` replaces any destination whose
 size or checksum differs, and since it never deletes, a rename on one device becomes a duplicate on
-the other. Only the journals and what clean-ups took out are kept apart by device
-([App bookkeeping](#app-bookkeeping)). Phase 6 replaces it with the plan below. **Do not simplify it back
-to one `rclone copy`.**
+the other. The plan below came before the rebuild. **Do not simplify it back to one `rclone copy`.**
 
 Ground rules:
 

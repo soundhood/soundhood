@@ -62,7 +62,7 @@ test.describe("both layouts", { tag: ["@desktop", "@phone"] }, () => {
     await expect(help.nth(2)).toContainText("6 files");
     for (const box of await sheet(page).locator(".CleanKinds").getByRole("checkbox").all()) await expect(box).toBeChecked();
     if (test.info().project.use.soundhoodPlatform === "android") {
-      // The phone's sync compares sizes, and a cleaned file keeps its size.
+      // Nothing the phone does sends them.
       await expect(sheet(page)).toContainText("Phone sync does not send them");
       await expect(sheet(page)).toContainText("run the clean-up on the PC too");
       await expect(sheet(page)).toContainText("Keep the app open and the screen on");
@@ -248,7 +248,7 @@ test.describe("both layouts", { tag: ["@desktop", "@phone"] }, () => {
 });
 
 test.describe("phone layout (platform android)", { tag: "@phone" }, () => {
-  test("no sync starts while a clean-up is put back", async ({ app, page }) => {
+  test("no Proton Drive check starts while a clean-up is put back", async ({ app, page }) => {
     await page.addInitScript(() => (window.__soundhoodMock.proton = { bundled: true, connected: true, username: "someone" }));
     await app.open();
     await readyToClean(app, page);
@@ -256,12 +256,12 @@ test.describe("phone layout (platform android)", { tag: "@phone" }, () => {
     await page.evaluate(() => (window.__soundhoodMock.delay = { undo_batch: 4000 }));
     await report(page).getByRole("button", { name: "Undo this batch" }).click();
     await report(page).getByRole("button", { name: "Done" }).last().click();
-    const syncNow = page.locator(".SettingsSheet").getByRole("button", { name: /^Sync now$/ });
-    await expect(syncNow).toBeDisabled();
+    const check = page.locator(".SettingsSheet").getByRole("button", { name: "Check Proton Drive" });
+    await expect(check).toBeDisabled();
     await expect(report(page).getByRole("heading").first()).toHaveText(/^Undone: Cleaned/, { timeout: 10_000 });
-    expect(await page.evaluate(() => window.__soundhoodMock.protonSyncs.length)).toBe(0);
+    expect(await page.evaluate(() => window.__soundhoodMock.check.calls.length)).toBe(0);
     await report(page).getByRole("button", { name: "Done" }).last().click();
-    await expect(syncNow).toBeEnabled();
+    await expect(check).toBeEnabled();
   });
 });
 

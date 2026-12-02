@@ -713,23 +713,4 @@ test.describe("a folder chosen while something runs (the phone)", { tag: "@phone
     await expect(folderLine(page)).toHaveText(OTHER);
     expect((await storeOf(page)).library_dir).toBe(OTHER);
   });
-
-  test("a sync that ends after the folder changed leaves the new folder's songs on screen", async ({ app, page }) => {
-    await beforeLoad(page, () => {
-      window.__soundhoodMock.proton = { bundled: true, connected: true, username: "tester@example.com" };
-    });
-    await app.open();
-    await openSettings(app, page);
-    await setMock(page, { pickFolder: OTHER, delay: { "plugin:soundhood-ytdl|proton_sync": 900 } });
-    await page.locator(".SettingsSheet").getByRole("button", { name: "Get new", exact: true }).tap();
-    await button(folderRow(page), "Change").tap();
-    await expect(folderLine(page)).toHaveText(OTHER);
-    await app.settled("scan_music_folder");
-    const lists = await calls(page, "list_playlists");
-    await expect(toast(page, "Synced: 50 songs")).toBeVisible();
-    await app.settled();
-    expect(await calls(page, "list_playlists"), "the old folder's playlists are not loaded").toBe(lists);
-    const sync = await page.evaluate(() => window.__soundhoodMock.protonSyncs);
-    expect(sync.map((s) => s.libraryDir)).toEqual([app.data.root]);
-  });
 });
