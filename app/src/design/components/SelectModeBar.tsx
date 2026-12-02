@@ -1,8 +1,8 @@
-// SelectModeBar: shown while Select mode is on. Leave Select mode, the count chosen, Select all (or
-// none), the actions for the selection as icon buttons (the app's: add to playlist, edit tags,
-// remove from the open playlist) and the rarer ones (the app's: move, delete) in a "more" menu. On
-// the phone it replaces the screen header; on the desktop it sits above the list (the owner places
-// it). Esc leaves Select mode.
+// SelectModeBar: shown while Select mode is on, or while several songs are chosen (the owner of the
+// list decides). Leave Select mode, the count chosen, Select all (or none), the actions for the
+// selection as icon buttons (the app's: add to playlist, edit tags, remove from the open playlist)
+// and the rarer ones (the app's: move, delete) in a "more" menu. On the phone it replaces the screen
+// header; on the desktop it sits above the list (the owner places it). Esc leaves Select mode.
 // Below the desktop width the bar keeps at most four buttons, so it never reads as a row of glyphs:
 // Leave, two actions and More; Select all and every other action open from More there (shell.css
 // visibility helpers, by width, never by platform). Which two keep a button is the owner's choice
@@ -16,8 +16,8 @@
 // When it goes with the focus in it, or still on Select a pointer pressed, the focus goes by the one
 // rule (useFocusReturn): back to what began Select mode (the row, Select) when the keyboard began
 // and ended it, else to the screen's heading, so Space never turns Select mode on again. A song row
-// a pointer chose keeps the focus: Ctrl+click a row, then Esc or Ctrl+click it again, and the arrows
-// go on from that row.
+// a pointer chose keeps the focus: Ctrl+click rows, then Esc or Ctrl+click one again, and the arrows
+// go on from the row clicked last.
 import { useEffect, useEffectEvent, useRef } from "react";
 import { cx } from "../lib/cx";
 import { useFocusReturn } from "../lib/useFocusReturn";

@@ -112,7 +112,7 @@ async function start(app, page, testInfo) {
   await openPlaylist(page, "Late Night");
   await playSong(app, page, "Lunar Comets");
   if (testInfo.project.name.startsWith("desktop")) {
-    await row(page, "Paper Bloom").click({ modifiers: ["Control"] });
+    await row(page, "Paper Bloom").click();
     await expect(row(page, "Paper Bloom")).toHaveClass(/is-selected/);
   }
 }

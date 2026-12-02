@@ -271,8 +271,8 @@ test.describe("desktop layout (platform windows)", { tag: "@desktop" }, () => {
     await page.addInitScript(interruptiblePlay);
     await app.open();
     await openPlaylist(page, "Late Night");
-    await row(page, "Quiet Garden").click();
-    await row(page, "Paper Bloom").click();
+    await row(page, "Quiet Garden").dblclick();
+    await row(page, "Paper Bloom").dblclick();
     await expect(row(page, "Paper Bloom")).toHaveClass(/is-playing/);
     await expect(page.locator(".PlayerBar-title")).toHaveText("Paper Bloom");
     await app.settled("cover_art");

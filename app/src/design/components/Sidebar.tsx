@@ -8,7 +8,7 @@
 // Width and collapsed are controlled, so the app remembers them: drag the right edge (200 to 320,
 // --sidebar-min and --sidebar-max) or use Left and Right on it; the collapse button folds it to
 // the rail. The Shell takes the same two values (sidebarWidth, sidebarCollapsed) for its grid.
-import { useRef, useState, type DragEvent, type KeyboardEvent, type PointerEvent, type ReactNode } from "react";
+import { useRef, useState, type DragEvent, type KeyboardEvent, type MouseEvent, type PointerEvent, type ReactNode } from "react";
 import { clamp, cx } from "../lib/cx";
 import { cssPx } from "../lib/dom";
 import { Equaliser } from "./Equaliser";
@@ -40,7 +40,7 @@ export interface SidebarProps<Id extends string> {
   search?: ReactNode;
   playlists?: readonly SidebarPlaylist[];
   currentPlaylist?: string | null;
-  onOpenPlaylist?: (id: string) => void;
+  onOpenPlaylist?: (id: string, e: MouseEvent<HTMLElement>) => void;
   onNewPlaylist?: () => void;
   onDropOnPlaylist?: (id: string, e: DragEvent<HTMLElement>) => void;
   onSettings?: () => void;
@@ -143,7 +143,7 @@ export function Sidebar<Id extends string>({
                 role="listitem"
                 className={cx("NavItem", p.playing && "is-playing", dropOn === p.id && "is-drop")}
                 aria-current={p.id === currentPlaylist ? "page" : undefined}
-                onClick={() => onOpenPlaylist?.(p.id)}
+                onClick={(e) => onOpenPlaylist?.(p.id, e)}
                 onDragOver={(e) => {
                   if (!onDropOnPlaylist) return;
                   e.preventDefault();

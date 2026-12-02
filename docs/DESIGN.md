@@ -30,7 +30,7 @@ These come from the build brief and are checked by lints or reviewers. Breaking 
 | No white surfaces or margins; white only as `--fg-0` text | design reviewer |
 | SVG icons only; no emoji or symbol characters as icons (U+1F000 to U+1FAFF, U+2600 to U+27BF, U+2B00 to U+2BFF in TSX) | `tools/token-lint.mjs` |
 | No native scrollbars, `<select>`, range, checkbox or radio look | `tools/token-lint.mjs` (`appearance`), `tools/screenshot/scrollbars.spec.mjs`, design reviewer |
-| No shortcut legends on screen; no J/K shortcuts; tap or click plays (never double-tap) | design reviewer |
+| No shortcut legends on screen; no J/K shortcuts; a tap or click chooses a song, a double one plays it | design reviewer |
 | Text contrast 4.5:1 or better, UI boundaries 3:1 or better | `tools/contrast-lint.mjs` |
 | At most one aqua-filled element per screen (plus hairlines and markers) | design reviewer |
 | Purple never carries text or meaning alone | `tools/contrast-lint.mjs`, design reviewer |
@@ -293,23 +293,27 @@ on touch). States: playing (a 3 px aqua bar in the row's left padding, 13 px bef
 every size: on the row's edge where the gutter is 16 px, the phone and the queue; aqua title, the
 equaliser before the title), selected
 (aqua-dim wash and a ticked checkbox), missing (a playlist line whose file is gone: disabled text,
-"Missing file" under the title; never dropped), hover and press washes. Behaviour: tap or click plays
-the row (in Select mode it ticks the row); with a mouse, Ctrl+click and Shift+click select without
-playing, and Enter plays the selection; Space plays and pauses; Delete removes from the open playlist
+"Missing file" under the title; never dropped), hover and press washes. Behaviour: a tap or click
+selects the row alone, at once (in Select mode it ticks the row), and the second press of a double one
+on the same row plays it (`doublePress.ts`: the system's double click with a mouse, two taps on the row
+within 400 ms on touch); the list never moves between the two. With a mouse, Ctrl+click and Shift+click
+select several; Enter plays the selection; while one row is selected the selection follows the focus;
+Space plays and pauses; Delete removes from the open playlist
 or queue (tier 2, toast with Undo). `role="option"` inside a `role="listbox"` with roving tabindex
 (Up and Down move, Home and End). The "more" button is outside the tab order; the ContextMenu key or
 Shift+F10 on the row opens the same menu.
 
 **Row menu.** A song row's actions, opened by its "more" button, a right click, a long press on
 touch, or the ContextMenu key or Shift+F10. It acts on the row's song, or on the whole selection when
-the row is part of it: Play next, Add to queue, Add to playlist, Go to artist and Edit tags (one song
+the row is part of it: Play, Play next, Add to queue, Add to playlist, Go to artist and Edit tags (one song
 only; Go to artist is disabled on that artist's own list), Remove from the open playlist (only while
 one is open and holds the songs), and Delete as a danger item. It is the MenuButton's popover (the
 same look and keys: Up, Down, Home, End, Enter or Space, typed letters, Esc and Tab close; a held key
 runs one item), drawn in the shell's overlay layer against the button or at the pointer with the
 popovers' one placement rule (Overlays, Popovers), because a row of a virtual list cannot hold a
 popover. Open, it is a layer (Overlays, Layers). It closes when the list scrolls or the window
-changes size, and the focus returns to the row. The full player's "more" offers the same items for the playing song
+changes size, and the focus returns to the row. The full player's "more" offers the same items (less
+Play, Play next and Add to queue) for the playing song
 (FullPlayer, below).
 
 **ListRow.** The row for artists, folders, playlists and search results: thumb, name over a meta line
@@ -318,8 +322,10 @@ changes size, and the focus returns to the row. The full player's "more" offers 
 **PlaylistCard.** A mosaic with the playlist's name under it (body-strong, one line, an ellipsis when
 too long) and "N songs, duration" (body-sm, wrapping balanced onto a second line rather than losing
 the duration at a large text size). The playing playlist's name is aqua with the equaliser. Cards
-fill a grid of columns at least 150 px wide (two on the phone, four to six on the desktop). Tap opens
-the playlist; the "more" menu holds Play, Shuffle (both off for an empty playlist) and Delete
+fill a grid of columns at least 150 px wide (two on the phone, four to six on the desktop). A tap or
+click opens the playlist; a double click with a mouse also plays it: the first click has opened it, and
+the second press is taken for that alone, so it presses nothing on the opened list (`secondPress.ts`).
+The "more" menu holds Play, Shuffle (both off for an empty playlist) and Delete
 playlist. There is no Rename: the host has no command to rename a playlist yet.
 
 **SectionHeader.** An h3 heading with an optional text action on the right ("Show all 5").
@@ -369,7 +375,9 @@ hide.
 
 **QueueSheet / Queue.** The play queue: a sticky "Now playing" row, then "Next from <source>" rows
 (and "Next in queue" for songs added with Play next or Add to queue). Rows drag to reorder (handle with
-a mouse, long-press on touch) and swipe left to remove (Delete or X with a keyboard); footer buttons
+a mouse, long-press on touch) and swipe left to remove (Delete or X with a keyboard); a tap or click
+picks a row (the selected wash, which then follows the focus) and a double one, or Enter, plays it, by
+the song rows' rule (`doublePress.ts`); footer buttons
 Save as playlist and Clear (Clear asks first). It lives in the right pane wherever the pane fits (a
 desktop window at least 600 px tall), and Q or the player bar's queue button toggles the pane;
 everywhere else (the phone, the tablet, a short window) it is a 92 % sheet, opened by the queue
@@ -407,7 +415,9 @@ the search field, four nav items (icon, label, count; the current one on `--bg-1
 Playing, while nothing plays, `--fg-disabled` with no hover and not clickable, as the phone's tab; the
 rail's icons the same) and a fifth, Download, while the downloader is on (it opens "Where should this go?" with an empty
 link), "Playlists" with a new-playlist button and the list of playlists (mosaic, name, the equaliser
-on the playing one), and a footer with Settings and the collapse button. Tracks dragged from a list
+on the playing one), and a footer with Settings and the collapse button. The list's rows are as wide as
+the list, so the hover, the current and the drop backgrounds are too; a long name ends in an ellipsis
+and the list never scrolls sideways. A double click on a playlist plays it, as on its card. Tracks dragged from a list
 onto a playlist here are added to it (tier 2, toast with Undo); songs it already holds are left out,
 and a drop that adds nothing says so in a toast without Undo.
 
@@ -508,7 +518,10 @@ nothing was applied and on the report of an undo.
 **TidyRow.** A proposed change waiting for a tick in Tidy (Phase 2): a checkbox, before and after
 (changed parts in `--fg-0`, unchanged in `--fg-1`), a confidence hint, and the reason.
 
-**SelectModeBar.** While songs are chosen (Select mode, or Ctrl+click and Shift+click with a mouse):
+**SelectModeBar.** In Select mode, and while two or more songs are chosen (Ctrl+click and Shift+click
+with a mouse); never for one song chosen outside Select mode, where it would move the list under the
+second press of a double click (a click that leaves one song chosen of several keeps the bar for a
+second longer, for the same reason):
 Leave Select mode (`close`), "N chosen", Select all or Select none (words), then the actions as icon
 buttons, most used first: Add to playlist, Edit tags (one song only) and, on a playlist's list, Remove
 from it (`playlistRemove`, disabled while none of the chosen songs is in it); the rarer ones in a

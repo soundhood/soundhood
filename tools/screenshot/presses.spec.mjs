@@ -4,7 +4,7 @@
 // text field, so holding Enter does what one press does, even when the focus lands on the next
 // control, or in the field of the sheet the press opened. Arrow keys still repeat in lists.
 import { expect, test } from "./harness.mjs";
-import { openPlaylist, openSettings, playSong, report, row, settingRow, toasts } from "./ui.mjs";
+import { openPlaylist, openSettings, playSong, report, row, settingRow, tickSongs, toasts } from "./ui.mjs";
 
 /** Holds `key` down for `n` keydowns (the first one, then `n - 1` auto-repeats). */
 async function hold(page, key, n = 20, gap = 33) {
@@ -146,7 +146,7 @@ test.describe("held Enter on every kind of control", { tag: "@desktop" }, () => 
   test("on Edit tags opens the editor and saves nothing (a text field's Enter)", async ({ app, page }) => {
     await app.open();
     await openPlaylist(page, "Late Night");
-    await row(page, "Paper Bloom").click({ modifiers: ["Control"] });
+    await tickSongs(page, "Paper Bloom");
     await page.getByRole("toolbar", { name: "Selection" }).getByRole("button", { name: "Edit tags" }).focus();
     await hold(page, "Enter", 12, 40);
     await page.waitForTimeout(400);

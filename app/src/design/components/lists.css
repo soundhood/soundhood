@@ -124,6 +124,8 @@
   color: var(--fg-0);
   cursor: default;
   user-select: none;
+  /* A double tap plays; it never zooms. */
+  touch-action: manipulation;
   transition: background-color var(--dur-xs) var(--ease-standard);
 }
 

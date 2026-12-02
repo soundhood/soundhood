@@ -59,8 +59,9 @@ left out. Play with nothing loaded starts the queue, or else the list on screen.
 
 A card per playlist file: a mosaic of its first four different covers (one cover when it has fewer,
 the playlist icon when it has none), the name, and "N songs, length". The playlist the music was
-started from is aqua, with the equaliser. A tap or click opens it; its "more" menu holds Play, Shuffle
-and Delete playlist. The header has **New playlist** (a plus button on narrower shells, a labelled
+started from is aqua, with the equaliser. A tap or click opens it; with a mouse a double click opens it
+and plays it from its first song, with Shuffle as it is set (the same on a playlist in the sidebar and
+in the search results). Its "more" menu holds Play, Shuffle and Delete playlist. The header has **New playlist** (a plus button on narrower shells, a labelled
 button on the desktop) while a library is open; the desktop also shows the count.
 
 With no library yet the screen says so, with **Open Settings**. With a library but no playlist files,
@@ -88,13 +89,16 @@ Z, Longest first, Shortest first; remembered) and **Select**.
 
 **Rows.** The cover, title over artist, the folder (desktop), the length and a "more" button (shown
 on hover with a mouse, always on touch). The playing song has an aqua bar beside its cover (in the
-row's left margin) and an aqua title with the equaliser. **A single tap or click plays the song**, on every device; there is no double-click. The
+row's left margin) and an aqua title with the equaliser. **A tap or a click chooses the song** (that one
+alone, at once, in the aqua wash) and **a double tap or a double click plays it**, on every device. The
 list it plays from becomes what Next and Previous step through, in the order shown (its sort, and
 the search field's filter while the list is open). With a mouse, **Ctrl+click** and **Shift+click**
-choose songs (one more, or a range) without playing anything, and Enter plays the chosen ones.
+choose more songs (one more, or a range). Enter plays what is chosen, and the keys act on it
+([SHORTCUTS](SHORTCUTS.md)). One song chosen shows no selection bar, so the list does not move between
+the two presses; opening another screen drops the choice.
 
-**Select mode** (Select, on any device): a tap or click ticks a row instead of playing it (Shift+click
-ticks a range). The selection bar shows the close button, the count, Select all (or Select none), and
+**Select mode** (Select, on any device): a tap or click ticks a row beside the others (Shift+click
+ticks a range), and nothing plays. The selection bar shows the close button, the count, Select all (or Select none), and
 the actions: **Add to playlist**, **Edit tags** (one song), **Remove from** the open playlist (on a
 playlist's list, disabled until a chosen song is in it; its own icon, the list with a minus), and
 under "More actions" **Move to folder** (while a folder or All songs is open, the storage views),
@@ -103,13 +107,14 @@ all of these. On narrower shells it takes the header's place and keeps four butt
 actions the open list is for, which stay in place whatever is chosen (a playlist: Add to playlist
 and Remove from; a folder or All songs: Add to playlist and Move to folder; an artist: Add to
 playlist and Play next), and More actions, which then also holds Select all, Edit tags and the other
-actions (the shell's width). The close button or Esc leaves Select mode. Ctrl+click and
-Shift+click show the same bar.
+actions (the shell's width). The close button or Esc leaves Select mode. Two or more songs chosen
+with Ctrl+click or Shift+click show the same bar.
 
 **The row menu.** Opened by the "more" button, a right click, a long press on touch, or the menu key
 (or Shift+F10) on a row. It acts on the row's song, or on the whole selection when the row is part of
-it: **Play next**, **Add to queue**, **Add to playlist**, **Go to artist** and **Edit tags** (one song),
-**Remove from** the open playlist (when it holds them), **Delete**.
+it: **Play**, **Play next**, **Add to queue**, **Add to playlist**, **Go to artist** and **Edit tags**
+(one song), **Remove from** the open playlist (when it holds them), **Delete**. Play is there for a
+screen reader too: its double tap reaches the app as a single one, which only chooses the song.
 
 Empty lists say why: "This playlist is empty" (pick songs in any list with Select, then Add to
 playlist), "Nothing matches" while filtering, "No songs here" otherwise.
@@ -158,7 +163,8 @@ is remembered. Opened by a click on the queue button, the pane takes the focus i
 click, the focus goes to the screen's heading, so Space plays and pauses and never toggles it. Everywhere else (the phone, the tablet, a short window) it is a sheet over the screen,
 opened by the queue button of the mini player, the player bar or the full player.
 
-**What it does.** A tap, a click or Enter plays a row. Rows reorder by dragging the handle with a
+**What it does.** A tap or a click picks a row (a highlight); a double tap, a double click or Enter
+plays it. Rows reorder by dragging the handle with a
 mouse, a long press on touch, or Alt+Up and Alt+Down. A swipe left, Delete or X takes a row out, with
 a toast and Undo. **Save as playlist** makes a new playlist of the songs in the queue. **Clear** asks
 first and keeps the playing song (Ctrl+L asks in a small sheet). The queue lives in memory and is not

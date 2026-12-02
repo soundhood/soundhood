@@ -1,7 +1,7 @@
 // The sidebar (desktop; the rail on a tablet): the wordmark, the search field, Playlists, Artists,
 // Folders and Playing with their counts, Download (while the downloader is on: "Where should this
-// go?" with an empty link), the playlists (the playing one marked), Settings, and the
-// collapse button and the resizable edge, both remembered (useShellPrefs). Songs dragged from a list
+// go?" with an empty link), the playlists (the playing one marked; a click opens one, a double click
+// plays it too), Settings, and the collapse button and the resizable edge, both remembered (useShellPrefs). Songs dragged from a list
 // onto a playlist are added to it (journaled, with Undo in the toast); songs it already holds are
 // left out, and a drop that adds nothing says so without an Undo.
 import { SearchField, Sidebar, type NavEntry } from "../design";
@@ -11,6 +11,7 @@ import type { TopTab } from "../hooks/useNavigation";
 import { droppedPaths } from "../features/library/songDrag";
 import { detailTitle } from "../features/library/TrackListScreen";
 import { trackTitle } from "../features/library/trackInfo";
+import { useOpenPlaylist } from "../features/playlists/useOpenPlaylist";
 import { usePlaylistEdits } from "../features/playlists/usePlaylistEdits";
 import { useToast } from "../design";
 import { useApp } from "./context";
@@ -20,6 +21,7 @@ type NavId = TopTab | "playing" | "download";
 export function AppSidebar({ prefs }: { prefs: ShellPrefs }) {
   const { lib, nav, player, actions, dl, prefs: settings } = useApp();
   const playlistEdits = usePlaylistEdits();
+  const open = useOpenPlaylist();
   const toast = useToast();
   const lists = lib.playlistFiles.map((p) => (lib.tracksOfPlaylist.get(p.name) ?? []).map((t) => t.path));
   const covers = useMosaics(lists);
@@ -61,7 +63,7 @@ export function AppSidebar({ prefs }: { prefs: ShellPrefs }) {
         paused: !player.isPlaying,
       }))}
       currentPlaylist={openPlaylist}
-      onOpenPlaylist={(name) => nav.openDetail({ kind: "playlist", name })}
+      onOpenPlaylist={open}
       onNewPlaylist={lib.folder ? () => actions.newPlaylist() : undefined}
       onDropOnPlaylist={(name, e) => {
         const pl = lib.playlistFiles.find((p) => p.name === name);

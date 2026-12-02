@@ -19,9 +19,10 @@ async function openFolder(page, name) {
   await expect(page.locator(".ScreenHeader h1")).toHaveText(name);
 }
 
-/** Ctrl+click selects each song, then the selection's More actions menu runs `action`. */
+/** A click chooses the first song and Ctrl+click the others, then the selection's More actions menu runs `action`. */
 async function selectAndRun(page, titles, action) {
-  for (const t of titles) await row(page, t).click({ modifiers: ["Control"] });
+  await row(page, titles[0]).click();
+  for (const t of titles.slice(1)) await row(page, t).click({ modifiers: ["Control"] });
   await page.getByRole("toolbar", { name: "Selection" }).getByRole("button", { name: "More actions" }).click();
   await page.getByRole("menuitem", { name: action }).click();
 }

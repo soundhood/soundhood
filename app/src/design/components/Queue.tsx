@@ -5,11 +5,13 @@
 //
 // Reordering: drag the handle with a mouse or pen, long-press a row on touch, or Alt+Up and Alt+Down
 // with the keyboard (Ctrl+Up and Ctrl+Down stay volume). Removing: swipe a row left on touch, or
-// Delete (or X) with the keyboard. Enter or a tap plays the row. The owner applies every change
-// (onMove, onRemove, onPlay); the queue only draws the gesture.
+// Delete (or X) with the keyboard. A click or a tap picks the row (a highlight, the queue's own, which
+// follows the focus from there); a double click, a double tap or Enter plays it. The owner applies
+// every change (onMove, onRemove, onPlay); the queue only draws the gesture.
 import { useEffect, useRef, useState, type ReactNode, type RefObject } from "react";
 import { clamp, cssVars, cx } from "../lib/cx";
 import { isControlTarget } from "../lib/dom";
+import { createDoublePress, pressInfo, type PressInfo } from "../lib/doublePress";
 import { Button } from "./Button";
 import { TrackRow } from "./TrackRow";
 import { VirtualList, type VirtualRowProps } from "./VirtualList";
@@ -84,6 +86,9 @@ export function Queue({
   const lastGesture = useRef(0);
   const [drag, setDrag] = useState<DragState | null>(null);
   const [confirming, setConfirming] = useState(false);
+  // The row picked last (its key), and the presses that may play it.
+  const [picked, setPicked] = useState<string | null>(null);
+  const [presses] = useState(createDoublePress);
 
   // While a row is dragged on touch, the finger moves the row, not the list.
   useEffect(() => {
@@ -150,6 +155,12 @@ export function Queue({
             drag={drag}
             gestures={gestures}
             lastGesture={lastGesture}
+            picked={picked}
+            onPick={(key, e) => {
+              setPicked(key);
+              return presses.press(key, e);
+            }}
+            onRowFocus={(key) => setPicked((p) => p && key)}
             onPlay={onPlay}
             onMove={onMove}
             onRemove={onRemove}
@@ -204,12 +215,16 @@ interface SectionListProps {
   drag: DragState | null;
   gestures: Gestures;
   lastGesture: RefObject<number>;
+  picked: string | null;
+  /** A press on a row; true when it is the second of a double one. */
+  onPick: (key: string, e: PressInfo) => boolean;
+  onRowFocus: (key: string) => void;
   onPlay?: QueueProps["onPlay"];
   onMove?: QueueProps["onMove"];
   onRemove?: QueueProps["onRemove"];
 }
 
-function QueueSectionList({ section, scroller, drag, gestures, lastGesture, onPlay, onMove, onRemove }: SectionListProps) {
+function QueueSectionList({ section, scroller, drag, gestures, lastGesture, picked, onPick, onRowFocus, onPlay, onMove, onRemove }: SectionListProps) {
   const { id, items } = section;
   if (items.length === 0) return null;
   // After a removal the list moves the keyboard to the row that takes the removed one's place.
@@ -242,9 +257,11 @@ function QueueSectionList({ section, scroller, drag, gestures, lastGesture, onPl
             drag={drag}
             gestures={gestures}
             canMove={!!onMove}
+            picked={item.key === picked}
             onRemove={onRemove ? () => remove(index) : undefined}
-            onPlay={() => {
-              if (performance.now() - lastGesture.current > 300) onPlay?.(id, index);
+            onFocusRow={() => onRowFocus(item.key)}
+            onPress={(e) => {
+              if (performance.now() - lastGesture.current > 300 && onPick(item.key, e)) onPlay?.(id, index);
             }}
           />
         )}
@@ -262,8 +279,11 @@ interface QueueRowProps {
   drag: DragState | null;
   gestures: Gestures;
   canMove: boolean;
+  picked: boolean;
   onRemove?: () => void;
-  onPlay: () => void;
+  onFocusRow: () => void;
+  /** A click or a tap on the row. */
+  onPress: (e: PressInfo) => void;
 }
 
 interface Touch {
@@ -274,7 +294,7 @@ interface Touch {
   timer: number;
 }
 
-function QueueRow({ item, index, section, count, row, drag, gestures, canMove, onRemove, onPlay }: QueueRowProps) {
+function QueueRow({ item, index, section, count, row, drag, gestures, canMove, picked, onRemove, onFocusRow, onPress }: QueueRowProps) {
   const el = useRef<HTMLDivElement>(null);
   const touch = useRef<Touch | null>(null);
   const [swipeX, setSwipeX] = useState(0);
@@ -308,13 +328,18 @@ function QueueRow({ item, index, section, count, row, drag, gestures, canMove, o
       duration={item.duration}
       cover={item.cover}
       missing={item.missing}
+      selected={picked}
       handle={canMove}
       className={cx(dragged && "is-dragging", shift < 0 && "is-shift-up", shift > 0 && "is-shift-down", swipeX < 0 && "is-swiping")}
       style={{
         ...row.style,
         ...cssVars({ "--drag-y": dragged ? `${mine?.dy ?? 0}px` : undefined, "--swipe-x": swipeX ? `${swipeX}px` : undefined }),
       }}
-      onClick={onPlay}
+      onFocus={() => {
+        row.onFocus();
+        onFocusRow();
+      }}
+      onClick={(e) => onPress(pressInfo(e))}
       onContextMenu={(e) => {
         if (touch.current) e.preventDefault();
       }}

@@ -5,7 +5,7 @@
 // what Copy log carries), a partial undo, Make playlists from folders (how many it made; with
 // nothing to make, no Undo), the test library switch and what it turns off, the self-test wording.
 import { expect, test } from "./harness.mjs";
-import { goTo, openPlaylist, openSettings, playSong, report, row, settingRow, settle, status } from "./ui.mjs";
+import { goTo, openPlaylist, openSettings, playSong, report, row, settingRow, settle, status, tickSongs } from "./ui.mjs";
 
 const SYNC_OFF = "Sync is off while the test library is shown";
 /** The settings store as the mock holds it. */
@@ -23,10 +23,10 @@ const testSwitch = (page) => sheet(page).getByRole("switch", { name: "Test libra
 const folderLine = (page) => settingRow(page, "Music folder").locator(".SettingRow-help");
 const developer = (page) => sheet(page).locator("section", { has: page.locator("h3", { hasText: "Developer" }) });
 
-/** Adds Quiet Bloom from Late Night to Focus with the mouse (Ctrl+click selects it). */
+/** Adds Quiet Bloom from Late Night to Focus with the mouse (Select mode, then the selection bar). */
 async function addQuietBloomToFocus(page) {
   await openPlaylist(page, "Late Night");
-  await row(page, "Quiet Bloom").click({ modifiers: ["Control"] });
+  await tickSongs(page, "Quiet Bloom");
   await page.getByRole("toolbar", { name: "Selection" }).getByRole("button", { name: "Add to playlist" }).click();
   await page.getByRole("dialog", { name: "Add to playlist" }).locator(".ListRow", { hasText: "Focus" }).click();
   await expect(page.locator(".Toast")).toContainText("Added Quiet Bloom to Focus");
@@ -173,8 +173,8 @@ test.describe("desktop layout (platform windows)", { tag: "@desktop" }, () => {
     await app.open();
     // A tag edit first: no Undo below may take it back.
     await openPlaylist(page, "Late Night");
-    await row(page, "Quiet Bloom").click({ modifiers: ["Control"] });
-    await page.getByRole("toolbar", { name: "Selection" }).getByRole("button", { name: "Edit tags" }).click();
+    await row(page, "Quiet Bloom").click();
+    await page.keyboard.press("Control+e");
     const dialog = page.getByRole("dialog", { name: "Edit tags" });
     await dialog.getByRole("textbox", { name: "Title" }).fill("Quiet Bloom (Night Edit)");
     await dialog.getByRole("button", { name: "Save" }).click();

@@ -40,9 +40,14 @@ export function KeyboardShortcuts(): null {
   const playlistEdits = usePlaylistEdits();
   const toast = useToast();
 
-  /** The selection, else the song row that has the focus. */
+  /**
+   * The selection on the screen shown (never the one in the list under Playing, or behind a tab),
+   * the song picked in the search results, else the song row that has the focus.
+   */
   function songs(target: EventTarget | null): Track[] {
-    if (sel.selectedTracks.length > 0) return sel.selectedTracks;
+    if (nav.screen === "detail" && sel.selectedTracks.length > 0) return sel.selectedTracks;
+    const picked = nav.screen === "search" ? player.trackByPath.get(sel.pickedPath) : undefined;
+    if (picked) return [picked];
     const path = target instanceof Element ? target.closest<HTMLElement>("[data-path]")?.dataset.path : undefined;
     const t = path ? player.trackByPath.get(path) : undefined;
     return t ? [t] : [];

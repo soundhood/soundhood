@@ -1,5 +1,5 @@
 // Two flags the shell keeps for every layout (the name is older than the shared UI): whether the
-// settings sheet is open, and Select mode, where a tap or click ticks a row instead of playing it.
+// settings sheet is open, and Select mode, where a tap or click ticks a row beside the others.
 // Where the user is in the app (tabs, open list, Playing, search) is useNavigation's.
 import { useState } from "react";
 
