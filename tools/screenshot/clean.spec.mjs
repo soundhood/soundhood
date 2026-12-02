@@ -1,10 +1,11 @@
 // "Clean up song files" on the mocked UI: the row in Settings, Tools; the check (Stop, an error,
 // nothing to clean); the choice of kinds with the number it would change; the warning and its tick; the
 // run (Stop, Close, an error, the song that plays last and in the same batch, a download running);
-// the report and Undo this batch; Last clean-up; the keyboard and the focus. The host's side
+// the report and Undo this batch, how far it is and what waits meanwhile; Last clean-up; the keyboard and
+// the focus. The host's side
 // (mock-clean.mjs) is core/CONTRACT.md's; what the files look like is the core's own tests.
 import { expect, test } from "./harness.mjs";
-import { openPlaylist, openSettings, playSong, report, settingRow } from "./ui.mjs";
+import { closeSettings, openPlaylist, openSettings, playSong, report, row, settingRow } from "./ui.mjs";
 
 const sheet = (page) => page.locator(".CleanSheet");
 const button = (page, name) => sheet(page).getByRole("button", { name, exact: true });
@@ -60,9 +61,17 @@ test.describe("both layouts", { tag: ["@desktop", "@phone"] }, () => {
     await expect(help.first()).toHaveText("5 files, less than 1 KB. For example: https://www.youtube.com/watch?v=Xk3vQ9pLm2A");
     await expect(help.nth(2)).toContainText("6 files");
     for (const box of await sheet(page).locator(".CleanKinds").getByRole("checkbox").all()) await expect(box).toBeChecked();
-    await expect(sheet(page)).toContainText("Proton Drive will upload each of them again.");
+    if (test.info().project.use.soundhoodPlatform === "android") {
+      // The phone's sync compares sizes, and a cleaned file keeps its size.
+      await expect(sheet(page)).toContainText("Phone sync does not send them");
+      await expect(sheet(page)).toContainText("run the clean-up on the PC too");
+      await expect(sheet(page)).toContainText("Keep the app open and the screen on");
+      await expect(sheet(page)).not.toContainText("Proton Drive will upload");
+    } else {
+      await expect(sheet(page)).toContainText("Proton Drive will upload each of them again.");
+      await expect(sheet(page)).toContainText("run the clean-up on the phone too");
+    }
     await expect(sheet(page)).toContainText("Make a backup of your music folder first.");
-    await expect(sheet(page)).toContainText("Clean on one device, and let it sync");
     await expect(sheet(page)).toContainText("blocks Undo for that song");
 
     // The button names what it would change, and waits for the tick.
@@ -199,15 +208,111 @@ test.describe("both layouts", { tag: ["@desktop", "@phone"] }, () => {
     await settingRow(page, "Clean up song files").getByRole("button", { name: "Open" }).click();
     const last = sheet(page).locator(".LastClean");
     await expect(last).toContainText("6 songs, 1/1/2026");
+    await expect(last).not.toContainText("another device");
     await last.getByRole("button", { name: "Undo" }).click();
     await expect(report(page).getByRole("heading").first()).toHaveText(/^Undone: Cleaned/);
     await report(page).getByRole("button", { name: "Done" }).last().click();
     await expect(sheet(page).locator(".LastClean")).toHaveCount(0);
     expect(await dirty(page)).toBe(6);
   });
+
+  test("the undo says how far it is, and downloads, sync and edits wait for it", async ({ app, page }) => {
+    await app.open();
+    await readyToClean(app, page);
+    await button(page, "Clean 6 files").click();
+    const r = report(page);
+    await expect(r.getByRole("heading").first()).toHaveText("Cleaned 6 songs");
+    await page.evaluate(() => (window.__soundhoodMock.delay = { undo_batch: 6000 }));
+    await r.getByRole("button", { name: "Undo this batch" }).click();
+    await emit(page, "clean:progress", { done: 2, total: 6 });
+    await expect(r.getByRole("button", { name: "Undoing 2 of 6" })).toBeDisabled();
+    await emit(page, "clean:progress", { done: 3, total: 6 });
+    await expect(r.getByRole("button", { name: "Undoing 3 of 6" })).toBeDisabled();
+    // The report can be closed: everything that writes waits all the same.
+    await r.getByRole("button", { name: "Done" }).last().click();
+    await expect(settingRow(page, "Undo last change").getByRole("button", { name: "Undoing 3 of 6" })).toBeDisabled();
+    const link = settingLink(page);
+    await link.fill("https://www.youtube.com/watch?v=Xk3vQ9pLm2A");
+    await link.press("Enter");
+    const draft = page.locator(".Sheet").filter({ hasText: "Where should this go?" });
+    await draft.getByRole("button", { name: "Download", exact: true }).click();
+    // As during a run: the PC keeps it in the queue, the phone always does; neither starts it.
+    await expect(draft).toHaveCount(0);
+    const started = ["ytdlp_download_audio", "plugin:soundhood-ytdl|download"];
+    expect(await page.evaluate((names) => window.__soundhoodIpc.calls.filter((c) => names.includes(c)), started)).toEqual([]);
+    await settingRow(page, "Clean up song files").getByRole("button", { name: "Open" }).click();
+    await expect(button(page, "Check files")).toBeDisabled();
+    await expect(report(page).getByRole("heading").first()).toHaveText(/^Undone: Cleaned .* and 5 more$/, { timeout: 10_000 });
+    expect(await dirty(page)).toBe(6);
+  });
+});
+
+test.describe("phone layout (platform android)", { tag: "@phone" }, () => {
+  test("no sync starts while a clean-up is put back", async ({ app, page }) => {
+    await page.addInitScript(() => (window.__soundhoodMock.proton = { bundled: true, connected: true, username: "someone" }));
+    await app.open();
+    await readyToClean(app, page);
+    await button(page, "Clean 6 files").click();
+    await page.evaluate(() => (window.__soundhoodMock.delay = { undo_batch: 4000 }));
+    await report(page).getByRole("button", { name: "Undo this batch" }).click();
+    await report(page).getByRole("button", { name: "Done" }).last().click();
+    const syncNow = page.locator(".SettingsSheet").getByRole("button", { name: /^Sync now$/ });
+    await expect(syncNow).toBeDisabled();
+    await expect(report(page).getByRole("heading").first()).toHaveText(/^Undone: Cleaned/, { timeout: 10_000 });
+    expect(await page.evaluate(() => window.__soundhoodMock.protonSyncs.length)).toBe(0);
+    await report(page).getByRole("button", { name: "Done" }).last().click();
+    await expect(syncNow).toBeEnabled();
+  });
 });
 
 test.describe("desktop layout (platform windows)", { tag: "@desktop" }, () => {
+  test("a tag edit while a clean-up is put back is refused at once, and the song plays on", async ({ app, page }) => {
+    await app.open();
+    await openPlaylist(page, "Late Night");
+    await playSong(app, page, "Quiet Bloom");
+    await readyToClean(app, page);
+    await button(page, "Clean 6 files").click();
+    await page.evaluate(() => (window.__soundhoodMock.delay = { undo_batch: 6000 }));
+    await report(page).getByRole("button", { name: "Undo this batch" }).click();
+    await report(page).getByRole("button", { name: "Done" }).last().click();
+    await closeSettings(page);
+    const src = () => page.evaluate(() => document.querySelector("audio").src);
+    const playing = await src();
+    await row(page, "Quiet Bloom").click();
+    await page.keyboard.press("Control+e");
+    const dialog = page.getByRole("dialog", { name: "Edit tags" });
+    await dialog.getByRole("textbox", { name: "Title" }).fill("Another Title");
+    await dialog.getByRole("button", { name: "Save" }).click();
+    await expect(toast(page, "Not changed: a clean-up is being undone")).toBeVisible();
+    await expect(dialog).toBeVisible();
+    expect(await src()).toBe(playing);
+    await expect(report(page).getByRole("heading").first()).toHaveText(/^Undone: Cleaned/, { timeout: 10_000 });
+    await report(page).getByRole("button", { name: "Done" }).last().click();
+    await dialog.getByRole("button", { name: "Save" }).click();
+    await expect(report(page).getByRole("heading").first()).toContainText("Saved the tags of");
+  });
+
+  test("a clean-up another device made is said so", async ({ app, page }) => {
+    await app.open();
+    await readyToClean(app, page);
+    await button(page, "Clean 6 files").click();
+    await report(page).getByRole("button", { name: "Done" }).last().click();
+    await page.evaluate(() => (window.__soundhoodMock.history.at(-1).summary.other_device = true));
+    await settingRow(page, "Clean up song files").getByRole("button", { name: "Open" }).click();
+    await expect(sheet(page).locator(".LastClean")).toContainText("6 songs, 1/1/2026, made on another device or before a reinstall");
+  });
+
+  test("after a run that ended in an error, Last clean-up is read again", async ({ app, page }) => {
+    await app.open();
+    await readyToClean(app, page);
+    const asked = () => page.evaluate(() => window.__soundhoodIpc.calls.filter((c) => c === "clean_last").length);
+    const before = await asked();
+    await mock(page, () => (window.__soundhoodMock.clean.runError = "internal error: it broke"));
+    await button(page, "Clean 6 files").click();
+    await expect(sheet(page).locator(".ErrorRow")).toContainText("The clean-up stopped with an error");
+    await expect.poll(asked).toBe(before + 1);
+  });
+
   test("a run the host refuses: the sheet stays and says so, nothing is offered to undo", async ({ app, page }) => {
     await app.open();
     await mock(page, () => (window.__soundhoodMock.clean.runError = "a clean-up is running already"));

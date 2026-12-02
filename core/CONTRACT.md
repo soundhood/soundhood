@@ -125,7 +125,8 @@ pub enum CleanKind { Comment, Description, Link, Encoder, Purchase, VideoGenre, 
 pub struct Extra { pub kind: CleanKind, pub name: String, pub text: String /*one line, cut*/, pub bytes: u64 }
 pub struct Analysis { pub extras: Vec<Extra>, pub kept: Vec<String> /*items no rule knows: kept*/ }
 pub fn extras(abs: &Path) -> Result<Analysis>;            // reads the tag only; Refused = cannot be cleaned
-pub(crate) mod clean { plan(path, kinds) -> Option<Plan { recipe, back, extras, .. }>; check(tmp, &plan, &before); }
+pub(crate) mod clean { plan(path, kinds) -> Option<Plan { recipe, back, extras, .. }>;
+  check(tmp, &plan, &before) -> Option<String>; } // Some = the copy is right, but the file itself then reads differently
 ```
 
 What is an extra is decided by the explicit lists in `clean/rules.rs`; an item no list names is kept and
@@ -188,7 +189,8 @@ pub(crate) fn write(root: &Path, name: &str, entries: &[String], job: &str) -> R
 The one write path. Journal: `<root>/_Soundhood/journal/<device-id>/YYYY-MM.jsonl`, append-only,
 one JSON object per line, fsync after each append. An operation writes a pre-image line
 (`committed:false`) before touching the file and a commit line (same `id`, `committed:true`, hashes
-after) once the file is in place. Readers fold lines by `id` (last line wins).
+after) once the file is in place. Readers fold lines by `id` (last line wins; `removed` is kept from the
+line that has it, a clean-up's ready line).
 
 ```rust
 #[derive(Serialize, Deserialize, Clone, Debug)]
@@ -250,9 +252,12 @@ pub mod undo {
   /// file hash / playlist hash no longer matches the journaled after-state. Writes its own batch with
   /// source "undo:<batch>".
   pub fn undo_batch(lib: &Library, batch: &str) -> Result<BatchReport>;
+  /// The same; for a clean-up `progress` gets (files done, files in all).
+  pub fn undo_batch_with(lib: &Library, batch: &str, progress) -> Result<BatchReport>;
 }
 #[derive(Serialize, Clone, Debug)]
-pub struct ChangeSummary { pub batch: String, pub ts: i64, pub label: String, pub count: usize }
+pub struct ChangeSummary { pub batch: String, pub ts: i64, pub label: String, pub count: usize,
+  pub other_device: bool /*last_clean only; left out when false*/ }
 ```
 
 ```rust
@@ -261,16 +266,18 @@ pub fn scan_extras(lib, progress, stop) -> Result<CleanScan>;   // reads only, s
 pub struct CleanOptions { pub kinds: Vec<CleanKind>, pub protected: Vec<RelPath>, pub only: Option<Vec<RelPath>>,
                           pub batch: Option<String> /*goes on with a clean-up of this device*/ }
 pub fn clean_library(lib, &CleanOptions, progress, stop) -> Result<CleanReport>; // one batch; stop asked before each file
-pub fn last_clean(lib) -> Result<Option<ChangeSummary>>;        // newest clean-up with files that can still go back
+pub fn last_clean(lib) -> Result<Option<ChangeSummary>>;        // newest clean-up with files that can still go back,
+                                                                // this device's own first, else another id's
 ```
 
 One file: analysis (nothing to remove = not opened for writing, not journaled) -> the guards of a tag edit
 (playing now, modified in the last 10 s, read-only, in use) -> hash -> plan -> pre-image -> hidden copy built by the
 recipe -> **the undo rehearsed on the copy** (it must hash to the original) -> item snapshot: only the chosen items
 gone, container and audio unchanged -> tags read back -> decode check -> ready line with `removed` -> last look ->
-rename -> commit. A refusal or an unreadable tag is a skip; a copy that does not check out is a failure and counts
-toward the three-in-a-row stop. Undo (`undo_batch`) restores the exact bytes or refuses; it may be run again for the
-rest of a clean-up batch.
+rename -> commit. A refusal, an unreadable tag, an online-only file (never opened) or a file that would read differently
+without the items is a skip; a copy that does not check out is a failure and counts toward the three-in-a-row stop (a
+file with nothing to remove in between ends the row). Undo (`undo_batch`) restores the exact bytes or refuses; it may be
+run again for the rest of a clean-up batch, by what this device put back.
 
 Fault injection (feature `fault-injection`, tests only): `ingest::fault::point(name)` calls
 `std::process::abort()` when env `SOUNDHOOD_CRASH_AT` equals `name`. Points: `after_preimage`, `after_tmp_write`, `after_verify`, `after_ready` (tag edit: ready line written,
@@ -314,9 +321,10 @@ pub struct RefreshReport { pub total: usize, pub read: usize, pub removed: usize
 pub fn remove_legacy_json_cache(cache_dir: &Path, root: &Path) -> Result<bool>;
 ```
 
-Dates (`index/dates.rs`; docs/LIBRARY_FORMAT.md, Dates): `added_at` is the earliest plausible of the row's
-own, the file's creation and its modification time, checked at every refresh, and never moves forward;
-`removed_dates` (migration 0002) keeps it for a file that left. `year` comes from the release date tag.
+Dates (`index/dates.rs`; docs/LIBRARY_FORMAT.md, Dates): the first pass of an index (or over an older version's)
+takes as `added_at` the earliest plausible of the row's own, the file's creation and its modification time; a file that
+appears later its creation time, else now. It stays then; `removed_dates` (`dates.sql`, beside the schema: the schema
+version stays 1, which 0.3.2 needs) keeps it for a file that left. `year` comes from the release date tag.
 
 `tracks.genre` holds every genre value of the tag, joined with `; ` as written (NULL in a row not read yet);
 `Track.genres` is `genres::split_genres` of it.
@@ -526,11 +534,12 @@ New:
   `cleaned:[{path, kinds}], bytes, nothing, total, stopped`. Emits `core:batch` like every mutating command. `playing`
   is left alone ("playing now"); the UI then lets go of it and calls again with `only: [it]` and `batch` = the first
   call's batch, so one `undo_batch` takes both back. One scan or run at a time ("a clean-up is running already").
-- `clean_stop {}`: a scan ends at once, a run after the file it is at. `clean_last {libraryDir}` → `{batch, ts, label,
+- `clean_stop {}`: a scan ends at once, a run after the file it is at. `clean_last {libraryDir}` → `{batch, ts, label, other_device?,
   count} | null`.
-- event `clean:progress {done, total}` during both, at most one per 100 ms.
+- event `clean:progress {done, total}` during both and during the `undo_batch` of a clean-up, at most one per 100 ms.
 - `rebuild_index {libraryDir}` → `{total, read, removed, millis}`
-- `dev_fixture_root {enable}` → `{root}` (enable: generate under `<app data>/fixture-library` if absent and return its path; disable: `""`)
+- `dev_fixture_root {enable}` → `{root}` (enable: generate under `<app data>/fixture-library-<fixtures::VERSION>` if absent, remove
+  an older version's, and return its path; disable: `""`)
 - `self_test` → `{passed, failed, lines: string[]}`
 - `diagnostics {libraryDir?}` → `{appVersion, platform, os, deviceId, indexPath, orphansRemoved: string[], sidecars: string}`
   (the user's home directory replaced by `~` in every path)

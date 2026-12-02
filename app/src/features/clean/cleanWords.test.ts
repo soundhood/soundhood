@@ -2,7 +2,8 @@
 // report of a run, also one made of two parts (the song that was playing is cleaned last).
 // @ts-expect-error vitest is installed in tools/, not in app/: tools/ runs this file.
 import { describe, expect, it } from "vitest";
-import { cleanOutcome, filesToClean, filesWithExtras, joinReports, keptLine, kindHelp, leftLines, sizeWords, type CleanReport, type CleanScan } from "./cleanWords";
+import { changeOf } from "../../coreIpc";
+import { cleanOutcome, filesToClean, filesWithExtras, isCleanUp, joinReports, keptLine, kindHelp, leftLines, sizeWords, warnings, type CleanReport, type CleanScan } from "./cleanWords";
 
 const scan: CleanScan = {
   total: 100,
@@ -103,5 +104,34 @@ describe("the report of a run", () => {
     const out = cleanOutcome(aborted, [aborted]);
     expect(out.title).toBe("No song was cleaned");
     expect(out.reasons[0]).toContain("three songs in a row");
+  });
+
+  it("a record that could not be written is not three songs that did not check out", () => {
+    const failed = [
+      { path: "A/Song - X.m4a", error: "not changed: the rewritten copy did not check out" },
+      { path: "A/Other - Y.m4a", error: "A/Other - Y.m4a was changed, but the journal could not record it: the disk is full" },
+    ];
+    const aborted = report({ ...cleaned("A/First - Z.m4a"), aborted: true, failed });
+    const out = cleanOutcome(aborted, [aborted]);
+    expect(out.title).toBe("Cleaned 1 song, then stopped");
+    const said = out.reasons.join("\n");
+    expect(said).toContain("the record of changes could not be written");
+    expect(said).not.toContain("three songs in a row");
+    expect(said).toContain("the journal could not record it: the disk is full");
+  });
+});
+
+describe("what it is told apart by", () => {
+  it("a clean-up by its label, one song or many", () => {
+    const one = report(cleaned("A/Song - X.m4a"));
+    const two = report({ ...one, applied: [...one.applied, ...cleaned("A/Other - Y.m4a").applied] });
+    expect([one, two].map((r) => isCleanUp(changeOf(r)?.label ?? ""))).toEqual([true, true]);
+    expect(["Edited tags of Cleaned.m4a", "Deleted a.m4a (in the bin)", "Put back what was cleaned from a.m4a"].some(isCleanUp)).toBe(false);
+  });
+
+  it("the phone's warnings do not promise what its sync does not do", () => {
+    expect(warnings(true).join(" ")).not.toContain("Proton Drive will upload");
+    expect(warnings(true)[0]).toContain("run the clean-up on the PC too");
+    expect(warnings(false).join(" ")).toContain("run the clean-up on the phone too");
   });
 });

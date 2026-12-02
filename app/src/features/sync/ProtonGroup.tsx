@@ -8,10 +8,10 @@ import { useApp } from "../../app/context";
 import { SYNC_OFF_LINE } from "../../testLibrary";
 
 export function ProtonGroup() {
-  const { isMobile, proton: p, dl, lib, log } = useApp();
+  const { isMobile, proton: p, dl, edits, lib, log } = useApp();
   if (!isMobile) return null;
   const status = p.proton;
-  const syncOff = p.protonBusy !== "" || dl.dlBusy || lib.fixtureOn;
+  const syncOff = p.protonBusy !== "" || dl.dlBusy || edits.undoBusy || lib.fixtureOn;
   const last = p.lastSync ? `Last sync ${new Date(p.lastSync).toLocaleString()}` : "Never synced";
   const form = p.protonForm;
 

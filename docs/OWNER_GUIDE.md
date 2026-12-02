@@ -114,7 +114,9 @@ together: a deleted track comes back in the same folder and the same playlists.
 - Press it again to undo the change before that one.
 - It undoes changes made on the device you are holding. A change made on the PC is undone on the PC.
 - The first change creates the folder `_Soundhood\journal` inside your music folder. Soundhood keeps
-  its list of changes there; leave it.
+  its list of changes there; leave it. Each device has its own list. The phone's sync sends the phone's
+  list to Proton Drive and brings the other lists to the phone, never the other way round, so a sync
+  cannot put an old list over a newer one.
 
 ## Clean up song files
 
@@ -126,14 +128,26 @@ artist, album, year, cover, lyrics and chapters stay.
 2. Do it on one device only, and let Proton Drive finish syncing before you do it on the other.
 3. Settings, Tools, **Clean up song files**, **Check files**. This only looks.
 4. Untick anything you want to keep. Read the warning, tick **I understand these files will be
-   rewritten**, and press **Clean N files**. Keep the app open until the report shows. **Stop** is safe
-   at any time.
+   rewritten**, and press **Clean N files**. Keep the app open, and the phone's screen on, until the
+   report shows. **Stop** is safe at any time.
 5. The report says what was done. **Undo this batch** puts every file back exactly as it was. Later you
-   find the same undo on the first page of **Clean up song files**, under **Last clean-up**.
+   find the same undo on the first page of **Clean up song files**, under **Last clean-up**. It is still
+   there after you install the app again. While a whole clean-up is put back, the button counts the songs;
+   downloads, sync and other changes wait until it is done.
 
-The phone's sync compares file sizes, and a cleaned file keeps its size, so the phone does not fetch the
-files you cleaned on the PC. When the PC has finished syncing, run the clean-up on the phone too: both
-give exactly the same files.
+Songs that are online only on your PC (you freed up their space) are left alone, so nothing is downloaded.
+To clean them, make them available on the PC first.
+
+The phone's sync compares file sizes, and a cleaned file keeps its size. So the phone does not fetch the
+files you cleaned on the PC, and it does not send the ones you cleaned on the phone. When the PC has
+finished syncing, run the clean-up on the phone too: both give exactly the same files. An undo works the
+same way: it puts back the files of the device you press it on.
+
+**Title and artist changes can stay on one device.** For the same reason, a new title or artist often
+does not reach the other device: in most m4a songs, cleaned or not, the change fits into room that is
+already there, and the file keeps its size. After a clean-up this is true for nearly every m4a song. The
+phone then keeps the old title, and an edit made on the phone is not sent, without any message. Until sync
+is rebuilt, make the same change on the other device too.
 
 A song you change afterwards (new title, new artist) cannot be put back by that undo; all others still
 can. The files do not get smaller: the room the extra data took is left empty, so the music itself

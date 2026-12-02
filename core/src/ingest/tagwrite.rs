@@ -371,6 +371,11 @@ impl<'a> Batch<'a> {
     OpResult::Skipped(Error::Refused(NOT_ATTEMPTED.to_string()))
   }
 
+  /// A file that needed nothing lay between two failures: they are not in a row.
+  pub fn nothing_to_do(&mut self) {
+    self.failures_in_row = 0;
+  }
+
   fn is_protected(&self, rel: &RelPath) -> bool {
     self.protected.contains(&rel.key())
   }
@@ -849,6 +854,8 @@ pub(crate) fn put_in_place(
     let _ = fs::remove_file(tmp);
     return Err(o);
   }
+  // What a clean-up removed is on record now, once: the lines after this one do not repeat it.
+  e.removed = None;
   if let Some(o) = still_as_seen(abs, seen, path, undoing) {
     let _ = fs::remove_file(tmp);
     return Err(give_up(lib, e, o, None));

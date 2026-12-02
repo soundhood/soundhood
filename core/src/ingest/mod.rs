@@ -68,12 +68,13 @@ pub struct JournalEntry {
   /// startup recovery finished it. Never an absolute path.
   #[serde(default, skip_serializing_if = "Option::is_none")]
   pub note: Option<String>,
-  /// A clean-up ([`Kind::Clean`]): what was taken out of the file and how to put it back exactly.
+  /// A clean-up ([`Kind::Clean`]): what was taken out of the file and how to put it back exactly. On its
+  /// ready line only; the fold keeps it from there.
   #[serde(default, skip_serializing_if = "Option::is_none")]
   pub removed: Option<Removed>,
 }
 
-/// What a clean-up took out of a file, on its ready and commit lines.
+/// What a clean-up took out of a file, on its ready line.
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
 pub struct Removed {
   /// The items, in words.
@@ -203,6 +204,9 @@ pub struct ChangeSummary {
   pub ts: i64,
   pub label: String,
   pub count: usize,
+  /// Another device made it (or this one, under an id it no longer has). Only [`last_clean`] looks there.
+  #[serde(skip_serializing_if = "std::ops::Not::not")]
+  pub other_device: bool,
 }
 
 /// Names the user types for a folder (a move target, a download folder) all go through here. A

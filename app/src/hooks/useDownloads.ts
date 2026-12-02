@@ -62,8 +62,8 @@ type DownloadsArgs = {
   refreshLastChange: (lib?: string) => Promise<void>;
   setDlLogs: Setter<string>;
   appendLog: (lines: string[]) => void;
-  /** True while song files are being cleaned up (features/clean): no download starts then. */
-  cleaningRef: MutableRefObject<boolean>;
+  /** Why no download may start now, "" when it may (song files are being cleaned up, or put back). */
+  busyRef: MutableRefObject<string>;
 };
 
 export function useDownloads({
@@ -81,7 +81,7 @@ export function useDownloads({
   refreshLastChange,
   setDlLogs,
   appendLog,
-  cleaningRef,
+  busyRef,
 }: DownloadsArgs) {
   const notify = notices.notify;
   // Where downloads land and which playlists they join (downloadTarget.ts).
@@ -188,7 +188,7 @@ export function useDownloads({
       return;
     }
     // The slot as it is now: a render's copy of it may be older than a download that just started.
-    const busy = slot.taken() ? "a download is running" : cleaningRef.current ? "song files are being cleaned up" : "";
+    const busy = slot.taken() ? "a download is running" : busyRef.current;
     if (downloadNow && !isMobile && !busy) {
       closeDraft();
       void chooseTarget(check.name);
@@ -338,8 +338,8 @@ export function useDownloads({
       notify({ text: "Not started: a download is running" });
       return false;
     }
-    if (cleaningRef.current) {
-      notify({ text: "Not started: song files are being cleaned up" });
+    if (busyRef.current) {
+      notify({ text: `Not started: ${busyRef.current}` });
       return false;
     }
     // The one check every download passes: nothing reaches the helper while the switch is off.

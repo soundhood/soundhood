@@ -2,7 +2,14 @@
 // "Host IPC (Phase 0)"), and the small pure helpers the UI uses to turn them into log lines.
 
 /** `last_change`: the newest change on this device that can still be undone. */
-export type ChangeSummary = { batch: string; ts: number; label: string; count: number };
+export type ChangeSummary = {
+  batch: string;
+  ts: number;
+  label: string;
+  count: number;
+  /** Another device made it, or this one under an id it no longer has (`clean_last` only). */
+  other_device?: boolean;
+};
 
 /** One applied entry of a batch, in plain words; paths are the file's place before and after. */
 export type BatchApplied = { label: string; path_before?: string | null; path_after?: string | null };

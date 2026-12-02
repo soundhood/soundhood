@@ -6,6 +6,7 @@ import { shownLabel } from "../../coreIpc";
 import { Button, SettingGroup, SettingRow, TextField } from "../../design";
 import { useApp } from "../../app/context";
 import { shownFolder } from "../../testLibrary";
+import { UndoingLabel } from "../clean/UndoingLabel";
 
 export function LibraryGroup() {
   const { isMobile, lib, edits, dl, proton, playlists } = useApp();
@@ -62,7 +63,7 @@ export function LibraryGroup() {
               onClick={() => lib.lastChange && edits.undoChanges([lib.lastChange], "settings")}
               disabled={!lib.lastChange || undoBlocked}
             >
-              {edits.undoBusy ? "Undoing" : "Undo"}
+              {edits.undoBusy ? <UndoingLabel /> : "Undo"}
             </Button>
           </SettingRow>
         </>

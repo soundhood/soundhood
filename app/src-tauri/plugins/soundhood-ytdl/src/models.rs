@@ -79,6 +79,13 @@ pub struct ProtonSyncArgs {
   #[serde(default = "default_direction")]
   pub direction: String,
 }
+/// Kotlin's `keepScreenOn`.
+#[cfg(mobile)]
+#[derive(Debug, Clone, Serialize)]
+pub(crate) struct KeepScreenOnArgs {
+  pub on: bool,
+}
+
 fn default_remote_dir() -> String { "Music".into() }
 fn default_direction() -> String { "both".into() }
 

@@ -40,7 +40,7 @@ export function useLibrary({ setStatus }: { setStatus: Setter<string> }) {
   useEffect(() => {
     folderRef.current = folder;
   }, [folder]);
-  useSongDetails({ folderRef, setAllTracks });
+  useSongDetails({ folderRef, sortMode, setAllTracks });
 
   // The fixture root the host returned (remembered); the test library is shown when the current
   // library is that folder.

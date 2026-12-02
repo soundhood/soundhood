@@ -47,7 +47,7 @@ fn clean(path: &Path, kinds: &[CleanKind]) -> Plan {
   plan.recipe.build(&mut std::io::Cursor::new(&old), &mut new).unwrap();
   let tmp = path.with_file_name(format!("copy-{}", path.file_name().unwrap().to_string_lossy()));
   fs::write(&tmp, &new).unwrap();
-  check(&tmp, &plan, &before).unwrap();
+  assert_eq!(check(&tmp, &plan, &before).unwrap(), None);
   assert_eq!(new.len(), old.len(), "a cleaned file keeps its size");
   let mut back = Vec::new();
   plan.back.build(&mut std::io::Cursor::new(&new), &mut back).unwrap();
@@ -620,6 +620,29 @@ fn tags_that_are_not_plain_are_refused() {
   assert_eq!(found(&path), []);
 }
 
+/// A `moov` box with a 64-bit size: the item check does not find the tag in it, so nothing is promised.
+#[test]
+fn a_tag_the_check_does_not_find_is_refused() {
+  let mut atoms = basics();
+  atoms.extend(youtube_atoms());
+  let (_d, path) = m4a(&atoms, &Shape::default());
+  let old = fs::read(&path).unwrap();
+  let mut out = Vec::new();
+  for b in super::super::mp4::children(&old, 0, old.len()).unwrap() {
+    if &b.kind == b"moov" {
+      out.extend([0, 0, 0, 1]);
+      out.extend(b"moov");
+      out.extend(((b.end - b.start + 8) as u64).to_be_bytes());
+      out.extend(&old[b.body..b.end]);
+    } else {
+      out.extend(&old[b.start..b.end]);
+    }
+  }
+  fs::write(&path, out).unwrap();
+  let m = refusal(&path);
+  assert!(m.starts_with("its other tags could not be kept exactly"), "{m}");
+}
+
 // ---- FLAC ----
 
 fn flac(comments: &[(&str, &str)], pictures: &[(PictureType, Vec<u8>)]) -> (tempfile::TempDir, PathBuf) {
@@ -689,6 +712,36 @@ fn a_flac_keeps_the_basics_and_its_front_cover() {
   };
   write_tags(&path, &edit).unwrap();
   assert_eq!(read(&path).unwrap().title, "New");
+}
+
+/// What the sheet says is always kept: the field that says which speaker each channel is for (without it
+/// a 2.1 file plays as 3.0), loudness, dates, sort names, credits, numbers, lyrics, ratings.
+#[test]
+fn a_flac_keeps_its_channel_map_and_the_fields_the_sheet_names() {
+  let kept = [
+    ("TITLE", "Wide"),
+    ("WAVEFORMATEXTENSIBLE_CHANNEL_MASK", "0x000B"),
+    ("MP3GAIN_MINMAX", "089,178"),
+    ("ORIGYEAR", "1974"),
+    ("RECORDINGDATE", "1974-02-03"),
+    ("ARTISTSORTORDER", "Nube, Se\u{f1}ora"),
+    ("ALBUMARTISTSSORT", "Nube"),
+    ("INVOLVEDPEOPLE", "producer:Someone"),
+    ("TRACKNUM", "3"),
+    ("SYNCEDLYRIC", "[00:01.00]La"),
+    ("LYRIC", "La"),
+    ("RATING WMP", "255"),
+    ("CUEPOINTS", "1"),
+    ("ENERGY", "7"),
+  ];
+  let mut all = kept.to_vec();
+  all.push(("COMMENT", "https://example.com/watch"));
+  let (_d, path) = flac(&all, &[]);
+  assert_eq!(found(&path), [(CleanKind::Comment, "COMMENT".to_string())]);
+  clean_all(&path);
+  let (left, _) = super::super::vorbis::raw_comments(&path, None);
+  let want: Vec<Vec<u8>> = kept.iter().map(|(k, v)| format!("{k}={v}").into_bytes()).collect();
+  assert_eq!(left, want);
 }
 
 /// The last metadata block carries a flag: whichever block that is, the stream still ends its metadata
@@ -887,7 +940,7 @@ fn a_cleaned_copy_that_differs_anywhere_else_is_caught() {
     let mut bad = new.clone();
     f(&mut bad);
     fs::write(&tmp, &bad).unwrap();
-    assert!(check(&tmp, &plan, &before).is_err(), "{name}");
+    assert!(!matches!(check(&tmp, &plan, &before), Ok(None)), "{name}");
   };
   caught("one audio byte", &|b| {
     let at = b.len() - 100;

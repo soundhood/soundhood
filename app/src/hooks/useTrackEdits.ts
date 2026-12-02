@@ -15,6 +15,8 @@ import { invoke } from "@tauri-apps/api/core";
 import { batchLogLines, changeOf, libraryKey } from "../coreIpc";
 import type { BatchReport, Change } from "../coreIpc";
 import type { BatchRow } from "../design";
+import { cleanProgress } from "../features/clean/cleanProgress";
+import { isCleanUp, PUTTING_BACK } from "../features/clean/cleanWords";
 import { folderLabel, songCount } from "../features/library/trackInfo";
 import { checkFolderName, folderNameRefusal } from "../folderName";
 import { journaled } from "../lib/journal";
@@ -58,8 +60,8 @@ type TrackEditsArgs = {
   editTags: TagDraft | null;
   setEditTags: Setter<TagDraft | null>;
   setConfirmDelete: Setter<Track[] | null>;
-  /** True while song files are being cleaned up (features/clean): no undo starts then. */
-  cleaningRef: MutableRefObject<boolean>;
+  /** Why nothing else may write now, "" when it may: a clean-up (features/clean), or its undo, which sets it here. */
+  busyRef: MutableRefObject<string>;
 };
 
 /** "Title - Artist" as the tags read, for a report row. */
@@ -92,7 +94,7 @@ export function useTrackEdits({
   editTags,
   setEditTags,
   setConfirmDelete,
-  cleaningRef,
+  busyRef,
 }: TrackEditsArgs) {
   const [undoBusy, setUndoBusy] = useState<boolean>(false);
   // Set before the first await of an undo, so a second press (a double click, a toast and the
@@ -107,6 +109,11 @@ export function useTrackEdits({
   const writingRef = useRef(false);
   function startWriting(): boolean {
     if (writingRef.current) return false;
+    // Said before the player lets go of the song: the write would wait for the whole undo.
+    if (busyRef.current) {
+      notices.notify({ text: `Not changed: ${busyRef.current}` });
+      return false;
+    }
     writingRef.current = true;
     setWriting(true);
     return true;
@@ -237,14 +244,20 @@ export function useTrackEdits({
   function undoChanges(changes: readonly Change[], from: UndoFrom): boolean {
     const lib = folderRef.current;
     if (!lib || changes.length === 0 || undoingRef.current) return false;
-    if (cleaningRef.current) {
-      notices.notify({ text: "Not undone: song files are being cleaned up" });
+    if (busyRef.current) {
+      notices.notify({ text: `Not undone: ${busyRef.current}` });
       return false;
     }
     undoingRef.current = true;
     setUndoBusy(true);
+    // A clean-up can be the whole library: while it goes back, downloads, sync and edits wait as they do
+    // for the run, and the host says how far it is.
+    const cleanUp = changes.some((c) => isCleanUp(c.label));
+    if (cleanUp) busyRef.current = PUTTING_BACK;
+    cleanProgress.reset();
     void runUndo(lib, [...changes], from).finally(() => {
       undoingRef.current = false;
+      if (cleanUp) busyRef.current = "";
       setUndoBusy(false);
     });
     return true;

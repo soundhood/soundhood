@@ -1,4 +1,6 @@
 use tauri::{command, AppHandle, Runtime};
+#[cfg(mobile)]
+use tauri::Manager;
 
 use crate::rules::{is_channel_link, is_fixture_library, CHANNEL_REFUSED, SYNC_OFF_FOR_FIXTURE};
 #[cfg(desktop)]
@@ -136,7 +138,10 @@ pub(crate) async fn proton_sync<R: Runtime>(app: AppHandle<R>, args: ProtonSyncA
   check_sync(&args)?;
   #[cfg(mobile)]
   {
-    run_kotlin(&app, "protonSync", args).await
+    // Whose journal is whose is this device's own knowledge, never the page's.
+    let data_dir = app.path().app_data_dir().map_err(|e| crate::Error::Message(e.to_string()))?;
+    let device = soundhood_core::fs::device_id(&data_dir).map_err(|e| crate::Error::Message(e.reason()))?;
+    run_kotlin(&app, "protonSync", crate::sync::job(&args, &device.0)?).await
   }
   #[cfg(desktop)]
   {

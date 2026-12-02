@@ -12,6 +12,7 @@ use crate::fs;
 use crate::model::{Library, RelPath};
 use crate::tags::{self, TagRead};
 use rusqlite::{params, OptionalExtension, TransactionBehavior};
+use std::path::Path;
 
 /// Where one run through the rows still to read stands. A run visits each row once, so a file that
 /// cannot be read now is not tried again before the next run.
@@ -23,10 +24,11 @@ pub struct FillCursor(i64);
 pub struct FillStep {
   /// Rows that now hold what their file tells.
   pub read: usize,
-  /// Files that are no audio file this build can read: their row keeps what the seed gave it and is
-  /// not tried again until the file changes.
+  /// Files that read whole and are no audio file this build knows: their row keeps what the seed gave it
+  /// and is not tried again until the file changes.
   pub unreadable: usize,
-  /// Files left for a later run: not on this device (online only), in use, gone or changed since.
+  /// Files left for a later run: not on this device (online only), in use, not readable just now, gone
+  /// or changed since.
   pub later: usize,
   /// Rows this run still has before it.
   pub left: usize,
@@ -57,9 +59,18 @@ impl Unread {
     }
     match tags::read(&abs) {
       Ok(t) if same() => Detail::Read(Box::new(t)),
-      Err(Error::Tag(_)) if same() => Detail::Unreadable,
+      // A lock or a hiccup of the drive in the middle can look like a broken file. Only one whose bytes
+      // all read, and that fails again after that, is one.
+      Err(Error::Tag(_)) if self.reads_whole(&abs) && matches!(tags::read(&abs), Err(Error::Tag(_))) && same() => {
+        Detail::Unreadable
+      }
       _ => Detail::Later,
     }
+  }
+
+  fn reads_whole(&self, abs: &Path) -> bool {
+    let read = std::fs::File::open(abs).and_then(|mut f| std::io::copy(&mut f, &mut std::io::sink()));
+    read.is_ok_and(|n| clamp_i64(n) == self.size)
   }
 }
 

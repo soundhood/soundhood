@@ -26,4 +26,6 @@ impl<R: Runtime> Ytdl<R> {
   pub fn update(&self) -> crate::Result<UpdateResult> {
     Err(crate::Error::Message("not on desktop".into()))
   }
+  /// A PC does not put the app to sleep with its screen.
+  pub fn keep_screen_on(&self, _on: bool) {}
 }

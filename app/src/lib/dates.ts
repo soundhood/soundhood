@@ -31,6 +31,11 @@ export function addedDay(t: Track): string {
   return `${d.getDate()} ${MONTHS[d.getMonth()]} ${d.getFullYear()}`;
 }
 
+/** The order goes by release years. */
+export function sortsByRelease(mode: SortMode): boolean {
+  return mode === "Newest release" || mode === "Oldest release";
+}
+
 /** Compares two dates or years for a sort: newest or oldest first, an unknown one (0) always last. */
 export function compareDates(a: number, b: number, newestFirst: boolean): number {
   if (a === b) return 0;

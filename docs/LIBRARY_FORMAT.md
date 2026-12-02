@@ -122,10 +122,14 @@ a reinstall creates a new one.
 | `smart/<name>.json` | rules of a saved smart playlist | planned, Phase 4 |
 | `rules/junk.txt` | "Words to strip": literal strings, one per line | planned, Phase 2 |
 | `device-<device-id>.json` | last played track and position | planned, Phase 3 |
-| `removed/<device-id>/<entry id>.bin` | large items a clean-up took out of a song, kept for its undo ([Clean-ups](#clean-ups)) | after 0.3.2 |
+| `removed/<device-id>/<entry id>.bin` | what a clean-up took out of a song when it is more than about 1 KB, kept for its undo ([Clean-ups](#clean-ups)) | after 0.3.2 |
 | `conflicts/<device-id>/<rel path>` | remote copies captured by sync, never auto-resolved | planned, Phase 6 |
 
-`.bin/`, `conflicts/` and `snapshots/` never take part in sync.
+`.bin/`, `conflicts/` and `snapshots/` never take part in sync. The phone's sync sends its own
+`journal/<device-id>/` and `removed/<device-id>/` up and never brings them down, and brings the other
+devices' down and never sends them up: rclone replaces a file whose size differs, a journal only grows,
+and only its own device has the newest one, so no journal is ever put over another. The device id comes
+from the app's host, not from the page (`sync.rs` in the plugin holds rclone's exact arguments).
 
 The download queue keeps its 0.1.0 shape (2-space indented JSON, UTF-8):
 
@@ -162,7 +166,7 @@ playlists it joins. Lists are union-merged by exact URL when read, newest first.
 | `label` | string | plain words for the UI, e.g. "Edited tags of Song - Artist.m4a" |
 | `committed` | bool | `false` = pre-image (or a "not applied" closing line), `true` = done |
 | `note` | string, optional | what the record needs beyond the fields above: why a change was given up (`not applied: ...`), that startup recovery finished it, that a decode check was skipped. Never an absolute path |
-| `removed` | object, optional | only on a clean-up (`kind: clean`), on its ready and commit lines: what was taken out and how to put it back, see [Clean-ups](#clean-ups) |
+| `removed` | object, optional | only on a clean-up (`kind: clean`), on its ready line and no other: what was taken out and how to put it back, see [Clean-ups](#clean-ups) |
 
 **Write order.** Before a user file is touched the app appends a pre-image line (`committed:false`).
 A tag edit, a clean-up and a clean-up's undo append one more open line right before its checked copy replaces the file: same `id`,
@@ -174,7 +178,8 @@ the file changed since it was read, or the rewritten copy did not check out) get
 instead: same `id`, still `committed:false`,
 with a `note` that starts with `not applied: `.
 
-**Fold rule.** Readers group lines by `id`; the last line for an id wins. An entry whose last line is
+**Fold rule.** Readers group lines by `id`; the last line for an id wins, and `removed` is kept from the
+line that has it. An entry whose last line is
 a commit line happened; any other entry did not (a closing line says so explicitly; a bare pre-image
 is a write a crash interrupted). At the next start the app decides this device's last entry once it
 can, if it is still open (a pre-image, or a tag edit's `ready` line). It is finished only when the disk shows
@@ -230,15 +235,22 @@ The entry's `removed` object:
   `video_genre`, `extra_picture`, `text` or `other`.
 - `back`: the original file, built from the cleaned one: `keep` is `[offset, length]` in the cleaned
   file, `add` the removed bytes themselves in base64, `stored` is `[offset, length]` in the stored file.
-- `stored` (optional): more than 64 KB of removed bytes (pictures) go to
+- `stored` (optional): more than 1 KB of removed bytes (a long description, pictures) go to
   `_Soundhood/removed/<device-id>/<entry id>.bin` instead of the line, and this names that file. It is
-  written before the entry can be committed and never changed or removed afterwards.
+  written before the entry can be committed and never changed or removed afterwards. The whole journal
+  is read at every start and after every edit, so it must stay small.
 
 Undo builds the original from `back` and puts it in place only when the file still has
 `file_hash_after` and the result has `file_hash_before`. Because a run can be a whole library, its undo
-may be run again: files an earlier undo of the same batch put back (a committed entry with source
-`undo:<batch>` and the same path) are left out. An app version that does not know `kind: clean` skips
-these lines, as it skips any line it cannot read.
+may be run again: files an earlier undo of the same batch **on this device** put back (a committed entry
+with source `undo:<batch>` and the same path) are left out. An undo on another device says nothing about
+the files here, because the phone's sync does not carry a file whose size stayed the same. An app version
+that does not know `kind: clean` skips these lines, as it skips any line it cannot read.
+
+**Last clean-up** offers the newest batch of this device with files that are as it left them: not modified
+after the entry (2 s allowed), or last written by an undo that left exactly `file_hash_after`. When this
+device has none, a batch of another device id (the other device, or this one before it was installed
+again) is offered, if three of its files, read here, hold its `file_hash_after`.
 
 ## Bins
 
@@ -286,18 +298,26 @@ The 0.1.0 JSON tag cache in the app's cache folder is deleted after the first su
 
 Each row keeps two dates, both taken from the file; nothing is looked up online.
 
-- **Added** (`added_at`, unix seconds): the earliest of the date the row already has, the file's
-  creation time (where the platform tells one: Windows does, Android does not) and
-  its modification time. Times before 2000 or in the future are left out; when nothing is left it is
-  the moment the file was first seen. It is checked at every refresh and only ever moves back, so a
-  tag edit, a move, an undo, a delete brought back or a Rebuild never makes a song newer. A row whose
-  file goes away leaves its date in `removed_dates` when the file itself would tell a later one; a file
-  that comes back with the same time and size (under its own name, or as the only one with them) gets
-  it back. A tag edit on Windows keeps the file's creation time, so an index made afresh still finds
-  the date. On the phone an edited file only has its new modification time: there the date is as old
-  as the index (a deleted index forgets it).
+- **Added** (`added_at`, unix seconds). The first refresh of an index, and the first one over an index of
+  0.3.2 or older, gives every song that is there the earliest of the date its row already has, the file's
+  creation time (where the platform tells one: Windows does, Android does not) and its modification
+  time. Times before 2000 or in the future are left out; when nothing is left it is the moment the file
+  was first seen. A song that appears after that was added when it appeared: its creation time where
+  there is one, else that moment. Its modification time is not asked, so an old album copied in today
+  is new today. When a new file was created later than now, the clock is behind, and the file's time is
+  taken. From then on the date stays: a tag edit, a move, an undo, a delete brought back or a Rebuild
+  never makes a song newer. A row whose file goes away leaves its date in `removed_dates`; a file that
+  comes back with the same time and size (under its own name, or as the only one with them) gets it back.
+  A tag edit on Windows keeps the file's creation time, so an index made afresh still finds the date. On
+  the phone an edited file only has its new modification time: there the date is as old as the index (a
+  deleted index forgets it). `meta.added_dates` records that the first refresh is done.
 - **Year** (`year`, with `release_date` as written): from the release date tag: four digits, or a
-  date that has them (`20190301` as YouTube downloads carry it, `2019-03-01`, `1 Mar 2019`).
+  date that has them (`20190301` as YouTube downloads carry it, `2019-03-01`, `01/03/2019`,
+  `1 Mar 2019`). Dates 0.3.2 kept without finding a year in them get theirs once, at the first open
+  (`meta.release_years`); no file is read for it.
+
+Both came without a new schema version: `removed_dates` is made beside the schema when it is missing, and
+0.3.2 does not look at it, so 0.3.2 still opens the index.
 
 ### Genres
 
@@ -322,9 +342,10 @@ file changes or **Rebuild index** runs.
 
 Rows seeded from the 0.1.0 tag cache were never read (`codec` is NULL), so they have no year and no genre.
 They are read in the background after a scan, a few files at a time, and the first list never waits for it. What
-is read stays read, so a run that was cut off goes on at the next start. A file that is no audio file
-the app can read is marked (`codec` empty) and not tried again until it changes; one that is online
-only (a cloud placeholder: reading it would download it), in use or gone waits for the next scan.
+is read stays read, so a run that was cut off goes on at the next start. A file that reads whole and is
+no audio file the app knows is marked (`codec` empty) and not tried again until it changes; one that is
+online only (a cloud placeholder: reading it would download it), in use, gone, or not readable just now
+(a lock, a drive that stumbled) waits for the next scan.
 
 ## Manifests (snapshots)
 
@@ -356,10 +377,12 @@ planned, Phase 2). Characters Windows or Proton Drive reject are replaced, a nam
 ## Sync plan (planned, Phase 6)
 
 On the PC the Proton Drive app mirrors the library root and Soundhood never talks to Proton itself. On
-the phone the app runs rclone's `protondrive` backend. In 0.1.0 the phone runs `rclone copy` down and
+the phone the app runs rclone's `protondrive` backend. Since 0.1.0 the phone runs `rclone copy` down and
 then up with `--size-only`. That is not "never overwrite": `rclone copy` replaces any destination whose
 size or checksum differs, and since it never deletes, a rename on one device becomes a duplicate on
-the other. Phase 6 replaces it with the plan below. **Do not simplify it back to one `rclone copy`.**
+the other. Only the journals and what clean-ups took out are kept apart by device
+([App bookkeeping](#app-bookkeeping)). Phase 6 replaces it with the plan below. **Do not simplify it back
+to one `rclone copy`.**
 
 Ground rules:
 

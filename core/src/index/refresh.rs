@@ -161,27 +161,33 @@ impl Index {
 
     let mut artists = ArtistIds::load(&tx)?;
     let now = now_secs();
+    // The first pass of this index (or over an older version's) dates the songs that are there by their
+    // files; what appears later was added when it appeared.
+    let first = db::meta(&tx, dates::ADDED_DATES)?.is_none();
     let writes = to_read
       .iter()
       .zip(reads.into_iter().map(Fields::from))
       .chain(seeded.iter().map(|(s, e)| (s, Fields::from(*e))));
     for (s, fields) in writes {
       let prev = existing.get(s.rel.as_str());
-      let id = write_track(&tx, mode, prev, s, &fields, now)?;
+      let id = write_track(&tx, mode, prev, s, &fields, first, now)?;
       artists.link(&tx, id, &fields.artist)?;
     }
     if mode == Mode::Incremental {
-      // Rows from before the date was taken from the file, and files whose times moved back.
       for s in &stamps {
         let Some(row) = existing.get(s.rel.as_str()) else {
           continue;
         };
-        let added_at = dates::added_at(Some(row.added_at), s, now);
+        let added_at = added_at(Some(row.added_at), s, first, now);
         if added_at != row.added_at {
           tx.prepare_cached("UPDATE tracks SET added_at = ?2 WHERE id = ?1")?
             .execute([row.id, added_at])?;
         }
       }
+    }
+    // An empty folder (a drive that is away) dated nothing.
+    if first && !stamps.is_empty() {
+      db::set_meta(&tx, dates::ADDED_DATES, "1")?;
     }
     ArtistIds::prune(&tx)?;
     reconcile_playlists(&tx, &lib.root)?;
@@ -240,15 +246,25 @@ fn clear(conn: &Connection) -> Result<()> {
   Ok(())
 }
 
+/// The added date of a file, given the one known for it: see [`dates`].
+fn added_at(known: Option<i64>, s: &FileStamp, first: bool, now: i64) -> i64 {
+  if first {
+    dates::earliest(known, s, now)
+  } else {
+    dates::first_seen(known, s, now)
+  }
+}
+
 /// Updates a changed row in place, or inserts a new one. A rebuild re-inserts a surviving path
 /// under its old id and `added_at`, so play history and "recently added" do not shift; a new path
-/// takes the earliest date its file tells, or the one remembered from before it left the index.
+/// takes the date remembered from before it left the index, else the one [`added_at`] finds.
 fn write_track(
   conn: &Connection,
   mode: Mode,
   prev: Option<&Existing>,
   s: &FileStamp,
   f: &Fields,
+  first: bool,
   now: i64,
 ) -> Result<i64> {
   let size = clamp_i64(s.size);
@@ -285,7 +301,7 @@ fn write_track(
       f.sample_rate,
       f.has_art,
       f.art_hash,
-      dates::added_at(known, s, now)
+      added_at(known, s, first, now)
     ])?;
   Ok(conn.last_insert_rowid())
 }

@@ -279,6 +279,10 @@ pub(crate) fn plan(path: &Path, kinds: &[CleanKind]) -> Result<Option<Plan>> {
     })?;
     let mut src = Source::open(path)?;
     let Change { recipe, gone, changed } = layout.change(&mut src, &chosen)?;
+    // What the check could not see go, it could not check (a tag the tag writer does not find).
+    if let Some(unseen) = unseen(&before, gone.iter().chain(&changed)) {
+      return Err(refused(format!("{unseen} is not where the check looks")));
+    }
     if recipe.built_len() != src.len {
       return Err(Error::Verify("the cleaned file would not keep its size".into()));
     }
@@ -295,8 +299,23 @@ pub(crate) fn plan(path: &Path, kinds: &[CleanKind]) -> Result<Option<Plan>> {
   })
 }
 
+/// The first label that `items` holds less often than it is named.
+fn unseen<'a>(items: &[Item], labels: impl Iterator<Item = &'a String>) -> Option<&'a str> {
+  let mut named: BTreeMap<&str, usize> = BTreeMap::new();
+  for l in labels {
+    *named.entry(l).or_default() += 1;
+  }
+  named
+    .into_iter()
+    .find(|(l, n)| items.iter().filter(|i| i.label == **l).count() < *n)
+    .map(|(l, _)| l)
+}
+
 /// Checks the cleaned copy at `tmp` against the plan and the file's tags as they were (`before`).
-pub(crate) fn check(tmp: &Path, plan: &Plan, before: &TagRead) -> Result<()> {
+/// `Some` = the copy is what was worked out, item by item, but the tags read back differ, and why: the
+/// file itself reads that way without the items (a second ID3v2 tag with a comment of its own, a front
+/// cover nothing can read), so it cannot be cleaned, whoever tries.
+pub(crate) fn check(tmp: &Path, plan: &Plan, before: &TagRead) -> Result<Option<String>> {
   let after = tags::guarded(tmp, || plan.format.snapshot(tmp))?;
   if let Some(what) = only_removed(&plan.before, &after, &plan.gone, &plan.changed) {
     return Err(Error::Verify(format!("{what} in the cleaned copy")));
@@ -313,12 +332,7 @@ pub(crate) fn check(tmp: &Path, plan: &Plan, before: &TagRead) -> Result<()> {
   }
   // lofty works the bitrate out from sizes around the tag; it is no tag and not checked.
   want.bitrate = read.bitrate;
-  if read != want {
-    return Err(Error::Verify(format!(
-      "the tags read back differ: {read:?}, expected {want:?}"
-    )));
-  }
-  Ok(())
+  Ok((read != want).then(|| format!("the tags read back differ: {read:?}, expected {want:?}")))
 }
 
 /// The first difference between two snapshots other than the items that were to go (`gone`) and

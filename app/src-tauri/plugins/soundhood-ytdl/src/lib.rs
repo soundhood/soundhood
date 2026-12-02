@@ -17,6 +17,8 @@ mod commands;
 mod error;
 mod models;
 mod rules;
+#[cfg(any(mobile, test))]
+mod sync;
 
 pub use error::{Error, Result};
 pub use rules::{is_channel_link, CHANNEL_REFUSED, FIXTURE_MARKER};
