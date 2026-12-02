@@ -120,6 +120,33 @@
   color: var(--fg-1);
 }
 
+/* The phone's way to a folder Android's picker does not give, under the Music folder row or the setup's
+   button. In Settings its words start where the row's do. */
+.FolderPath {
+  display: grid;
+  grid-column: 1 / -1;
+  gap: var(--sp-2);
+  width: 100%;
+  padding-top: var(--sp-2);
+  text-align: left;
+}
+
+.FolderPath .Button {
+  flex: none;
+}
+
+.FolderPath-help {
+  margin: 0;
+  font: var(--t-body-sm);
+  color: var(--fg-1);
+}
+
+.SettingGroup .FolderPath-ask {
+  grid-column: 1 / -1;
+  justify-self: start;
+  margin: var(--sp-1) 0 0 calc(-1 * var(--sp-4));
+}
+
 /* The first-launch setup covers the whole shell. */
 .Onboarding {
   position: absolute;
@@ -138,15 +165,6 @@
   padding-left: 0;
   padding-right: 0;
   text-align: left;
-}
-
-.Onboarding .SettingRow-inline {
-  width: 100%;
-}
-
-.Onboarding .SettingRow-inline .TextField {
-  flex: 1;
-  min-width: 0;
 }
 
 .Onboarding-progress {

@@ -266,6 +266,7 @@ touch that file.
 | Tauri plugin commands run on the main thread | long Kotlin work runs on its own thread and long Rust calls in `spawn_blocking` | `YtdlPlugin.kt`, `plugins/soundhood-ytdl/src/commands.rs` |
 | python, ffmpeg and rclone must exist as files to run | legacy JNI packaging and `extractNativeLibs` | `gen/android/app/build.gradle.kts`, `AndroidManifest.xml`, both via `scripts/patch-android.py` |
 | The All-files permission screen left the page blank (a backgrounded WebView is throttled mid-load) | the request is delayed 2.5 s | `MainActivity.kt` |
+| Android's folder picker answers with a provider and an id, never with a path | Kotlin hands both to Rust, which knows the few shapes that are folders on the phone and refuses the rest; nothing keeps Android's own right to the folder | `FolderPicker.kt`, `plugins/soundhood-ytdl/src/folder.rs` |
 | An APK signed with another key will not install, and uninstalling wipes app data | one key for every APK on the phone | [Signing](#signing) |
 | `cargo check --target aarch64-linux-android` fails in SQLite's build script | use cargo-ndk | [The Cargo workspace](#the-cargo-workspace) |
 | `tauri android init` puts the template's launcher icon back | regenerate every icon from the brand sources: from `app/`, `npx tauri icon ../app/src/design/brand/icon-manifest.json`, then delete the `icons/ios/` folder it also writes (iOS is deferred) | `app/src/design/brand/` ([DESIGN](DESIGN.md#app-icon)) |

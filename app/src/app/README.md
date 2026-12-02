@@ -5,8 +5,8 @@ comments there) and hands everything to the screens through `AppContext` (`conte
 `useApp()`). `AppShell.tsx` fills the design system's `Shell` slots; the Shell's container query on
 its own width decides which slots show (phone under 720 px, tablet 720 to 1079, desktop from 1080).
 Nothing here asks which platform it runs on to pick a layout: `isMobile` only says what the host can
-do (Proton sync, the app's own bin instead of the Recycle Bin, a typed music folder instead of the
-folder picker, the download helper's version and Update, cancelling a download, and which gesture
+do (Proton sync, the app's own bin instead of the Recycle Bin, Android's folder picker with the typed path
+beside it, the download helper's version and Update, cancelling a download, and which gesture
 shows the developer section). The screens as the user sees them: [SCREENS](../../../docs/SCREENS.md).
 
 ## Slots

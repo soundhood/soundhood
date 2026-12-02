@@ -2,9 +2,9 @@
 // tracks that follows from it, scanning and importing, and the newest change that can be undone.
 import { useEffect, useMemo, useRef, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
-import { open } from "@tauri-apps/plugin-dialog";
 import type { ChangeSummary } from "../coreIpc";
-import { isTestLibrary } from "../testLibrary";
+import { isTestLibrary, sameFolder } from "../testLibrary";
+import { askForFolder, type Asked } from "../lib/folderPicker";
 import { genreChoicesOf, genreName, genreNames, hasGenre } from "../lib/genres";
 import { filterSongs } from "../lib/songFilter";
 import { KEY_LIBRARY_DIR, KEY_SORT, storePromise } from "../lib/store";
@@ -16,10 +16,14 @@ import { useSongDetails } from "./useSongDetails";
 
 export type Library = ReturnType<typeof useLibrary>;
 
-export function useLibrary({ setStatus }: { setStatus: Setter<string> }) {
+type LibraryArgs = {
+  isMobile: boolean;
+  setStatus: Setter<string>;
+  notify: (n: { text: string }) => void;
+};
+
+export function useLibrary({ isMobile, setStatus, notify }: LibraryArgs) {
   const [folder, setFolder] = useState<string>("");
-  // Phone settings: the library folder typed in by hand (a phone has no folder picker).
-  const [pathInput, setPathInput] = useState<string>("");
   const [allTracks, setAllTracks] = useState<Track[]>([]);
 
   // What the track list shows: a folder ("(all)" = every track), an artist, or a playlist file.
@@ -185,13 +189,18 @@ export function useLibrary({ setStatus }: { setStatus: Setter<string> }) {
     setPlView(name);
   }
 
+  // Counts the folders opened here: a read that ends after another folder was opened shows nothing.
+  const openedRef = useRef<number>(0);
+
   // Re-read the current Music folder (after renames/moves done outside the app).
   async function rescanLibrary() {
     const lib = folderRef.current;
     if (!lib) return;
+    const opened = openedRef.current;
     try {
       setStatus("Scanning…");
       const found = await invoke<Track[]>("scan_music_folder", { dir: lib });
+      if (opened !== openedRef.current) return;
       setAllTracks(found);
       setStatus(`Found ${songCount(found.length)}`);
       await loadPlaylists(lib);
@@ -201,10 +210,11 @@ export function useLibrary({ setStatus }: { setStatus: Setter<string> }) {
     await refreshLastChange(lib);
   }
 
-  // Mobile: type the folder path instead of picking it.
+  // Opens the library in `path` (picked, typed, or the test library) and remembers it.
   async function importFolderPath(path: string) {
     const dir = path.trim();
     if (!dir) return;
+    const opened = ++openedRef.current;
     try {
       setFolder(dir);
       setStatus("Scanning…");
@@ -212,6 +222,7 @@ export function useLibrary({ setStatus }: { setStatus: Setter<string> }) {
       await store.set(KEY_LIBRARY_DIR, dir);
       await store.save();
       const found = await invoke<Track[]>("scan_music_folder", { dir });
+      if (opened !== openedRef.current) return;
       setAllTracks(found);
       setPlaylist("(all)");
       setPlView("");
@@ -225,40 +236,43 @@ export function useLibrary({ setStatus }: { setStatus: Setter<string> }) {
     await refreshLastChange(dir);
   }
 
-  async function importFolder() {
+  // The folder picker is open: a second press does nothing.
+  const pickingRef = useRef<boolean>(false);
+
+  /**
+   * "Choose" and "Change", in Settings and in the first-launch setup, on the PC and on the phone. The
+   * folder in use, picked again, is only read again. `onPicked`: a folder was picked and is being read.
+   * "type": the folder's path, typed, would work (the phone; the toast said why).
+   */
+  async function pickFolder({ startAt = "", onPicked }: { startAt?: string; onPicked?: () => void } = {}): Promise<"taken" | "closed" | "type"> {
+    if (pickingRef.current) return "closed";
+    pickingRef.current = true;
+    let asked: Asked;
     try {
-      const picked = await open({ directory: true, multiple: false });
-      if (!picked || typeof picked !== "string") return;
-
-      setFolder(picked);
-      setStatus("Scanning…");
-
-      // persist selection
-      const store = await storePromise;
-      await store.set(KEY_LIBRARY_DIR, picked);
-      await store.save();
-
-      const found = await invoke<Track[]>("scan_music_folder", { dir: picked });
-
-      setAllTracks(found);
-      setPlaylist("(all)");
-      setPlView("");
-      setArtistView("");
-      clearFilters();
-      setStatus(`Found ${songCount(found.length)}`);
-      await loadPlaylists(picked);
-      await refreshLastChange(picked);
+      // Android's picker opens at the folder in use; the PC's where it was last.
+      const here = isMobile && !fixtureOn ? folderRef.current : "";
+      asked = await askForFolder(isMobile, here || startAt);
     } catch (err) {
       setStatus(`Scan error: ${String(err)}`);
+      return "closed";
+    } finally {
+      pickingRef.current = false;
     }
+    if (asked.end === "closed") return "closed";
+    if (asked.end === "refused") {
+      notify({ text: asked.why });
+      return asked.typePath ? "type" : "closed";
+    }
+    onPicked?.();
+    if (sameFolder(asked.path, folderRef.current)) await rescanLibrary();
+    else await importFolderPath(asked.path);
+    return "taken";
   }
 
   return {
     folder,
     setFolder,
     folderRef,
-    pathInput,
-    setPathInput,
     allTracks,
     setAllTracks,
     playlist,
@@ -303,6 +317,6 @@ export function useLibrary({ setStatus }: { setStatus: Setter<string> }) {
     openPlaylistView,
     rescanLibrary,
     importFolderPath,
-    importFolder,
+    pickFolder,
   };
 }

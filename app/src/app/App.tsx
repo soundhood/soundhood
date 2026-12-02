@@ -38,7 +38,7 @@ export default function App() {
 }
 
 function AppRoot() {
-  // "windows" | "linux" | "macos" | "android" | "ios" (from Rust). Phones: no folder picker, no Recycle Bin.
+  // "windows" | "linux" | "macos" | "android" | "ios" (from Rust). Phones: Android's folder picker, no Recycle Bin.
   // It decides what the host can do (Proton sync, the bin), never the layout: that is the shell's width.
   const [platform, setPlatform] = useState<string>("");
   const isMobile = platform === "android" || platform === "ios";
@@ -56,7 +56,7 @@ function AppRoot() {
   const goingRef = useRef<() => string>(() => "");
 
   // Library first: its effect keeps folderRef current, which every later hook reads.
-  const lib = useLibrary({ setStatus });
+  const lib = useLibrary({ isMobile, setStatus, notify: notices.notify });
   const log = useLog({ folderRef: lib.folderRef, isMobile, platform, notices });
   // The player's effects (volume, autoplay, audio listeners, cover, Media Session) keep their own order.
   const player = usePlayer({
