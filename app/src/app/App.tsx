@@ -25,6 +25,7 @@ import { useSelection } from "../hooks/useSelection";
 import { useStartup } from "../hooks/useStartup";
 import { useTrackEdits } from "../hooks/useTrackEdits";
 import { forgetCovers } from "../lib/covers";
+import { forgetPlaylistCovers } from "../lib/playlistCovers";
 import type { Track } from "../lib/types";
 import { AppShell } from "./AppShell";
 import { AppContext, type AppActions, type AppContextValue, type Picker } from "./context";
@@ -257,7 +258,10 @@ function AppRoot() {
   });
 
   // Another library: the covers read from the old one go.
-  useEffect(() => forgetCovers(), [lib.folder]);
+  useEffect(() => {
+    forgetCovers();
+    forgetPlaylistCovers();
+  }, [lib.folder]);
 
   // The sheets the screens open (Overlays.tsx).
   const [picker, setPicker] = useState<Picker | null>(null);

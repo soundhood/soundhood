@@ -6,6 +6,8 @@
 //! characters (an NFD file name stays NFD, or it no longer opens on NTFS); only comparisons fold
 //! case and normalise to NFC.
 
+pub mod covers;
+
 use crate::error::{Error, Result};
 use crate::fs::{FileStamp, APP_DIR, PLAYLISTS_DIR, TMP_PREFIX};
 use crate::model::{PlaylistFile, RelPath};
@@ -57,6 +59,7 @@ pub fn list(root: &Path) -> Result<Vec<PlaylistFile>> {
     out.push(PlaylistFile {
       name,
       entries: read_file(&path)?,
+      cover: None,
     });
   }
   out.sort_by_key(|p| p.name.to_lowercase());
@@ -71,6 +74,7 @@ pub fn read(root: &Path, name: &str) -> Result<PlaylistFile> {
   Ok(PlaylistFile {
     name: sanitize_name(name)?,
     entries: read_file(&path)?,
+    cover: None,
   })
 }
 
@@ -114,6 +118,7 @@ pub(crate) fn read_exact(root: &Path, name: &str) -> Result<Exact> {
     file: PlaylistFile {
       name: sanitize_name(name)?,
       entries,
+      cover: None,
     },
     hash,
     ours,
@@ -459,7 +464,11 @@ pub fn plan_from_folders(root: &Path, stamps: &[FileStamp]) -> Result<Vec<Playli
           .filter(|s| keys.insert(s.rel.key()))
           .map(|s| s.rel.as_str().to_string())
           .collect();
-        PlaylistFile { name, entries }
+        PlaylistFile {
+          name,
+          entries,
+          cover: None,
+        }
       })
       .collect(),
   )

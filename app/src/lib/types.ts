@@ -20,8 +20,11 @@ export type Track = {
   genres?: string[];
 };
 
-/** A playlist file (.m3u8 in _Playlists): its name and its entries, relative to the Music root. */
-export type PlaylistFile = { name: string; entries: string[] };
+/**
+ * A playlist file (.m3u8 in _Playlists): its name, its entries, relative to the Music root, and the picture the user
+ * chose for it (lib/playlistCovers.ts); without one it shows the default mix.
+ */
+export type PlaylistFile = { name: string; entries: string[]; cover?: string };
 
 /** A link waiting to be downloaded, with the folder and playlists it was given. */
 export type QueuedLink = { url: string; added: number; target?: string; playlists?: string[] };

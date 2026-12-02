@@ -5,7 +5,7 @@
 import { useMemo, type ReactNode, type RefObject } from "react";
 import { Chip, ChipRow, EmptyState, ListRow, Mosaic, SectionHeader, Thumb, VirtualList, type VirtualRowProps } from "../../design";
 import { useApp } from "../../app/context";
-import { useMosaics } from "../../hooks/useCovers";
+import { usePlaylistCovers } from "../../hooks/useCovers";
 import type { Detail } from "../../hooks/useNavigation";
 import { ArtistRow, useFirstSongsOfArtist } from "../artists/ArtistsScreen";
 import { folderDetail, useFolderCounts } from "../folders/FoldersScreen";
@@ -84,7 +84,7 @@ export function SearchBody({ chip, onChip, scroller }: { chip: SearchKind; onChi
   const first = useFirstSongsOfArtist();
   const counts = useFolderCounts();
   const plTracks = results.playlists.map((p) => lib.tracksOfPlaylist.get(p.name) ?? []);
-  const covers = useMosaics(plTracks.map((ts) => ts.map((t) => t.path)));
+  const covers = usePlaylistCovers(lib.folder, results.playlists.map(lib.coveredList));
 
   const inChip = chip === "all" ? results.total : results[chip].length;
   if (inChip === 0) {

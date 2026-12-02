@@ -255,6 +255,9 @@ mod tests {
       "Chill/Song - Artist.m4a",
       "Root Song.mp3",
       "_Playlists/Gym.m3u8",
+      // Playlist covers: never changed once written, so the size check can neither miss one nor put one back.
+      "_Playlists/_covers/a6b105e38ec97167.001790000000000-0a1b2c3d.jpg",
+      "_Playlists/_covers/a6b105e38ec97167.001790000000001-0a1b2c3d.mix",
       "_Soundhood/download-queue.json",
       "journal/My Song.mp3",
       "Music/_Soundhood/journal/x.mp3",
@@ -274,6 +277,9 @@ mod tests {
       ".stfolder/x",
       "Chill/.thumbnails/1.jpg",
       ".nomedia",
+      // The phone's own marker, and a cover that is being written.
+      "_Playlists/_covers/.nomedia",
+      "_Playlists/_covers/.soundhood-tmp-0123456789abcdef0123456789abcdef.jpg",
       ".stignore",
     ] {
       assert!(!travels(&job.down, never) && !travels(&job.up, never), "{never}");

@@ -5,8 +5,9 @@ use crate::error::{Error, Result};
 use crate::index::{self, FillCursor, FillStep, Index, RefreshReport};
 use crate::ingest::tagwrite::{self, ApplyOptions, OpResult, NOT_APPLIED};
 use crate::ingest::{self, journal, undo, BatchReport, ChangeSummary, CleanOptions, CleanReport, CleanScan, Kind, Op};
-use crate::ingest::{EnrichOptions, EnrichReport, SongChange, SongsLook, TakenBack};
+use crate::ingest::{EnrichOptions, EnrichReport, NewCover, SongChange, SongsLook, TakenBack};
 use crate::model::{Library, Platform, PlaylistFile, RelPath, TagSet, Track};
+use crate::playlist::covers;
 use crate::{fs, playlist};
 use std::path::{Path, PathBuf};
 use std::sync::{Mutex, MutexGuard, PoisonError};
@@ -51,6 +52,7 @@ impl Core {
     let index = Index::open(app_data_dir, root)?.with_legacy_cache_dir(legacy_cache_dir);
     let recovered = in_flight_paths(&lib);
     let orphans = tagwrite::cleanup_orphans(&lib)?;
+    covers::keep_out_of_gallery(&lib);
     let core = Core {
       lib,
       index,
@@ -83,6 +85,8 @@ impl Core {
     recovered.clear();
     drop(recovered);
     self.drop_legacy_cache();
+    // A sync may have brought the first covers.
+    covers::keep_out_of_gallery(&self.lib);
     self.index.tracks(&self.lib)
   }
 
@@ -118,8 +122,11 @@ impl Core {
     Ok(report)
   }
 
+  /// Every playlist, with the picture the user chose for it.
   pub fn playlists(&self) -> Result<Vec<PlaylistFile>> {
-    playlist::list(&self.lib.root)
+    let mut all = playlist::list(&self.lib.root)?;
+    covers::fill(&self.lib.root, &mut all);
+    Ok(all)
   }
 
   /// Tier 1. Writes title + artist (empty = clear) and returns the re-read track.
@@ -186,7 +193,16 @@ impl Core {
   /// The one-time "Make playlists from folders" import; never overwrites an existing playlist.
   pub fn playlists_from_folders(&self) -> Result<(Vec<PlaylistFile>, BatchReport)> {
     let (report, _) = self.run_one(Op::PlaylistsFromFolders)?;
-    Ok((playlist::list(&self.lib.root)?, report))
+    Ok((self.playlists()?, report))
+  }
+
+  /// Gives a playlist that is there a cover: a picture, or the default mix again. Always a new file.
+  pub fn playlist_cover_set(&self, name: &str, cover: NewCover) -> Result<(PlaylistFile, BatchReport)> {
+    let (report, _) = self.run_one(Op::PlaylistCover {
+      name: name.to_string(),
+      cover,
+    })?;
+    Ok((self.playlist_listed(name)?, report))
   }
 
   /// The last change on this device that can still be undone, in plain words.
@@ -342,6 +358,10 @@ impl Core {
       .flatten()
       .filter_map(|p| RelPath::new(p).ok())
       .collect();
+    // Only a playlist's cover: no song changed, and the whole library need not be walked for it.
+    if touched.is_empty() {
+      return Ok(());
+    }
     self.index.refresh_touched(&self.lib, &touched)?;
     Ok(())
   }
@@ -359,13 +379,26 @@ impl Core {
   fn playlist_named(&self, name: &str) -> Result<PlaylistFile> {
     let clean = playlist::sanitize_name(name)?;
     let on_disk = playlist::on_disk_name(&self.lib.root, &clean)?;
-    match playlist::read(&self.lib.root, &on_disk) {
+    let mut found = match playlist::read(&self.lib.root, &on_disk) {
       Err(Error::NotFound(missing)) => playlist::list(&self.lib.root)?
         .into_iter()
         .find(|p| playlist::same_name(&p.name, &clean))
         .ok_or(Error::NotFound(missing)),
       other => other,
+    }?;
+    covers::fill(&self.lib.root, std::slice::from_mut(&mut found));
+    Ok(found)
+  }
+
+  /// The playlist of this name as [`Core::playlists`] lists it, whoever wrote it.
+  fn playlist_listed(&self, name: &str) -> Result<PlaylistFile> {
+    let mut like = self.playlists()?;
+    like.retain(|p| playlist::same_name(&p.name, name));
+    let at = like.iter().position(|p| p.name == name).unwrap_or(0);
+    if like.is_empty() {
+      return Err(Error::NotFound(name.to_string()));
     }
+    Ok(like.swap_remove(at))
   }
 
   /// Removes the pre-rebuild JSON tag cache once, after a successful refresh. A failure to remove

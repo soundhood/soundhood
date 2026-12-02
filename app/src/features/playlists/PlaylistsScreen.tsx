@@ -1,10 +1,10 @@
-// The Playlists tab: a card per playlist file (a mosaic of its first four different covers, the
-// name, the count and length; the playing one in aqua), each with Play, Shuffle and Delete in its
-// menu. A tap or a click opens one; a double one also plays it (useOpenPlaylist). With no playlist
+// The Playlists tab: a card per playlist file (the cover chosen for it, else a mosaic of its first
+// four different covers, the name, the count and length; the playing one in aqua), each with Play,
+// Shuffle, Change cover and Delete in its menu. A tap or a click opens one; a double one also plays it (useOpenPlaylist). With no playlist
 // files yet, the one action that helps: make one per folder.
 import { CardGrid, EmptyState, MenuButton, PlaylistCard } from "../../design";
 import { useApp } from "../../app/context";
-import { useMosaics } from "../../hooks/useCovers";
+import { usePlaylistCovers } from "../../hooks/useCovers";
 import { usePlayActions } from "../player/usePlayActions";
 import { songsMeta } from "../library/trackInfo";
 import { useOpenPlaylist } from "./useOpenPlaylist";
@@ -18,7 +18,7 @@ export function PlaylistsBody() {
   const play = usePlayActions();
   const open = useOpenPlaylist();
   const lists = lib.playlistFiles.map((p) => ({ file: p, tracks: lib.tracksOfPlaylist.get(p.name) ?? [] }));
-  const covers = useMosaics(lists.map((l) => l.tracks.map((t) => t.path)));
+  const covers = usePlaylistCovers(lib.folder, lib.playlistFiles.map(lib.coveredList));
 
   if (!lib.folder) {
     return (
@@ -66,6 +66,7 @@ export function PlaylistsBody() {
                 items={[
                   { id: "play", label: "Play", icon: "play", disabled: !tracks.length, onSelect: () => playIt(false) },
                   { id: "shuffle", label: "Shuffle", icon: "shuffle", disabled: !tracks.length, onSelect: () => playIt(true) },
+                  { id: "cover", label: "Change cover", icon: "edit", onSelect: () => dialogs.setCoverOf(file.name) },
                   { id: "delete", label: "Delete playlist", icon: "trash", danger: true, onSelect: () => dialogs.setConfirmDeletePlaylist(file.name) },
                 ]}
               />

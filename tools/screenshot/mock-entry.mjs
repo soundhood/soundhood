@@ -6,6 +6,7 @@
 import { emit } from "@tauri-apps/api/event";
 import { mockConvertFileSrc, mockIPC } from "@tauri-apps/api/mocks";
 import { createCleanMock } from "./mock-clean.mjs";
+import { createCoversMock } from "./mock-covers.mjs";
 import { createEnrichMock } from "./mock-enrich.mjs";
 import { silentWav } from "./wav.mjs";
 
@@ -45,6 +46,7 @@ const FIXTURE_ROOT =
  *   __soundhoodMock.pluginEvent("media", { action: "next" }) is a press on Android's media controls;
  * - `holdPhoneDownload`: the phone's download runs until `finishPhoneDownload()`; `cancels`: every
  *   cancel call; `pickFolder`: what the folder picker (plugin:dialog|open) answers, null = closed;
+ * - `coverFiles`, `coverSets` and the like: playlist covers (mock-covers.mjs);
  * - `clean`: "Clean up song files" (mock-clean.mjs); `enrich`: "Enrich songs" (mock-enrich.mjs);
  * - `tracks`: the library's songs as the mock serves them, e.g. with other dates before a core:details
  *   event (the app then asks list_tracks);
@@ -158,14 +160,14 @@ function playlistAdd({ name, paths }) {
   const added = paths.map(relOf).filter((rel) => !pl.entries.some((e) => e.toLowerCase() === rel.toLowerCase()));
   pl.entries.push(...added);
   const n = added.length;
-  if (n === 0) return structuredClone(pl); // already in it: the host answers Ok and journals nothing
+  if (n === 0) return listCovers.shown(pl); // already in it: the host answers Ok and journals nothing
   const after = [...pl.entries];
   journal(`Added ${n} track${n === 1 ? "" : "s"} to ${name}`, { path_before: null, path_after: null }, () => {
     if (!sameList(pl.entries, after)) return refused(playlistFile(name));
     pl.entries = before;
     return { label: `Restored playlist ${name}`, path_before: null, path_after: null };
   });
-  return structuredClone(pl);
+  return listCovers.shown(pl);
 }
 
 function playlistRemove({ name, paths }) {
@@ -175,14 +177,14 @@ function playlistRemove({ name, paths }) {
   const gone = new Set(paths.map((p) => relOf(p).toLowerCase()));
   pl.entries = pl.entries.filter((e) => !gone.has(e.toLowerCase()));
   const n = before.length - pl.entries.length;
-  if (n === 0) return structuredClone(pl); // not in it: Ok, nothing journaled
+  if (n === 0) return listCovers.shown(pl); // not in it: Ok, nothing journaled
   const after = [...pl.entries];
   journal(`Removed ${n} track${n === 1 ? "" : "s"} from ${name}`, { path_before: null, path_after: null }, () => {
     if (!sameList(pl.entries, after)) return refused(playlistFile(name));
     pl.entries = before;
     return { label: `Restored playlist ${name}`, path_before: null, path_after: null };
   });
-  return structuredClone(pl);
+  return listCovers.shown(pl);
 }
 
 const sortPlaylists = () => playlists.sort((a, b) => (a.name.toLowerCase() < b.name.toLowerCase() ? -1 : 1));
@@ -195,16 +197,18 @@ mock.addPlaylists = (names) => {
 function playlistCreate({ name }) {
   // A name that exists: the host answers that playlist untouched, Ok, nothing journaled.
   const there = playlistNamed(name);
-  if (there) return structuredClone(there);
+  if (there) return listCovers.shown(there);
   const pl = { name, entries: [] };
   playlists.push(pl);
   sortPlaylists();
+  const resetBack = listCovers.reset(name);
   journal(`Created playlist ${name}`, { path_before: null, path_after: null }, () => {
     if (!playlists.includes(pl) || pl.entries.length) return refused(playlistFile(name));
     playlists.splice(playlists.indexOf(pl), 1);
+    resetBack();
     return { label: `Deleted playlist ${name} (in the bin)`, path_before: null, path_after: null };
   });
-  return structuredClone(pl);
+  return listCovers.shown(pl);
 }
 
 /** "Make playlists from folders": one per first-level folder that has none of its name, as one batch. */
@@ -213,19 +217,21 @@ function playlistsFromFolders() {
   const made = folders
     .filter((f) => !playlistNamed(f))
     .map((f) => ({ name: f, entries: tracks.map((t) => t.rel).filter((r) => r.startsWith(`${f}/`)).sort() }));
-  if (made.length === 0) return structuredClone(playlists); // nothing to make: Ok, nothing journaled
+  if (made.length === 0) return playlists.map(listCovers.shown); // nothing to make: Ok, nothing journaled
   playlists.push(...made);
   sortPlaylists();
   const entry = (pl) => ({ label: `Created playlist ${pl.name}`, path_before: null, path_after: null });
   const shape = made.map((pl) => [...pl.entries]);
+  const resetBacks = made.map((pl) => listCovers.reset(pl.name));
   const undo = () => {
     const changed = made.filter((pl, i) => !playlists.includes(pl) || !sameList(pl.entries, shape[i]));
     if (changed.length) return { skipped: changed.map((pl) => ({ path: playlistFile(pl.name), reason: CHANGED_SINCE })) };
     for (const pl of made) playlists.splice(playlists.indexOf(pl), 1);
+    for (const back of resetBacks) back();
     return made.map((pl) => ({ label: `Deleted playlist ${pl.name} (in the bin)`, path_before: null, path_after: null }));
   };
   journal(entry(made[0]).label, { path_before: null, path_after: null }, undo, made.slice(1).map(entry));
-  return structuredClone(playlists);
+  return playlists.map(listCovers.shown);
 }
 
 /** The first-level folder a library path sits in, as scan_music_folder names it ("(root)" at the top). */
@@ -326,6 +332,8 @@ function undoBatch({ batch }) {
   return undoAt(at);
 }
 
+// Playlist covers: playlist_cover, playlist_cover_set, playlist_cover_mix (mock-covers.mjs).
+const listCovers = createCoversMock({ mock, known: playlistNamed, journal });
 // "Clean up song files": clean_scan, clean_run, clean_stop, clean_last (mock-clean.mjs).
 const clean = createCleanMock({ mock, rels: tracks.map((t) => t.rel), relOf, fileName, emit, journal });
 // "Enrich songs": the enrich_* commands (mock-enrich.mjs).
@@ -354,7 +362,7 @@ function answer(cmd, args) {
     case "list_tracks":
       return scanOf(args.dir);
     case "list_playlists":
-      return structuredClone(playlists);
+      return playlists.map(listCovers.shown);
     case "queue_read":
       return "";
     case "queue_write":
@@ -438,6 +446,10 @@ function answer(cmd, args) {
     case "clean_stop":
     case "clean_last":
       return clean[cmd](args);
+    case "playlist_cover":
+    case "playlist_cover_set":
+    case "playlist_cover_mix":
+      return listCovers[cmd](args);
     case "enrich_state":
     case "enrich_look":
     case "enrich_look_stop":

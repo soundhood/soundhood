@@ -118,6 +118,30 @@ together: a deleted track comes back in the same folder and the same playlists.
   list to Proton Drive and brings the other lists to the phone, never the other way round, so a sync
   cannot put an old list over a newer one.
 
+## Change a playlist's cover
+
+A playlist shows a mix of its songs' covers. You can give it a picture of your own, on the phone and on the PC, and it
+shows on both after the next sync.
+
+1. Open the playlist's menu (the three dots on its card, or at the top of its list) and choose **Change cover**.
+2. Choose one of these:
+   - **Choose a picture**: a picture from this device.
+   - **Take a picture** (phone only): opens the camera.
+   - **Pick a song's cover**: one of the covers of its songs, or of any song you search for.
+   - **Default mix**: the mix again.
+3. A picture that is not square: drag it until the right part shows.
+4. **Save**. A message says "Cover of ... changed", with **Undo** for a few seconds. **Cancel** changes nothing.
+
+Good to know:
+
+- Your picture is copied, smaller, into the folder `_Playlists\_covers` inside your music folder. The picture itself is
+  never changed. The copy does not hold where and when a photo was taken.
+- Each change is a new small file there (100 to 400 KB, 2 MB at most). Please leave that folder alone: Undo and the other
+  device need the older files.
+- A cover changed on both devices before they sync: the later one wins, going by each device's clock.
+- iPhone pictures (HEIC) cannot be read by the app; it says so. Choose a JPEG, PNG or WebP picture.
+- If you delete a playlist and undo it, its cover is back. A new playlist of the same name starts with the mix.
+
 ## Enrich songs
 
 Adds the release year, the album and the lyrics your songs lack. It asks two free services on the internet,

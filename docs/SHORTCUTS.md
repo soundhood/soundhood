@@ -93,6 +93,16 @@ the same song within 0.4 s.
 On touch a tap opens a playlist, and a double tap (two taps near the same place within 0.4 s) opens it
 and plays it. The second press does only that: it presses nothing on the opened list.
 
+## Playlist cover
+
+| Keys | Action |
+|---|---|
+| Left, Right (a wide picture), Up, Down (a tall one) | Move the picture in the square, with the focus on it |
+| Home, End | Move it to one end, to the other |
+| Arrows, Home, End | Move over the covers of the songs, or the songs found |
+| Enter, Space | Pick the cover that has the focus |
+| Esc | Empty the search in the sheet, else close the sheet (nothing is changed) |
+
 ## Queue
 
 | Keys | Action |

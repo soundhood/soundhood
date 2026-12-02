@@ -1,12 +1,13 @@
 //! The one write path (`tagwrite`), the per-device journal and undo.
 //! Zone: core-writepath. Contract: core/CONTRACT.md.
 //!
-//! Every change to a user file (audio files and `_Playlists/**/*.m3u8`) is an [`Op`] applied by
+//! Every change to a user file (audio files, `_Playlists/**/*.m3u8`, playlist covers) is an [`Op`] applied by
 //! [`tagwrite::apply`]: journal pre-image first, then the change, then a commit line. Undo replays a
 //! batch in reverse through the same mechanics.
 
 mod clean;
 pub(crate) mod companions;
+mod cover;
 mod decode;
 mod enrich;
 pub mod fault;
@@ -124,6 +125,9 @@ pub enum Kind {
   Clean,
   /// A new lyrics file beside a song ("Enrich songs"); its undo is a [`Kind::Delete`].
   Lyrics,
+  /// A new cover file of a playlist (`path_after`; `path_before` the one before it). Its undo is another one.
+  /// `playlists_touched` names the playlist, whose lines are not touched.
+  PlaylistCover,
 }
 
 /// One playlist rewritten by an entry. `before`/`after` are entry lists; `None` = file absent.
@@ -172,7 +176,30 @@ pub enum Op {
   PlaylistDelete {
     name: String,
   },
+  /// Into a new file; no other file is touched (`playlist::covers`).
+  PlaylistCover {
+    name: String,
+    cover: NewCover,
+  },
   PlaylistsFromFolders,
+}
+
+/// What a playlist's cover becomes.
+#[derive(Clone, PartialEq)]
+pub enum NewCover {
+  /// A JPEG within the limits of `playlist::covers`.
+  Picture(Vec<u8>),
+  /// The default: the first different covers of its songs.
+  Mix,
+}
+
+impl std::fmt::Debug for NewCover {
+  fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+    match self {
+      NewCover::Picture(bytes) => write!(f, "Picture({} bytes)", bytes.len()),
+      NewCover::Mix => f.write_str("Mix"),
+    }
+  }
 }
 
 /// The receipt of one batch through the write path; hosts show it, the UI offers Undo from it.

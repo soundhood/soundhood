@@ -4,7 +4,7 @@
 import { useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import { Button, Icon, ListRow, Mosaic, Sheet, TextField, Thumb } from "../../design";
 import { useApp } from "../../app/context";
-import { useMosaics } from "../../hooks/useCovers";
+import { usePlaylistCovers } from "../../hooks/useCovers";
 import type { Track } from "../../lib/types";
 import { folderLabel, songCount, songsMeta } from "../library/trackInfo";
 import { usePlaylistEdits } from "./usePlaylistEdits";
@@ -54,7 +54,7 @@ export function AddToPlaylistSheet({ tracks, onClose }: { tracks: Track[]; onClo
   // Playlists that already hold every one of the songs are not offered (as before).
   const shown = lib.playlistFiles.filter((p) => !tracks.every((t) => lib.inPlaylist(p, t)));
   const tracksOf = (name: string) => lib.tracksOfPlaylist.get(name) ?? [];
-  const covers = useMosaics(shown.map((p) => tracksOf(p.name).map((t) => t.path)));
+  const covers = usePlaylistCovers(lib.folder, shown.map(lib.coveredList));
   const items: PickItem[] = [
     { id: "\u0000new", name: "New playlist", thumb: plusThumb, onPick: () => actions.newPlaylist(tracks) },
     ...shown.map((p, i) => ({

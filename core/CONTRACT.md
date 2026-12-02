@@ -12,8 +12,8 @@ Conventions for every module:
   NFC-normalise an existing name: NTFS treats an NFD name and its NFC twin as two files). Compare with
   `RelPath::key()` / `model::path_key()` (NFC + lower-case). Absolute paths only at the edges
   (`Library::abs`).
-- Every function that writes, renames, moves or deletes a **user file** (audio or
-  `_Playlists/**/*.m3u8`) is `pub(crate)` and is called only from `ingest::tagwrite`.
+- Every function that writes, renames, moves or deletes a **user file** (audio,
+  `_Playlists/**/*.m3u8` or a playlist cover) is `pub(crate)` and is called only from `ingest::tagwrite`.
   Reads are `pub`.
 - No threads or runtimes are created by the core except `rayon` for parallel reads.
 - Unit tests sit next to the code (`#[cfg(test)]`); cross-module tests go in `core/tests/`.
@@ -25,7 +25,8 @@ Conventions for every module:
 
 `RelPath`, `DeviceId`, `Platform`, `Library { root, device, platform }`, `Track` (the UI's wire
 shape; `added_at` unix seconds, `year` number or null and `genres` array of strings, empty when there are
-none; all three optional for a reader), `PlaylistFile { name, entries }`, `TagSet` (Option fields; `None` =
+none; all three optional for a reader), `PlaylistFile { name, entries, cover }` (`cover`: the picture the user
+chose, by its file name, left out when none; only the api facade fills it in), `TagSet` (Option fields; `None` =
 untouched, `Some("")` = clear).
 
 ## genres: `src/genres.rs`
@@ -184,6 +185,39 @@ pub fn plan_from_folders(root: &Path, stamps: &[FileStamp]) -> Result<Vec<Playli
 pub(crate) fn write(root: &Path, name: &str, entries: &[String], job: &str) -> Result<()>;
 ```
 
+### Playlist covers: `src/playlist/covers.rs` (read), `src/ingest/cover.rs` (write)
+
+The files and why they are never changed: docs/LIBRARY_FORMAT.md, "Playlist covers".
+
+```rust
+pub const COVERS_DIR: &str = "_covers";                   // inside _Playlists/
+pub const MAX_BYTES: usize = 2 * 1024 * 1024; pub const MAX_SIDE: u32 = 2048; pub const MIN_SIDE: u32 = 64;
+pub fn key(name: &str) -> String;                         // first 16 hex of blake3(model::path_key(name))
+pub struct CoverFile { pub key, pub time: u64 /*unix ms*/, pub id /*8 hex*/, pub mix: bool }
+impl CoverFile { pub fn parse(name: &str) -> Option<CoverFile>; pub fn name(&self) -> String; }
+pub fn fill(root: &Path, playlists: &mut [PlaylistFile]); // sets `cover`; a folder that cannot be read = the mix
+pub fn picture(root: &Path, cover: &str) -> Result<Vec<u8>>; // only by a cover's own name; checked as below
+pub fn check(bytes: &[u8]) -> Result<()>;                 // JPEG start, a frame header a web view draws, the limits
+pub(crate) fn keep_out_of_gallery(lib: &Library);         // Android: an empty .nomedia, at open, scan and every write
+// ingest
+pub enum NewCover { Picture(Vec<u8>), Mix }
+pub(crate) mod cover { fn set; fn reset_for_new; fn take_back; fn undo; fn goes_with; fn net; }
+```
+
+- **Every change is a new file**: pre-image with the bytes' hash -> folder and `.nomedia` -> hidden temp, fsynced, hashed
+  -> last look (the newest file is still the one seen) -> `place_new` -> commit. Nothing is changed or removed.
+- **Time**: the clock, or one more than the newest time of that key when the clock is behind; refused when no later
+  time can be written.
+- **Undo** writes one more file with what was there before (the earlier picture's bytes, checked against the journaled
+  hash, or the mix). It is refused ("changed since, not undone") unless the playlist shows what the entry left: the same
+  picture, whichever file holds it, or the mix. The earlier picture gone: "not undone: the earlier picture is not there
+  any more".
+- **A new playlist** (`PlaylistCreate`, `PlaylistAdd` of a name that is not there, `PlaylistsFromFolders`) whose name has
+  a picture: the mix is written first, in the same batch, so no new playlist is ever seen with an old picture. The
+  entry has no report row and is not counted; its undo follows the playlist's (`goes_with`), and a newer cover stands.
+  When the playlist cannot be made the picture is put back, and the two entries count for nothing (`net`).
+- The playlist must be there, in any case or Unicode form and whoever wrote it; its own file is not touched.
+
 ## ingest: `src/ingest/` (zone: core-writepath)
 
 The one write path. Journal: `<root>/_Soundhood/journal/<device-id>/YYYY-MM.jsonl`, append-only,
@@ -202,7 +236,8 @@ pub struct JournalEntry { pub id: String, pub ts: i64 /*unix ms*/, pub device: D
   pub source: String /*"user" | "undo:<batch>" | "cleanup" | ...*/, pub batch: String,
   pub label: String /*plain words for the UI*/, pub committed: bool }
 #[serde(rename_all = "snake_case")]
-pub enum Kind { Tags, Rename, Move, Delete, Playlist, PlaylistCreate, PlaylistDelete, Ingest, Cleanup, Clean, Lyrics }
+pub enum Kind { Tags, Rename, Move, Delete, Playlist, PlaylistCreate, PlaylistDelete, Ingest, Cleanup, Clean, Lyrics,
+  PlaylistCover } // a reader that does not know a kind skips its lines
 // JournalEntry.removed: Option<Removed { items, back: Vec<BackPiece>, stored }> (Kind::Clean only; LIBRARY_FORMAT "Clean-ups")
 pub struct PlaylistChange { pub name: String, pub before: Option<Vec<String>>, pub after: Option<Vec<String>>,
   pub before_hash: Option<String>, pub after_hash: Option<String> } // None = file absent
@@ -221,7 +256,8 @@ pub enum Op {
   PlaylistAdd { name: String, rels: Vec<RelPath> },
   PlaylistRemove { name: String, rels: Vec<RelPath> },
   PlaylistCreate { name: String },
-  PlaylistDelete { name: String },            // the .m3u8 goes to the bin
+  PlaylistDelete { name: String },            // the .m3u8 goes to the bin; its cover files stay
+  PlaylistCover { name: String, cover: NewCover }, // one new file in _Playlists/_covers/
   PlaylistsFromFolders,
 }
 #[derive(Serialize, Clone, Debug)]
@@ -325,7 +361,7 @@ pub fn enrichments_taken_back(lib) -> Result<TakenBack>;        // .has(&rel): u
 Fault injection (feature `fault-injection`, tests only): `ingest::fault::point(name)` calls
 `std::process::abort()` when env `SOUNDHOOD_CRASH_AT` equals `name`. Points: `after_preimage`, `after_tmp_write`, `after_verify`, `after_ready` (tag edit: ready line written,
 not yet renamed), `after_stage_copy`, `after_link` (unix no-replace rename), `after_replace`. Hooks (`fault::once_at`):
-`before_replace` (right before the last check), `after_tmp` (a clean-up: its copy is built, not yet checked) and `before_rename` (playlists and new lyrics: after that check).
+`before_replace` (right before the last check; for a cover, on the folder), `after_tmp` (a clean-up: its copy is built, not yet checked) and `before_rename` (playlists and new lyrics: after that check).
 The kill tests re-run the test binary as a child with that env set, then assert the original is intact and `cleanup_orphans` leaves
 no temp behind.
 
@@ -379,7 +415,8 @@ version stays 1, which 0.3.2 needs) keeps it for a file that left. `year` comes 
 ```rust
 #[derive(Serialize, Deserialize)] pub struct Manifest { pub root_name: String, pub files: Vec<ManifestEntry> }
 #[derive(Serialize, Deserialize)] pub struct ManifestEntry { pub rel: RelPath, pub size: u64, pub blake3: String }
-pub fn build(root: &Path) -> Result<Manifest>;   // audio files + _Playlists/**; excludes _Soundhood/
+pub fn build(root: &Path) -> Result<Manifest>;   // audio files + _Playlists/** (covers too, not their .nomedia);
+                                                 // excludes _Soundhood/
 pub fn diff(a: &Manifest, b: &Manifest) -> Vec<String>; // "changed: x", "added: y", "removed: z"
 ```
 
@@ -576,6 +613,12 @@ New:
   `core:batch` report its own command sent), whether or not newer changes came after it; always emits its report.
   A change already undone, or unknown, is the call's error, in plain words without the id ("this change was
   undone already", "no record of this change").
+- **Playlist covers** (`app/src-tauri/src/covers.rs`). Every `PlaylistFile` a command answers may have `cover`, the name of the
+  picture the user chose; without it the page shows the default mix.
+  - `playlist_cover {libraryDir, cover}` → raw bytes (JPEG); an error when it cannot be read (the page shows the mix).
+  - `playlist_cover_set {args:{libraryDir, name, jpeg}}` → `PlaylistFile`. `jpeg` is base64: Android's web view cannot send a
+    command raw bytes (Tauri's `ipc-protocol.js`). `playlist_cover_mix {args:{libraryDir, name}}` → `PlaylistFile`. Both
+    emit `core:batch` like every mutating command; what is so already is Ok and emits nothing.
 - `lyrics {path, libraryDir}` → `{kind: "timed"|"plain", generated, lines: [{time: number|null, text}]} | null`: the
   track's lyrics (`lyrics::find`), null when it has none; an error for a path that is no song of that library.
 - `clean_scan {libraryDir}` → `CleanScan {total, kinds:[{kind, files, bytes, examples:[{path, name, text}]}],

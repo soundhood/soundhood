@@ -397,6 +397,7 @@ fn playlist_plan(spec: &FixtureSpec, tracks: &[Planned]) -> Vec<PlaylistFile> {
       PlaylistFile {
         name: name.to_string(),
         entries,
+        cover: None,
       }
     })
     .collect()

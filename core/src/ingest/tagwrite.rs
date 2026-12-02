@@ -17,7 +17,7 @@
 //! by startup recovery (`recover`), which [`cleanup_orphans`] runs first.
 
 use super::{
-  companions, decode, fault, folder_label, journal, message, recover, report_text, scrub, scrubbed, tracks,
+  companions, cover, decode, fault, folder_label, journal, message, recover, report_text, scrub, scrubbed, tracks,
   validate_folder_name, validate_segment, Applied, BatchReport, Failed, JournalEntry, Kind, Op, PlaylistChange,
   Skipped,
 };
@@ -453,7 +453,8 @@ fn op_path(op: &Op) -> String {
     Op::PlaylistAdd { name, .. }
     | Op::PlaylistRemove { name, .. }
     | Op::PlaylistCreate { name }
-    | Op::PlaylistDelete { name } => name.clone(),
+    | Op::PlaylistDelete { name }
+    | Op::PlaylistCover { name, .. } => name.clone(),
     Op::PlaylistsFromFolders => fs::PLAYLISTS_DIR.to_string(),
   }
 }
@@ -519,6 +520,7 @@ fn run(b: &mut Batch, op: Op) -> Outcome {
     Op::PlaylistRemove { name, rels } => playlist_remove(b, &name, &rels),
     Op::PlaylistCreate { name } => playlist_create(b, &name),
     Op::PlaylistDelete { name } => playlist_delete(b, &name),
+    Op::PlaylistCover { name, cover } => cover::set(b, &name, &cover),
     Op::PlaylistsFromFolders => playlists_from_folders(b),
   }
 }
@@ -1402,6 +1404,21 @@ pub(crate) fn write_playlist(b: &mut Batch, kind: Kind, label: String, pc: Playl
   )
 }
 
+/// [`write_playlist`] for a playlist that is not there yet. An earlier one of its name may have left a picture, and a
+/// new one starts with the default mix: that goes first, in the same batch, so a new playlist is never seen with an
+/// old picture, whenever the app is cut off.
+fn write_new_playlist(b: &mut Batch, kind: Kind, label: String, pc: PlaylistChange) -> Outcome {
+  let reset = match cover::reset_for_new(b, &pc.name) {
+    Ok(reset) => reset,
+    Err(outcome) => return outcome,
+  };
+  let outcome = write_playlist(b, kind, label, pc);
+  if let (Some(e), Outcome::Skipped { .. } | Outcome::Failed { .. }) = (&reset, &outcome) {
+    cover::take_back(b, e);
+  }
+  outcome
+}
+
 /// The name the UI gave, cleaned, then as it is spelled on disk ([`playlist::on_disk_name`]): every
 /// playlist op reads and writes the one file the name means, whatever the case it was typed in.
 /// A playlist whose own file name cleaning changes (`Mix..m3u8`, listed as "Mix.") is refused, the
@@ -1451,7 +1468,11 @@ fn playlist_add(b: &mut Batch, name: &str, rels: &[RelPath]) -> Outcome {
     before_hash,
     after_hash: None,
   };
-  write_playlist(b, Kind::Playlist, label, pc)
+  if pc.before.is_none() {
+    write_new_playlist(b, Kind::Playlist, label, pc)
+  } else {
+    write_playlist(b, Kind::Playlist, label, pc)
+  }
 }
 
 fn playlist_remove(b: &mut Batch, name: &str, rels: &[RelPath]) -> Outcome {
@@ -1502,7 +1523,7 @@ fn playlist_create(b: &mut Batch, name: &str) -> Outcome {
     before_hash: None,
     after_hash: None,
   };
-  write_playlist(b, Kind::PlaylistCreate, label, pc)
+  write_new_playlist(b, Kind::PlaylistCreate, label, pc)
 }
 
 /// To the bin. A playlist another program wrote is refused too: undo would bring back only its
@@ -1565,7 +1586,7 @@ fn playlists_from_folders(b: &mut Batch) -> Outcome {
       before_hash: None,
       after_hash: None,
     };
-    match write_playlist(b, Kind::PlaylistCreate, label, pc) {
+    match write_new_playlist(b, Kind::PlaylistCreate, label, pc) {
       Outcome::Done { rows: r, .. } => rows.extend(r),
       Outcome::Stop { path, err } => return Outcome::Stop { path, err },
       other => extra_failed.push(side_failure(other, "playlist not created")),

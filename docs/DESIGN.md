@@ -281,8 +281,8 @@ Never a native `<select>`.
 **Thumb.** Artwork at 40 px (`--r-xs`), round for artists, a folder icon on `--bg-2` for folders.
 Lazy-loaded; until it loads, `--bg-2`.
 
-**Mosaic.** A square of four covers (2 x 2, no gap), `--r-md`; one cover filling the square when a
-playlist has fewer than four different covers; a playlist icon on `--bg-2` when it has none. 40 px in
+**Mosaic.** A square of four covers (2 x 2, no gap), `--r-md`; one picture filling the square when the user
+chose a cover for the playlist, or it has fewer than four different ones; a playlist icon on `--bg-2` when it has none. 40 px in
 rows and the sidebar, full width in cards.
 
 **Equaliser.** Three 3 px aqua bars, 14 px tall, bouncing while the song plays, still while paused or
@@ -330,7 +330,7 @@ click opens the playlist; a double click, or a double tap, also plays it: the fi
 and the second one is taken for that alone, so it presses nothing on the opened list (`secondPress.ts`:
 the system's double click with a mouse, on touch a tap near the first one that begins within 400 ms of
 it). The mini player uses the same rule: a second tap presses none of the buttons that came up under it.
-The "more" menu holds Play, Shuffle (both off for an empty playlist) and Delete
+The "more" menu holds Play, Shuffle (both off for an empty playlist), Change cover and Delete
 playlist. There is no Rename: the host has no command to rename a playlist yet.
 
 **SectionHeader.** An h3 heading with an optional text action on the right ("Show all 5").
@@ -577,6 +577,12 @@ focus of a Select a pointer pressed. Esc or Leave ends Select mode; then the foc
 **Where should this go? sheet.** After a link is shared or pasted, or from the sidebar's Download item
 with an empty link: the link, the folder it lands in (a Dropdown with "New folder"), the playlists it
 joins (a MultiSelect), and Cancel, Queue and the primary Download.
+
+**Playlist cover sheet.** A preview square (280 px, 96 px and kept in view while songs are looked through), what it
+shows in body-strong with a body-sm line under it, the ways to a cover as buttons that wrap (the one that is on, the
+mix or the open songs, on `--bg-3`), then the songs' covers as a grid of at least 88 px squares and the search with its
+rows. A picture that can be moved is a `role="slider"` with its place in words (`aria-valuetext`); the grid and the rows
+are listboxes with one Tab stop each. The primary is Save.
 
 **Onboarding.** Three skippable steps, one screen each, shown once on a first launch: Library (the
 folder, or the phone's All-files permission then the folder; the index builds in the background with a

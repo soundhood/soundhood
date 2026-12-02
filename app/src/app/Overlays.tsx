@@ -1,5 +1,5 @@
 // The shell's overlays slot: the settings sheet (and its sub-sheets), the sheets the screens open
-// (add to playlist, new playlist, move to folder), the dialogs (edit tags, delete), downloads ("Where
+// (add to playlist, new playlist, move to folder), the dialogs (edit tags, a playlist's cover, delete), downloads ("Where
 // should this go?" and the running download's toast), the report that ends a tier-1 write, the
 // first-launch setup, and the toasts. Sheets stack in the order they open, not in this order: the
 // newest is on top (Sheet.tsx), so New playlist opened from the queue sheet covers it.
@@ -11,6 +11,7 @@ import { WriteReport } from "../features/dialogs/WriteReport";
 import { EnrichSheet } from "../features/enrich/EnrichSheet";
 import { Downloads } from "../features/ingest/Downloads";
 import { Onboarding } from "../features/onboarding/Onboarding";
+import { CoverSheet } from "../features/playlists/cover/CoverSheet";
 import { AddToPlaylistSheet, MoveToFolderSheet, NewPlaylistSheet } from "../features/playlists/PlaylistSheets";
 import { SettingsSheet } from "../features/settings/SettingsSheet";
 import { EditTagsDialog } from "../features/tags/EditTagsDialog";
@@ -35,7 +36,8 @@ export function Overlays({ picker, closePicker }: { picker: Picker | null; close
       {picker?.kind === "move" && <MoveToFolderSheet tracks={picker.tracks} onClose={closePicker} />}
 
       {dialogs.editTags && <EditTagsDialog draft={dialogs.editTags} />}
-      {dialogs.confirmDeletePlaylist && <DeletePlaylistDialog name={dialogs.confirmDeletePlaylist} />}
+      {dialogs.coverOf && <CoverSheet key={dialogs.coverOf} name={dialogs.coverOf} />}
+      {dialogs.confirmDeletePlaylist &&<DeletePlaylistDialog name={dialogs.confirmDeletePlaylist} />}
       {dialogs.confirmDelete && <DeleteTracksDialog tracks={dialogs.confirmDelete} />}
 
       <Downloads />

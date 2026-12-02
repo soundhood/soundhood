@@ -1,8 +1,10 @@
-// Cover art for rows and cards (lib/covers.ts does the reading and the caching).
-//   useCover(path)        the picture of one track, once it has been read (null until then or if none)
-//   useMosaics(lists)     per playlist, the first four different pictures of its songs, for a Mosaic
+// Cover art for rows and cards (lib/covers.ts and lib/playlistCovers.ts do the reading and the caching).
+//   useCover(path)             the picture of one track, once it has been read (null until then or if none)
+//   useMosaics(lists)          per list, the first four different pictures of its songs, for a Mosaic
+//   usePlaylistCovers(...)     per playlist, the cover the user chose, else its mosaic
 import { useEffect, useState } from "react";
 import { knownCover, loadCover, type Cover } from "../lib/covers";
+import { knownPlaylistCover, lastPlaylistCover, loadPlaylistCover, playlistCoversRound } from "../lib/playlistCovers";
 
 /** The cover of the track at `path`; null while it is read and when the file has none. */
 export function useCover(path: string | null | undefined): Cover | null {
@@ -69,4 +71,47 @@ export function useMosaics(lists: readonly (readonly string[])[]): string[][] {
   // Partly read lists show what is known so far only once complete, so a mosaic never jumps
   // from one cover to four.
   return keys.map((k) => mosaicFromCache(k ? k.split("\n") : []) ?? []);
+}
+
+/** A playlist as its cover is shown: its name, the picture chosen for it (if any) and its songs' paths in order. */
+export type CoveredList = { name: string; cover?: string; paths: readonly string[] };
+
+/**
+ * What the Mosaic of each playlist shows: the picture the user chose, else the default mix of its songs' covers, which
+ * is also what a chosen one that cannot be read falls back to. One hook for any number of playlists.
+ */
+export function usePlaylistCovers(libraryDir: string, lists: readonly CoveredList[]): string[][] {
+  const [, setTick] = useState(0);
+  const round = playlistCoversRound();
+  const wanted = lists
+    .filter((l) => l.cover)
+    .map((l) => `${l.cover}\n${l.name}`)
+    .join("\0");
+
+  useEffect(() => {
+    if (!wanted) return;
+    let live = true;
+    for (const one of wanted.split("\0")) {
+      const end = one.indexOf("\n");
+      const [cover, name] = [one.slice(0, end), one.slice(end + 1)];
+      const known = knownPlaylistCover(cover) !== undefined;
+      void loadPlaylistCover(libraryDir, name, cover).then(() => {
+        if (live && !known) setTick((n) => n + 1);
+      });
+    }
+    return () => {
+      live = false;
+    };
+  }, [libraryDir, wanted, round]);
+
+  const chosen = lists.map((l) => (l.cover ? knownPlaylistCover(l.cover) : null));
+  // A playlist that shows its own picture needs none of its songs' covers read.
+  const mixes = useMosaics(lists.map((l, i) => (chosen[i] === null ? l.paths : [])));
+  return lists.map((l, i) => {
+    const url = chosen[i];
+    if (url === null) return mixes[i];
+    // Until a new one is read, what the playlist showed before.
+    const shown = url ?? lastPlaylistCover(l.name);
+    return shown ? [shown] : [];
+  });
 }
