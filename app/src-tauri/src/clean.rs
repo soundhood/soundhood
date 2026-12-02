@@ -13,8 +13,9 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, PoisonError};
 use std::time::{Duration, Instant};
 use tauri::{AppHandle, Emitter, Manager, State};
+use tauri_plugin_soundhood_ytdl::YtdlExt;
 
-/// How far a scan or a run is: files done, files in all.
+/// How far a scan, a run or the undo of a run is: files done, files in all.
 pub const PROGRESS_EVENT: &str = "clean:progress";
 /// The shortest time between two progress events.
 const EVERY: Duration = Duration::from_millis(100);
@@ -71,6 +72,38 @@ fn reporter(app: &AppHandle) -> impl Fn(usize, usize) + Sync + '_ {
   }
 }
 
+/// Keeps the phone's screen on while it lives: with the screen off Android may put the app to sleep, and a
+/// run over the library would stand still. Nothing on a PC.
+struct ScreenOn(AppHandle);
+
+impl ScreenOn {
+  fn new(app: &AppHandle) -> ScreenOn {
+    app.ytdl().keep_screen_on(true);
+    ScreenOn(app.clone())
+  }
+}
+
+impl Drop for ScreenOn {
+  fn drop(&mut self) {
+    self.0.ytdl().keep_screen_on(false);
+  }
+}
+
+/// How far the undo of a clean-up is, as a run says it, with the screen kept on while it goes. An undo of
+/// anything else never calls it.
+pub(crate) fn undo_progress(app: &AppHandle) -> impl Fn(usize, usize) + Sync + '_ {
+  let report = reporter(app);
+  let screen: Mutex<Option<ScreenOn>> = Mutex::new(None);
+  move |done, total| {
+    let mut screen = screen.lock().unwrap_or_else(PoisonError::into_inner);
+    if screen.is_none() {
+      *screen = Some(ScreenOn::new(app));
+    }
+    drop(screen);
+    report(done, total);
+  }
+}
+
 /// Looks for extras in every song file. Writes nothing.
 #[tauri::command]
 pub async fn clean_scan(
@@ -108,6 +141,7 @@ pub struct CleanArgs {
 pub async fn clean_run(app: AppHandle, cleaning: State<'_, Cleaning>, args: CleanArgs) -> Result<CleanReport, String> {
   let turn = cleaning.begin()?;
   with_core(&app, args.library_dir.clone(), move |app, core| {
+    let _screen = ScreenOn::new(app);
     run_clean(
       core,
       &args,
@@ -151,7 +185,7 @@ pub fn clean_stop(app: AppHandle) {
   app.state::<Cleaning>().stop.store(true, Ordering::SeqCst);
 }
 
-/// The newest clean-up on this device that can still be undone; `null` when none.
+/// The newest clean-up that can still be undone; `null` when none.
 #[tauri::command]
 pub async fn clean_last(app: AppHandle, library_dir: String) -> Result<Option<ChangeSummary>, String> {
   with_core(&app, library_dir, |_, core| core.last_clean().map_err(reason)).await

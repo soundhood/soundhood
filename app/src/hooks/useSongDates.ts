@@ -1,12 +1,15 @@
 // The dates the host reads in the background after a scan (songs whose index was seeded without
 // opening their files). It says so with `core:details`; the list is then asked again, quietly, and
 // only its dates are taken over: no scan, no status line, and the selection, the open list and the
-// place in it stay as they are. Same StrictMode-safe pattern as the other host events.
-import { useEffect } from "react";
+// place in it stay as they are. A list sorted by release would be sorted again by each event, under the
+// user's finger: there the years wait until the last one is read, or another order is picked. Same
+// StrictMode-safe pattern as the other host events.
+import { useEffect, useLayoutEffect, useRef } from "react";
 import type { MutableRefObject } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
-import { withDates } from "../lib/dates";
+import { sortsByRelease, withDates } from "../lib/dates";
+import type { SortMode } from "../lib/tracks";
 import type { Setter, Track } from "../lib/types";
 
 /** The `core:details` event: the library folder it is about, songs read since the last one, songs left. */
@@ -14,10 +17,23 @@ type DetailsNote = { dir: string; read: number; left: number };
 
 type SongDatesArgs = {
   folderRef: MutableRefObject<string>;
+  sortMode: SortMode;
   setAllTracks: Setter<Track[]>;
 };
 
-export function useSongDates({ folderRef, setAllTracks }: SongDatesArgs) {
+export function useSongDates({ folderRef, sortMode, setAllTracks }: SongDatesArgs) {
+  const sortRef = useRef(sortMode);
+  /** Dates the host has and the list waits for: the folder they are of. */
+  const waiting = useRef("");
+  const take = useRef<(dir: string) => void>(() => {});
+  useLayoutEffect(() => {
+    if (sortRef.current === sortMode) return;
+    sortRef.current = sortMode;
+    const dir = waiting.current;
+    waiting.current = "";
+    if (dir) take.current(dir);
+  }, [sortMode]);
+
   useEffect(() => {
     let active = true;
     let unlisten: (() => void) | undefined;
@@ -42,8 +58,17 @@ export function useSongDates({ folderRef, setAllTracks }: SongDatesArgs) {
       asking = false;
     };
 
+    take.current = (dir) => void ask(dir);
+
     listen<DetailsNote>("core:details", (e) => {
-      if (e.payload?.dir && e.payload.dir === folderRef.current) void ask(e.payload.dir);
+      const note = e.payload;
+      if (!note?.dir || note.dir !== folderRef.current) return;
+      if (note.left > 0 && sortsByRelease(sortRef.current)) {
+        waiting.current = note.dir;
+        return;
+      }
+      waiting.current = "";
+      void ask(note.dir);
     })
       .then((u) => {
         if (active) unlisten = u;

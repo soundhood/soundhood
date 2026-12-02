@@ -45,8 +45,9 @@ function AppRoot() {
   const notices = useNotices();
   const setStatus = notices.setStatus;
   const prefs = usePrefs();
-  // True while song files are being cleaned up: downloads, sync and Undo do not start then.
-  const cleaningRef = useRef(false);
+  // Why downloads, sync and edits may not start now: song files are being cleaned up, or put back by the
+  // undo of a clean-up. "" when they may.
+  const busyRef = useRef("");
 
   // Library first: its effect keeps folderRef current, which every later hook reads.
   const lib = useLibrary({ setStatus });
@@ -83,7 +84,7 @@ function AppRoot() {
     refreshLastChange: lib.refreshLastChange,
     setDlLogs: log.setDlLogs,
     appendLog: log.appendLog,
-    cleaningRef,
+    busyRef,
   });
   const playlists = usePlaylists({
     isMobile,
@@ -117,7 +118,7 @@ function AppRoot() {
     editTags: dialogs.editTags,
     setEditTags: dialogs.setEditTags,
     setConfirmDelete: dialogs.setConfirmDelete,
-    cleaningRef,
+    busyRef,
   });
   const proton = useProton({
     isMobile,
@@ -130,7 +131,7 @@ function AppRoot() {
     loadPlaylists: lib.loadPlaylists,
     loadQueueFromLibrary: dl.loadQueueFromLibrary,
     refreshLastChange: lib.refreshLastChange,
-    cleaningRef,
+    busyRef,
   });
   const dev = useDevMode({
     isMobile,
@@ -154,7 +155,7 @@ function AppRoot() {
   });
   const clean = useClean({
     folderRef: lib.folderRef,
-    cleaningRef,
+    busyRef,
     edits,
     dlBusy: dl.dlBusy,
     syncBusy: proton.protonBusy !== "",

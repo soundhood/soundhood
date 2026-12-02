@@ -3,7 +3,7 @@
 //! is no longer exactly as the batch left it is refused and reported ("changed since, not
 //! undone"); nothing is forced.
 
-use super::clean::undo_clean;
+use super::clean::{undo_clean, Progress};
 use super::tagwrite::{
   commit, content_hash, delete, expect_of, give_up, playlist_state, preimage, relocate, side_failure, write_playlist,
   write_tags, Batch, Outcome, PlaylistState, CHANGED_SINCE_UNDO, FILE_IN_USE,
@@ -20,11 +20,12 @@ use std::collections::{HashMap, HashSet};
 
 /// The most recent batch on THIS device that is not an undo and was not undone yet.
 pub fn last_change(lib: &Library) -> Result<Option<ChangeSummary>> {
-  let mine = journal::read_device(&lib.root, &lib.device)?;
   // An undo made on another device also counts: the journal travels with the library.
-  let all = journal::read_all(&lib.root)?;
-  let undone: HashSet<&str> = all
+  let all = journal::read_all_light(&lib.root)?;
+  let (mine, others): (Vec<JournalEntry>, Vec<JournalEntry>) = all.into_iter().partition(|e| e.device == lib.device);
+  let undone: HashSet<&str> = mine
     .iter()
+    .chain(&others)
     .filter(|e| e.committed)
     .filter_map(|e| e.source.strip_prefix("undo:"))
     .collect();
@@ -50,20 +51,31 @@ pub fn last_change(lib: &Library) -> Result<Option<ChangeSummary>> {
 /// Reads every device's journal, so a batch made on the PC can be undone on the phone once its
 /// files have arrived. A batch that was already undone is refused as a whole. A clean-up is a whole
 /// library in one batch, so its undo can be run again: the files an earlier run put back are left
-/// out, those it did not get to (interrupted) or skipped (a file in use) are tried again.
+/// out, those it did not get to (interrupted) or skipped (a file in use) are tried again. That counts
+/// this device's undos only: a cleaned file keeps its size, so the phone's sync does not carry it, and
+/// an undo on one device says nothing about the files of the other.
 pub fn undo_batch(lib: &Library, batch: &str) -> Result<BatchReport> {
+  undo_batch_with(lib, batch, &|_, _| {})
+}
+
+/// [`undo_batch`]; for a clean-up, `progress` gets `(files done, files in all)` before each file and at
+/// the end.
+pub fn undo_batch_with(lib: &Library, batch: &str, progress: Progress) -> Result<BatchReport> {
   let all = journal::read_all(&lib.root)?;
   let source = format!("undo:{batch}");
-  let undone: Vec<&JournalEntry> = all.iter().filter(|e| e.committed && e.source == source).collect();
   let mut entries: Vec<&JournalEntry> = all
     .iter()
     .filter(|e| e.batch == batch && e.committed && e.kind != Kind::Cleanup)
     .collect();
+  let clean_up = !entries.is_empty() && entries.iter().all(|e| e.kind == Kind::Clean);
+  let undone: Vec<&JournalEntry> = all
+    .iter()
+    .filter(|e| e.committed && e.source == source && (!clean_up || e.device == lib.device))
+    .collect();
   if !undone.is_empty() {
     let back: HashSet<&RelPath> = undone.iter().filter_map(|e| e.path_after.as_ref()).collect();
-    let again = entries.iter().all(|e| e.kind == Kind::Clean);
     entries.retain(|e| !e.path_after.as_ref().is_some_and(|p| back.contains(p)));
-    if !again || entries.is_empty() {
+    if !clean_up || entries.is_empty() {
       return Err(Error::Refused("this change was undone already".into()));
     }
   }
@@ -71,7 +83,12 @@ pub fn undo_batch(lib: &Library, batch: &str) -> Result<BatchReport> {
     return Err(Error::NotFound(format!("no change {batch} to undo")));
   }
   let mut b = Batch::new(lib, &source, &[]);
-  for (main, lyrics) in with_companions(&entries).into_iter().rev() {
+  let todo = with_companions(&entries);
+  let total = todo.len();
+  for (i, (main, lyrics)) in todo.into_iter().rev().enumerate() {
+    if clean_up {
+      progress(i, total);
+    }
     if b.stopped {
       let path = entry_path(main);
       b.not_attempted(path);
@@ -94,6 +111,9 @@ pub fn undo_batch(lib: &Library, batch: &str) -> Result<BatchReport> {
         other => b.report.failed.push(side_failure(other, "lyrics file not put back")),
       }
     }
+  }
+  if clean_up {
+    progress(total, total);
   }
   Ok(b.report)
 }
@@ -153,6 +173,7 @@ pub(crate) fn summarize(batch: &str, entries: &[&JournalEntry]) -> Option<Change
     ts,
     label,
     count,
+    other_device: false,
   })
 }
 

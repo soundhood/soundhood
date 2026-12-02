@@ -9,7 +9,9 @@ import { cssVars, cx } from "../../design/lib/cx";
 import { isControlTarget } from "../../design/lib/dom";
 import { useApp } from "../../app/context";
 import { songCount } from "../library/trackInfo";
-import { ALWAYS_KEPT, fileCount, filesToClean, filesWithExtras, keptLine, kindHelp, kindTitle, leftLines, type CleanScan } from "./cleanWords";
+import { useCleanProgress } from "./cleanProgress";
+import { ALWAYS_KEPT, fileCount, filesToClean, filesWithExtras, keptLine, kindHelp, kindTitle, leftLines, warnings, type CleanScan } from "./cleanWords";
+import { UndoingLabel } from "./UndoingLabel";
 import "../settings/settings.css";
 import "./clean.css";
 
@@ -40,7 +42,8 @@ function TickRow({ label, help, checked, onChange, disabled }: { label: string; 
   );
 }
 
-function Progress({ label, done, total }: { label: string; done: number; total: number }) {
+function Progress({ label }: { label: string }) {
+  const { done, total } = useCleanProgress();
   const part = total > 0 ? Math.min(1, done / total) : 0;
   return (
     <div className="CleanProgress">
@@ -69,14 +72,18 @@ function StartPage() {
       {lib.fixtureOn && <p className="SheetNote">The test library is shown: only its files are checked and cleaned.</p>}
       {clean.error && <ErrorRow title={clean.error.title} detail={clean.error.detail} />}
       {last && (
-        <SettingRow label="Last clean-up" help={`${songCount(last.count)}, ${new Date(last.ts).toLocaleDateString()}`} className="LastClean">
+        <SettingRow
+          label="Last clean-up"
+          help={`${songCount(last.count)}, ${new Date(last.ts).toLocaleDateString()}${last.other_device ? ", made on another device or before a reinstall" : ""}`}
+          className="LastClean"
+        >
           <Button
             small
             icon="undo"
             onClick={() => edits.undoChanges([{ batch: last.batch, label: last.label }], "settings")}
             disabled={edits.undoBusy || clean.blocked !== ""}
           >
-            {edits.undoBusy ? "Undoing" : "Undo"}
+            {edits.undoBusy ? <UndoingLabel /> : "Undo"}
           </Button>
         </SettingRow>
       )}
@@ -84,15 +91,8 @@ function StartPage() {
   );
 }
 
-const WARNINGS = [
-  "The song files are rewritten. Proton Drive will upload each of them again.",
-  "Clean on one device, and let it sync, before you clean on another.",
-  "Make a backup of your music folder first.",
-  "Undo puts the files back exactly. A later change to a song, such as new tags, blocks Undo for that song.",
-];
-
 function ChoosePage({ scan }: { scan: CleanScan }) {
-  const { clean } = useApp();
+  const { clean, isMobile } = useApp();
   const n = filesToClean(scan, clean.chosen);
   const kept = keptLine(scan.kept);
   const left = leftLines(scan.left);
@@ -115,7 +115,7 @@ function ChoosePage({ scan }: { scan: CleanScan }) {
         <div>
           <h3>Before you clean</h3>
           <ul>
-            {WARNINGS.map((w) => (
+            {warnings(isMobile).map((w) => (
               <li key={w}>{w}</li>
             ))}
           </ul>
@@ -138,9 +138,9 @@ function NothingPage({ scan }: { scan: CleanScan }) {
 }
 
 export function CleanSheet() {
-  const { clean } = useApp();
+  const { clean, edits } = useApp();
   if (!clean.open) return null;
-  const { step, scan, progress } = clean;
+  const { step, scan } = clean;
   const found = step === "choose" && scan ? scan : null;
   const n = found ? filesToClean(found, clean.chosen) : 0;
   const working = step === "scanning" || step === "cleaning";
@@ -151,22 +151,18 @@ export function CleanSheet() {
       <Button variant="text" onClick={clean.close}>
         Cancel
       </Button>
-      <Button variant="primary" onClick={() => void clean.check()}>
+      <Button variant="primary" onClick={() => void clean.check()} disabled={edits.undoBusy}>
         Check files
       </Button>
     </>
   );
   if (step === "scanning") {
-    body = <Progress label="Checking the files. Nothing is changed." done={progress.done} total={progress.total} />;
+    body = <Progress label="Checking the files. Nothing is changed." />;
     footer = <Button onClick={clean.stop}>{clean.stopping ? "Stopping" : "Stop"}</Button>;
   } else if (step === "cleaning") {
     body = (
       <>
-        <Progress
-          label={clean.stopping ? "Stopping after this song." : "Cleaning the files. Keep the app open."}
-          done={progress.done}
-          total={progress.total}
-        />
+        <Progress label={clean.stopping ? "Stopping after this song." : "Cleaning the files. Keep the app open."} />
         <p className="SheetNote">You can stop at any time: each song is either done or untouched.</p>
       </>
     );

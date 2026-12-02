@@ -4,9 +4,10 @@
 //! Each file is its own journaled change, like a tag edit: pre-image -> hidden copy built by the plan's
 //! recipe -> the undo rehearsed on the copy (it must give the original back, byte for byte) -> the
 //! copy checked item by item, read back and decoded -> ready line -> last look -> rename -> commit
-//! line. The ready and commit lines carry what was taken out and the pieces that build the original
-//! back ([`Removed`]), so Undo needs nothing else, also after a restart or on the other device. It is
-//! refused when the file is no longer exactly as the clean-up left it.
+//! line. The ready line carries what was taken out and the pieces that build the original back
+//! ([`Removed`]; more than a line should carry is in a file of its own), so Undo needs nothing else, also
+//! after a restart or on the other device. It is refused when the file is no longer exactly as the
+//! clean-up left it.
 
 use super::tagwrite::{
   audio_guard, check_file, give_up, preimage, put_in_place, settle_guard, skip_or_fail, Batch, OpResult, Outcome, Seen,
@@ -26,14 +27,20 @@ use rayon::prelude::*;
 use serde::Serialize;
 use std::collections::{BTreeMap, HashMap, HashSet};
 use std::io::Write;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::time::UNIX_EPOCH;
 
-/// Removed bytes up to this many stay on the journal line; more go to a file of their own.
-const INLINE_MAX: usize = 64 * 1024;
+/// Removed bytes up to this many stay on the journal line; more go to a file of their own. The whole
+/// journal is read at every start and after every edit, so it must stay small.
+const INLINE_MAX: usize = 1024;
 /// Examples kept per kind.
 const EXAMPLES: usize = 3;
+
+/// A cloud file whose bytes are elsewhere: reading it would make the sync client download it.
+const ONLINE_ONLY: &str = "online only, not on this device";
+/// See [`clean::check`]: the file itself reads another way without the items.
+const READS_DIFFERENTLY: &str = "its other tags would read differently afterwards, so nothing was changed";
 
 /// `(files done, files in all)`.
 pub type Progress<'a> = &'a (dyn Fn(usize, usize) + Sync);
@@ -101,7 +108,11 @@ pub fn scan_extras(lib: &Library, progress: Progress, stop: Stop) -> Result<Clea
       if stop() {
         return None;
       }
-      let a = tags::extras(&lib.abs(&f.rel));
+      let abs = lib.abs(&f.rel);
+      let a = match online_only(&abs) {
+        true => Err(Error::Refused(ONLINE_ONLY.into())),
+        false => tags::extras(&abs),
+      };
       progress(done.fetch_add(1, Ordering::Relaxed) + 1, files.len());
       Some((f.rel.clone(), a))
     })
@@ -176,6 +187,10 @@ pub fn scan_extras(lib: &Library, progress: Progress, stop: Stop) -> Result<Clea
   out.left = named(left);
   out.kept = named(kept);
   Ok(out)
+}
+
+fn online_only(abs: &Path) -> bool {
+  matches!(fs::stamp_if_local(abs), Ok(None))
 }
 
 /// Why the scan leaves a file alone, in the words the run would use.
@@ -254,6 +269,7 @@ pub fn clean_library(lib: &Library, opts: &CleanOptions, progress: Progress, sto
     let outcome = clean_file(&mut b, rel, &opts.kinds, &mut taken);
     if matches!(outcome, Outcome::NoChange { .. }) {
       out.nothing += 1;
+      b.nothing_to_do();
       continue;
     }
     if let OpResult::Done(_) = b.record(outcome) {
@@ -311,6 +327,9 @@ fn clean_file(b: &mut Batch, rel: &RelPath, kinds: &[CleanKind], taken: &mut Tak
   let path = rel.as_str();
   let lib = b.lib;
   let abs = lib.abs(rel);
+  if online_only(&abs) {
+    return Outcome::skipped(path, ONLINE_ONLY);
+  }
   // Reading the tag comes first: most files have nothing to remove, and those are only looked at.
   match tags::extras(&abs) {
     Ok(a) if !a.extras.iter().any(|x| kinds.contains(&x.kind)) => {
@@ -353,19 +372,26 @@ fn clean_file(b: &mut Batch, rel: &RelPath, kinds: &[CleanKind], taken: &mut Tak
   };
   fault::hook("after_tmp", &abs);
   // From here every way out removes the temp; the original is untouched until the rename.
-  let checked = (|| -> Result<Option<String>> {
+  let checked = (|| -> Result<Checked> {
     fault::point("after_tmp_write");
     if plan.back.built_hash(&mut std::fs::File::open(&tmp)?)? != seen.hash {
       return Err(Error::Verify("the undo would not give the file back exactly".into()));
     }
-    clean::check(&tmp, &plan, &before)?;
+    if let Some(why) = clean::check(&tmp, &plan, &before)? {
+      return Ok(Checked::ReadsDifferently(why));
+    }
     let note = decode::check(&tmp, &abs, before.duration_ms)?;
     fault::point("after_verify");
     fs::fsync(&tmp)?;
-    Ok(note)
+    Ok(Checked::Right(note))
   })();
   let note = match checked {
-    Ok(note) => note,
+    Ok(Checked::Right(note)) => note,
+    // Nothing went wrong, and no other run will do better: a skip, so it never adds up to a stop.
+    Ok(Checked::ReadsDifferently(why)) => {
+      let _ = fs::remove_file(&tmp);
+      return give_up(lib, &mut e, Outcome::skipped(path, READS_DIFFERENTLY), Some(&why));
+    }
     Err(err) => {
       let _ = fs::remove_file(&tmp);
       return give_up(lib, &mut e, not_checked_out(path), Some(&message(&err)));
@@ -384,9 +410,10 @@ fn clean_file(b: &mut Batch, rel: &RelPath, kinds: &[CleanKind], taken: &mut Tak
       return give_up(lib, &mut e, skip_or_fail(path, err), None);
     }
   }
+  let stored = e.removed.as_ref().and_then(|r| r.stored.clone());
   if let Err(o) = put_in_place(lib, &mut e, &tmp, &abs, &seen, false, note) {
     if !matches!(o, Outcome::Stop { .. }) {
-      discard(lib, &e);
+      discard(lib, &e, stored.as_deref());
     }
     return o;
   }
@@ -406,6 +433,14 @@ fn clean_file(b: &mut Batch, rel: &RelPath, kinds: &[CleanKind], taken: &mut Tak
     Some(rel.clone()),
     Vec::new(),
   )
+}
+
+/// What the checks of a cleaned copy came to.
+enum Checked {
+  /// It may replace the file; what the journal should note.
+  Right(Option<String>),
+  /// See [`clean::check`].
+  ReadsDifferently(String),
 }
 
 fn not_checked_out(path: &str) -> Outcome {
@@ -494,8 +529,8 @@ fn stored_file(lib: &Library, e: &JournalEntry, name: &str) -> Result<PathBuf> {
   Ok(dir.join(name))
 }
 
-/// The pieces of `back` for the journal. More removed bytes than a line should carry (pictures) go to
-/// a file of their own first: written beside its name, fsynced, renamed.
+/// The pieces of `back` for the journal. More removed bytes than a line should carry (a long description,
+/// pictures) go to a file of their own first: written beside its name, fsynced, renamed.
 fn pack(lib: &Library, e: &JournalEntry, back: &Recipe) -> Result<(Vec<BackPiece>, Option<String>)> {
   let large = back
     .0
@@ -545,9 +580,8 @@ fn pack(lib: &Library, e: &JournalEntry, back: &Recipe) -> Result<(Vec<BackPiece
 }
 
 /// Removes the stored bytes of a clean-up that did not happen.
-fn discard(lib: &Library, e: &JournalEntry) {
-  let name = e.removed.as_ref().and_then(|r| r.stored.as_deref());
-  if let Some(path) = name.and_then(|n| stored_file(lib, e, n).ok()) {
+fn discard(lib: &Library, e: &JournalEntry, stored: Option<&str>) {
+  if let Some(path) = stored.and_then(|n| stored_file(lib, e, n).ok()) {
     let _ = std::fs::remove_file(path);
   }
 }
@@ -578,47 +612,94 @@ fn unpack(lib: &Library, e: &JournalEntry, removed: &Removed) -> Result<Recipe> 
   Ok(out)
 }
 
-/// The newest clean-up on this device with files that can still be put back, whatever other changes
-/// came after it: `count` is how many. A file put back already, gone, or modified after the clean-up
-/// is not counted (by its time alone: the undo itself compares the bytes).
+/// The newest clean-up with files that can still be put back, whatever other changes came after it:
+/// `count` is how many. This device's own come first; without one, those another device made (or this
+/// one before it was installed again), as long as their files are here as it left them. A file put back
+/// already, gone, or changed after the clean-up is not counted (by its time alone: the undo itself
+/// compares the bytes).
 pub fn last_clean(lib: &Library) -> Result<Option<ChangeSummary>> {
-  let mine = journal::read_device(&lib.root, &lib.device)?;
-  let all = journal::read_all(&lib.root)?;
+  let all = journal::read_all_light(&lib.root)?;
+  let mut newest: HashMap<&RelPath, &JournalEntry> = HashMap::new();
   let mut back: HashMap<&str, HashSet<&RelPath>> = HashMap::new();
-  for e in all.iter().filter(|e| e.committed && e.kind == Kind::Clean) {
-    if let (Some(batch), Some(rel)) = (e.source.strip_prefix("undo:"), &e.path_after) {
-      back.entry(batch).or_default().insert(rel);
+  for e in all.iter().filter(|e| e.committed) {
+    let Some(rel) = &e.path_after else {
+      continue;
+    };
+    newest.insert(rel, e);
+    if e.kind == Kind::Clean && e.device == lib.device {
+      if let Some(batch) = e.source.strip_prefix("undo:") {
+        back.entry(batch).or_default().insert(rel);
+      }
     }
   }
-  let mut best: Option<ChangeSummary> = None;
-  for (batch, entries) in group_by_batch(&mine) {
+  let mut own: Option<ChangeSummary> = None;
+  let mut others: Vec<(ChangeSummary, Vec<&JournalEntry>)> = Vec::new();
+  for (batch, entries) in group_by_batch(&all) {
     let done = back.get(batch);
     let left: Vec<&JournalEntry> = entries
       .into_iter()
-      .filter(|e| e.kind == Kind::Clean && e.committed && e.removed.is_some())
-      .filter(|e| as_left(lib, e))
+      .filter(|e| e.kind == Kind::Clean && e.committed && !e.source.starts_with("undo:"))
       .filter(|e| {
         let rel = e.path_after.as_ref();
         rel.is_some_and(|r| !done.is_some_and(|d| d.contains(r)))
       })
+      .filter(|e| as_left(lib, e, &newest))
       .collect();
-    if let Some(s) = summarize(batch, &left) {
-      if best.as_ref().is_none_or(|b| s.ts >= b.ts) {
-        best = Some(s);
+    let Some(mut s) = summarize(batch, &left) else {
+      continue;
+    };
+    if left[0].device == lib.device {
+      if own.as_ref().is_none_or(|b| s.ts >= b.ts) {
+        own = Some(s);
       }
+    } else {
+      s.other_device = true;
+      others.push((s, left));
     }
   }
-  Ok(best)
+  if own.is_some() {
+    return Ok(own);
+  }
+  others.sort_by_key(|(s, _)| std::cmp::Reverse(s.ts));
+  let held = others.into_iter().find(|(_, left)| cleaned_here(lib, left));
+  Ok(held.map(|(s, _)| s))
 }
 
-/// The entry's file is there and was not modified after the entry was written (2 s for clocks and
-/// coarse file times).
-fn as_left(lib: &Library, e: &JournalEntry) -> bool {
-  let modified = e
-    .path_after
-    .as_ref()
-    .and_then(|rel| std::fs::metadata(lib.abs(rel)).ok())
-    .and_then(|m| m.modified().ok())
-    .and_then(|t| t.duration_since(UNIX_EPOCH).ok());
-  modified.is_some_and(|t| i64::try_from(t.as_millis()).is_ok_and(|ms| ms <= e.ts + 2000))
+/// The entry's file is there and was not changed after the entry was written: its time is not later
+/// (2 s for clocks and coarse file times), or what came later was an undo that left exactly these bytes
+/// (a second clean-up of the same songs, taken back).
+fn as_left(lib: &Library, e: &JournalEntry, newest: &HashMap<&RelPath, &JournalEntry>) -> bool {
+  let Some(rel) = &e.path_after else {
+    return false;
+  };
+  let modified = std::fs::metadata(lib.abs(rel))
+    .and_then(|m| m.modified())
+    .ok()
+    .and_then(|t| t.duration_since(UNIX_EPOCH).ok())
+    .and_then(|t| i64::try_from(t.as_millis()).ok());
+  let Some(modified) = modified else {
+    return false;
+  };
+  let by = |ts: i64| modified <= ts + 2000;
+  let put_back = |n: &&JournalEntry| {
+    n.source.starts_with("undo:") && n.file_hash_after.is_some() && n.file_hash_after == e.file_hash_after && by(n.ts)
+  };
+  by(e.ts) || newest.get(rel).is_some_and(put_back)
+}
+
+/// Whether the files of another device's clean-up are cleaned here too: the phone's sync compares sizes
+/// and does not carry cleaned files, so the record can be here without them. Three of them are read, the
+/// first, the one in the middle and the last; none that would have to be downloaded first.
+fn cleaned_here(lib: &Library, left: &[&JournalEntry]) -> bool {
+  let here: Vec<(PathBuf, &str)> = left
+    .iter()
+    .filter_map(|e| Some((lib.abs(e.path_after.as_ref()?), e.file_hash_after.as_deref()?)))
+    .filter(|(abs, _)| !online_only(abs))
+    .collect();
+  let Some(last) = here.len().checked_sub(1) else {
+    return false;
+  };
+  [0, last / 2, last]
+    .iter()
+    .all(|i| fs::file_hash(&here[*i].0).is_ok_and(|h| h == here[*i].1))
 }

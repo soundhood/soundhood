@@ -62,14 +62,14 @@ const scrolled = (page, to) =>
     return s.scrollTop;
   }, to);
 /** The host read dates in the background: the mock's songs get theirs, and it says so. */
-const datesRead = (page, dates) =>
-  page.evaluate(async ([list, dir]) => {
+const datesRead = (page, dates, left = 0) =>
+  page.evaluate(async ([list, dir, left]) => {
     for (const t of window.__soundhoodMock.tracks) {
       const d = list.find((x) => x.name === t.name && t.path.endsWith(x.end));
       if (d) Object.assign(t, { year: d.year });
     }
-    await window.__soundhoodEmit("core:details", { dir, read: list.length, left: 0 });
-  }, [dates, page.dir]);
+    await window.__soundhoodEmit("core:details", { dir, read: list.length, left });
+  }, [dates, page.dir, left]);
 
 test.describe("songs by date", { tag: ["@desktop", "@phone"] }, () => {
   for (const order of Object.keys(ORDERS)) {
@@ -186,6 +186,42 @@ test.describe("dates read in the background", { tag: ["@desktop", "@phone"] }, (
     const i = want.indexOf(top.name);
     // Not asked of a song that is now in the first or last screenful, where the list ends first.
     if (i > 15 && i < 35) expect(Math.abs((await rows(page)).find((r) => r.name === top.name).y - top.y)).toBeLessThan(2);
+  });
+
+  test("a list sorted by release does not move while years still arrive; it takes them at the end", async ({ app, page }) => {
+    await open(app, page);
+    await pick(page, "Newest release");
+    await scrolled(page, 700);
+    await page.waitForTimeout(100);
+    const before = await rows(page);
+    const asked = () => page.evaluate(() => window.__soundhoodIpc.calls.filter((c) => c === "list_tracks").length);
+    await datesRead(page, dates.slice(0, 25), 25);
+    await datesRead(page, dates.slice(25, 40), 10);
+    await app.settled();
+    expect((await rows(page)).map((r) => [r.name, r.y, r.note])).toEqual(before.map((r) => [r.name, r.y, r.note]));
+    expect(await scrolled(page)).toBe(700);
+    expect(await asked()).toBe(0);
+    await datesRead(page, dates, 0);
+    const want = [...songs].sort(ORDERS["Newest release"]).map((t) => t.name);
+    await expect.poll(async () => (await rows(page)).every((r) => want[r.index] === r.name)).toBe(true);
+    expect(await asked()).toBe(1);
+  });
+
+  test("another order brings the years that were waiting", async ({ app, page }) => {
+    await open(app, page);
+    await pick(page, "Newest release");
+    await datesRead(page, dates, 12);
+    await app.settled();
+    await expect.poll(async () => (await rows(page))[0].note).toMatch(/^Added 20\d\d$/);
+    await pick(page, "Oldest release");
+    const want = [...songs].sort(ORDERS["Oldest release"]).map((t) => t.name);
+    await expect.poll(async () => (await rows(page)).every((r) => want[r.index] === r.name)).toBe(true);
+    // In an order that does not go by years they are taken over as they come.
+    await pick(page, "Natural order");
+    const asked = () => page.evaluate(() => window.__soundhoodIpc.calls.filter((c) => c === "list_tracks").length);
+    const n = await asked();
+    await datesRead(page, dates, 12);
+    await expect.poll(asked).toBe(n + 1);
   });
 
   test("a list at its start stays at its start and shows the new first songs", async ({ app, page }) => {

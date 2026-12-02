@@ -29,6 +29,10 @@ use unicode_normalization::UnicodeNormalization;
 /// File the generator leaves in the fixture root; its presence is what allows a re-generation.
 pub const MARKER: &str = ".soundhood-fixture";
 
+/// Raised whenever [`generate`] writes another library than before, so a host that keeps one can tell that
+/// it is older and make it again. 2: the leftovers of a download, and dates of their own.
+pub const VERSION: u32 = 2;
+
 /// The neutral absolute root `export_json` reports track paths under.
 pub const JSON_ROOT: &str = "C:/Music";
 

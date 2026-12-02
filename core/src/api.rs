@@ -204,8 +204,14 @@ impl Core {
   }
 
   pub fn undo_batch(&self, batch: &str) -> Result<BatchReport> {
+    self.undo_batch_with(batch, &|_, _| {})
+  }
+
+  /// [`Core::undo_batch`]; for a clean-up, which can be the whole library, `progress` gets the files done
+  /// and the files in all.
+  pub fn undo_batch_with(&self, batch: &str, progress: &(dyn Fn(usize, usize) + Sync)) -> Result<BatchReport> {
     let _guard = self.lock();
-    let report = undo::undo_batch(&self.lib, batch)?;
+    let report = undo::undo_batch_with(&self.lib, batch, progress)?;
     self.refresh_after(&report)?;
     Ok(report)
   }
@@ -236,7 +242,7 @@ impl Core {
     Ok(report)
   }
 
-  /// The newest clean-up on this device with files that can still be put back, if any.
+  /// The newest clean-up with files that can still be put back, if any: this device's own first.
   pub fn last_clean(&self) -> Result<Option<ChangeSummary>> {
     ingest::last_clean(&self.lib)
   }

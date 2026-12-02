@@ -41,4 +41,10 @@ impl<R: Runtime> Ytdl<R> {
   pub fn update(&self) -> crate::Result<UpdateResult> {
     self.0.run_mobile_plugin("ytdlpUpdate", ()).map_err(Into::into)
   }
+  /// Keeps the screen on while the app is on it, or lets it turn off again. For long work that Android
+  /// would put to sleep with the screen. Blocks until Android did it: never on its main thread. Work that
+  /// goes on without it is only slower, so a refusal is no error.
+  pub fn keep_screen_on(&self, on: bool) {
+    let _ = self.0.run_mobile_plugin::<serde_json::Value>("keepScreenOn", KeepScreenOnArgs { on });
+  }
 }

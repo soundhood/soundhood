@@ -3,7 +3,7 @@
 // reason, failed), the rows with before and after (in a VirtualList when there are many), and two
 // buttons: Undo this batch and Done. It never closes by itself: no timer, and a backdrop tap does
 // nothing; Esc counts as Done.
-import type { HTMLAttributes } from "react";
+import type { HTMLAttributes, ReactNode } from "react";
 import { cx } from "../lib/cx";
 import { Button } from "./Button";
 import { Icon, type IconName } from "./Icon";
@@ -34,6 +34,8 @@ export interface BatchReportProps {
   onDone: () => void;
   /** The undo is running: its button waits. */
   undoing?: boolean;
+  /** What the button says meanwhile (how far it is). */
+  undoingLabel?: ReactNode;
 }
 
 /** Rows above this count go into a VirtualList. */
@@ -42,7 +44,7 @@ const LONG = 8;
 const STATUS_ICON: Record<BatchStatus, IconName> = { done: "done", skipped: "info", failed: "error" };
 const STATUS_LABEL: Record<BatchStatus, string> = { done: "Done", skipped: "Skipped", failed: "Failed" };
 
-export function BatchReport({ open, title, rows, reasons, onUndo, onDone, undoing }: BatchReportProps) {
+export function BatchReport({ open, title, rows, reasons, onUndo, onDone, undoing, undoingLabel }: BatchReportProps) {
   const count = (s: BatchStatus) => rows.filter((r) => r.status === s).length;
   const counts: [BatchStatus, number][] = [
     ["done", count("done")],
@@ -61,7 +63,7 @@ export function BatchReport({ open, title, rows, reasons, onUndo, onDone, undoin
         <>
           {onUndo && (
             <Button icon="undo" onClick={onUndo} disabled={undoing}>
-              Undo this batch
+              {(undoing && undoingLabel) || "Undo this batch"}
             </Button>
           )}
           <Button variant="primary" onClick={onDone}>

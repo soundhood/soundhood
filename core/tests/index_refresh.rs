@@ -122,7 +122,7 @@ fn open_records_meta_and_the_root() {
   assert!(idx.fts5_available().unwrap());
   idx.refresh(&f.lib).unwrap();
   let c = sql(&f);
-  assert_eq!(meta(&c, "schema_version"), "2");
+  assert_eq!(meta(&c, "schema_version"), "1");
   assert_eq!(meta(&c, "root_path"), f.lib.root.to_string_lossy());
   assert_eq!(meta(&c, "root_id"), "1");
   assert_eq!(meta(&c, "device_id"), "test-device");

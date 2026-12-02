@@ -95,7 +95,8 @@ on hover with a mouse, always on touch). In a list sorted by date each row shows
 by, in the folder's place on the desktop and at the end of the artist's line on narrower shells: the
 day it was added ("3 Nov 2026", the device's own day), or the year it came out ("Added 2024" for a
 song sorted by the year it was added). Years the app reads in the background after a start (see
-[LIBRARY_FORMAT](LIBRARY_FORMAT.md#dates)) appear by themselves; the selection and the place in the
+[LIBRARY_FORMAT](LIBRARY_FORMAT.md#dates)) appear by themselves (in a list sorted by release all at once,
+when the last one is read, so that it does not jump); the selection and the place in the
 list stay. The playing song has an aqua bar beside its cover (in the
 row's left margin) and an aqua title with the equaliser. **A tap or a click chooses the song** (that one
 alone, at once, in the aqua wash) and **a double tap or a double click plays it**, on every device. The
@@ -299,24 +300,34 @@ Settings, the same on the phone and the PC.
 - **First page.** What it is for, what is always kept (one line), and that **Check files** only looks.
   While the test library is shown it says that only that library is checked and cleaned. **Last
   clean-up** (how many songs, when) with **Undo**, as long as any of its songs can still be put back,
-  whatever changes came after it and also after a restart.
+  whatever changes came after it (a second clean-up that was undone too) and also after a restart. When
+  this device has none, one made on another device or before a reinstall is offered and said to be so,
+  while its songs are here as it left them.
 - **The check** shows how far it is and has **Stop**; nothing is written.
 - **What was found.** One row per kind with a tick (ticked to begin with), the number of files, the size
   and one example; the always-kept line; the fields the app does not know, which stay; the files it
-  could not check, by reason; then the warning (the files are rewritten and Proton Drive uploads them
-  again; one device at a time, synced in between; make a backup; a later change to a song blocks Undo
-  for it). **Clean N files** counts the files the ticked kinds would change and stays off until **I
+  could not check, by reason (online only files among them: they are not opened); then the warning. On the
+  PC: the files are rewritten and Proton Drive uploads them again; the phone does not fetch them, so run
+  it there too once Proton Drive is done. On the phone: sync does not send them, so run it on the PC too;
+  keep the app open and the screen on. On both: make a backup; a later change to a song blocks Undo for it.
+  **Clean N files** counts the files the ticked kinds would change and stays off until **I
   understand these files will be rewritten** is ticked. A library with nothing to take out says
   "Nothing to clean up".
 - **It waits** for a running download, sync or other write, and says for which. While it runs no
   download, sync or Undo starts (a link is queued instead, a toast says why).
 - **The run** shows how far it is. **Stop**, Esc and the close button all stop it after the song it is
   at; running it again goes on with the rest. The song that is playing is left for last: the player
-  lets go of it for a moment, it is cleaned in the same batch, and it plays on where it was.
+  lets go of it for a moment, it is cleaned in the same batch, and it plays on where it was. The phone's
+  screen stays on meanwhile.
 - **The report** lists every cleaned song with what was taken out, what was skipped or failed and why,
   how many songs had nothing to remove, and **Undo this batch**, which puts every file of the run back
   exactly. Files keep their size (the room is left empty), names and playlists are not touched. Three
-  songs in a row whose rewritten copy does not check out stop the run.
+  songs in a row whose rewritten copy does not check out stop the run; a song whose own tags would read
+  differently afterwards (a second tag behind the first) is skipped and never counts. A run that stopped
+  because the record of changes could not be written says that instead.
+- **The undo of a clean-up**, wherever it is pressed, counts on its button ("Undoing 120 of 2400") and
+  keeps the phone's screen on. Until it is done no download and no sync starts and no tag edit, move or
+  delete is written; a toast says why, before the player lets go of a song. The report can be closed.
 
 ## Reports after a write
 

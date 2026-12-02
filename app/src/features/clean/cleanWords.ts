@@ -46,8 +46,16 @@ export type CleanReport = BatchReport & {
   stopped: boolean;
 };
 
-/** The reason the core gives for the song that plays (core/src/ingest/tagwrite.rs). */
+/** The reasons the core gives (core/src/ingest/tagwrite.rs): the song that plays, a copy that failed its check. */
 export const PLAYING_NOW = "playing now";
+const NOT_CHECKED_OUT = "not changed: the rewritten copy did not check out";
+
+/** Why nothing else may start, as a toast ends ("Not started: ..."): a run, or the undo of one. */
+export const CLEANING = "song files are being cleaned up";
+export const PUTTING_BACK = "a clean-up is being undone";
+
+/** The change is a clean-up: its label is the core's ("Cleaned <file name>", "... and N more"). */
+export const isCleanUp = (label: string): boolean => label.startsWith("Cleaned ");
 
 /** A kind as the list names it, and in the middle of a sentence. */
 const WORDS: Record<CleanKind, { title: string; short: string }> = {
@@ -68,6 +76,23 @@ const kindShort = (kind: CleanKind): string => WORDS[kind]?.short ?? kind;
 /** What every clean-up leaves in a song, in one line. */
 export const ALWAYS_KEPT =
   "Always kept: the sound itself, title, artist, album, album artist, date, track and disc number, front cover, real genres, lyrics, chapters, loudness and gapless info, music database ids.";
+
+/** What to know before a run. On the phone sync does not carry cleaned files: it compares their sizes. */
+export function warnings(isMobile: boolean): string[] {
+  return [
+    ...(isMobile
+      ? [
+          "The song files are rewritten. Phone sync does not send them, because they keep their size: run the clean-up on the PC too.",
+          "Keep the app open and the screen on until the report shows.",
+        ]
+      : [
+          "The song files are rewritten. Proton Drive will upload each of them again.",
+          "The phone does not fetch cleaned songs, because they keep their size. When Proton Drive is done, run the clean-up on the phone too.",
+        ]),
+    "Make a backup of your music folder first.",
+    "Undo puts the files back exactly. A later change to a song, such as new tags, blocks Undo for that song.",
+  ];
+}
 
 /** "12 files", "1 file". */
 export const fileCount = (n: number): string => `${n} ${n === 1 ? "file" : "files"}`;
@@ -152,7 +177,15 @@ export function cleanOutcome(report: CleanReport, parts: readonly CleanReport[])
   if (n) reasons.push(`Took out ${sizeWords(report.bytes)}. The files keep their size: the room is left empty.`);
   if (report.nothing) reasons.push(`${songCount(report.nothing)} had nothing to remove`);
   if (report.stopped) reasons.push("Stopped: the songs it did not reach are as they were. Run it again to go on.");
-  if (report.aborted) reasons.push("It stopped by itself: three songs in a row did not check out. They are as they were.");
+  if (report.aborted) {
+    // The core stops for two reasons; the last failed row is what it stopped at.
+    const three = report.failed[report.failed.length - 1]?.error === NOT_CHECKED_OUT;
+    reasons.push(
+      three
+        ? "It stopped by itself: three songs in a row did not check out. They are as they were."
+        : "It stopped by itself: the record of changes could not be written. The songs it did not reach are as they were.",
+    );
+  }
   reasons.push(...reasonLines(rows));
   // One change per batch: the song cleaned last went into the batch of the others.
   const byBatch = new Map<string, BatchReport>();

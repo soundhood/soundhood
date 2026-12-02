@@ -1,7 +1,8 @@
 // "Clean up song files" (Settings, Tools): the scan, the choice of kinds, the run and its report.
 // While a run goes nothing else writes: it holds the same turn as a tag edit or a delete
-// (startWriting), and `cleaningRef` keeps downloads, sync and Undo from starting (App.tsx hands it to
-// them). It does not start while one of those runs (`blocked` says which). The song that plays is
+// (startWriting), and `busyRef` keeps downloads, sync and Undo from starting (App.tsx hands it to
+// them). It does not start while one of those runs (`blocked` says which). How far it is lives outside
+// React state (cleanProgress). The song that plays is
 // left for last: the player lets go of it, it is cleaned alone in the same batch, and it plays on
 // where it was. The report is the one every tier-1 write ends in, with Undo this batch.
 import { useEffect, useRef, useState } from "react";
@@ -12,7 +13,8 @@ import { libraryKey, type ChangeSummary } from "../../coreIpc";
 import type { TrackEdits } from "../../hooks/useTrackEdits";
 import { journaled } from "../../lib/journal";
 import type { HeldPlayback } from "../../lib/types";
-import { cleanOutcome, joinReports, PLAYING_NOW, type CleanKind, type CleanReport, type CleanScan } from "./cleanWords";
+import { cleanProgress, type CleanProgress } from "./cleanProgress";
+import { CLEANING, cleanOutcome, joinReports, PLAYING_NOW, type CleanKind, type CleanReport, type CleanScan } from "./cleanWords";
 
 export type Clean = ReturnType<typeof useClean>;
 
@@ -21,8 +23,8 @@ export type CleanStep = "start" | "scanning" | "choose" | "cleaning";
 
 type CleanArgs = {
   folderRef: MutableRefObject<string>;
-  /** True while a run goes (App's; downloads, sync and Undo look at it). */
-  cleaningRef: MutableRefObject<boolean>;
+  /** Why nothing else may start now, "" when it may (App's; downloads, sync and Undo look at it). */
+  busyRef: MutableRefObject<string>;
   edits: TrackEdits;
   dlBusy: boolean;
   syncBusy: boolean;
@@ -39,7 +41,7 @@ const plain = (err: unknown) => String(err).split("\n")[0].slice(0, 200);
 
 export function useClean({
   folderRef,
-  cleaningRef,
+  busyRef,
   edits,
   dlBusy,
   syncBusy,
@@ -52,7 +54,6 @@ export function useClean({
 }: CleanArgs) {
   const [open, setOpen] = useState(false);
   const [step, setStep] = useState<CleanStep>("start");
-  const [progress, setProgress] = useState({ done: 0, total: 0 });
   const [scan, setScan] = useState<CleanScan | null>(null);
   const [chosen, setChosen] = useState<ReadonlySet<CleanKind>>(new Set());
   const [agreed, setAgreed] = useState(false);
@@ -72,7 +73,7 @@ export function useClean({
   useEffect(() => {
     let un: (() => void) | undefined;
     let live = true;
-    listen<{ done: number; total: number }>("clean:progress", (e) => setProgress(e.payload))
+    listen<CleanProgress>("clean:progress", (e) => cleanProgress.set(e.payload))
       .then((u) => (live ? (un = u) : u()))
       .catch(() => {});
     return () => {
@@ -81,11 +82,13 @@ export function useClean({
     };
   }, []);
 
-  // What "Last clean-up" offers: read when the sheet opens, and again after an undo.
+  // What "Last clean-up" offers: read when the sheet opens, and again when its first page comes back (a
+  // run that ended in an error may have cleaned some songs) and after an undo.
   const undoBusy = edits.undoBusy;
+  const atStart = step === "start";
   useEffect(() => {
     const lib = folderRef.current;
-    if (!open || undoBusy || !lib) return;
+    if (!open || !atStart || undoBusy || !lib) return;
     let live = true;
     invoke<ChangeSummary | null>("clean_last", { libraryDir: lib })
       .then((c) => live && setLast(c))
@@ -93,7 +96,7 @@ export function useClean({
     return () => {
       live = false;
     };
-  }, [open, undoBusy, folderRef]);
+  }, [open, atStart, undoBusy, folderRef]);
 
   /** Why a run cannot start now; "" when it can. */
   const blocked = dlBusy
@@ -123,7 +126,7 @@ export function useClean({
     setError(null);
     setAgreed(false);
     setStopping(false);
-    setProgress({ done: 0, total: 0 });
+    cleanProgress.reset();
     try {
       const found = await invoke<CleanScan>("clean_scan", { libraryDir: lib });
       if (turn.current !== mine) return;
@@ -177,12 +180,12 @@ export function useClean({
     const lib = folderRef.current;
     if (!lib || !scan || stepRef.current !== "choose" || !agreed || chosen.size === 0 || blocked) return;
     if (!edits.startWriting()) return;
-    cleaningRef.current = true;
+    busyRef.current = CLEANING;
     stopRef.current = false;
     goTo("cleaning");
     setError(null);
     setStopping(false);
-    setProgress({ done: 0, total: 0 });
+    cleanProgress.reset();
     const kinds = scan.kinds.map((k) => k.kind).filter((k) => chosen.has(k));
     const parts: CleanReport[] = [];
     let failure = "";
@@ -204,7 +207,7 @@ export function useClean({
     } catch (err) {
       failure = plain(err);
     }
-    cleaningRef.current = false;
+    busyRef.current = "";
     edits.endWriting();
     await refreshLastChange(lib);
     if (parts.length === 0) {
@@ -225,7 +228,6 @@ export function useClean({
   return {
     open,
     step,
-    progress,
     scan,
     chosen,
     agreed,

@@ -115,9 +115,12 @@ It has three parts, all in `tools/screenshot/` (the spec table is in
   warning in the console, and one test checks that `pages.json` lists every registered page.
   Baselines: `__screenshots__/<os>/components/<Page>/<width>x<height>-<mode>.png`.
 - **Clean up song files.** `clean.spec.mjs` runs the whole flow over the host mocked in `mock-clean.mjs` (look,
-  choose, agree, run, Stop, errors, the playing song, undo, keyboard). What a clean-up does to a file is
+  choose, agree, run, Stop, errors, the playing song, undo and what waits for it, keyboard). What a clean-up does to a file is
   the core's: `tags/lossless/clean/tests.rs` (each format, odd files), `core/tests/writepath_clean.rs`
   (the run, its undo, skips) and `core/tests/kill_clean.rs` (a crash at every step).
+- **What the phone asks of rclone.** `plugins/soundhood-ytdl/src/sync.rs` puts the arguments together and
+  its tests hold them word for word, with the files each direction may and may not carry: above all no
+  journal over another. rclone itself is not run by a test.
 - **Keyboard focus and scrollbars.** `focus.spec.mjs` tabs through the main screens and Settings at
   every size and fails on any stop without the 2 px aqua ring. Playwright starts Chromium with
   `--hide-scrollbars`, so no photograph shows a scrollbar; `scrollbars.spec.mjs` starts it without

@@ -9,6 +9,7 @@
 //! in <folder>") as the call's error; an op that was already in effect is success, as it was before
 //! the rebuild.
 
+use crate::clean::undo_progress;
 use crate::state::{emit_batch, emit_change, is_library_dir, reason, track_in_library, with_core};
 use serde::Deserialize;
 use soundhood_core::api::Core;
@@ -254,7 +255,7 @@ pub async fn undo_last(app: AppHandle, library_dir: String) -> Result<BatchRepor
 #[tauri::command]
 pub async fn undo_batch(app: AppHandle, library_dir: String, batch: String) -> Result<BatchReport, String> {
   with_core(&app, library_dir, move |app, core| {
-    undo_change(core, &batch, |r| emit_batch(app, r))
+    undo_change(core, &batch, &undo_progress(app), |r| emit_batch(app, r))
   })
   .await
 }
@@ -263,9 +264,14 @@ pub async fn undo_batch(app: AppHandle, library_dir: String, batch: String) -> R
 pub(crate) const NO_RECORD: &str = "no record of this change";
 
 /// `undo_batch`: like `undo_last`, its report is always sent, refusals and all. An unknown id is
-/// refused in plain words, never with the id itself.
-pub(crate) fn undo_change(core: &Core, batch: &str, emit: impl FnOnce(&BatchReport)) -> Result<BatchReport, String> {
-  let report = core.undo_batch(batch).map_err(|e| match e {
+/// refused in plain words, never with the id itself. `progress` is called for a clean-up only.
+pub(crate) fn undo_change(
+  core: &Core,
+  batch: &str,
+  progress: &(dyn Fn(usize, usize) + Sync),
+  emit: impl FnOnce(&BatchReport),
+) -> Result<BatchReport, String> {
+  let report = core.undo_batch_with(batch, progress).map_err(|e| match e {
     soundhood_core::Error::NotFound(_) => NO_RECORD.to_string(),
     e => reason(e),
   })?;
@@ -469,7 +475,8 @@ mod tests {
     assert_ne!(newest, edit);
 
     let sent = Cell::new(None);
-    let report = undo_change(&core, &edit, recorder(&sent)).expect("an older change can be undone by its id");
+    let quiet = |_, _| panic!("only a clean-up counts");
+    let report = undo_change(&core, &edit, &quiet, recorder(&sent)).expect("an older change can be undone by its id");
     assert_eq!(sent.get(), Some(true), "the undo's report goes to the UI");
     assert_eq!(report.applied.len(), 1);
     assert!(report.skipped.is_empty() && report.failed.is_empty());
@@ -479,12 +486,12 @@ mod tests {
 
     // Twice is refused with a plain reason, and so is an id the journal does not know.
     let sent = Cell::new(None);
-    let err = undo_change(&core, &edit, recorder(&sent)).unwrap_err();
+    let err = undo_change(&core, &edit, &quiet, recorder(&sent)).unwrap_err();
     assert_eq!(err, "this change was undone already");
     assert_eq!(sent.get(), None);
     // An id shaped like a real one (32 hex digits) that the journal does not hold: plain words only.
     let unknown = "0123456789abcdef0123456789abcdef";
-    let err = undo_change(&core, unknown, |_| panic!("nothing to send")).unwrap_err();
+    let err = undo_change(&core, unknown, &quiet, |_| panic!("nothing to send")).unwrap_err();
     assert_eq!(err, NO_RECORD);
     assert!(!err.contains(unknown));
     assert_eq!(bytes(&m3u8), added);

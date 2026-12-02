@@ -67,6 +67,7 @@ pub(crate) fn recover(lib: &Library) -> Option<String> {
   match finished(lib, last.clone())? {
     Found::Done(mut e) => {
       e.committed = true;
+      e.removed = None; // on record on the ready line
       e.ts = now_ms();
       e.note = Some(RECOVERED.to_string());
       if !e.source.starts_with("undo:") {
@@ -77,6 +78,7 @@ pub(crate) fn recover(lib: &Library) -> Option<String> {
     }
     Found::NotApplied(note) => {
       let mut e = last;
+      e.removed = None;
       e.ts = now_ms();
       e.note = Some(note.to_string());
       let _ = journal::append(lib, &e);

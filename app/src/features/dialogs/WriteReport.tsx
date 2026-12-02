@@ -4,6 +4,7 @@
 // BatchReport).
 import { BatchReport } from "../../design";
 import { useApp } from "../../app/context";
+import { UndoingLabel } from "../clean/UndoingLabel";
 
 export function WriteReport() {
   const { edits } = useApp();
@@ -18,6 +19,7 @@ export function WriteReport() {
       onUndo={r.changes.length ? () => void edits.undoReport() : undefined}
       onDone={edits.closeReport}
       undoing={edits.undoBusy}
+      undoingLabel={<UndoingLabel plain="Undo this batch" />}
     />
   );
 }

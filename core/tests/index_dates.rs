@@ -146,7 +146,13 @@ fn an_older_index_gets_the_dates_at_its_next_refresh_once() {
   core.scan().unwrap();
   // What every index before this version holds: the day it was made, for every song.
   let made = now();
-  sql(&core).execute("UPDATE tracks SET added_at = ?1", [made]).unwrap();
+  let older_index = || {
+    sql(&core).execute("UPDATE tracks SET added_at = ?1", [made]).unwrap();
+    sql(&core)
+      .execute("DELETE FROM meta WHERE k = 'added_dates'", [])
+      .unwrap();
+  };
+  older_index();
   let old = made - 400 * DAY;
   for t in &report.tracks {
     set_mtime(&core.lib.abs(&rel(&t.rel)), old);
@@ -161,11 +167,61 @@ fn an_older_index_gets_the_dates_at_its_next_refresh_once() {
   assert!(core.scan().unwrap().iter().all(|t| t.added_at == old));
   assert_eq!(ids(&core), before);
 
-  // A file time before 2000 or in the future is no date; nothing moves forward again.
+  // A file time before 2000 or in the future is no date, and that was it: a file whose time changes
+  // afterwards keeps its date, in both directions.
   let (first, second) = (rel(&report.tracks[0].rel), rel(&report.tracks[1].rel));
   set_mtime(&core.lib.abs(&first), 315_532_800);
   set_mtime(&core.lib.abs(&second), made + 3600);
+  let third = rel(&report.tracks[2].rel);
+  set_mtime(&core.lib.abs(&third), old - 900 * DAY);
   assert!(core.scan().unwrap().iter().all(|t| t.added_at == old));
+  core.rebuild_index().unwrap();
+  assert!(core.tracks().unwrap().iter().all(|t| t.added_at == old));
+
+  // A folder that is empty at that refresh (a drive that is away) dates nothing.
+  older_index();
+  let (files, away) = (core.lib.root.join("Ambient"), core.lib.root.join(".away"));
+  let others: Vec<PathBuf> = std::fs::read_dir(&core.lib.root)
+    .unwrap()
+    .map(|e| e.unwrap().path())
+    .filter(|p| *p != files && !p.file_name().unwrap().to_string_lossy().starts_with(['_', '.']))
+    .collect();
+  std::fs::create_dir(&away).unwrap();
+  for p in others.iter().chain([&files]) {
+    std::fs::rename(p, away.join(p.file_name().unwrap())).unwrap();
+  }
+  assert!(core.scan().unwrap().is_empty());
+  for p in others.iter().chain([&files]) {
+    std::fs::rename(away.join(p.file_name().unwrap()), p).unwrap();
+  }
+  let back = by_rel(&core, &core.scan().unwrap());
+  assert_eq!(back[report.tracks[5].rel.as_str()].added_at, old);
+}
+
+/// An older file copied in today was added today, not when it was last changed: its creation time where
+/// the platform keeps one, else the moment it was first seen. Only the songs an index starts with are
+/// dated by their files.
+#[test]
+fn an_older_file_copied_in_later_was_added_then() {
+  let (root, _, report) = fixture_lib(12, false);
+  let app = tempfile::tempdir().unwrap();
+  let core = open(root.path(), app.path(), None);
+  core.scan().unwrap();
+  let old = 1_340_000_000; // June 2012
+  let from = core.lib.abs(&track_with_ext(&report, "mp3"));
+  let copied = rel("Ambient/Copied Today.mp3");
+  let started = now();
+  std::fs::copy(from, core.lib.abs(&copied)).unwrap();
+  set_mtime(&core.lib.abs(&copied), old);
+  let at = one(&core, &copied).added_at;
+  assert!((started - 2..=now()).contains(&at), "{at}");
+  // It keeps that date at every later refresh and through a rebuild.
+  assert_eq!(one(&core, &copied).added_at, at);
+  core.rebuild_index().unwrap();
+  assert_eq!(one(&core, &copied).added_at, at);
+  // An index made afresh only has the file to go by.
+  let fresh = tempfile::tempdir().unwrap();
+  assert_eq!(one(&open(root.path(), fresh.path(), None), &copied).added_at, old);
 }
 
 /// The whole life of a song: a tag edit renews both file times, and no later change may make the song
@@ -255,9 +311,46 @@ fn another_file_under_a_removed_name_gets_its_own_date() {
 
   let other = core.lib.abs(&track_with_ext(&report, "mp3"));
   std::fs::copy(other, &abs).unwrap();
-  let recent = now() - 2 * DAY;
-  set_mtime(&abs, recent);
-  assert_eq!(one(&core, &at).added_at, recent);
+  set_mtime(&abs, now() - 2 * DAY);
+  let added = one(&core, &at).added_at;
+  // Windows gives a name that is made again within 15 s its old creation time back.
+  assert!(added > now() - DAY, "{added}");
+}
+
+/// A lock (or a hiccup of the drive) partway through a file looks like a broken file to the tag reader.
+/// The song is left for a later run, never marked as unreadable.
+#[cfg(windows)]
+#[test]
+fn a_passing_read_error_does_not_mark_a_song_as_unreadable() {
+  use std::os::windows::io::AsRawHandle;
+  #[link(name = "kernel32")]
+  extern "system" {
+    fn LockFile(file: *mut std::ffi::c_void, at: u32, at_high: u32, len: u32, len_high: u32) -> i32;
+  }
+  let (s, core) = seeded(24);
+  core.scan().unwrap();
+  let locked: Vec<RelPath> = ["mp3", "m4a", "flac"]
+    .map(|ext| track_with_ext(&s.report, ext))
+    .to_vec();
+  let holders: Vec<std::fs::File> = locked
+    .iter()
+    .map(|r| {
+      let abs = core.lib.abs(r);
+      let f = std::fs::OpenOptions::new().read(true).write(true).open(&abs).unwrap();
+      let len = f.metadata().unwrap().len() as u32;
+      // SAFETY: the handle is open for the call; the locked range ends with the file.
+      assert_ne!(unsafe { LockFile(f.as_raw_handle(), len - 64, 0, 64, 0) }, 0);
+      f
+    })
+    .collect();
+  let steps = fill_all(&core, 10);
+  let sum = |f: fn(&FillStep) -> usize| steps.iter().map(f).sum::<usize>();
+  assert_eq!(sum(|s| s.unreadable), 0);
+  drop(holders);
+  // Whatever could not be read is read by the next run.
+  fill_all(&core, 10);
+  assert_eq!(unread(&core), 0);
+  assert_eq!(core.tracks().unwrap(), s.want);
 }
 
 #[test]

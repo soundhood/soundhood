@@ -5,6 +5,7 @@ import android.os.Handler
 import android.os.Looper
 import android.util.Log
 import android.view.View
+import android.view.WindowManager
 import android.webkit.WebView
 import app.tauri.annotation.Command
 import app.tauri.annotation.InvokeArg
@@ -38,9 +39,17 @@ class ProtonLoginArgs {
 @InvokeArg
 class ProtonSyncArgs {
   lateinit var libraryDir: String
-  var remoteDir: String = "Music"
-  /** "down" (Proton → phone), "up" (phone → Proton) or "both" (down, then up). Nothing is ever deleted. */
-  var direction: String = "both"
+  /**
+   * rclone's arguments for Proton → phone and for phone → Proton, as the Rust side worked them out
+   * (src/sync.rs, with its tests); empty = not asked for. Down is run before up. Nothing is ever deleted.
+   */
+  var down: List<String> = emptyList()
+  var up: List<String> = emptyList()
+}
+
+@InvokeArg
+class KeepScreenOnArgs {
+  var on: Boolean = false
 }
 
 @InvokeArg
@@ -416,27 +425,7 @@ step("https youtube robots", lambda: urllib.request.urlopen("https://www.youtube
       val ctx = activity.applicationContext
       try {
         if (!Rclone.isConnected(ctx)) { invoke.reject("Not connected to Proton Drive"); return@thread }
-        val remote = "${Rclone.REMOTE}:" + args.remoteDir.trim('/')
-        val local = args.libraryDir.trimEnd('/')
-        val common = listOf(
-          // size-only: the phone's copy of the library was not made by rclone, so file times differ
-          // everywhere; comparing by size avoids re-copying thousands of identical files.
-          "--size-only", "--transfers", "2", "--checkers", "2",
-          // Proton throttles bursts (429): keep well under its rate and let rclone retry patiently.
-          "--tpslimit", "4", "--tpslimit-burst", "8", "--retries", "5", "--low-level-retries", "20",
-          "--stats", "2s", "--stats-one-line", "--stats-log-level", "NOTICE", "-v",
-          // A pattern without a "/" matches its name in every folder, the library root included. A
-          // leading "**/" would need a folder in front, so root-level files would slip through.
-          "--exclude", ".thumbnails/**", "--exclude", ".nomedia", "--exclude", "*.tmp", "--exclude", "*.part",
-          "--exclude", ".stfolder/**", "--exclude", ".stignore", "--exclude", "desktop.ini", "--exclude", "Thumbs.db",
-          // Soundhood's own per-device files that must never travel: the phone's bin (deleted
-          // tracks), conflict copies and snapshots, and the hidden temp files of an in-progress write.
-          "--exclude", "_Soundhood/.bin/**", "--exclude", "_Soundhood/conflicts/**",
-          "--exclude", "_Soundhood/snapshots/**", "--exclude", ".soundhood-tmp-*"
-        )
-        val steps = ArrayList<Pair<String, List<String>>>()
-        if (args.direction == "down" || args.direction == "both") steps.add("down" to (listOf("copy", remote, local) + common))
-        if (args.direction == "up" || args.direction == "both") steps.add("up" to (listOf("copy", local, remote) + common))
+        val steps = listOf("down" to args.down, "up" to args.up).filter { it.second.isNotEmpty() }
         val log = StringBuilder()
         var failed: String? = null
         for ((kind, cmd) in steps) {
@@ -478,6 +467,20 @@ step("https youtube robots", lambda: urllib.request.urlopen("https://www.youtube
     )
     activity.runOnUiThread {
       PlaybackService.update(activity.applicationContext, now)
+      invoke.resolve(JSObject().apply { put("ok", true) })
+    }
+  }
+
+  /**
+   * The screen stays on while the host rewrites song files (a clean-up, its undo): without it Android
+   * would put the app to sleep in the middle. Called by the Rust side only (src/mobile.rs).
+   */
+  @Command
+  fun keepScreenOn(invoke: Invoke) {
+    val args = invoke.parseArgs(KeepScreenOnArgs::class.java)
+    activity.runOnUiThread {
+      val flag = WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON
+      if (args.on) activity.window.addFlags(flag) else activity.window.clearFlags(flag)
       invoke.resolve(JSObject().apply { put("ok", true) })
     }
   }

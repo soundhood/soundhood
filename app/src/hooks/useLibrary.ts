@@ -36,7 +36,7 @@ export function useLibrary({ setStatus }: { setStatus: Setter<string> }) {
   useEffect(() => {
     folderRef.current = folder;
   }, [folder]);
-  useSongDates({ folderRef, setAllTracks });
+  useSongDates({ folderRef, sortMode, setAllTracks });
 
   // The fixture root the host returned (remembered); the test library is shown when the current
   // library is that folder.

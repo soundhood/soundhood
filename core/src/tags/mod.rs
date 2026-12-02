@@ -216,7 +216,11 @@ fn chosen_picture(f: &TaggedFile) -> Option<&Picture> {
 fn open(path: &Path) -> Result<Opened> {
   let file = std::fs::File::open(path)?;
   guarded(path, || {
-    let err = |e: lofty::error::FileParseError| Error::Tag(format!("{}: {}", path.display(), error_chain(&e)));
+    // What the system refused (a lock, a drive that went away) says nothing about the file.
+    let err = |e: lofty::error::FileParseError| match os_error(&e) {
+      Some(io) => Error::Io(io),
+      None => Error::Tag(format!("{}: {}", path.display(), error_chain(&e))),
+    };
     let options = ParseOptions::new();
     let mut probe = Probe::new(BufReader::new(file)).options(options);
     if let Some(ft) = FileType::from_path(path) {
@@ -303,6 +307,18 @@ fn probe(path: &Path) -> Result<FileType> {
       .file_type()
       .ok_or_else(|| Error::Tag(format!("{}: unknown audio format", path.display())))
   })
+}
+
+/// The error of the operating system behind `e`, if that is the cause.
+fn os_error(e: &(dyn std::error::Error + 'static)) -> Option<std::io::Error> {
+  let mut cause = Some(e);
+  while let Some(c) = cause {
+    if let Some(code) = c.downcast_ref::<std::io::Error>().and_then(|io| io.raw_os_error()) {
+      return Some(std::io::Error::from_raw_os_error(code));
+    }
+    cause = c.source();
+  }
+  None
 }
 
 /// An error with its whole `source()` chain: lofty 0.25's own message is often only "failed to

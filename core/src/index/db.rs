@@ -1,14 +1,15 @@
 //! Opening the index: pragmas, the FTS5 assertion, numbered migrations, the meta rows.
 
+use super::dates;
 use crate::error::{Error, Result};
 use rusqlite::{params, Connection, OptionalExtension};
 use std::path::Path;
 use std::time::Duration;
 
 /// Migration N is `MIGRATIONS[N - 1]`; `schema.sql` (lead-owned) is migration 1. A later
-/// migration is a new numbered file under `migrations/`, appended here, never an edit of an
-/// earlier one.
-const MIGRATIONS: &[&str] = &[include_str!("schema.sql"), include_str!("migrations/0002_dates.sql")];
+/// migration is a new numbered file, appended here, never an edit of an earlier one. An older version
+/// refuses an index with a newer number, so what it can do without (`dates.sql`) is no migration.
+const MIGRATIONS: &[&str] = &[include_str!("schema.sql")];
 
 /// How the artist side of a file name joins credited artists (DECISIONS, Phase 0): all of them,
 /// joined with ", ", primary first.
@@ -31,6 +32,7 @@ pub(super) fn open(path: &Path, root: &Path) -> Result<Connection> {
     ));
   }
   migrate(&mut conn)?;
+  dates::prepare(&mut conn)?;
   let root = root.to_string_lossy();
   let tx = conn.transaction()?;
   tx.execute(
@@ -64,6 +66,15 @@ pub(super) fn set_meta(conn: &Connection, k: &str, v: &str) -> Result<()> {
   Ok(())
 }
 
+/// The value recorded in `meta` under `k`, if there is one.
+pub(super) fn meta(conn: &Connection, k: &str) -> Result<Option<String>> {
+  Ok(
+    conn
+      .query_row("SELECT v FROM meta WHERE k = ?1", [k], |r| r.get(0))
+      .optional()?,
+  )
+}
+
 /// The schema version recorded in `meta`, 0 for a brand-new file.
 pub(super) fn schema_version(conn: &Connection) -> Result<usize> {
   let has_meta = conn
@@ -77,16 +88,19 @@ pub(super) fn schema_version(conn: &Connection) -> Result<usize> {
   if !has_meta {
     return Ok(0);
   }
-  let v: Option<String> = conn
-    .query_row("SELECT v FROM meta WHERE k = 'schema_version'", [], |r| r.get(0))
-    .optional()?;
+  let v = meta(conn, "schema_version")?;
   Ok(v.and_then(|v| v.parse().ok()).unwrap_or(0))
 }
 
 /// Applies every migration newer than the recorded version, each in its own transaction together
 /// with its version bump, so a crash leaves the file at a whole version.
 fn migrate(conn: &mut Connection) -> Result<()> {
-  let current = schema_version(conn)?;
+  let mut current = schema_version(conn)?;
+  // A test build counted the dates as migration 2 (no release did): the schema is still the first one.
+  if current == 2 && meta(conn, dates::YEARS_READ)?.is_none() {
+    set_meta(conn, "schema_version", "1")?;
+    current = 1;
+  }
   if current > MIGRATIONS.len() {
     return Err(Error::Other(format!(
       "the index was written by a newer Soundhood (schema {current}, this build knows {}); \
@@ -125,9 +139,37 @@ mod tests {
     assert_eq!(sync, 1, "NORMAL");
   }
 
-  /// An index of the first schema gets its years: an eight-digit date was kept without one.
+  /// 0.3.2 opens an index only when its schema version is at most 1: that must stay, or going back to
+  /// it would leave the library unable to open.
   #[test]
-  fn the_dates_migration_fills_years_from_eight_digit_dates() {
+  fn the_schema_version_stays_the_one_0_3_2_knows() {
+    let d = tempfile::tempdir().unwrap();
+    let path = d.path().join("i.sqlite");
+    let conn = open(&path, Path::new("/lib")).unwrap();
+    assert_eq!(schema_version(&conn).unwrap(), 1);
+    let has = |conn: &Connection| -> i64 {
+      let sql = "SELECT count(*) FROM sqlite_master WHERE name = 'removed_dates'";
+      conn.query_row(sql, [], |r| r.get(0)).unwrap()
+    };
+    assert_eq!(has(&conn), 1);
+    // An index a test build left with number 2, the table in it already.
+    conn
+      .execute("DELETE FROM meta WHERE k = ?1", [dates::YEARS_READ])
+      .unwrap();
+    set_meta(&conn, "schema_version", "2").unwrap();
+    drop(conn);
+    let conn = open(&path, Path::new("/lib")).unwrap();
+    assert_eq!((schema_version(&conn).unwrap(), has(&conn)), (1, 1));
+    // A real migration 2 of a later version is refused, as any newer one.
+    set_meta(&conn, "schema_version", "2").unwrap();
+    drop(conn);
+    let err = open(&path, Path::new("/lib")).unwrap_err();
+    assert!(err.to_string().contains("newer Soundhood"), "{err}");
+  }
+
+  /// An index of 0.3.2 gets the years it did not find in the dates it kept, once, without opening a file.
+  #[test]
+  fn the_dates_0_3_2_kept_without_a_year_get_theirs_once() {
     let d = tempfile::tempdir().unwrap();
     let path = d.path().join("i.sqlite");
     let conn = Connection::open(&path).unwrap();
@@ -138,19 +180,27 @@ mod tests {
         "INSERT INTO roots(id, path) VALUES (1, '/lib');
          INSERT INTO tracks(rel_path, mtime, size, added_at, title, year, release_date) VALUES
            ('a.m4a', 1, 1, 5, 'A', NULL, '20190301'), ('b.m4a', 1, 1, 5, 'B', 2015, '2015-02-03'),
-           ('c.m4a', 1, 1, 5, 'C', NULL, 'circa 70'), ('d.m4a', 1, 1, 5, 'D', NULL, NULL);",
+           ('c.m4a', 1, 1, 5, 'C', NULL, 'circa 70'), ('d.m4a', 1, 1, 5, 'D', NULL, NULL),
+           ('e.m4a', 1, 1, 5, 'E', NULL, '01/03/2019'), ('f.m4a', 1, 1, 5, 'F', NULL, '1 Mar 2019'),
+           ('g.m4a', 1, 1, 5, 'G', NULL, '201903');",
       )
       .unwrap();
     drop(conn);
+    let years = |conn: &Connection| -> Vec<Option<i64>> {
+      let mut stmt = conn.prepare("SELECT year FROM tracks ORDER BY rel_path").unwrap();
+      let rows = stmt.query_map([], |r| r.get(0)).unwrap();
+      rows.collect::<rusqlite::Result<_>>().unwrap()
+    };
     let conn = open(&path, Path::new("/lib")).unwrap();
-    let mut stmt = conn.prepare("SELECT year FROM tracks ORDER BY rel_path").unwrap();
-    let years: Vec<Option<i64>> = stmt
-      .query_map([], |r| r.get(0))
-      .unwrap()
-      .collect::<rusqlite::Result<_>>()
+    let all = [Some(2019), Some(2015), None, None, Some(2019), Some(2019), Some(2019)];
+    assert_eq!(years(&conn), all);
+    assert_eq!(schema_version(&conn).unwrap(), 1);
+    // Done once: a later open does not go through the rows again.
+    conn
+      .execute("UPDATE tracks SET year = NULL WHERE rel_path = 'e.m4a'", [])
       .unwrap();
-    assert_eq!(years, [Some(2019), Some(2015), None, None]);
-    assert_eq!(schema_version(&conn).unwrap(), MIGRATIONS.len());
+    drop(conn);
+    assert_eq!(years(&open(&path, Path::new("/lib")).unwrap())[4], None);
   }
 
   #[test]

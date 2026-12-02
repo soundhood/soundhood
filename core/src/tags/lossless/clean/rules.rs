@@ -44,10 +44,12 @@ pub(super) fn is_video_category(genre: &str) -> bool {
 }
 
 /// Names that start like this are kept, whatever follows: loudness, gapless info, database ids, the
-/// cue data of DJ programs, chapters.
-const KEPT_PREFIXES: [&str; 15] = [
+/// cue data of DJ programs, chapters, lyrics, ratings. Lower case, compared as written and also
+/// without spaces, `_` and `-`.
+const KEPT_PREFIXES: [&str; 23] = [
   "replaygain",
   "r128_",
+  "mp3gain",
   "itunsmpb",
   "itunnorm",
   "itunpgap",
@@ -61,26 +63,40 @@ const KEPT_PREFIXES: [&str; 15] = [
   "chapter",
   "fmps_",
   "lyrics",
+  "synclyric",
+  "syncedlyric",
+  "unsynclyric",
+  "unsyncedlyric",
+  "cuepoint",
+  "energy",
+  "rating",
 ];
 
 /// Names of freeform items (MP4 freeform atoms, TXXX frames, Vorbis comments) that hold music data,
 /// lower case, without spaces, `_` and `-`.
-const KEPT_NAMES: [&str; 92] = [
+const KEPT_NAMES: [&str; 102] = [
   "title",
   "titlesort",
+  "titlesortorder",
   "subtitle",
   "version",
   "artist",
   "artists",
   "artistsort",
   "artistssort",
+  "artistsortorder",
   "album",
   "albumsort",
+  "albumsortorder",
   "albumartist",
   "albumartists",
   "albumartistsort",
+  "albumartistssort",
+  "albumartistsortorder",
   "date",
   "year",
+  "recordingdate",
+  "origyear",
   "originaldate",
   "originalyear",
   "originalreleasedate",
@@ -89,10 +105,12 @@ const KEPT_NAMES: [&str; 92] = [
   "releasedate",
   "releasetime",
   "tracknumber",
+  "tracknum",
   "track",
   "tracktotal",
   "totaltracks",
   "discnumber",
+  "discnum",
   "disc",
   "disctotal",
   "totaldiscs",
@@ -100,7 +118,9 @@ const KEPT_NAMES: [&str; 92] = [
   "setsubtitle",
   "composer",
   "composersort",
+  "composersortorder",
   "lyricist",
+  "lyric",
   "writer",
   "author",
   "arranger",
@@ -114,6 +134,8 @@ const KEPT_NAMES: [&str; 92] = [
   "band",
   "remixer",
   "mixartist",
+  "involvedpeople",
+  "musiciancredits",
   "producer",
   "engineer",
   "mixer",
@@ -131,7 +153,6 @@ const KEPT_NAMES: [&str; 92] = [
   "key",
   "initialkey",
   "mood",
-  "energylevel",
   "bpm",
   "tempo",
   "language",
@@ -154,10 +175,9 @@ const KEPT_NAMES: [&str; 92] = [
   "releasestatus",
   "releasecountry",
   "asin",
-  "rating",
   "playcount",
-  "unsyncedlyrics",
-  "syncedlyrics",
+  // Which speaker each channel of a FLAC is for: without it the sound changes.
+  "waveformatextensiblechannelmask",
 ];
 
 /// Pictures and cue sheets stored as text: kept as they are (a picture is judged as a picture).
@@ -246,10 +266,13 @@ const TEXT_NAMES: [&str; 14] = [
 /// A freeform item by its name (an MP4 freeform atom's name, a TXXX description, a Vorbis key).
 pub(super) fn named(name: &str) -> Verdict {
   let name = name.trim().to_lowercase();
-  if KEPT_PREFIXES.iter().any(|p| name.starts_with(p)) {
+  let plain: String = name.chars().filter(|c| !matches!(c, ' ' | '_' | '-' | '.')).collect();
+  if KEPT_PREFIXES
+    .iter()
+    .any(|p| name.starts_with(p) || plain.starts_with(p))
+  {
     return Keep;
   }
-  let plain: String = name.chars().filter(|c| !matches!(c, ' ' | '_' | '-' | '.')).collect();
   let is = |list: &[&str]| list.contains(&plain.as_str());
   if plain == "genre" {
     Genre
@@ -410,6 +433,36 @@ mod tests {
       "CHAPTER001NAME",
       "COMPILATION",
       "METADATA_BLOCK_PICTURE",
+      // The channel map of a FLAC with more than two channels: the sound depends on it.
+      "WAVEFORMATEXTENSIBLE_CHANNEL_MASK",
+      "MP3GAIN_MINMAX",
+      "MP3GAIN_UNDO",
+      "mp3gain_album_minmax",
+      "ORIGYEAR",
+      "RECORDINGDATE",
+      "Recording Date",
+      "ARTISTSORTORDER",
+      "ALBUMARTISTSORTORDER",
+      "ALBUMSORTORDER",
+      "TITLESORTORDER",
+      "COMPOSERSORTORDER",
+      "ALBUMARTISTSSORT",
+      "INVOLVEDPEOPLE",
+      "MUSICIANCREDITS",
+      "TRACKNUM",
+      "DISCNUM",
+      "LYRIC",
+      "SYNCLYRICS",
+      "SYNCEDLYRIC",
+      "UNSYNCED LYRICS",
+      "UnsyncLyrics",
+      "RATING",
+      "RATING WMP",
+      "Rating:BANSHEE",
+      "CUEPOINTS",
+      "Cue Points",
+      "ENERGY",
+      "EnergyLevel",
     ] {
       assert_eq!(named(name), Keep, "{name}");
     }
