@@ -47,7 +47,7 @@ layout despite the name).
 ## Where each feature plugs in
 
 - **Settings**: `features/settings/SettingsSheet.tsx`, mounted first in `Overlays.tsx`. Its groups
-  come from their features: `LibraryGroup` (`features/settings`), `YouTubeGroup` (`features/ingest`),
+  come from their features: `LibraryGroup` and `SoundGroup` (`features/settings`), `YouTubeGroup` (`features/ingest`),
   `ProtonGroup` (`features/sync`, phone only, with Check Proton Drive: `CheckRows`, `useProtonCheck`); Song tools, Appearance, Log, About and the hidden Developer
   group are in the sheet itself. Its sub-sheets are View log (`features/log/LogSheet.tsx`), Links
   waiting (`features/ingest/LinksWaitingSheet.tsx`) and the check's result (`features/sync/CheckSheet.tsx`). The sheet registers Ctrl+comma;
@@ -55,6 +55,8 @@ layout despite the name).
   the "downloader is off" toast). `useProton` refreshes while it is open (`phone.mSettings`). The
   Appearance switch "Show the queue beside the list" appears only when the sheet is given a
   `queuePane` prop, which `Overlays.tsx` passes where the right pane fits (`QueueUi`'s `paneFits`).
+- **Equalizer**: `features/equalizer/EqualizerSheet.tsx` (mounted in `Overlays.tsx`), opened by the Settings row (`SoundGroup`), the full player and the
+  player bar; its state and its sound are `hooks/useEqualizer.ts` ([ARCHITECTURE](../../../docs/ARCHITECTURE.md#the-sound-path)).
 - **Dialogs**: `features/playlists/cover/CoverSheet.tsx` (a playlist's cover; which picture a playlist shows is
   `usePlaylistCovers`, `hooks/useCovers.ts`), `features/tags/EditTagsDialog.tsx`, `features/dialogs/DeleteTracksDialog.tsx` and
   `DeletePlaylistDialog.tsx`, opened through `useDialogs`; `features/dialogs/WriteReport.tsx` draws
@@ -92,6 +94,7 @@ the shell and the Phase 1 settings add:
 | `downloader_enabled` | `hooks/usePrefs.ts`, `hooks/useStartup.ts` | the Downloader switch; written at the first start of a version with it: on for an existing install, off for a new one |
 | `online_lookups` | `hooks/usePrefs.ts` | the setup's Online lookups switch (nothing reads it yet) |
 | `helper_auto_update` | `hooks/usePrefs.ts` | the setup's Keep download helper updated switch (nothing reads it yet) |
+| `equalizer` | `hooks/useEqualizer.ts` | the equalizer: version, on or off, the preset, the sliders moved by hand, the own presets |
 | `onboarding_done` | `hooks/usePrefs.ts`, `hooks/useStartup.ts` | the first-launch setup is over and never shows again |
 
 The keys from before Phase 1, read at start by `hooks/useStartup.ts`: `library_dir`,

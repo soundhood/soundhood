@@ -2,7 +2,7 @@
 // dialog on wider shells (the Sheet's own container query). It opens from actions.openSettings()
 // (the sidebar, the rail, the phone's header button) and with Ctrl+comma (registered here; the
 // general keyboard map lives elsewhere). Chips on top go to a group (SettingsNav). Groups in DESIGN.md's order, each only
-// with rows that work today: Library, Song tools, YouTube, Online lookups, Proton Drive (phone), Appearance, Log, About, and the hidden
+// with rows that work today: Library, Song tools, Sound, YouTube, Online lookups, Proton Drive (phone), Appearance, Log, About, and the hidden
 // Developer section at the bottom (7 taps on the version row on the phone, Ctrl+Alt+Shift+D on the PC).
 //
 // Appearance shows "Show the queue beside the list" when the shell passes `queuePane` (Overlays.tsx
@@ -22,6 +22,7 @@ import { EnrichRow } from "../enrich/EnrichRow";
 import { LibraryGroup } from "./LibraryGroup";
 import { LookupsGroup } from "./LookupsGroup";
 import { SettingsNav } from "./SettingsNav";
+import { SoundGroup } from "./SoundGroup";
 import "./settings.css";
 
 export interface QueuePaneSetting {
@@ -184,6 +185,7 @@ export function SettingsSheet({ queuePane }: { queuePane?: QueuePaneSetting }) {
         <div className="SettingsGroups" ref={groups}>
           <LibraryGroup />
           <SongToolsGroup />
+          <SoundGroup />
           <YouTubeGroup onShowLinks={() => setSub("links")} />
           <LookupsGroup />
           <ProtonGroup />

@@ -61,6 +61,7 @@ const FIXTURE_ROOT =
  *   event (the app then asks list_tracks);
  * - `sideFailure`: a new playlist is made and its report has this as a failed row ("" = none);
  * - `addPlaylists(names)`: empty playlists of these names join the library (a library with many);
+ * - `realSound()`: songs really play; `songBytes(path)`: the bytes the phone gets for a song instead of silence;
  * - `lyrics`: what the lyrics command answers by file name; the rest of the library has none.
  * window.__soundhoodEmit(event, payload) sends a host event (ytdlp:stdout, ytdlp:done, ...).
  */
@@ -433,7 +434,7 @@ function answer(cmd, args) {
     case "lyrics":
       return structuredClone(mock.lyrics[fileName(relOf(args.path))] ?? null);
     case "read_file_bytes":
-      return arrayBuffer(silentWav(fx.durationOf[fixturePath(args.path)] ?? 1));
+      return arrayBuffer(mock.songBytes?.(args.path) ?? silentWav(fx.durationOf[fixturePath(args.path)] ?? 1));
     case "write_tags":
       if (mock.writeTagsError) throw mock.writeTagsError;
       return writeTags(args.args);
@@ -589,6 +590,9 @@ mockIPC(
 mockConvertFileSrc("windows");
 
 // The screenshots need the app's playing state, not sound: play() resolves without playing.
+// realSound() lets songs really play (equalizer.spec.mjs, which listens to them).
+const { play: realPlay, pause: realPause } = HTMLMediaElement.prototype;
+mock.realSound = () => Object.assign(HTMLMediaElement.prototype, { play: realPlay, pause: realPause });
 HTMLMediaElement.prototype.play = function play() {
   return Promise.resolve();
 };

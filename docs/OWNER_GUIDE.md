@@ -234,6 +234,24 @@ The link stays in the download queue the whole time, also when you close the app
 If a playlist link was half done, its first songs are already there. Change or move them as you like: the next try brings only
 the rest, as long as you do not close the app.
 
+## Equalizer
+
+The equalizer changes how the music sounds: more bass, clearer voices, softer highs. On the phone open Playing and press the
+button with three sliders. On the PC that button is in the bar at the bottom. It is also in **Settings**, **Sound**. The PC and the
+phone each have their own.
+
+1. Turn on **Use the equalizer**.
+2. Choose a **Preset**, for example Rock, Small speakers or Night.
+3. To make your own, move the sliders. Left is bass, right is treble, and the line in the middle means "as recorded". You hear
+   each change at once. **Reset** goes back to the preset.
+4. Press **Save as** and give it a name to keep it. **Delete** takes a preset of yours out again, with **Undo** for a moment.
+
+When you raise bands the app turns the whole sound down a little, so that loud parts do not crackle. Make it up with the volume.
+If a very loud song still crackles a little, move the sliders closer to the middle.
+Turn the switch off and the music sounds exactly as it is recorded.
+
+If the app says that the equalizer cannot run right now, the music plays on without it. Switch it off and on again to try once more.
+
 ## Clean up song files
 
 Songs from YouTube and other places can carry extra data inside the file: the link they came from, a

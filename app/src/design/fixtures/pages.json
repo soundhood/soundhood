@@ -6,6 +6,7 @@
   "Switch",
   "Checkbox",
   "Slider",
+  "BandSlider",
   "Chip",
   "Badge",
   "SearchField",

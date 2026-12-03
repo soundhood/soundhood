@@ -6,7 +6,7 @@
 // React state (features/player/playbackClock.ts): a tick re-renders only what shows them.
 import { useEffect, useMemo, useRef, useState, type SetStateAction } from "react";
 import { convertFileSrc, invoke } from "@tauri-apps/api/core";
-import { createLoader, createUrlSlot, mimeFor } from "../features/player/audioLoader";
+import { createLoader, createUrlSlot, type Reloaded } from "../features/player/audioLoader";
 import { trackArtist, trackTitle } from "../features/library/trackInfo";
 import { createClock } from "../features/player/playbackClock";
 import * as Q from "../features/queue/queueModel";
@@ -36,6 +36,9 @@ const fileName = (path: string) => path.split(/[\\/]/).pop() ?? path;
 
 export function usePlayer({ isMobile, setStatus, allTracks, filteredTracks, openPlaylistView, setPlView, setPlaylist, setArtistView }: PlayerArgs) {
   const audioRef = useRef<HTMLAudioElement | null>(null);
+  // The element itself is replaced when its sound is lost for good (the equalizer: sound.ts).
+  const [audioKey, setAudioKey] = useState(0);
+  const takeOver = useRef<() => void>(() => {});
   const isMobileRef = useRef(isMobile);
   isMobileRef.current = isMobile;
 
@@ -92,7 +95,7 @@ export function usePlayer({ isMobile, setStatus, allTracks, filteredTracks, open
   useEffect(() => {
     const audio = audioRef.current;
     if (audio) audio.muted = muted;
-  }, [muted]);
+  }, [muted, audioKey]);
   // Set by the startup load once the saved settings (the volume among them) have been read.
   const settingsLoadedRef = useRef<boolean>(false);
 
@@ -112,7 +115,7 @@ export function usePlayer({ isMobile, setStatus, allTracks, filteredTracks, open
       }
     }, 400);
     return () => clearTimeout(t);
-  }, [volume]);
+  }, [volume, audioKey]);
 
   useEffect(() => {
     if (!autoplayRef.current) return;
@@ -224,35 +227,28 @@ export function usePlayer({ isMobile, setStatus, allTracks, filteredTracks, open
   }
 
   /** Loads `path` into the released player the same way it was playing, at the saved position. */
-  async function reloadHeldTrack(held: HeldPlayback, path: string) {
+  async function reloadHeldTrack(held: HeldPlayback, path: string, end: (how: Reloaded) => void = () => {}): Promise<void> {
     const audio = audioRef.current;
     // Another song was chosen while the file was written (Next on the headphones): it stays.
-    if (!audio || !loader.isNewest(held.ticket)) return;
-    const t = loader.begin(); // a newer song chosen meanwhile wins over this reload
-    try {
-      let src: string;
-      if (held.viaBytes) {
-        const buf = await invoke<ArrayBuffer>("read_file_bytes", { path });
-        if (!t.live()) return;
-        src = URL.createObjectURL(new Blob([buf], { type: mimeFor(path) }));
-        loader.holdBytes(src);
-      } else {
-        src = convertFileSrc(path);
-      }
-      const resume = () => {
-        if (!t.live()) return;
-        audio.currentTime = held.pos;
-        clock.set({ position: held.pos });
-        if (held.wasPlaying) audio.play().then(() => t.live() && setIsPlaying(true)).catch(() => t.live() && setIsPlaying(false));
-      };
-      audio.addEventListener("loadedmetadata", resume, { once: true, signal: t.signal });
-      audio.src = src;
-      audio.load();
-    } catch (e) {
-      if (!t.live()) return;
-      setIsPlaying(false);
-      setStatus(`Can't reload the playing track: ${String(e).slice(0, 120)}`);
+    if (!audio || !loader.isNewest(held.ticket)) return end("overtaken");
+    const put = (live: () => boolean) => {
+      audio.currentTime = held.pos;
+      clock.set({ position: held.pos });
+      if (held.wasPlaying) audio.play().then(() => live() && setIsPlaying(true)).catch(() => live() && setIsPlaying(false));
+    };
+    await loader.reload(path, held.viaBytes, put, end);
+  }
+
+  /** A fresh audio element; the song goes on in it where it was. */
+  function replaceAudio() {
+    const path = currentPathRef.current;
+    const play = starting;
+    if (loader.reading()) takeOver.current = () => loadPath(path, play);
+    else {
+      const held = releasePlayingTrack(path);
+      takeOver.current = () => held && void reloadHeldTrack(held, path);
     }
+    setAudioKey((k) => k + 1);
   }
 
   /** Stops playback and forgets the current track (its file is gone); the rest of the queue stays. */
@@ -427,6 +423,8 @@ export function usePlayer({ isMobile, setStatus, allTracks, filteredTracks, open
     audio.addEventListener("ended", ended);
     audio.addEventListener("pause", onPause);
     audio.addEventListener("playing", onPlaying);
+    takeOver.current();
+    takeOver.current = () => {};
     return () => {
       audio.removeEventListener("timeupdate", onTime);
       audio.removeEventListener("loadstart", onLoadStart);
@@ -436,7 +434,7 @@ export function usePlayer({ isMobile, setStatus, allTracks, filteredTracks, open
       audio.removeEventListener("pause", onPause);
       audio.removeEventListener("playing", onPlaying);
     };
-  }, [clock]);
+  }, [clock, audioKey]);
 
   // Cover picture embedded in the playing file (front cover), as a blob URL; "" when none. The old
   // picture is let go of when a new one arrives, when nothing plays any more, and at the end.
@@ -531,6 +529,10 @@ export function usePlayer({ isMobile, setStatus, allTracks, filteredTracks, open
 
   return {
     audioRef,
+    audioKey,
+    replaceAudio,
+    /** A song's bytes are on their way. */
+    reading: loader.reading,
     settingsLoadedRef,
     currentPath,
     setCurrentPath,

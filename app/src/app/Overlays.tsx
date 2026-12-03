@@ -1,4 +1,4 @@
-// The shell's overlays slot: the settings sheet (and its sub-sheets), the sheets the screens open
+// The shell's overlays slot: the settings sheet (and its sub-sheets), the equalizer, the sheets the screens open
 // (add to playlist, new playlist, move to folder), the dialogs (edit tags, a playlist's cover, delete), downloads ("Where
 // should this go?" and the running download's toast), the report that ends a tier-1 write, the
 // first-launch setup, and the toasts. Sheets stack in the order they open, not in this order: the
@@ -8,6 +8,7 @@ import { CleanSheet } from "../features/clean/CleanSheet";
 import { DeletePlaylistDialog } from "../features/dialogs/DeletePlaylistDialog";
 import { DeleteTracksDialog } from "../features/dialogs/DeleteTracksDialog";
 import { WriteReport } from "../features/dialogs/WriteReport";
+import { EqualizerSheet } from "../features/equalizer/EqualizerSheet";
 import { EnrichSheet } from "../features/enrich/EnrichSheet";
 import { Downloads } from "../features/ingest/Downloads";
 import { Onboarding } from "../features/onboarding/Onboarding";
@@ -30,6 +31,7 @@ export function Overlays({ picker, closePicker }: { picker: Picker | null; close
       <SettingsSheet queuePane={queuePane} />
       <CleanSheet />
       <EnrichSheet />
+      <EqualizerSheet />
 
       {picker?.kind === "add" && <AddToPlaylistSheet tracks={picker.tracks} onClose={closePicker} />}
       {picker?.kind === "new" && <NewPlaylistSheet tracks={picker.tracks} onClose={closePicker} />}

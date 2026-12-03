@@ -188,7 +188,7 @@ they render as `settings`, `smart` and `more` from the set.
 |---|---|
 | brand | `mark` |
 | transport | `play`, `pause`, `prev`, `next`, `shuffle`, `repeat`, `repeatOne` |
-| player | `queue`, `lyrics`, `playlistAdd`, `playlistRemove`, `more`, `volume`, `volumeMute`, `expand` |
+| player | `queue`, `lyrics`, `playlistAdd`, `playlistRemove`, `more`, `volume`, `volumeMute`, `equalizer`, `expand` |
 | navigation | `playlists`, `artists`, `folders`, `playing`, `search`, `settings`, `sidebar`, `back`, `chevronLeft`, `chevronRight`, `chevronDown`, `chevronUp`, `close` |
 | actions | `plus`, `check`, `edit`, `trash`, `download`, `link`, `paste`, `copy`, `undo`, `sync`, `sort`, `select`, `drag`, `smart`, `filter`, `log`, `globe`, `music` |
 | states | `info`, `warning`, `error`, `done` |
@@ -248,6 +248,17 @@ check. `role="checkbox"`, `aria-checked`.
 with a 1 px inner edge (`--track-edge`) for 3:1 boundary contrast, the filled part in `--purple` up to
 `--percent`, a 12 px `--lilac` knob (16 px on touch) that grows to 1.25x while dragged. Times beside
 it in caption tabular figures. Arrow keys step 5 s (position) or 5 % (volume); Home and End.
+
+**BandSlider.** One of the equalizer's ten upright sliders, side by side without a gap, so a column is as wide a target as there
+is room for and 120 to 176 px high. Its value over it (caption, `--fg-0`), its name under it (`--fg-1`), a 3 px track as the
+Slider's, a 1 px line at zero, the part from zero to the knob in `--purple`, a 16 px `--lilac` knob. Whole steps. The mouse goes
+to where it is pressed, or takes the knob as it is; a finger moves the knob by as far as it moves, a tap goes there; a double
+press goes to zero unless its second half is a drag; the wheel acts only on the slider that has the focus. A drag never scrolls, never closes the sheet, never
+reaches a neighbour. `role="slider"`, upright; arrows 1, Page Up and Page Down 3, Home and End, 0 for zero; read out as "62
+hertz, plus 4 decibels". Off: no fill, the knob in `--fg-disabled`, out of the tab order.
+
+**EqualizerButton.** The player's IconButton for the equalizer: it opens the sheet, so it is no toggle; while the equalizer is
+on the icon is aqua (a marker, as Shuffle's) and its name is "Equalizer, on".
 
 **Chip.** A 32 px pill under a search field: resting outline `--line-strong` with `--fg-1` text;
 pressed `--bg-3` with `--fg-0`. `aria-pressed`. A row of chips scrolls sideways without a scrollbar.
@@ -372,7 +383,7 @@ sheet). Tap or swipe up opens the full player.
 player goes): a top row with "close" and where the music is playing from; the artwork (the largest square the width and the height left
 allow, `--r-xl`); the current lyrics line and the next (from 620 px of height); the title (h2,
 two lines at most) and the artist; the position slider with times; the transport row (shuffle, previous,
-the 64 px aqua play button, next, repeat); a bottom row of queue, lyrics, add to playlist and more. The
+the 64 px aqua play button, next, repeat); a bottom row of queue, lyrics, equalizer, add to playlist and more. The
 space between them grows with the height, the actions sit on the tabs, and it scrolls only when the
 artwork is down to 132 px.
 "More" is a MenuButton with the row menu's items for the playing song alone: Add to playlist, Go to
@@ -395,7 +406,7 @@ words break), the artist, facts such as length and format, and the action row.
 **PlayerBar** (tablet and desktop). 80 px (72 on a tablet) on `--bg-1`, three zones: now playing (56 px
 cover with the tint glow, title over artist, together one button that opens and closes the full
 player, its title underlined under the pointer; add to playlist); the transport (shuffle, previous, the
-40 px aqua play button, next, repeat) over the position slider with times; tools (lyrics, queue, volume
+40 px aqua play button, next, repeat) over the position slider with times; tools (lyrics, equalizer, queue, volume
 icon and a 96 px volume slider, open the full player). On a tablet the times and the volume slider
 hide.
 
@@ -550,10 +561,11 @@ focus goes to the sheet on top, else the heading.
 
 **SettingsSheet.** One component on every device: the phone's settings sheet and the desktop's
 Ctrl+comma dialog. Chips on top, always in view, go to a group; the chip of the group in view is
-pressed. Groups in this order, each a heading (h3, with a lilac icon) over a card (`--bg-0` with a line): Library, Song tools,
+pressed. Groups in this order, each a heading (h3, with a lilac icon) over a card (`--bg-0` with a line): Library, Song tools, Sound,
 Playback, YouTube, Online lookups, Lyrics, Proton Drive, Car, Appearance, Log, About. A row is a label (body-strong) with an
 optional help line (body-sm, `--fg-1`) and one control on the right: a Switch, a Dropdown, a small
-Button, or a value with a chevron that opens a sub-sheet. A group appears only when it has a row that
+Button, or a value with a chevron that opens a sub-sheet. One row is both (SwitchValueRow, the equalizer's): its text with a
+chevron opens the sheet, and a Switch behind a line at its end, 44 px high and wide at least, turns it on and off. A group appears only when it has a row that
 works in this version; rows arrive with the phase that builds them. Copy log is in Log on every
 device. YouTube opens with the **Downloader** switch: while it is off, every download control is
 hidden (the rest of the group, the sidebar's and the rail's Download item) and a link that arrives
@@ -600,6 +612,10 @@ focus of a Select a pointer pressed. Esc or Leave ends Select mode; then the foc
 **Where should this go? sheet.** After a link is shared or pasted, or from the sidebar's Download item
 with an empty link: the link, the folder it lands in (a Dropdown with "New folder"), the playlists it
 joins (a MultiSelect), and Cancel, Queue and the primary Download.
+
+**Equalizer sheet.** A SwitchRow ("Use the equalizer"), the Preset Dropdown, the ten BandSliders and the buttons Reset, Save as
+and Delete; off, all but the switch is off. Every change acts at once, so it has no footer and no aqua. Save as opens a small
+sheet with the name and the one aqua Save (Replace, once it was asked).
 
 **Playlist cover sheet.** A preview square (280 px, 96 px and kept in view while songs are looked through, but not in a
 window lower than 540 px), what it

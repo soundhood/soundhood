@@ -1,7 +1,7 @@
 // FullPlayer. On the phone it fills the main area above the tabs (the mini player goes): a top row
 // with Close and where the music plays from; the artwork, as large as the width and the height left
 // allow (--r-xl); the title (h2, two lines at most) and the artist; the position slider with times;
-// the transport; a bottom row of queue, lyrics, add to playlist and more. The background runs from
+// the transport; a bottom row of queue, lyrics, equalizer, add to playlist and more. The background runs from
 // the artwork tint into --bg-0. Swipe down (touch) or Esc closes it.
 // In a tablet or desktop shell (720 px and wider) the same component is the main area's screen, the
 // transport in the player bar: the artwork beside where it plays from, the title, the artist, facts
@@ -22,6 +22,7 @@ import { cssVars, cx } from "../lib/cx";
 import { formatTime } from "../lib/time";
 import { useFocusReturn } from "../lib/useFocusReturn";
 import { useSwipe } from "../lib/useSwipe";
+import { EqualizerButton } from "./EqualizerButton";
 import { Icon } from "./Icon";
 import { IconButton } from "./IconButton";
 import { Slider, SliderRow } from "./Slider";
@@ -59,6 +60,9 @@ export interface FullPlayerProps {
   /** Shows or hides the lyrics; the button is there only with this and `lyrics`. */
   onLyrics?: () => void;
   onAddToPlaylist?: () => void;
+  /** Opens the equalizer; the button is there on the phone only (wider shells have the player bar's). */
+  onEqualizer?: () => void;
+  equalizerOn?: boolean;
   /** The "more" control, usually a MenuButton. */
   more?: ReactNode;
   className?: string;
@@ -171,6 +175,7 @@ export function FullPlayer(p: FullPlayerProps) {
               onClick={p.onLyrics}
             />
           )}
+          {p.onEqualizer && <EqualizerButton on={!!p.equalizerOn} size={24} className="FullPlayer-equalizer" onClick={p.onEqualizer} />}
           {p.onAddToPlaylist && <IconButton icon="playlistAdd" label="Add to playlist" onClick={p.onAddToPlaylist} />}
           {p.more}
         </div>

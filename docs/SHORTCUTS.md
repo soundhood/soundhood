@@ -103,6 +103,17 @@ and plays it. The second press does only that: it presses nothing on the opened 
 | Enter, Space | Pick the cover that has the focus |
 | Esc | Empty the search in the sheet, else close the sheet (nothing is changed) |
 
+## Equalizer
+
+| Keys | Action |
+|---|---|
+| Up, Right; Down, Left | One decibel up, down, on the slider that has the focus |
+| Page Up, Page Down | Three decibels up, down |
+| Home, End | All the way down, up |
+| 0 | Back to zero |
+
+Tab goes from slider to slider. Ctrl+arrows mean the song and the volume there too.
+
 ## Queue
 
 | Keys | Action |

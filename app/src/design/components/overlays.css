@@ -518,6 +518,46 @@ button.SettingRow {
   row-gap: var(--sp-2);
 }
 
+/* A row in two parts (SwitchValueRow): the text opens a sheet, the Switch behind the line switches. */
+.SettingRow.is-split {
+  column-gap: 0;
+  align-items: stretch;
+  padding: 0;
+}
+
+.SettingRow-open,
+.SettingRow-switch {
+  display: grid;
+  align-items: center;
+  padding: var(--sp-2) var(--gutter);
+  cursor: pointer;
+  transition: background-color var(--dur-xs) var(--ease-standard);
+}
+
+.SettingRow-open {
+  grid-template-columns: minmax(0, 1fr) auto;
+  column-gap: var(--sp-4);
+  width: 100%;
+  text-align: left;
+}
+
+.SettingRow-open > .Icon {
+  color: var(--fg-1);
+}
+
+.SettingRow-switch {
+  box-shadow: inset 1px 0 0 var(--line);
+}
+
+.SettingRow-open:hover,
+.SettingRow-switch:hover {
+  background-color: var(--hover);
+}
+
+.SettingRow-open:focus-visible {
+  outline-offset: -2px;
+}
+
 .SettingRow-label {
   font: var(--t-body-strong);
 }
