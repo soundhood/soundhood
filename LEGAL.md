@@ -76,7 +76,9 @@ the pinned minimum.
 
 Only for:
 
-- downloads the user started;
+- downloads the user started. One that YouTube refuses is tried again by itself, when a VPN that was on is off and after
+  15, 30 and 60 minutes: at most three times, while the screen says so and **Stop** ends it. Whether a VPN is on is asked of
+  the system, not of the network;
 - on the phone, **Update** on the **Download helper** row when tapped; on the PC from Phase 2,
   **Update download helper**, **Repair helper** and the version check described above;
 - on the phone, **Network check** when tapped: a diagnostic that looks up and connects to YouTube, to

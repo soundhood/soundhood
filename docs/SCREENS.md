@@ -239,7 +239,7 @@ order:
 - **YouTube.** The **Downloader** switch. While it is off the rest of the group, the sidebar's and
   the rail's Download item, Ctrl+V and shared links are all off; a link that arrives anyway gets a
   toast saying where to turn it on. While it is on: the last failed download as an error row (Copy
-  log, Retry); **Download a link** (a field, **Add** and **Paste**, both opening "Where should this
+  log, Retry), or the one that waits because [YouTube refused it](#when-youtube-refuses-a-download); **Download a link** (a field, **Add** and **Paste**, both opening "Where should this
   go?"); with links waiting, **Download queue (N)** and **Links waiting** (a sub-sheet: each link with
   the folder and playlists it goes into, Copy and Remove, and Download queue). On the phone also the
   **Download helper** (the yt-dlp version, **Update**) and **Network check**; the PC's helper comes with
@@ -335,6 +335,7 @@ sheet opens when the setup closes (never under it).
   Whole channels are refused (a toast, or in the sheet a "Not taken" row with the reason), and so is
   a download before a music folder is chosen. A queued run that meets such a link stops there, and a
   toast says how many links still wait.
+- **YouTube refuses** a download: no failure, it waits ([below](#when-youtube-refuses-a-download)).
 - **Enrich new downloads** (Settings, Online lookups). Once a download's songs are filed they are looked up in the
   background, and the year, album, genre and lyrics they lack are added when the answer is certain: one change per download,
   and a toast that says what ("Added to Paper Bloom: year 1998, album Sea Glass, genre Rock, lyrics", "Enriched 3 songs: ...") with
@@ -343,6 +344,33 @@ sheet opens when the setup closes (never under it).
   Proton Drive check, undo or other write goes (in a queue, between two links). A download pressed meanwhile starts right after. A song
   that plays gets its lyrics then and the rest, in the same change, when another song plays. Undo pressed while a download
   or a Proton Drive check runs: the toast comes back and says so. What was undone is not added by itself again.
+
+### When YouTube refuses a download
+
+YouTube sometimes takes a connection for a robot and turns its downloads away, often the address of a VPN that many people
+share. It comes and goes. Then nothing has failed: the link waits and is tried again. No other error is taken for it (no
+network, a private or removed video), nor a title that holds such words.
+
+- **The notice.** A bar above the player stays, on the PC and the phone, on every screen: **YouTube refused the download**.
+  With a VPN on: "Your VPN is on, and YouTube often refuses VPN addresses. Turn it off and the download goes on by itself, or
+  wait: next try in 15 minutes." With it off, or when the app cannot tell: "YouTube is refusing this connection for now. Next
+  try in 15 minutes." The minutes count down. **Try now**, **Stop** and **Why?**. It covers no song and no button, and sheets
+  lie over it. Settings shows the same as an error row with Copy log, and so does Links waiting, where the link says it too.
+  yt-dlp's own lines are in the log.
+- **When it goes on.** When a VPN that was on is off (seen within about 6 seconds; off for a moment, as when it connects
+  again, is not enough), after 15, then 30, then 60 minutes, or with Try now. At most three tries by itself; Try now does not
+  count and leaves the wait as long as it was. Then **YouTube still refuses**, "Try again later.", with **Retry** and **Close**.
+- **The link** is in the download queue meanwhile, with its folder and playlists, also one that Download on the PC started
+  without it. The rest of a queue that ran waits behind it and goes on after it. **Stop** leaves all of them in the queue.
+  Closing the app too: at the next start nothing waits and nothing starts by itself.
+- **What is pressed while a link waits.** Download for another link, Download queue and the Retry of another link all mean
+  Try now: the link that waits is tried first, what was pressed comes after it. Queue only keeps the link. Removing the link
+  that waits ends the wait, and so do switching the downloader off and opening another music folder.
+- **Nothing is locked.** Undo, edits, the clean-up, Enrich songs and the check of Proton Drive work as always. A try that meets
+  work that has to be alone starts when that is over ("next try when other work is done").
+- **Why?** opens a small help: what happens, and what helps: turn the VPN off for the download; choose another country; let
+  the VPN leave out only the downloader (on the PC with its full path and **Copy**, on the phone the Soundhood app), with
+  what that means; or wait. An old downloader can be refused too: on the phone **Update** is there.
 
 ## Dialogs
 
