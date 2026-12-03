@@ -1,7 +1,8 @@
 // Behaviour of getting music in on the mocked UI: pasting a link anywhere (Ctrl+V outside a text
 // field) opens "Where should this go?" and downloads into the remembered folder and playlists, as
 // the old download box did (the owner's migration rule); the sidebar's Download item; the running
-// download's toast; a refused download stops the queue with an error row; channel links; the
+// download's toast; a failed download stops the queue with an error row (one YouTube refused waits:
+// refused.spec.mjs); channel links; the
 // downloader switch (switched off, nothing more starts: not the queue's next link, not a Retry);
 // one download at a time (a Retry pressed while another runs starts nothing, keeps its error row and
 // says why; the running one is filed into its own playlists; Undo last change waits for its end; a
@@ -9,7 +10,7 @@
 // the download worked and which playlist missed it); a queued run that stops on a channel link (the
 // links left still wait);
 // Enter in the New folder field; the links waiting with copy and remove; the narrow window. On the
-// phone: a shared link, a refused queue, Cancel, a Retry tapped while another download runs.
+// phone: a shared link, a failed queue, Cancel, a Retry tapped while another download runs.
 import { readFileSync } from "node:fs";
 import { expect, test } from "./harness.mjs";
 import { openSettings, settingRow, status } from "./ui.mjs";
@@ -150,7 +151,7 @@ test.describe("desktop layout (platform windows)", { tag: "@desktop" }, () => {
     expect(await overflow(".WhereSheet .Sheet-body")).toEqual({ page: 0, sheet: 0 });
   });
 
-  test("a refused download stops the queue with an error row; the link stays queued", async ({ app, page }) => {
+  test("a failed download stops the queue with an error row; the link stays queued", async ({ app, page }) => {
     await beforeLoad(page, () => {
       window.__soundhoodMock.store.set("share_queue", [
         { url: "https://www.youtube.com/watch?v=aaaaaaaaaaa", added: 3 },
@@ -170,13 +171,13 @@ test.describe("desktop layout (platform windows)", { tag: "@desktop" }, () => {
     await expect(sheet(page).getByRole("button", { name: "Download queue (2)" })).toBeVisible();
     await expect(toast(page, "Downloading 2 of 3")).toBeVisible();
 
-    // The second meets the bot wall: nothing else is started.
-    await emit(page, "ytdlp:stderr", "ERROR: [youtube] bbbbbbbbbbb: Sign in to confirm you're not a bot");
+    // The second is gone: nothing else is started.
+    await emit(page, "ytdlp:stderr", "ERROR: [youtube] bbbbbbbbbbb: Video unavailable");
     await emit(page, "ytdlp:done", 1);
-    await expect(toast(page, "Queue stopped: YouTube refused this connection. Turn off your VPN, or wait an hour, then press Retry.")).toBeVisible();
+    await expect(toast(page, "Queue stopped: [youtube] bbbbbbbbbbb: Video unavailable")).toBeVisible();
     const error = sheet(page).locator(".ErrorRow");
     await expect(error).toContainText("Queue stopped");
-    await expect(error).toContainText("YouTube refused this connection. Turn off your VPN, or wait an hour, then press Retry.");
+    await expect(error).toContainText("[youtube] bbbbbbbbbbb: Video unavailable");
     await expect(error.getByRole("button", { name: "Copy log" })).toBeVisible();
     await page.waitForTimeout(1000);
     expect(await ipcCount(page, "downloads")).toBe(2);
@@ -201,7 +202,7 @@ test.describe("desktop layout (platform windows)", { tag: "@desktop" }, () => {
     await openSettings(app, page);
     await sheet(page).getByRole("button", { name: "Download queue (3)" }).click();
     await expect.poll(() => ipcCount(page, "downloads")).toBe(1);
-    await emit(page, "ytdlp:stderr", "ERROR: [youtube] aaaaaaaaaaa: Sign in to confirm you're not a bot");
+    await emit(page, "ytdlp:stderr", "ERROR: [youtube] aaaaaaaaaaa: Video unavailable");
     await emit(page, "ytdlp:done", 1);
     const retry = toast(page, "Queue stopped").getByRole("button", { name: "Retry" });
     await expect(retry).toBeVisible();
@@ -669,19 +670,19 @@ test.describe("phone layout (platform android)", { tag: "@phone" }, () => {
     await expect(helperButtons()).toHaveText(["Update", "Check"]);
   });
 
-  test("a refused phone download stops the queue", async ({ app, page }) => {
+  test("a failed phone download stops the queue", async ({ app, page }) => {
     await beforeLoad(page, () => {
       const m = window.__soundhoodMock;
       m.store.set("share_queue", [
         { url: "https://www.youtube.com/watch?v=aaaaaaaaaaa", added: 2 },
         { url: "https://www.youtube.com/watch?v=bbbbbbbbbbb", added: 1 },
       ]);
-      m.phoneDownload = { exitCode: 1, files: [], log: "ERROR: [youtube] aaaaaaaaaaa: Sign in to confirm you're not a bot\n" };
+      m.phoneDownload = { exitCode: 1, files: [], log: "ERROR: [youtube] aaaaaaaaaaa: Video unavailable\n" };
     });
     await app.open();
     await openPhoneSettings(app, page);
     await sheet(page).getByRole("button", { name: "Download queue (2)" }).tap();
-    await expect(toast(page, "Queue stopped: YouTube refused this connection. Turn off your VPN, or wait an hour, then press Retry.")).toBeVisible();
+    await expect(toast(page, "Queue stopped: [youtube] aaaaaaaaaaa: Video unavailable")).toBeVisible();
     await expect(sheet(page).locator(".ErrorRow")).toContainText("Queue stopped");
     await page.waitForTimeout(1000);
     expect(await ipcCount(page, "downloads")).toBe(1);

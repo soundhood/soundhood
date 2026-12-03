@@ -34,7 +34,8 @@ const FIXTURE_ROOT =
  * - `proton`: what proton_status answers; `protonLoginError`: the reason the next proton_login is refused with;
  * - `downloads`: every ytdlp_download_audio call (desktop), `phoneDownload`: the next phone result;
  * - `downloadError`: a reason the next ytdlp_download_audio call is refused with, a plain string as
- *   the host's start errors arrive;
+ *   the host's start errors arrive; `phoneDownloadError`: what the phone's downloads fail with while it is set;
+ * - `vpn`: what vpn_state answers, `vpnLooks` how often it was asked; `downloaderPath`: the downloader's full path;
  * - `history`: the journal behind last_change / undo_last / undo_batch (core/CONTRACT.md "Host IPC"),
  *   newest last; it starts empty, so the baselines have nothing to undo; `undone`: the batch ids
  *   undone so far (undo_batch refuses them again, as the core does);
@@ -67,6 +68,10 @@ const mock = {
   downloads: [],
   phoneDownload: { exitCode: 0, files: [], log: "" },
   downloadError: "",
+  phoneDownloadError: "",
+  vpn: "unknown",
+  vpnLooks: 0,
+  downloaderPath: "C:\\Users\\user\\AppData\\Local\\Soundhood\\yt-dlp.exe",
   sideFailure: "",
   history: [],
   undone: [],
@@ -416,14 +421,20 @@ function answer(cmd, args) {
         throw reason;
       }
       return null;
+    case "vpn_state":
+      mock.vpnLooks++;
+      return mock.vpn;
+    case "downloader_path":
+      return mock.downloaderPath;
     case "plugin:soundhood-ytdl|download":
       mock.downloads.push(structuredClone(args.args));
       // Held: the download runs until the test calls __soundhoodMock.finishPhoneDownload().
       if (mock.holdPhoneDownload) {
-        return new Promise((resolve) => {
-          mock.finishPhoneDownload = () => resolve(structuredClone(mock.phoneDownload));
+        return new Promise((resolve, refuse) => {
+          mock.finishPhoneDownload = () => (mock.phoneDownloadError ? refuse(mock.phoneDownloadError) : resolve(structuredClone(mock.phoneDownload)));
         });
       }
+      if (mock.phoneDownloadError) throw mock.phoneDownloadError;
       return structuredClone(mock.phoneDownload);
     case "plugin:soundhood-ytdl|cancel":
       mock.cancels.push(structuredClone(args.args));

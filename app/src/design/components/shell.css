@@ -24,9 +24,10 @@
   display: grid;
   height: 100%;
   grid-template-columns: minmax(0, 1fr);
-  grid-template-rows: minmax(0, 1fr) auto;
+  grid-template-rows: minmax(0, 1fr) auto auto;
   grid-template-areas:
     "main"
+    "notice"
     "bottom";
   padding-top: var(--inset-top, 0px);
 }
@@ -60,6 +61,16 @@
   min-width: 0;
 }
 
+/* No room of its own while nothing is docked. On a very low screen it scrolls. */
+.Shell-notice {
+  grid-area: notice;
+  position: relative;
+  z-index: 4;
+  min-width: 0;
+  max-height: 50cqh;
+  overflow-y: auto;
+}
+
 .Shell-bottom {
   grid-area: bottom;
   position: relative;
@@ -90,9 +101,10 @@
 
   .Shell-frame {
     grid-template-columns: var(--rail-w) minmax(0, 1fr);
-    grid-template-rows: minmax(0, 1fr) var(--playerbar-h);
+    grid-template-rows: minmax(0, 1fr) auto var(--playerbar-h);
     grid-template-areas:
       "side main"
+      "side notice"
       "bar bar";
   }
 
@@ -124,6 +136,7 @@
     grid-template-columns: var(--sidebar-w) minmax(0, 1fr);
     grid-template-areas:
       "side main"
+      "side notice"
       "bar bar";
   }
 
@@ -131,6 +144,7 @@
     grid-template-columns: var(--sidebar-w) minmax(0, 1fr) var(--rightpane-w);
     grid-template-areas:
       "side main right"
+      "side notice right"
       "bar bar bar";
   }
 
@@ -145,6 +159,7 @@
     grid-template-columns: var(--sidebar-w) minmax(0, 1fr);
     grid-template-areas:
       "side main"
+      "side notice"
       "bar bar";
   }
 
