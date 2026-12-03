@@ -178,7 +178,7 @@ export function useLibrary({ setStatus }: { setStatus: Setter<string> }) {
   async function loadPlaylists(lib: string): Promise<PlaylistFile[] | null> {
     try {
       const pls = await invoke<PlaylistFile[]>("list_playlists", { libraryDir: lib });
-      retryPlaylistCovers();
+      retryPlaylistCovers(pls.map((p) => p.cover));
       setPlaylistFiles(pls);
       return pls;
     } catch (err) {

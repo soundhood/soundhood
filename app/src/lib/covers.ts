@@ -53,21 +53,27 @@ function remember(path: string, cover: Cover | null) {
   }
 }
 
-async function read(path: string): Promise<Cover | null> {
+/** The picture in the file at `path`, read now and kept nowhere; null: it has none, or it could not be read. */
+export async function coverPicture(path: string): Promise<{ blob: Blob; hash: string } | null> {
   try {
     const buf = await invoke<ArrayBuffer>("cover_art", { path });
     if (!buf || buf.byteLength < 16) return null;
     const bytes = new Uint8Array(buf);
-    const hash = hashOf(bytes);
-    let url = byHash.get(hash);
-    if (!url) {
-      url = URL.createObjectURL(new Blob([buf], { type: mimeOf(bytes) }));
-      byHash.set(hash, url);
-    }
-    return { url, hash };
+    return { blob: new Blob([buf], { type: mimeOf(bytes) }), hash: hashOf(bytes) };
   } catch {
     return null;
   }
+}
+
+async function read(path: string): Promise<Cover | null> {
+  const picture = await coverPicture(path);
+  if (!picture) return null;
+  let url = byHash.get(picture.hash);
+  if (!url) {
+    url = URL.createObjectURL(picture.blob);
+    byHash.set(picture.hash, url);
+  }
+  return { url, hash: picture.hash };
 }
 
 function pump() {

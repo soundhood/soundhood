@@ -215,6 +215,30 @@ fn a_picture_is_read_by_a_cover_name_only() {
   assert!(picture(d.path(), &f.name()).is_err());
 }
 
+/// A file a sync has brought only in part has its head, and a web view would draw it half grey.
+#[test]
+fn a_picture_that_is_not_whole_cannot_be_read() {
+  let d = tempfile::tempdir().unwrap();
+  let dir = dir(d.path());
+  std::fs::create_dir_all(&dir).unwrap();
+  let f = cover("Gym", 1, "00000000", false);
+  let at = dir.join(f.name());
+  let whole = jpeg(200, 200);
+  for part in [whole.len() * 2 / 5, whole.len() - 1, whole.len() - 2] {
+    std::fs::write(&at, &whole[..part]).unwrap();
+    let e = picture(d.path(), &f.name()).unwrap_err().reason();
+    assert_eq!(e, "the picture is not whole", "{part}");
+    // Some tools make a file its full length first.
+    let mut padded = whole[..part].to_vec();
+    padded.resize(whole.len(), 0);
+    assert!(check(&padded).is_err(), "{part}");
+  }
+  // Whole again under the same name; zeros behind the end are no harm.
+  std::fs::write(&at, &whole).unwrap();
+  assert_eq!(picture(d.path(), &f.name()).unwrap(), whole);
+  assert!(check(&[&whole[..], &[0; 9][..]].concat()).is_ok());
+}
+
 #[test]
 fn a_playlist_is_found_in_any_case_and_whoever_wrote_it() {
   let d = tempfile::tempdir().unwrap();
@@ -271,6 +295,14 @@ fn the_gallery_marker_is_made_on_the_phone_only_and_once() {
   std::fs::write(&marker, b"theirs").unwrap();
   keep_out_of_gallery(&lib(Platform::Android));
   assert_eq!(std::fs::read(&marker).unwrap(), b"theirs");
+  // Before a sync the folder is made with it, but never a library that is not there.
+  let fresh = tempfile::tempdir().unwrap();
+  before_sync(fresh.path());
+  assert!(super::dir(fresh.path()).join(NOMEDIA).exists());
+  before_sync(d.path());
+  assert_eq!(std::fs::read(&marker).unwrap(), b"theirs");
+  before_sync(&fresh.path().join("gone"));
+  assert!(!fresh.path().join("gone").exists());
   // A manifest lists the covers, not the marker.
   let f = cover("Gym", 1, "00000000", false);
   std::fs::write(dir(d.path()).join(f.name()), b"x").unwrap();

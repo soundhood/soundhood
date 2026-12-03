@@ -18,7 +18,8 @@ use support::*;
 
 const CHILD_ENV: &str = "SOUNDHOOD_COVER_CHILD";
 const ROOT_ENV: &str = "SOUNDHOOD_COVER_ROOT";
-/// What the child does: "picture", "mix", "create", "create-file"; or the batch to undo.
+/// What the child does: "picture", "mix", "create", "create-file"; "list <batch>" or "cover <batch>" (the crash is set
+/// up right before that file of the undo goes in place or away); or the batch to undo.
 const WHAT_ENV: &str = "SOUNDHOOD_COVER_WHAT";
 const NOT_CRASHED: i32 = 3;
 const INTERRUPTED: &str = "not applied: interrupted before the change";
@@ -88,6 +89,14 @@ fn cover_child() {
         std::env::set_var(CRASH_ENV, point)
       });
       one(&lib, create());
+    }
+    later if later.contains(' ') => {
+      let (what, batch) = later.split_once(' ').unwrap();
+      let point = std::env::var(CRASH_ENV).unwrap();
+      std::env::remove_var(CRASH_ENV);
+      let at = if what == "list" { list_file(&lib) } else { dir(&lib) };
+      fault::once_at("before_replace", &at, move || std::env::set_var(CRASH_ENV, point));
+      drop(undo::undo_batch(&lib, batch));
     }
     batch => drop(undo::undo_batch(&lib, batch)),
   }
@@ -289,6 +298,207 @@ fn a_new_playlist_killed_anywhere_never_shows_the_old_picture() {
     assert_eq!(shown(&lib), Some(jpeg(1)), "{at}: the old playlist with its picture");
     assert!(list_file(&lib).exists(), "{at}");
   }
+}
+
+/// Where the undo of a new playlist that took a picture's place can die: in the delete of the playlist (a batch, or
+/// "list" for what comes after its own file), or in the picture's way back.
+const UNDO_OF_A_NEW_ONE: &[(&str, &str)] = &[
+  ("", "after_preimage"),
+  ("", "after_replace"),
+  // The playlist's own pre-image is behind it: this is the cover's.
+  ("list ", "after_preimage"),
+  ("", "after_tmp_write"),
+  ("", "after_verify"),
+  #[cfg(unix)]
+  ("cover ", "after_link"),
+  ("cover ", "after_replace"),
+];
+
+#[test]
+fn undoing_a_new_playlist_killed_anywhere_brings_the_old_picture_back() {
+  for again in [true, false] {
+    for (step, point) in UNDO_OF_A_NEW_ONE {
+      let (_d, lib, _) = fixture_lib(6, false);
+      paint(&lib, 1);
+      let gone = one(&lib, Op::PlaylistDelete { name: "Focus".into() }).batch;
+      let made = one(&lib, create()).batch;
+      let at = format!("{step}{point}, again {again}");
+      crash(&lib, &format!("{step}{made}"), point);
+      cleanup_orphans(&lib).unwrap();
+      assert!(temps(&lib.root).is_empty(), "{at}");
+      let before_the_list = step.is_empty() && *point == "after_preimage";
+      assert_eq!(list_file(&lib).exists(), before_the_list, "{at}");
+      let whole = *step == "cover ";
+      assert_eq!(shown(&lib), whole.then(|| jpeg(1)), "{at}");
+      if again || before_the_list {
+        // Run again, it does what it did not get to, and nothing twice.
+        match undo::undo_batch(&lib, &made) {
+          Ok(u) => {
+            assert!(!whole, "{at}: {}", show(&u));
+            let good = u.applied.len() == 1 && u.failed.is_empty() && u.skipped.is_empty();
+            assert!(good, "{at}: {}", show(&u));
+          }
+          Err(e) => {
+            assert!(whole, "{at}: {e}");
+            assert_eq!(e.reason(), "this change was undone already");
+          }
+        }
+        assert_eq!(shown(&lib), Some(jpeg(1)), "{at}");
+        assert!(undo::undo_batch(&lib, &made).is_err(), "{at}");
+      }
+      // "Undo last change" goes on with the delete, and the playlist is back with its picture, either way.
+      assert_eq!(undo::last_change(&lib).unwrap().unwrap().batch, gone, "{at}");
+      let u = undo::undo_batch(&lib, &gone).unwrap();
+      assert!(u.failed.is_empty() && u.skipped.is_empty(), "{at}: {}", show(&u));
+      assert_eq!(shown(&lib), Some(jpeg(1)), "{at}");
+      assert!(list_file(&lib).exists(), "{at}");
+      undo_all(&lib);
+      assert_eq!(shown(&lib), None, "{at}");
+    }
+  }
+}
+
+/// A write of the cover that fails is made good by running the undo again, or by the undo of the delete.
+#[test]
+fn a_picture_that_could_not_be_put_back_is_put_back_later() {
+  for again in [true, false] {
+    let (_d, lib, _) = fixture_lib(6, false);
+    paint(&lib, 1);
+    let gone = one(&lib, Op::PlaylistDelete { name: "Focus".into() }).batch;
+    let made = one(&lib, create()).batch;
+    let covers = dir(&lib);
+    let there = covers.clone();
+    // The hidden temp is taken away at the last moment.
+    fault::once_at("before_replace", &covers, move || {
+      for e in std::fs::read_dir(&there).unwrap().flatten() {
+        if e.file_name().to_string_lossy().starts_with(".soundhood-tmp-") {
+          std::fs::remove_file(e.path()).unwrap();
+        }
+      }
+    });
+    let u = undo::undo_batch(&lib, &made).unwrap();
+    assert!(u.failed[0].error.starts_with("cover not put back: "), "{}", show(&u));
+    if again {
+      let u = undo::undo_batch(&lib, &made).unwrap();
+      assert!(u.applied.len() == 1 && u.failed.is_empty(), "{}", show(&u));
+      assert_eq!(shown(&lib), Some(jpeg(1)));
+    }
+    let u = undo::undo_batch(&lib, &gone).unwrap();
+    assert!(u.failed.is_empty() && u.skipped.is_empty(), "{}", show(&u));
+    assert_eq!(shown(&lib), Some(jpeg(1)));
+  }
+}
+
+/// "Make playlists from folders", its undo cut off: run again, it takes back the rest, pictures and all.
+#[test]
+fn undoing_many_new_playlists_can_go_on_after_a_crash() {
+  let (_d, lib, _) = fixture_lib(20, false);
+  let first = one(&lib, Op::PlaylistsFromFolders).batch;
+  let made = entries(&lib).into_iter().filter(|e| e.batch == first);
+  let names: Vec<String> = made.map(|e| e.playlists_touched[0].name.clone()).collect();
+  assert!(names.len() > 2, "{names:?}");
+  let shade = |i: usize| u8::try_from(i).unwrap() + 10;
+  for (i, name) in names.iter().enumerate() {
+    let cover = NewCover::Picture(jpeg(shade(i)));
+    let name = name.clone();
+    one(
+      &lib,
+      Op::PlaylistCover {
+        name: name.clone(),
+        cover,
+      },
+    );
+    one(&lib, Op::PlaylistDelete { name });
+  }
+  let made = one(&lib, Op::PlaylistsFromFolders).batch;
+  // The last one made is the first to go: its playlist is in the bin, its picture is not back.
+  crash(&lib, &made, "after_tmp_write");
+  cleanup_orphans(&lib).unwrap();
+  let u = undo::undo_batch(&lib, &made).unwrap();
+  assert!(u.failed.is_empty() && u.skipped.is_empty(), "{}", show(&u));
+  assert_eq!(u.applied.len(), names.len(), "{}", show(&u));
+  let of = |name: &String| soundhood_core::PlaylistFile {
+    name: name.clone(),
+    entries: vec![],
+    cover: None,
+  };
+  let mut lists: Vec<_> = names.iter().map(of).collect();
+  playlist::covers::fill(&lib.root, &mut lists);
+  for (i, list) in lists.iter().enumerate() {
+    let name = &list.name;
+    assert!(!lib.root.join(format!("_Playlists/{name}.m3u8")).exists(), "{name}");
+    let cover = list.cover.as_ref().expect(name);
+    assert_eq!(
+      playlist::covers::picture(&lib.root, cover).unwrap(),
+      jpeg(shade(i)),
+      "{name}"
+    );
+  }
+  assert!(undo::undo_batch(&lib, &made).is_err(), "undone already");
+}
+
+/// A deleted playlist whose name has another one's cover now: that one was made, painted and taken back. The delete.
+fn with_another_cover(lib: &Library) -> String {
+  paint(lib, 1);
+  let gone = one(lib, Op::PlaylistDelete { name: "Focus".into() }).batch;
+  let made = one(lib, create()).batch;
+  paint(lib, 2);
+  let u = undo::undo_batch(lib, &made).unwrap();
+  assert!(u.failed.is_empty() && u.skipped.is_empty(), "{}", show(&u));
+  assert_eq!(shown(lib), Some(jpeg(2)), "its own cover stands");
+  gone
+}
+
+#[test]
+fn undoing_a_delete_killed_anywhere_can_be_run_again() {
+  let in_the_cover = POINTS.iter().map(|p| ("", *p));
+  for (step, point) in in_the_cover.chain([("list ", "after_replace")]) {
+    let (_d, lib, _) = fixture_lib(6, false);
+    let gone = with_another_cover(&lib);
+    let at = format!("{step}{point}");
+    crash(&lib, &format!("{step}{gone}"), point);
+    cleanup_orphans(&lib).unwrap();
+    assert!(temps(&lib.root).is_empty(), "{at}");
+    // The cover goes first, so the playlist is never there with another one's.
+    let whole = step == "list ";
+    let cover_is_back = whole || matches!(point, "after_replace" | "after_link");
+    assert_eq!(list_file(&lib).exists(), whole, "{at}");
+    assert_eq!(shown(&lib), Some(jpeg(if cover_is_back { 1 } else { 2 })), "{at}");
+    if !whole {
+      let u = undo::undo_batch(&lib, &gone).unwrap();
+      let good = u.applied.len() == 1 && u.failed.is_empty() && u.skipped.is_empty();
+      assert!(good, "{at}: {}", show(&u));
+    }
+    assert!(list_file(&lib).exists(), "{at}");
+    assert_eq!(shown(&lib), Some(jpeg(1)), "{at}");
+    assert!(undo::undo_batch(&lib, &gone).is_err(), "{at}: undone already");
+  }
+}
+
+/// The playlist could not come back (another of its name landed at that moment): the cover is as it was, and the
+/// delete is still a change that can be undone.
+#[test]
+fn a_delete_whose_undo_failed_is_not_taken_for_undone() {
+  let (_d, lib, _) = fixture_lib(6, false);
+  let gone = with_another_cover(&lib);
+  // The other playlist's cover is undone too, so the delete is the last change left.
+  let last = undo::last_change(&lib).unwrap().unwrap().batch;
+  undo::undo_batch(&lib, &last).unwrap();
+  assert_eq!(undo::last_change(&lib).unwrap().unwrap().batch, gone);
+  let before = shown(&lib);
+  let there = list_file(&lib);
+  let theirs = there.clone();
+  fault::once_at("before_rename", &there, move || {
+    std::fs::write(theirs, "#EXTM3U\n").unwrap()
+  });
+  let u = undo::undo_batch(&lib, &gone).unwrap();
+  assert!(u.applied.is_empty() && u.failed.is_empty(), "{}", show(&u));
+  assert_eq!(shown(&lib), before);
+  std::fs::remove_file(&there).unwrap();
+  assert_eq!(undo::last_change(&lib).unwrap().unwrap().batch, gone);
+  undo_all(&lib);
+  assert_eq!(shown(&lib), None);
+  assert!(list_file(&lib).exists());
 }
 
 /// Another file landed under the very name between the crash and the next start: not taken for the app's.

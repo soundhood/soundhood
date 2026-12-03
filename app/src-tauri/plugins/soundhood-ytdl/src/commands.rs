@@ -141,7 +141,10 @@ pub(crate) async fn proton_sync<R: Runtime>(app: AppHandle<R>, args: ProtonSyncA
     // Whose journal is whose is this device's own knowledge, never the page's.
     let data_dir = app.path().app_data_dir().map_err(|e| crate::Error::Message(e.to_string()))?;
     let device = soundhood_core::fs::device_id(&data_dir).map_err(|e| crate::Error::Message(e.reason()))?;
-    run_kotlin(&app, "protonSync", crate::sync::job(&args, &device.0)?).await
+    let job = crate::sync::job(&args, &device.0)?;
+    // The marker never travels, so it is there before the covers come.
+    soundhood_core::playlist::covers::before_sync(std::path::Path::new(&job.library_dir));
+    run_kotlin(&app, "protonSync", job).await
   }
   #[cfg(desktop)]
   {

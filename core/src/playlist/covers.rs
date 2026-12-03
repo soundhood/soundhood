@@ -147,8 +147,16 @@ pub fn check(bytes: &[u8]) -> Result<()> {
     None => no("the picture is not a JPEG the app can read"),
     Some((w, h)) if w > MAX_SIDE || h > MAX_SIDE => no("the picture is larger than 2048 x 2048 pixels"),
     Some((w, h)) if w < MIN_SIDE || h < MIN_SIDE => no("the picture is smaller than 64 x 64 pixels"),
+    Some(_) if !is_whole(bytes) => no("the picture is not whole"),
     Some(_) => Ok(()),
   }
+}
+
+/// The end mark is there, with nothing but zeros behind it. A web view draws half a picture without a word, so one a
+/// sync has brought only in part is told by this.
+fn is_whole(bytes: &[u8]) -> bool {
+  let end = bytes.iter().rposition(|b| *b != 0).map_or(0, |at| at + 1);
+  bytes[..end].ends_with(&[0xff, 0xd9])
 }
 
 /// Width and height from a JPEG's frame header. Only the frames a web view draws count (baseline, extended and
@@ -218,11 +226,24 @@ pub(crate) fn playlist_on_disk(root: &Path, name: &str) -> Result<Option<String>
 pub(crate) fn keep_out_of_gallery(lib: &Library) {
   let dir = dir(&lib.root);
   if lib.platform == Platform::Android && dir.is_dir() {
-    let _ = std::fs::OpenOptions::new()
-      .write(true)
-      .create_new(true)
-      .open(dir.join(NOMEDIA));
+    mark(&dir);
   }
+}
+
+/// Before a sync brings covers to a phone: the folder with its marker, so that the gallery sees none of them. Best
+/// effort. A library that is not there is not made.
+pub fn before_sync(root: &Path) {
+  let dir = dir(root);
+  if root.is_dir() && std::fs::create_dir_all(&dir).is_ok() {
+    mark(&dir);
+  }
+}
+
+fn mark(dir: &Path) {
+  let _ = std::fs::OpenOptions::new()
+    .write(true)
+    .create_new(true)
+    .open(dir.join(NOMEDIA));
 }
 
 /// True for that marker. It is not the user's and not on every device, so a manifest leaves it out.

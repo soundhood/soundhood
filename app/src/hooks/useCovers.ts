@@ -94,9 +94,9 @@ export function usePlaylistCovers(libraryDir: string, lists: readonly CoveredLis
     for (const one of wanted.split("\0")) {
       const end = one.indexOf("\n");
       const [cover, name] = [one.slice(0, end), one.slice(end + 1)];
-      const known = knownPlaylistCover(cover) !== undefined;
-      void loadPlaylistCover(libraryDir, name, cover).then(() => {
-        if (live && !known) setTick((n) => n + 1);
+      const known = knownPlaylistCover(cover);
+      void loadPlaylistCover(libraryDir, name, cover).then((url) => {
+        if (live && url !== known) setTick((n) => n + 1);
       });
     }
     return () => {

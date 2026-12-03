@@ -7,6 +7,7 @@ import { invoke } from "@tauri-apps/api/core";
 import { Button, ErrorRow, Sheet } from "../../../design";
 import { useApp } from "../../../app/context";
 import { usePlaylistCovers, useMosaics } from "../../../hooks/useCovers";
+import { knownPlaylistCover } from "../../../lib/playlistCovers";
 import type { Track } from "../../../lib/types";
 import { trackTitle } from "../../library/trackInfo";
 import { axisOf, CENTRED } from "./crop";
@@ -97,9 +98,9 @@ export function CoverSheet({ name }: { name: string }) {
     setChoice({ kind: "mix" });
   };
 
-  const hasPicture = !!file.cover;
-  const showsMix = choice.kind === "mix" || (choice.kind === "now" && !hasPicture);
-  const changed = choice.kind === "picture" || (choice.kind === "mix" && hasPicture);
+  // One that cannot be read shows the mix, which can be chosen for good, too.
+  const showsMix = choice.kind === "mix" || (choice.kind === "now" && (!file.cover || knownPlaylistCover(file.cover) === null));
+  const changed = choice.kind === "picture" || (choice.kind === "mix" && !!file.cover);
   const what = choice.kind === "picture" ? choice.what : showsMix ? "The default mix" : "The cover now";
   const movable = choice.kind === "picture" && axisOf(choice.picture) !== null;
 
@@ -133,7 +134,7 @@ export function CoverSheet({ name }: { name: string }) {
       open
       onClose={close}
       title="Playlist cover"
-      className="CoverSheet"
+      className={songs ? "CoverSheet has-songs" : "CoverSheet"}
       footer={
         <>
           <Button variant="text" onClick={close}>
@@ -146,12 +147,13 @@ export function CoverSheet({ name }: { name: string }) {
       }
     >
       <div className="SheetForm">
-        <div className={songs ? "CoverSheet-top is-small" : "CoverSheet-top"}>
+        <div className="CoverSheet-top">
           <CoverPreview
             label={`Preview: ${what}`}
             covers={choice.kind === "mix" ? mix : now}
             picture={choice.kind === "picture" ? choice.picture : null}
             pos={choice.kind === "picture" ? choice.pos : CENTRED}
+            held={saving}
             onMove={(pos) => setChoice((c) => (c.kind === "picture" ? { ...c, pos } : c))}
           />
           <p className="CoverSheet-what" role="status">
@@ -161,12 +163,18 @@ export function CoverSheet({ name }: { name: string }) {
         </div>
         <div role="alert">{error && <ErrorRow title={error.title} detail={error.detail} onRetry={error.title === "Not saved" ? () => void save() : undefined} />}</div>
         <div className="CoverSheet-ways" role="group" aria-label="New cover">
-          <Button onClick={() => pick.current?.click()}>Choose a picture</Button>
-          {isMobile && <Button onClick={() => camera.current?.click()}>Take a picture</Button>}
-          <Button aria-expanded={songs} aria-controls={songs ? songsId : undefined} onClick={() => setSongs(!songs)}>
+          <Button disabled={saving} onClick={() => pick.current?.click()}>
+            Choose a picture
+          </Button>
+          {isMobile && (
+            <Button disabled={saving} onClick={() => camera.current?.click()}>
+              Take a picture
+            </Button>
+          )}
+          <Button disabled={saving} aria-expanded={songs} aria-controls={songs ? songsId : undefined} onClick={() => setSongs(!songs)}>
             Pick a song's cover
           </Button>
-          <Button aria-pressed={showsMix} onClick={toMix}>
+          <Button disabled={saving} aria-pressed={showsMix} onClick={toMix}>
             Default mix
           </Button>
         </div>

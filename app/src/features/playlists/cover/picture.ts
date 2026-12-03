@@ -13,7 +13,7 @@ export interface Picture extends Size {
 export class PictureError extends Error {}
 
 const MAX_FILE = 64 * 1024 * 1024;
-/** What is decoded at most: the largest phone cameras are below it, and it fits in the memory of a phone. */
+/** What is decoded at most, for the memory of a phone. A camera's modes above it (108, 200 million) are refused. */
 const MAX_PIXELS = 80_000_000;
 /** What the core takes at most (core/src/playlist/covers.rs, MAX_BYTES). */
 const MAX_BYTES = 2 * 1024 * 1024;
@@ -29,7 +29,7 @@ export async function readPicture(file: Blob): Promise<Picture> {
   if (file.size > MAX_FILE) throw new PictureError(TOO_LARGE);
   let size: Size | null;
   try {
-    size = pictureSize(new Uint8Array(await file.slice(0, HEAD_BYTES).arrayBuffer()));
+    size = await sizeOf(file);
   } catch {
     throw new PictureError(UNREADABLE); // gone, or not to be opened
   }
@@ -46,6 +46,14 @@ export async function readPicture(file: Blob): Promise<Picture> {
     throw new PictureError(TOO_SMALL);
   }
   return { bitmap, width, height };
+}
+
+async function sizeOf(file: Blob): Promise<Size | null> {
+  const head = new Uint8Array(await file.slice(0, HEAD_BYTES).arrayBuffer());
+  const size = pictureSize(head);
+  // A camera can put more in front of a JPEG's size (a preview, its own notes) than the head holds.
+  if (size || file.size <= HEAD_BYTES || head[0] !== 0xff || head[1] !== 0xd8) return size;
+  return pictureSize(new Uint8Array(await file.arrayBuffer()));
 }
 
 async function decode(file: Blob, size: Size | null): Promise<ImageBitmap> {

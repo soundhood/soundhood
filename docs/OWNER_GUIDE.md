@@ -139,7 +139,13 @@ Good to know:
 - Each change is a new small file there (100 to 400 KB, 2 MB at most). Please leave that folder alone: Undo and the other
   device need the older files.
 - A cover changed on both devices before they sync: the later one wins, going by each device's clock.
-- iPhone pictures (HEIC) cannot be read by the app; it says so. Choose a JPEG, PNG or WebP picture.
+- iPhone pictures (HEIC) cannot be read by the app; it says so. Choose a JPEG, PNG or WebP picture. Photos over 80
+  million pixels (a camera's 108 or 200 MP mode) are too large; use its normal mode.
+- **Take a picture** leaves the full photo in the app's own storage on the phone
+  (`Android\data\<the app>\files\Pictures`), with the place and time your camera writes into it. The app does not
+  remove it; it goes when the app is uninstalled. The cover does not hold them.
+- If the phone closes the app while the camera is open (it can, when memory is short), nothing is changed and the photo
+  is not used: open **Change cover** again.
 - If you delete a playlist and undo it, its cover is back. A new playlist of the same name starts with the mix.
 
 ## Enrich songs

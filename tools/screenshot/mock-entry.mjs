@@ -50,6 +50,7 @@ const FIXTURE_ROOT =
  * - `clean`: "Clean up song files" (mock-clean.mjs); `enrich`: "Enrich songs" (mock-enrich.mjs);
  * - `tracks`: the library's songs as the mock serves them, e.g. with other dates before a core:details
  *   event (the app then asks list_tracks);
+ * - `sideFailure`: a new playlist is made and its report has this as a failed row ("" = none);
  * - `addPlaylists(names)`: empty playlists of these names join the library (a library with many);
  * - `lyrics`: what the lyrics command answers by file name; the rest of the library has none.
  * window.__soundhoodEmit(event, payload) sends a host event (ytdlp:stdout, ytdlp:done, ...).
@@ -62,6 +63,7 @@ const mock = {
   downloads: [],
   phoneDownload: { exitCode: 0, files: [], log: "" },
   downloadError: "",
+  sideFailure: "",
   history: [],
   undone: [],
   delay: {},
@@ -113,13 +115,13 @@ let batchSeq = 0;
  * Records one applied change the way the core journals it: `label` in the core's own words, the
  * report the host emits as core:batch, and how an undo puts it back (its report labels are the
  * core's undo labels too). `more`: further entries of the same batch ("Made N playlists from
- * folders"). A command that changes nothing never gets here: like the host, it journals nothing and
+ * folders"); `failed`: side parts of it that did not work out. A command that changes nothing never gets here: like the host, it journals nothing and
  * sends no report.
  */
-function journal(label, paths, undo, more = []) {
+function journal(label, paths, undo, more = [], failed = []) {
   const batch = `fixture-batch-${++batchSeq}`;
   const applied = [{ label, ...paths }, ...more];
-  const report = { batch, applied, skipped: [], failed: [], aborted: false };
+  const report = { batch, applied, skipped: [], failed, aborted: false };
   const count = applied.length;
   const shown = count > 1 && applied.every((a) => a.label.startsWith("Created playlist ")) ? `Made ${count} playlists from folders` : label;
   mock.history.push({ summary: { batch, ts: 1767225600000 + batchSeq, label: shown, count }, undo });
@@ -207,7 +209,7 @@ function playlistCreate({ name }) {
     playlists.splice(playlists.indexOf(pl), 1);
     resetBack();
     return { label: `Deleted playlist ${name} (in the bin)`, path_before: null, path_after: null };
-  });
+  }, [], mock.sideFailure ? [{ path: name, error: mock.sideFailure }] : []);
   return listCovers.shown(pl);
 }
 

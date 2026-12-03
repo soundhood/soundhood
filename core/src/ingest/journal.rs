@@ -101,6 +101,8 @@ struct Light {
   committed: bool,
   #[serde(default)]
   note: Option<String>,
+  #[serde(default)]
+  cover: Option<String>,
 }
 
 impl From<Light> for JournalEntry {
@@ -124,6 +126,7 @@ impl From<Light> for JournalEntry {
       committed: l.committed,
       note: l.note,
       removed: None,
+      cover: l.cover,
     }
   }
 }
@@ -268,6 +271,7 @@ mod tests {
       committed,
       note: None,
       removed: None,
+      cover: None,
     }
   }
 

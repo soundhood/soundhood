@@ -13,6 +13,8 @@ export interface CoverPreviewProps {
   picture: Picture | null;
   pos: number;
   onMove: (pos: number) => void;
+  /** It cannot be moved now: it is being saved. */
+  held?: boolean;
   className?: string;
 }
 
@@ -22,7 +24,7 @@ function placeOf(axis: "x" | "y", pos: number): string {
   return axis === "x" ? `${n} % to the right` : `${n} % down`;
 }
 
-export function CoverPreview({ label, covers, picture, pos, onMove, className }: CoverPreviewProps) {
+export function CoverPreview({ label, covers, picture, pos, onMove, held, className }: CoverPreviewProps) {
   const canvas = useRef<HTMLCanvasElement>(null);
   const drag = useRef<{ id: number; x: number; y: number; pos: number } | null>(null);
 
@@ -49,20 +51,20 @@ export function CoverPreview({ label, covers, picture, pos, onMove, className }:
   }
 
   const onPointerDown = (e: PointerEvent<HTMLDivElement>) => {
-    if (e.button !== 0) return;
+    if (e.button !== 0 || held) return;
     drag.current = { id: e.pointerId, x: e.clientX, y: e.clientY, pos };
     e.currentTarget.setPointerCapture?.(e.pointerId);
   };
   const onPointerMove = (e: PointerEvent<HTMLDivElement>) => {
     const d = drag.current;
-    if (!d || d.id !== e.pointerId) return;
+    if (!d || d.id !== e.pointerId || held) return;
     onMove(dragged(picture, d.pos, e.clientX - d.x, e.clientY - d.y, e.currentTarget.clientWidth));
   };
   const end = () => {
     drag.current = null;
   };
   const onKeyDown = (e: KeyboardEvent<HTMLDivElement>) => {
-    if (e.ctrlKey || e.altKey || e.metaKey) return;
+    if (e.ctrlKey || e.altKey || e.metaKey || held) return;
     const to = keyed(picture, pos, e.key);
     if (to === null) return;
     e.preventDefault();
@@ -75,6 +77,7 @@ export function CoverPreview({ label, covers, picture, pos, onMove, className }:
       role="slider"
       tabIndex={0}
       aria-label={`${label}. Move the picture`}
+      aria-disabled={held || undefined}
       aria-orientation={axis === "x" ? "horizontal" : "vertical"}
       aria-valuemin={0}
       aria-valuemax={100}

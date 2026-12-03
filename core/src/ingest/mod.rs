@@ -78,6 +78,10 @@ pub struct JournalEntry {
   /// ready line only; the fold keeps it from there.
   #[serde(default, skip_serializing_if = "Option::is_none")]
   pub removed: Option<Removed>,
+  /// A playlist's delete: the name of the cover file it had, or `"mix"` when it had none. Its undo puts that
+  /// cover back when another playlist of the name was made in between.
+  #[serde(default, skip_serializing_if = "Option::is_none")]
+  pub cover: Option<String>,
 }
 
 /// What a clean-up took out of a file, on its ready line.
@@ -325,11 +329,15 @@ pub(crate) fn message(e: &Error) -> String {
 /// The words of a report row for `e` on the file (or playlist) `path`: the error's own message,
 /// an I/O error in plain words, and no absolute path (see [`scrub`]).
 pub(crate) fn report_text(e: &Error, root: &Path, path: &str) -> String {
-  let text = match e {
+  scrub(&plain(e), root, path)
+}
+
+/// [`message`], with an I/O error in plain words.
+pub(crate) fn plain(e: &Error) -> String {
+  match e {
     Error::Io(io) => plain_io(io),
     other => message(other),
-  };
-  scrub(&text, root, path)
+  }
 }
 
 /// `e` with its message scrubbed (see [`scrub`]), same variant, so a host that shows a single op's
@@ -677,11 +685,12 @@ mod tests {
       committed: false,
       note: None,
       removed: None,
+      cover: None,
     };
     let json = serde_json::to_string(&e).unwrap();
     assert!(json.contains("\"kind\":\"playlist_create\""), "{json}");
     assert!(json.contains("\"path_before\":null"), "{json}");
-    assert!(!json.contains("note") && !json.contains("removed"), "{json}");
+    assert!(["note", "removed", "cover"].iter().all(|f| !json.contains(f)), "{json}");
     let back: JournalEntry = serde_json::from_str(&json).unwrap();
     assert_eq!(back, e);
   }

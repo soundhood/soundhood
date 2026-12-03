@@ -109,9 +109,12 @@ A playlist shows a mix of its songs' covers, or the picture the user chose. The 
 - **Deleting a playlist leaves its covers**, so undoing the delete brings the cover back by itself. **A new playlist**
   whose name has a picture gets a `.mix` in the same change, so it starts with the mix.
 - A name of another shape (a conflict copy "... (1).jpg", another program's file) is nobody's cover and is left alone.
-  A picture that cannot be read shows as the mix.
+  A picture that cannot be read shows as the mix. So does one that is not whole: a JPEG ends with its end mark (FF D9;
+  zeros may stand behind it), and a file a sync has brought only in part does not.
+- Trouble with this folder stops no playlist. A new one is made even when the mix cannot be written; the report says so.
 - `.nomedia`: on the phone an empty file of that name in the folder keeps the covers out of the gallery. The app makes it
-  whenever the folder is there without one; no sync carries it and a manifest does not list it.
+  whenever the folder is there without one, and folder and file before a sync starts; no sync carries it and a manifest
+  does not list it.
 
 ## Lyrics
 
@@ -208,6 +211,7 @@ playlists it joins. Lists are union-merged by exact URL when read, newest first.
 | `committed` | bool | `false` = pre-image (or a "not applied" closing line), `true` = done |
 | `note` | string, optional | what the record needs beyond the fields above: why a change was given up (`not applied: ...`), that startup recovery finished it, that a decode check was skipped. Never an absolute path |
 | `removed` | object, optional | only on a clean-up (`kind: clean`), on its ready line and no other: what was taken out and how to put it back, see [Clean-ups](#clean-ups) |
+| `cover` | string, optional | only on a playlist's delete: the name of the cover file it had, or `mix` when it had none, see [Covers](#covers) |
 
 **Write order.** Before a user file is touched the app appends a pre-image line (`committed:false`).
 A tag edit, a clean-up and a clean-up's undo append one more open line right before its checked copy replaces the file: same `id`,
@@ -299,10 +303,17 @@ again) is offered, if three of its files, read here, hold its `file_hash_after`.
 
 One `playlist_cover` entry per new cover file: `path_after` the file, `path_before` the one that was the cover until then
 (null when there was none), `file_hash_after` its BLAKE3 (on the pre-image already) and `file_hash_before` the other's. Undo
-puts back what `path_before` was, as a newer file, and only while the playlist shows what the entry left: the same
-picture or the mix. A new playlist's entry comes right after the `playlist_cover` entry that made way for it, in one
-batch: undo takes both back, the playlist first. An app version that does not know `kind: playlist_cover` skips those
-lines.
+puts back what `path_before` was, as a newer file, and only while the playlist still shows what the entry left: that
+file, or one that undos of every later change left in its place. The same picture chosen again is a change of its own.
+It is refused as well when the playlist was deleted since and a new one of its name was made.
+
+A new playlist's entry comes right after the `playlist_cover` entry that made way for it, in one
+batch: undo takes both back, the playlist first. A playlist's delete notes the cover it had in `cover`; its undo puts
+that cover back, before the playlist, when another playlist of its name was made in between. An undo of playlists and
+covers that failed half way, or was cut off, can be run again for what it did not put back.
+
+An app version that does not know `kind: playlist_cover` skips those lines, and one that does not know `cover` reads the
+rest of the line.
 
 ### Enrichments
 

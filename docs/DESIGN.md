@@ -524,7 +524,9 @@ acted, the rest of its sequence reaches nothing; its focus goes to the sheet on 
 Every toast is its own, the newest, in the same words or not (A pressed twice shows two "Added ... to
 the queue"). Only a notice sent with a key stands for an earlier one of its key, back as the newest,
 its 4 s started again (the unreadable settings at startup). A download toast stays while the download
-runs, with a purple progress line, and is not pushed out while another can go. `role="status"`.
+runs, with a purple progress line, and is not pushed out while another can go. It is not drawn while a sheet
+with a footer, a list or a menu is open (it would lie over their controls for minutes), and comes back as
+new, so its action ignores presses for 400 ms then too. `role="status"`.
 
 **SettingsSheet.** One component on every device: the phone's settings sheet and the desktop's
 Ctrl+comma dialog. Groups in this order, each an overline heading over rows: Library, Playback, YouTube,
@@ -578,8 +580,9 @@ focus of a Select a pointer pressed. Esc or Leave ends Select mode; then the foc
 with an empty link: the link, the folder it lands in (a Dropdown with "New folder"), the playlists it
 joins (a MultiSelect), and Cancel, Queue and the primary Download.
 
-**Playlist cover sheet.** A preview square (280 px, 96 px and kept in view while songs are looked through), what it
-shows in body-strong with a body-sm line under it, the ways to a cover as buttons that wrap (the one that is on, the
+**Playlist cover sheet.** A preview square (280 px, 96 px and kept in view while songs are looked through, but not in a
+window lower than 540 px), what it
+shows in body-strong with a body-sm line under it (two lines each beside the small preview, then an ellipsis), the ways to a cover as buttons that wrap (the one that is on, the
 mix or the open songs, on `--bg-3`), then the songs' covers as a grid of at least 88 px squares and the search with its
 rows. A picture that can be moved is a `role="slider"` with its place in words (`aria-valuetext`); the grid and the rows
 are listboxes with one Tab stop each. The primary is Save.

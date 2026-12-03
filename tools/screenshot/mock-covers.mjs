@@ -71,6 +71,9 @@ export function createCoversMock({ mock, known, journal }) {
     playlist_cover({ cover }) {
       const f = files.find((x) => !x.mix && nameOf(x) === cover);
       if (!f || mock.coversUnreadable) throw "it is not there any more";
+      // Cut off: the end mark is missing (zeros may stand behind it).
+      const end = f.bytes.findLastIndex((b) => b !== 0);
+      if (f.bytes[end - 1] !== 0xff || f.bytes[end] !== 0xd9) throw "the picture is not whole";
       return f.bytes.slice().buffer;
     },
     playlist_cover_set({ args: { name, jpeg } }) {

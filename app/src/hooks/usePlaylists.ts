@@ -3,7 +3,7 @@
 // is nothing to undo), so the screens' toasts undo exactly that change. Failures still go to the
 // status line, as before.
 import { useRef, type MutableRefObject } from "react";
-import { changeOf, type Change } from "../coreIpc";
+import { changeOf, type BatchReport, type Change } from "../coreIpc";
 import { base64Of } from "../features/playlists/cover/picture";
 import { journaled } from "../lib/journal";
 import { keepPlaylistCover } from "../lib/playlistCovers";
@@ -46,6 +46,12 @@ export function usePlaylists({
   refreshLastChange,
   setConfirmDeletePlaylist,
 }: PlaylistsArgs) {
+  /** A playlist was made, but not a part of it (its name's old cover is still there): said besides the rest. */
+  function tellFailed(report: BatchReport | null) {
+    const row = report?.failed[0];
+    if (row) notices.notify({ text: `${row.path}: ${row.error}` });
+  }
+
   // "Make playlists from folders" runs once at a time: a second press while it runs does nothing.
   const makingRef = useRef(false);
 
@@ -61,6 +67,7 @@ export function usePlaylists({
       const change = changeOf(report);
       if (change) notices.undoable(change.label, [change]);
       else notices.notify({ text: sure ? "Every folder already has its playlist" : "Made playlists from folders" });
+      tellFailed(report);
     } catch (err) {
       setStatus(`Playlists: ${String(err)}`);
     } finally {
@@ -83,6 +90,7 @@ export function usePlaylists({
         return next.sort(byName);
       });
       setStatus(`Added to ${pl.name}`);
+      tellFailed(report);
       done = { change: changeOf(report), sure };
     } catch (err) {
       setStatus(`Add failed: ${String(err)}`);
@@ -123,6 +131,7 @@ export function usePlaylists({
       setPlaylistFiles((prev) => (prev.some((p) => p.name === pl.name) ? prev : [...prev, pl].sort(byName)));
       if (open) openPlaylistView(pl.name);
       created = { name: pl.name, change: changeOf(report), sure };
+      tellFailed(report);
     } catch (err) {
       setStatus(`Create failed: ${String(err)}`);
     }

@@ -8,10 +8,11 @@ function columnsOf(options: readonly HTMLElement[]): number {
   return n < 0 ? options.length : n;
 }
 
-export function usePickKeys(count: number, onPick: (i: number) => void) {
+/** `of`: what the list is of; another one starts at its first option. */
+export function usePickKeys(count: number, onPick: (i: number) => void, of = "") {
   const box = useRef<HTMLDivElement>(null);
-  const [chosen, setAt] = useState(0);
-  const at = Math.min(chosen, Math.max(0, count - 1));
+  const [chosen, setChosen] = useState({ of, at: 0 });
+  const at = chosen.of === of ? Math.min(chosen.at, Math.max(0, count - 1)) : 0;
 
   const onKeyDown = (e: KeyboardEvent<HTMLDivElement>) => {
     const options = [...(box.current?.querySelectorAll<HTMLElement>('[role="option"]') ?? [])];
@@ -26,10 +27,7 @@ export function usePickKeys(count: number, onPick: (i: number) => void) {
     const by: Record<string, number> = { ArrowRight: 1, ArrowLeft: -1, ArrowDown: row, ArrowUp: -row, Home: -here, End: options.length - 1 - here };
     if (e.ctrlKey || e.altKey || e.metaKey || !(e.key in by)) return;
     e.preventDefault();
-    const to = options[here + by[e.key]];
-    if (!to) return;
-    setAt(here + by[e.key]);
-    to.focus();
+    options[here + by[e.key]]?.focus();
   };
 
   return {
@@ -38,8 +36,9 @@ export function usePickKeys(count: number, onPick: (i: number) => void) {
     /** For the option `i`. */
     option: (i: number) => ({
       tabIndex: i === at ? 0 : -1,
+      onFocus: () => setChosen({ of, at: i }),
       onClick: () => {
-        setAt(i);
+        setChosen({ of, at: i });
         onPick(i);
       },
     }),

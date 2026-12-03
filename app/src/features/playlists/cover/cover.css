@@ -42,7 +42,12 @@
 
 /* While songs are looked through: the preview stays in view, beside its words, so that the songs have the room.
    One pixel clear of the sides, where the sheet has its outline. */
-.CoverSheet-top.is-small {
+.CoverSheet.has-songs {
+  --cover-small: max(96px, calc(76px * var(--text-scale) + var(--sp-1)));
+  --cover-pinned: calc(var(--cover-small) + var(--sp-2) + var(--sp-3));
+}
+
+.has-songs .CoverSheet-top {
   position: sticky;
   top: 0;
   z-index: 1;
@@ -50,10 +55,27 @@
   justify-items: start;
   align-items: center;
   gap: var(--sp-4);
+  height: var(--cover-pinned);
   margin: 0 1px;
   padding: var(--sp-2) calc(var(--gutter) - 1px) var(--sp-3);
   background: var(--bg-1);
   box-shadow: inset 0 -1px 0 var(--line);
+}
+
+/* What has the focus is never behind it. */
+.CoverSheet.has-songs .Sheet-body {
+  scroll-padding-top: var(--cover-pinned);
+}
+
+/* A window lower than that has room for (a phone on its side, its keyboard up): the preview goes with the rest. */
+@media (max-height: 540px) {
+  .has-songs .CoverSheet-top {
+    position: static;
+  }
+
+  .CoverSheet.has-songs .Sheet-body {
+    scroll-padding-top: 0;
+  }
 }
 
 .CoverSheet-what {
@@ -72,8 +94,16 @@
   color: var(--fg-0);
 }
 
-.CoverSheet-top.is-small .CoverSheet-what {
+.has-songs .CoverSheet-what {
   text-align: start;
+}
+
+/* Two lines each: a picture's name can be as long as a phone makes it. */
+.has-songs .CoverSheet-what span {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
 }
 
 .CoverSheet-ways {

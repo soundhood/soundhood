@@ -197,11 +197,14 @@ pub struct CoverFile { pub key, pub time: u64 /*unix ms*/, pub id /*8 hex*/, pub
 impl CoverFile { pub fn parse(name: &str) -> Option<CoverFile>; pub fn name(&self) -> String; }
 pub fn fill(root: &Path, playlists: &mut [PlaylistFile]); // sets `cover`; a folder that cannot be read = the mix
 pub fn picture(root: &Path, cover: &str) -> Result<Vec<u8>>; // only by a cover's own name; checked as below
-pub fn check(bytes: &[u8]) -> Result<()>;                 // JPEG start, a frame header a web view draws, the limits
+pub fn check(bytes: &[u8]) -> Result<()>;                 // JPEG start, a frame header a web view draws, the limits,
+                                                          // and the end mark (FF D9, zeros may follow): not cut off
 pub(crate) fn keep_out_of_gallery(lib: &Library);         // Android: an empty .nomedia, at open, scan and every write
+pub fn before_sync(root: &Path);                          // the folder and its .nomedia, before a phone's sync starts
 // ingest
 pub enum NewCover { Picture(Vec<u8>), Mix }
-pub(crate) mod cover { fn set; fn reset_for_new; fn take_back; fn undo; fn goes_with; fn net; }
+pub(crate) mod cover { fn set; fn reset_for_new; fn reset_for_deleted; fn noted; fn take_back; fn undo; fn goes_with;
+  fn same_list; fn net; }
 ```
 
 - **Every change is a new file**: pre-image with the bytes' hash -> folder and `.nomedia` -> hidden temp, fsynced, hashed
@@ -209,13 +212,22 @@ pub(crate) mod cover { fn set; fn reset_for_new; fn take_back; fn undo; fn goes_
 - **Time**: the clock, or one more than the newest time of that key when the clock is behind; refused when no later
   time can be written.
 - **Undo** writes one more file with what was there before (the earlier picture's bytes, checked against the journaled
-  hash, or the mix). It is refused ("changed since, not undone") unless the playlist shows what the entry left: the same
-  picture, whichever file holds it, or the mix. The earlier picture gone: "not undone: the earlier picture is not there
-  any more".
+  hash, or the mix). It is refused ("changed since, not undone") unless the playlist still shows what the entry left:
+  that file, or one that undos of every later change left in its place (`choice`: a file an undo wrote stands for the
+  earlier choice; one of a change of its own stands for itself, also with the same picture). It is refused too when the
+  playlist was deleted since and a new one of its name made and kept. The earlier picture gone: "not undone: the earlier
+  picture is not there any more". One that could not be read when it was replaced showed the mix, so that comes back.
+- **A delete notes the cover** (`JournalEntry.cover`: the file's name, or "mix" when there was none). When another
+  playlist of the name was made in between, its undo writes the noted cover first, in the same batch, so the playlist is
+  never seen with the other one's. Any other cover that came meanwhile (the other device's) stands. A failed write of the
+  playlist takes it back. A cover file alone does not make a delete count as undone.
 - **A new playlist** (`PlaylistCreate`, `PlaylistAdd` of a name that is not there, `PlaylistsFromFolders`) whose name has
   a picture: the mix is written first, in the same batch, so no new playlist is ever seen with an old picture. The
   entry has no report row and is not counted; its undo follows the playlist's (`goes_with`), and a newer cover stands.
   When the playlist cannot be made the picture is put back, and the two entries count for nothing (`net`).
+- **Trouble with a cover never stops a playlist.** A folder that cannot be listed shows the mix, so nothing is written;
+  a mix that cannot be written, or a cover that cannot be put back, is a failed row ("its old cover is still there: ...",
+  "cover not put back: ..."), without the system's error number.
 - The playlist must be there, in any case or Unicode form and whoever wrote it; its own file is not touched.
 
 ## ingest: `src/ingest/` (zone: core-writepath)
@@ -239,6 +251,7 @@ pub struct JournalEntry { pub id: String, pub ts: i64 /*unix ms*/, pub device: D
 pub enum Kind { Tags, Rename, Move, Delete, Playlist, PlaylistCreate, PlaylistDelete, Ingest, Cleanup, Clean, Lyrics,
   PlaylistCover } // a reader that does not know a kind skips its lines
 // JournalEntry.removed: Option<Removed { items, back: Vec<BackPiece>, stored }> (Kind::Clean only; LIBRARY_FORMAT "Clean-ups")
+// JournalEntry.cover: Option<String> (a playlist's delete only; LIBRARY_FORMAT "Covers")
 pub struct PlaylistChange { pub name: String, pub before: Option<Vec<String>>, pub after: Option<Vec<String>>,
   pub before_hash: Option<String>, pub after_hash: Option<String> } // None = file absent
 
@@ -286,7 +299,8 @@ pub mod undo {
   pub fn last_change(lib: &Library) -> Result<Option<ChangeSummary>>;
   /// Replays a batch in reverse. Refuses (reported per entry, not applied) any entry whose current
   /// file hash / playlist hash no longer matches the journaled after-state. Writes its own batch with
-  /// source "undo:<batch>".
+  /// source "undo:<batch>". Undone already: refused as a whole, but a batch of playlists and covers (and a clean-up or
+  /// an enrichment, by this device's own undos) can be run again for what an earlier run did not put back.
   pub fn undo_batch(lib: &Library, batch: &str) -> Result<BatchReport>;
   /// The same; for a clean-up or an enrichment `progress` gets (files done, files in all).
   pub fn undo_batch_with(lib: &Library, batch: &str, progress) -> Result<BatchReport>;
@@ -618,7 +632,9 @@ New:
   - `playlist_cover {libraryDir, cover}` → raw bytes (JPEG); an error when it cannot be read (the page shows the mix).
   - `playlist_cover_set {args:{libraryDir, name, jpeg}}` → `PlaylistFile`. `jpeg` is base64: Android's web view cannot send a
     command raw bytes (Tauri's `ipc-protocol.js`). `playlist_cover_mix {args:{libraryDir, name}}` → `PlaylistFile`. Both
-    emit `core:batch` like every mutating command; what is so already is Ok and emits nothing.
+    emit `core:batch` like every mutating command; what is so already is Ok and emits nothing. Only this playlist's own
+    file is read, before the write and after it: one that cannot be read is an error with nothing written, and a cover
+    that was written is never an error.
 - `lyrics {path, libraryDir}` → `{kind: "timed"|"plain", generated, lines: [{time: number|null, text}]} | null`: the
   track's lyrics (`lyrics::find`), null when it has none; an error for a path that is no song of that library.
 - `clean_scan {libraryDir}` → `CleanScan {total, kinds:[{kind, files, bytes, examples:[{path, name, text}]}],

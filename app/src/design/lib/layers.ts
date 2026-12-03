@@ -5,7 +5,7 @@
 // (focusLayerStart, useFocusReturn.ts). No React here.
 import type { RefObject } from "react";
 import { focusIfAble, focusMainArea } from "./dom";
-import { popoverIn, topPopover } from "./popoverStack";
+import { openPopovers, popoverIn, topPopover } from "./popoverStack";
 import { createSheetStack } from "./sheetStack";
 
 /**
@@ -87,6 +87,18 @@ export function behindLayer(el: Element | null): boolean {
   const top = topLayer();
   return !!top && !(el && top.contains(el));
 }
+
+/**
+ * Whether something is open whose controls lie where the toasts are: a sheet with its actions at its foot, a list or a
+ * menu. A toast that stays (a running download's) waits until it goes.
+ */
+export const controlsAtToasts = {
+  now: () => openPopovers.list().length > 0 || openSheets.list().some((s) => !!s.panel.current?.querySelector(":scope > .Sheet-foot")),
+  subscribe(listener: () => void) {
+    const ends = [openPopovers.subscribe(listener), openSheets.subscribe(listener)];
+    return () => ends.forEach((end) => end());
+  },
+};
 
 /**
  * True when a sheet may open now (Ctrl+comma, a pasted or shared link): always, on top of the

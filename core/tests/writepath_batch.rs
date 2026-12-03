@@ -280,6 +280,7 @@ fn fake_entry(lib: &Library, id: &str, committed: bool) -> JournalEntry {
     committed,
     note: None,
     removed: None,
+    cover: None,
   }
 }
 

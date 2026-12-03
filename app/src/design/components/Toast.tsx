@@ -1,7 +1,10 @@
 // Toasts: bottom centre, above the mini player or the player bar, --bg-3, body-sm text and at most
 // one text action (Undo, Retry, Cancel, Settings). Each stays 4 s from when it is shown, and keeps
 // the clock stopped while it is hovered or focused; persistent ones (a running download, with a
-// purple progress line on the bottom edge) stay until dismissed. The stack holds two: at most two
+// purple progress line on the bottom edge) stay until dismissed, and are not drawn while a sheet with
+// actions at its foot, a list or a menu is open: for minutes they would lie over its controls, their
+// own action under a tap meant for one. They come back as new, so the press guard holds then too.
+// The stack holds two: at most two
 // exist, the newest at the bottom, and a third pushes the oldest out for good (toastList.ts). Every
 // toast shown is a toast of its own, the newest, even in the same words: what the user caused is
 // said every time. Only a notice sent with a `key` stands for an earlier one of that key (shown
@@ -38,11 +41,13 @@ import {
   useMemo,
   useRef,
   useState,
+  useSyncExternalStore,
   type ReactNode,
   type RefObject,
 } from "react";
 import { cssVars } from "../lib/cx";
 import { focusMainArea } from "../lib/dom";
+import { controlsAtToasts } from "../lib/layers";
 import { addToast, type ToastEntry } from "../lib/toastList";
 import { Button } from "./Button";
 import { refocusTopLayer } from "./Sheet";
@@ -120,12 +125,14 @@ export function useToast(): ToastApi {
 /** Draws the toasts (two at most). Put it in the Shell's overlays slot. */
 export function ToastViewport() {
   const ctx = useContext(ToastContext);
+  const inTheWay = useSyncExternalStore(controlsAtToasts.subscribe, controlsAtToasts.now);
   if (!ctx) return null;
+  const toasts = inTheWay ? ctx.toasts.filter((t) => !t.persistent) : ctx.toasts;
   // What places a toast: the toasts in the stack, in order, and their words (their height).
-  const stack = ctx.toasts.map((t) => `${t.id} ${t.text}`).join(" | ");
+  const stack = toasts.map((t) => `${t.id} ${t.text}`).join(" | ");
   return (
     <div className="Toasts" role="status" aria-live="polite">
-      {ctx.toasts.map((t) => (
+      {toasts.map((t) => (
         <ToastItem key={t.id} toast={t} stack={stack} dismiss={() => ctx.api.dismiss(t.id)} />
       ))}
     </div>

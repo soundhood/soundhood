@@ -17,8 +17,8 @@
 //! by startup recovery (`recover`), which [`cleanup_orphans`] runs first.
 
 use super::{
-  companions, cover, decode, fault, folder_label, journal, message, recover, report_text, scrub, scrubbed, tracks,
-  validate_folder_name, validate_segment, Applied, BatchReport, Failed, JournalEntry, Kind, Op, PlaylistChange,
+  companions, cover, decode, fault, folder_label, journal, message, plain, recover, report_text, scrub, scrubbed,
+  tracks, validate_folder_name, validate_segment, Applied, BatchReport, Failed, JournalEntry, Kind, Op, PlaylistChange,
   Skipped,
 };
 use crate::error::{Error, Result};
@@ -296,6 +296,7 @@ impl<'a> Batch<'a> {
       committed: false,
       note: None,
       removed: None,
+      cover: None,
     }
   }
 
@@ -1149,7 +1150,7 @@ pub(crate) fn side_failure(o: Outcome, what: &str) -> Failed {
     },
     Outcome::Failed { path, err, .. } | Outcome::Stop { path, err } => Failed {
       path,
-      error: format!("{what}: {}", message(&err)),
+      error: format!("{what}: {}", plain(&err)),
     },
     Outcome::Done { .. } => Failed {
       path: String::new(),
@@ -1350,6 +1351,9 @@ pub(crate) fn write_playlist(b: &mut Batch, kind: Kind, label: String, pc: Playl
   let mut e = b.entry(kind, label.clone());
   e.path_before = pc.before.is_some().then(|| rel.clone());
   e.path_after = pc.after.is_some().then(|| rel.clone());
+  if kind == Kind::PlaylistDelete && !undoing {
+    e.cover = cover::noted(lib, &pc.name);
+  }
   e.playlists_touched = vec![pc];
   if let Err(o) = preimage(lib, &e, &path) {
     return o;
@@ -1408,13 +1412,31 @@ pub(crate) fn write_playlist(b: &mut Batch, kind: Kind, label: String, pc: Playl
 /// new one starts with the default mix: that goes first, in the same batch, so a new playlist is never seen with an
 /// old picture, whenever the app is cut off.
 fn write_new_playlist(b: &mut Batch, kind: Kind, label: String, pc: PlaylistChange) -> Outcome {
-  let reset = match cover::reset_for_new(b, &pc.name) {
-    Ok(reset) => reset,
-    Err(outcome) => return outcome,
+  let reset = cover::reset_for_new(b, &pc.name);
+  write_after_cover(b, reset, "its old cover is still there", kind, label, pc)
+}
+
+/// [`write_playlist`], after `cover`, the write of the cover it comes with. Trouble with a cover never stops a
+/// playlist: it is a row of the report (`what`, why). A playlist that could not be written takes the cover's write
+/// back.
+pub(crate) fn write_after_cover(
+  b: &mut Batch,
+  cover: std::result::Result<Option<JournalEntry>, Outcome>,
+  what: &str,
+  kind: Kind,
+  label: String,
+  pc: PlaylistChange,
+) -> Outcome {
+  let (written, failed) = match cover {
+    Ok(written) => (written, None),
+    Err(stop @ Outcome::Stop { .. }) => return stop,
+    Err(other) => (None, Some(side_failure(other, what))),
   };
-  let outcome = write_playlist(b, kind, label, pc);
-  if let (Some(e), Outcome::Skipped { .. } | Outcome::Failed { .. }) = (&reset, &outcome) {
-    cover::take_back(b, e);
+  let mut outcome = write_playlist(b, kind, label, pc);
+  match (&mut outcome, &written) {
+    (Outcome::Done { extra_failed, .. }, _) => extra_failed.extend(failed),
+    (Outcome::Skipped { .. } | Outcome::Failed { .. }, Some(e)) => cover::take_back(b, e),
+    _ => {}
   }
   outcome
 }
@@ -1587,7 +1609,14 @@ fn playlists_from_folders(b: &mut Batch) -> Outcome {
       after_hash: None,
     };
     match write_new_playlist(b, Kind::PlaylistCreate, label, pc) {
-      Outcome::Done { rows: r, .. } => rows.extend(r),
+      Outcome::Done {
+        rows: r,
+        extra_failed: f,
+        ..
+      } => {
+        rows.extend(r);
+        extra_failed.extend(f);
+      }
       Outcome::Stop { path, err } => return Outcome::Stop { path, err },
       other => extra_failed.push(side_failure(other, "playlist not created")),
     }

@@ -28,7 +28,8 @@ What Soundhood does, and never does, with the folders in the library root. The o
 
 - The scan reads; it never writes into the library. The first scan of an existing library changes no
   file, and neither does any later scan. One exception, on the phone only: an empty `.nomedia` in
-  `_Playlists/_covers/`, when that folder is there without one, keeps the covers out of the gallery.
+  `_Playlists/_covers/`, when that folder is there without one, keeps the covers out of the gallery. A sync makes the
+  folder with it first.
 - It looks at audio files only ([extensions](LIBRARY_FORMAT.md#root-layout)) and skips `_Soundhood/`,
   `_Playlists/`, folders starting with a dot and the app's own temp files.
 - When a file has no title or artist tag, the list shows a best guess from the file name. That guess is
