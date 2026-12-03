@@ -174,8 +174,8 @@ button and "Playing from" with the list's kind and name, the artwork as large as
 title (two lines at most) and the artist, the time line with its times, shuffle, previous, the large
 play/pause, next and repeat, then the queue button, Lyrics (when the song has any), the [equalizer](#equalizer), Add to playlist and
 a "more" menu for the playing song: Add to playlist, Go to artist (which leaves the player for the
-artist's songs), Edit tags and Delete song, the row menu's items less the ones about the queue and the
-open playlist. The background runs from a dark tint of the cover into the canvas. It opens from the mini
+artist's songs), Edit tags, Equalizer (which opens its sheet) and Delete song: the row menu's items less the ones about the queue and the
+open playlist, and the equalizer. The background runs from a dark tint of the cover into the canvas. It opens from the mini
 player or the Playing tab (a second tap on the mini player within 0.4 s presses nothing), and closes with the close button, a swipe down or Esc, sliding back down; a
 tab leaves it for that tab's screen. On a very low screen (split screen) it scrolls.
 

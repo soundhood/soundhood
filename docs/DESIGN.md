@@ -334,7 +334,7 @@ runs one item), drawn in the shell's overlay layer against the button or at the 
 popovers' one placement rule (Overlays, Popovers), because a row of a virtual list cannot hold a
 popover. Open, it is a layer (Overlays, Layers). It closes when the list scrolls or the window
 changes size, and the focus returns to the row. The full player's "more" offers the same items (less
-Play, Play next and Add to queue) for the playing song
+Play, Play next and Add to queue, and with Equalizer) for the playing song
 (FullPlayer, below).
 
 **ListRow.** The row for artists, folders, playlists and search results: thumb, name over a meta line

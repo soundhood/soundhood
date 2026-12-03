@@ -4,7 +4,7 @@
 // Shift+F10 on the row, and a right click (or a long press on touch). It acts on the row's song,
 // or on the whole selection when the row is part of it. The existing actions and dialogs do the work.
 // The full player's "more" (PlayerSurfaces) offers the same items for the playing song, less the
-// ones that make no sense for it (useSongMenuItems with `player`).
+// ones that make no sense for it, and the equalizer (useSongMenuItems with `player`).
 //
 // It is the MenuButton's popover (the same .Popover, .Option and .Menu styles and keys: Up, Down,
 // Home, End, Enter or Space, typed letters, Esc and Tab close; a held key runs one item), drawn in
@@ -46,10 +46,11 @@ export type PlaySongs = (songs: readonly Track[]) => void;
  * The actions for a song (or the selection it is part of). With `player` (the full player's menu)
  * they act on the playing song alone and leave out Play next and Add to queue, which make no sense
  * for the song already playing; Remove from a playlist never applies there (the Playing screen is
- * not a playlist's list). Play is there when `onPlay` is.
+ * not a playlist's list). The equalizer is there alone: it changes what is heard, not a song. Play is
+ * there when `onPlay` is.
  */
 export function useSongMenuItems(track: Track, player = false, onPlay?: PlaySongs): MenuItem[] {
-  const { lib, nav, sel, dialogs, edits, actions } = useApp();
+  const { lib, nav, sel, dialogs, edits, actions, equalizer } = useApp();
   const queue = useQueueEdits();
   const playlistEdits = usePlaylistEdits();
   const inList = !player && nav.screen === "detail";
@@ -71,6 +72,7 @@ export function useSongMenuItems(track: Track, player = false, onPlay?: PlaySong
     items.push({ id: "artist", label: "Go to artist", icon: "artists", disabled: atArtist, onSelect: () => nav.openDetail({ kind: "artist", name: artist }) });
     items.push({ id: "tags", label: "Edit tags", icon: "edit", onSelect: () => edits.openTagEditor(track) });
   }
+  if (player) items.push({ id: "equalizer", label: "Equalizer", icon: "equalizer", onSelect: () => equalizer.setOpen(true) });
   if (pl && inPl.length > 0) {
     items.push({ id: "remove", label: `Remove from ${pl.name}`, icon: "playlistRemove", onSelect: () => void playlistEdits.remove(pl.name, inPl) });
   }

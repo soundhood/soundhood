@@ -223,7 +223,7 @@ test.describe("every layout", { tag: ["@desktop", "@phone"] }, () => {
     await expect(menu).toBeFocused();
     await expect(more).toHaveAttribute("aria-expanded", "true");
     // No Play next or Add to queue for the song already playing, no Remove from a playlist.
-    await expect(menu.getByRole("menuitem")).toHaveText(["Add to playlist", "Go to artist", "Edit tags", "Delete song"]);
+    await expect(menu.getByRole("menuitem")).toHaveText(["Add to playlist", "Go to artist", "Edit tags", "Equalizer", "Delete song"]);
     // Esc closes the menu, not the player. Opened with a pointer, the focus goes to where the player
     // starts (its title), never back on More; opened with the keyboard, More has it again.
     await page.keyboard.press("Escape");

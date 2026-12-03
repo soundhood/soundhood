@@ -9,6 +9,7 @@ phase's number, and only Phase 7 sets 1.0.0 ([DEV](docs/DEV.md#versions-and-rele
 
 | Version | Phase | Tagged |
 |---|---|---|
+| 0.3.10 | the equalizer in the playing song's menu | not tagged yet |
 | 0.3.9 | an equalizer | not tagged yet |
 | 0.3.8 | downloads that YouTube refuses wait and go on by themselves, a clearer Settings | not tagged yet |
 | 0.3.7 | real genres with lookups, titles and artists of songs from videos | not tagged yet |
@@ -24,6 +25,12 @@ phase's number, and only Phase 7 sets 1.0.0 ([DEV](docs/DEV.md#versions-and-rele
 | 0.1.0 | the app before the rebuild | never tagged |
 
 ## [Unreleased]
+
+## [0.3.10]
+
+### Added
+
+- The equalizer is also in the three dots menu of the Playing screen, on the phone, the tablet and the PC.
 
 ## [0.3.9]
 

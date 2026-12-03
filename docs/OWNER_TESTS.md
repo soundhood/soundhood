@@ -283,4 +283,10 @@ For the first try, copy a few songs to a folder of their own and open that folde
 46. **Own presets.** Save as "Mine", move a slider, Save as "Mine" again, then delete it and press Undo.
     *Expected:* it asks before it replaces; Undo brings it back.
 
+## 0.3.10: the equalizer in the menu
+
+47. **The equalizer in the menu.** Phone and PC: open Playing, press the three dots, press Equalizer, change the preset,
+    close it.
+    *Expected:* the equalizer opens over the song's page and closing it leaves you there.
+
 When a test fails, open Settings, Log, **Copy log** on that device and send the log with the test number.

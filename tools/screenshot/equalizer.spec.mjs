@@ -362,6 +362,40 @@ test.describe("the player's button", () => {
   }
 });
 
+test("the playing song's more menu opens it, over the player; a list's row has no such item", { tag: ["@desktop", "@phone"] }, async ({ app, page }) => {
+  await app.open();
+  await openPlaylist(page, "Late Night");
+  await playSong(app, page, "Lunar Comets");
+  await openPlayer(page);
+  const player = page.locator(".FullPlayer");
+  const more = player.getByRole("button", { name: "More for Lunar Comets" });
+  await more.click();
+  await page.getByRole("menuitem", { name: "Equalizer", exact: true }).click();
+  await expect(page.getByRole("menu")).toHaveCount(0);
+  await expect(sheet(page)).toBeVisible();
+  await theSwitch(page).click();
+  await expect(theSwitch(page)).toHaveAttribute("aria-checked", "true");
+  await page.keyboard.press("Escape");
+  await expect(sheet(page)).toHaveCount(0);
+  await expect(player, "Esc closed the sheet alone").toBeVisible();
+  // With the keyboard the focus comes back to More.
+  await more.focus();
+  await page.keyboard.press("Enter");
+  await expect(page.getByRole("menu")).toBeFocused();
+  await page.keyboard.press("e");
+  await page.keyboard.press("q");
+  await page.keyboard.press("Enter");
+  await expect(sheet(page)).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(sheet(page)).toHaveCount(0);
+  await expect(more).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(player).toHaveCount(0);
+  await row(page, "Paper Bloom").click({ button: "right" });
+  await expect(page.getByRole("menuitem", { name: "Edit tags" })).toBeVisible();
+  await expect(page.getByRole("menuitem", { name: "Equalizer" })).toHaveCount(0);
+});
+
 // ---- the sound ----
 
 const TONES = [62, 1000, 8000];

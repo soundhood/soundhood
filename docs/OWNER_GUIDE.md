@@ -237,8 +237,8 @@ the rest, as long as you do not close the app.
 ## Equalizer
 
 The equalizer changes how the music sounds: more bass, clearer voices, softer highs. On the phone open Playing and press the
-button with three sliders. On the PC that button is in the bar at the bottom. It is also in **Settings**, **Sound**. The PC and the
-phone each have their own.
+button with three sliders. On the PC that button is in the bar at the bottom. It is also in the three dots menu of
+Playing and in **Settings**, **Sound**. The PC and the phone each have their own.
 
 1. Turn on **Use the equalizer**.
 2. Choose a **Preset**, for example Rock, Small speakers or Night.

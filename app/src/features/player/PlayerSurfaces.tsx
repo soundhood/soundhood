@@ -117,7 +117,7 @@ export function NowBar() {
   );
 }
 
-/** The full player's "more": Add to playlist, Go to artist, Edit tags and Delete for the playing song. */
+/** The full player's "more": Add to playlist, Go to artist, Edit tags, Equalizer and Delete for the playing song. */
 function PlayerMore({ track }: { track: Track }) {
   const items = useSongMenuItems(track, true);
   return <MenuButton label={`More for ${trackTitle(track)}`} items={items} />;

@@ -255,3 +255,4 @@ re-litigated; later entries may refine them. Newest phase at the bottom of each 
 | 2026-12-03 | A change that turns the sound down moves the gain first and the bands after it; the other way round when it gets louder; up to 180 ms. | review: a jump between settings was 4 dB too loud on its way | `sound.test.ts` |
 | 2026-12-03 | Own presets come first in the list. Custom stays in the list once a slider was moved. Replacing one needs its button, never Enter; deleting the one in use goes to Flat, with Undo. | nothing made by hand is lost by a quick press | `settings.test.ts`, `equalizer.spec.mjs` |
 | 2026-12-03 | On tablet and PC the equalizer's button is in the player bar only. | one button is enough | `equalizer.spec.mjs` |
+| 2026-12-03 | The playing song's menu has Equalizer, on every size; the menus of the lists do not. | owner: it must be quick to reach from the song's page; on the PC that page has no button of its own | `equalizer.spec.mjs` |
