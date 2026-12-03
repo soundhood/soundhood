@@ -1,5 +1,5 @@
 // Getting music in: links shared, pasted or typed into the app and the "Where should this go?"
-// draft, the queue of links waiting (stored and written into the library), running a download on
+// draft, the queue of links waiting (linkQueue.ts), running a download on
 // either engine (yt-dlp on the PC, the in-app plugin on the phone) and filing what it produced into
 // the chosen playlists. What happens is said by toasts (the running download's own toast is
 // DownloadToast, which reads dlRunning, dlProgress, dlSeconds and run) and the log; a download that
@@ -21,13 +21,14 @@ import { ENRICHING_NEW } from "../features/enrich/enrichWords";
 import type { NewSongs } from "../features/enrich/useNewSongs";
 import { checkFolderName, folderNameRefusal } from "../folderName";
 import { firstUrl, isPlaylistLink } from "../lib/links";
-import { DEFAULT_DOWNLOAD_TARGET, KEY_SHARE_QUEUE, storePromise } from "../lib/store";
+import { DEFAULT_DOWNLOAD_TARGET } from "../lib/store";
 import type { PhoneDownloadResult, PlaylistFile, QueueDraft, QueuedLink, Setter, Track } from "../lib/types";
 import { journaled } from "../lib/journal";
 import type { Notices } from "./useNotices";
 import { useSharedLinks } from "./useSharedLinks";
 import { useDownloadSlot } from "./downloadSlot";
 import { useDownloadTarget } from "./downloadTarget";
+import { useLinkQueue } from "./linkQueue";
 import { songCount } from "../features/library/trackInfo";
 
 // The yt-dlp listeners live in their own file; the shell imports them from here, as before.
@@ -87,35 +88,9 @@ export function useDownloads({
     allTracks,
     notify,
   });
-  const [shareQueue, setShareQueue] = useState<QueuedLink[]>([]);
+  // The links waiting, stored and written into the library (linkQueue.ts).
+  const { shareQueue, setShareQueue, shareQueueRef, saveQueue, copyQueuedLink, removeQueuedLink } = useLinkQueue({ isMobile, folder, folderRef, notify });
   const [sharedLink, setSharedLink] = useState<string>("");
-  async function saveQueue(next: QueuedLink[]) {
-    setShareQueue(next);
-    try {
-      const store = await storePromise;
-      await store.set(KEY_SHARE_QUEUE, next);
-      await store.save();
-    } catch { /* non-fatal */ }
-    // Also as a file inside the library, so it travels with the Music folder (phone ⇄ PC).
-    const lib = folderRef.current;
-    if (lib) {
-      try { await invoke("queue_write", { libraryDir: lib, json: JSON.stringify({ version: 1, links: next }, null, 2) }); } catch { /* non-fatal */ }
-    }
-  }
-  async function loadQueueFromLibrary(lib: string) {
-    try {
-      const text = await invoke<string>("queue_read", { libraryDir: lib });
-      if (!text) return;
-      const parsed = JSON.parse(text);
-      const links: QueuedLink[] = Array.isArray(parsed?.links) ? parsed.links.filter((q: any) => q && typeof q.url === "string") : [];
-      // Union with what this device already knows (a stale copy must not drop links added elsewhere).
-      const known = new Set(links.map((q) => q.url));
-      const merged = [...links, ...shareQueueRef.current.filter((q) => !known.has(q.url))].sort((a, b) => (b.added || 0) - (a.added || 0));
-      setShareQueue(merged);
-    } catch { /* no queue file yet */ }
-  }
-  const shareQueueRef = useRef<QueuedLink[]>([]);
-  shareQueueRef.current = shareQueue;
   const [queueInput, setQueueInput] = useState<string>("");
 
   // A link arrives (share sheet, paste, the Download item): ask where it should land ("Where should
@@ -232,19 +207,6 @@ export function useDownloads({
   function addQueueInput() {
     if (queueLink(queueInput)) setQueueInput("");
   }
-  /** "Copy" on a waiting link: says it copied only when the clipboard took it. */
-  async function copyQueuedLink(url: string) {
-    try {
-      await navigator.clipboard.writeText(url);
-      notify({ text: "Link copied" });
-    } catch {
-      notify({ text: isMobile ? "Copy failed: long-press the link to select it" : "Copy failed: select the link and copy it by hand" });
-    }
-  }
-  /** Remove on a waiting link. */
-  function removeQueuedLink(url: string) {
-    saveQueue(shareQueue.filter((x) => x.url !== url));
-  }
 
   const slot = useDownloadSlot({
     isMobile,
@@ -272,16 +234,6 @@ export function useDownloads({
     queued: null,
   });
   const queueRunRef = useRef<QueuedLink[]>([]);
-
-  // The links queue follows the library: re-read whenever the folder changes, and every minute on
-  // the desktop (the phone may have added links to the synced file).
-  useEffect(() => {
-    if (folder) loadQueueFromLibrary(folder);
-    if (!folder || isMobile) return;
-    const t = setInterval(() => loadQueueFromLibrary(folder), 60_000);
-    return () => clearInterval(t);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [folder]);
 
   // Output of the download in flight (its tail), for the reason a queued download stopped, and the
   // progress the PC's yt-dlp prints ("[download]  45.3%"; the phone's plugin sends its own figure).
