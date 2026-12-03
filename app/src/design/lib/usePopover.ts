@@ -4,8 +4,8 @@
 // and its height capped to the room on the side it opens to), and a type-ahead that finds the
 // option starting with the typed letters.
 import { useEffect, useEffectEvent, useLayoutEffect, useRef, useState, type RefObject } from "react";
-import { clipBox } from "./dom";
-import { placePopover } from "./placement";
+import { clipBox, type Box } from "./dom";
+import { placePopover, POPOVER_EDGE, POPOVER_GAP } from "./placement";
 import { openPopovers, type OpenPopover } from "./popoverStack";
 import { giveFocusBack, noteOpening, type Opening } from "./useFocusReturn";
 
@@ -93,18 +93,22 @@ export function useOutsidePress(open: boolean, inside: readonly RefObject<HTMLEl
  * it was placed. The area it can be seen in is the window cut by whatever clips the popover (in the
  * overlay layer, only the shell). While the anchor is out of sight it is left where it was, and when
  * the anchor comes to rest out of sight (scrolled away, not a sheet still sliding in), `onLost` runs.
+ * `searched`: what it shows changes as someone types in it, so it stays on the side it opened to, with its top where
+ * it was. While its field has the focus it is never lost, nor squeezed beside its anchor: a phone keyboard that hides
+ * the anchor leaves it in what is left of the window.
  */
 export function usePopoverPlacement(
   open: boolean,
   anchor: RefObject<HTMLElement | null>,
   popover: RefObject<HTMLElement | null>,
-  { align = "start", onLost }: { align?: "start" | "end"; onLost?: () => void } = {},
+  { align = "start", onLost, searched = false }: { align?: "start" | "end"; onLost?: () => void; searched?: boolean } = {},
 ) {
   const lost = useEffectEvent(() => onLost?.());
   useLayoutEffect(() => {
     if (!open) return;
     let seen = "";
     let away = false;
+    let first: { at: string; up: boolean; top: number } | null = null;
     const place = () => {
       const a = anchor.current;
       const p = popover.current;
@@ -112,25 +116,36 @@ export function usePopoverPlacement(
       const r = a.getBoundingClientRect();
       // What scrolls: the popover, or the list under its search field.
       const list = p.querySelector<HTMLElement>(".Popover-list") ?? p;
-      const now = `${r.left} ${r.top} ${r.right} ${r.bottom} ${innerWidth} ${innerHeight} ${p.childElementCount} ${list.childElementCount}`;
+      const typing = searched && p.contains(document.activeElement);
+      const where = `${r.left} ${r.top} ${r.right} ${r.bottom} ${innerWidth} ${innerHeight}`;
+      const now = `${where} ${typing} ${p.childElementCount} ${list.childElementCount}`;
       if (now === seen) {
         // At rest since the last frame: out of sight, it is lost; in sight, nothing to do.
-        if (away) lost();
+        if (away && !typing) lost();
         return;
       }
       seen = now;
       const view = clipBox(a);
       away = r.bottom <= view.top || r.top >= view.bottom || r.right <= view.left || r.left >= view.right;
-      if (away) return;
+      if (away && !typing) return;
       // Measured at the corner of the box it is placed in: its own size, and where that corner is.
       const scrolled = list.scrollTop;
       p.style.left = "0px";
       p.style.top = "0px";
       p.style.maxHeight = "";
       const corner = p.getBoundingClientRect();
-      const at = placePopover({ anchor: r, width: corner.width, height: corner.height, area: clipBox(p), align });
+      const area = clipBox(p);
+      const room = Math.max(r.top - area.top, area.bottom - r.bottom);
+      const over = typing && (away || room < ROOM_TO_TYPE);
+      // A point at the top of what can be seen: the whole of it is the room.
+      const top0 = area.top + POPOVER_EDGE - POPOVER_GAP;
+      const box: Box = over ? { left: r.left, right: r.left, top: top0, bottom: top0 } : r;
+      const known = searched && first?.at === `${where} ${over}` ? first : null;
+      const at = placePopover({ anchor: box, width: corner.width, height: corner.height, area, align, up: known?.up });
+      const top = known?.up ? Math.min(known.top, at.top) : at.top;
+      if (!known) first = { at: `${where} ${over}`, up: at.up, top };
       p.style.left = `${at.left - corner.left}px`;
-      p.style.top = `${at.top - corner.top}px`;
+      p.style.top = `${top - corner.top}px`;
       if (at.maxHeight !== null) p.style.maxHeight = `${at.maxHeight}px`;
       list.scrollTop = scrolled;
       p.toggleAttribute("data-up", at.up);
@@ -142,8 +157,11 @@ export function usePopoverPlacement(
       frame = requestAnimationFrame(follow);
     });
     return () => cancelAnimationFrame(frame);
-  }, [open, anchor, popover, align]);
+  }, [open, anchor, popover, align, searched]);
 }
+
+/** Beside the anchor a list someone types in needs this much: its field and three options. */
+const ROOM_TO_TYPE = 168;
 
 /**
  * Type-ahead over option labels: letters typed within 600 ms build a prefix; a single letter

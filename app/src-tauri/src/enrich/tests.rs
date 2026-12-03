@@ -1,11 +1,14 @@
 //! The host's half of "Enrich songs" over a generated library, with answers made here: nothing in these tests
 //! reaches the network. What the engine makes of real answers is tested in the core.
 
-use super::found::{apply, lacking, look_up, restore, Found, FoundSong, Pick, Writing, YearWas, WORDS_GONE};
+use super::found::{
+  apply, genre_texts_held, lacking, look_up, restore, Found, FoundSong, Lacking, Pick, Writing, YearWas, WORDS_GONE,
+};
 use super::switches::{Lookups, Permits};
 use super::*;
 use soundhood_core::enrich::{Clock, NetError, Reply, Request, Transport};
 use soundhood_core::fixtures::{generate, FixtureSpec};
+use soundhood_core::genres::GenreTag;
 use soundhood_core::ingest::{enrichments_taken_back, SongLook};
 use soundhood_core::tags;
 use std::sync::atomic::AtomicUsize;
@@ -834,6 +837,19 @@ fn what_the_library_lacks_is_counted_by_combination() {
   assert!(all.iter().all(|l| l.lyrics), "the fixture songs have no lyrics");
   let mine = all.iter().find(|l| l.year && l.album && l.lyrics).unwrap();
   assert!(mine.songs >= 1, "1900 is no year");
+  // A text that must stay is no genre, and no song to look up.
+  let mut songs = vec![song.clone(); 4];
+  for (s, (held, tag)) in songs.iter_mut().zip([
+    (true, GenreTag::Unclear),
+    (true, GenreTag::Keywords),
+    (true, GenreTag::Real),
+    (false, GenreTag::Unclear),
+  ]) {
+    (s.genre_held, s.genre_tag) = (held, tag);
+  }
+  assert_eq!(genre_texts_held(&songs), 2);
+  let asked: Vec<Lacking> = lacking(&songs, None);
+  assert_eq!(asked.iter().filter(|l| l.genre).map(|l| l.songs).sum::<usize>(), 1);
 }
 
 const GENRES: Ask = Ask {
@@ -844,7 +860,7 @@ const GENRES: Ask = Ask {
   recheck_years: false,
 };
 
-const KEYWORDS: &str = "Some Band, Some Album, deep house mix, deep house, dj set";
+const KEYWORDS: &str = "Some Band, Some Album, guitar mix, dj set, Some Place";
 
 /// What counts as no genre is proposed and written, and one Undo brings each text back; a genre is never asked about.
 #[test]
@@ -900,6 +916,57 @@ fn a_genre_goes_where_there_is_none_and_nowhere_else() {
     assert_eq!(genre(s), text);
   }
   assert!(listed(&songs[1]).is_empty());
+}
+
+/// A text that is no genre, and a list of keywords that names another real one, wait for the user, however certain
+/// the answer is. What names the same genre does not.
+#[test]
+fn a_text_that_may_mean_something_waits_for_the_user() {
+  let b = Bench::new();
+  let mut with_names = b.songs();
+  with_names.retain(|s| !s.title.is_empty() && !s.artist.is_empty());
+  let with = |more: &str| format!("Some Band, Some Album, guitar mix, dj set, {more}");
+  let texts = [
+    ("dj set".to_string(), "unclear", false, ""),
+    ("Other".into(), "unclear", false, ""),
+    ("Dungeon Swing; Moon Polka".into(), "unclear", false, ""),
+    (
+      with("deep house"),
+      "keywords",
+      false,
+      " The list also names House & Techno.",
+    ),
+    (with("hard rock"), "keywords", true, ""),
+  ];
+  let songs: Vec<SongLook> = with_names.into_iter().take(texts.len()).collect();
+  for (s, (text, ..)) in songs.iter().zip(&texts) {
+    b.set_genre(s, text);
+  }
+  let mut found = b.look_up(GENRES, knows_all);
+  let view = found.view();
+  for (s, (text, was, sure, also)) in songs.iter().zip(&texts) {
+    let g = view_of(&view, s.rel.as_str()).genre.as_ref().unwrap();
+    assert_eq!(
+      (g.genre.as_str(), g.had.as_str(), g.sure),
+      ("Rock", text.as_str(), *sure)
+    );
+    assert_eq!(serde_json::to_value(g.was).unwrap(), *was, "{text}");
+    assert!(
+      g.why.ends_with(if also.is_empty() { "too." } else { also }),
+      "{}",
+      g.why
+    );
+  }
+  let sure: Vec<FoundSong> = found.songs.iter().cloned().filter_map(FoundSong::only_sure).collect();
+  assert_eq!(sure.len(), 1);
+  // Ticked by the user, each is written, and one Undo brings the texts back.
+  let picks: Vec<Pick> = songs.iter().map(|s| pick(s.rel.as_str())).collect();
+  let r = b.apply(&mut found.songs, &picks).unwrap();
+  assert_eq!(r.enriched.len(), texts.len(), "{:?}", r.report.skipped);
+  b.core.undo_batch(&r.report.batch).unwrap();
+  for (s, (text, ..)) in songs.iter().zip(&texts) {
+    assert_eq!(tags::read(&b.core.lib.abs(&s.rel)).unwrap().genre, *text);
+  }
 }
 
 /// A genre that is only likely is shown, and never written by itself.

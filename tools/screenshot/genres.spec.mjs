@@ -2,9 +2,10 @@
 // shows, what acts on the songs shown (Play, Shuffle, Ctrl+A, Select all, Ctrl+S, the queue), how it
 // combines with the search and the sort, when it clears, its own search field, its keys and what a screen
 // reader hears, the genres the host reads in the background, and the tool row at 360 px and at 130 % text.
+// The search field: other names, a low window, a phone keyboard that takes half of it, large text.
 import { expect, test } from "./harness.mjs";
 import { loadFixture, scanResult } from "./fixture.mjs";
-import { goTo, openPlayer, openPlaylist, row, searchField } from "./ui.mjs";
+import { closeSettings, goTo, openPlayer, openPlaylist, openSettings, row, searchField, settingRow } from "./ui.mjs";
 
 const fixture = loadFixture();
 const songs = scanResult(fixture, fixture.root);
@@ -339,6 +340,78 @@ test.describe("the search field of the list", { tag: ["@desktop", "@phone"] }, (
     }
   });
 
+  test("finds a genre by another name people know it by", async ({ app, page }) => {
+    await openAll(app, page);
+    await genre(page).click();
+    const options = list(page).getByRole("option");
+    for (const [text, name] of [["rap", "Hip-Hop"], ["rnb", "Soul & R&B"], ["edm", "House & Techno"], ["hard rock", "Rock"], ["shoegaze", "Indie & Alternative"]]) {
+      await field(page).fill(text);
+      await expect(options, text).toHaveCount(1);
+      await expect(options.first()).toHaveAccessibleName(entry(songs, name));
+    }
+  });
+
+  test("a ticked genre whose last song loses it keeps its name", async ({ app, page }) => {
+    await openAll(app, page);
+    await tick(page, "House & Techno");
+    await expect(genre(page)).toHaveText("House & Techno");
+    await page.evaluate(() => {
+      for (const t of window.__soundhoodMock.tracks) t.genres = t.genres.filter((g) => g !== "House & Techno");
+    });
+    await openSettings(app, page);
+    await settingRow(page, "Rescan").getByRole("button", { name: "Rescan" }).click();
+    await app.settled();
+    await closeSettings(page);
+    await expect(genre(page)).toHaveText("House & Techno");
+    await genre(page).click();
+    await expect(list(page).getByRole("option", { name: "House & Techno, 0 songs" })).toHaveCount(1);
+  });
+
+  test("on a low window the field stays where it is while the list gets shorter", async ({ app, page }, info) => {
+    const sizes = info.project.name.startsWith("desktop") ? [[760, 400]] : [[640, 360], [360, 440]];
+    for (const [width, height] of sizes) {
+      await page.setViewportSize({ width, height });
+      await openAll(app, page);
+      for (const scale of [1, 1.3]) {
+        await page.evaluate((s) => document.documentElement.style.setProperty("--text-scale", String(s)), scale);
+        await genre(page).click();
+        await field(page).click();
+        await app.settled();
+        const top = async () => Math.round((await field(page).boundingBox()).y);
+        const at = `${width} x ${height}, ${scale}`;
+        const before = await top();
+        for (const text of ["j", "ja", "zzz", "j", ""]) {
+          await field(page).fill(text);
+          await app.settled();
+          expect(await top(), `${at}, "${text}"`).toBe(before);
+        }
+        await page.keyboard.press("Escape");
+      }
+    }
+  });
+
+  test("large text: no name in the list loses its end", async ({ app, page }, info) => {
+    test.skip(!info.project.name.startsWith("phone"), "the narrow screen");
+    await page.addInitScript(() => {
+      const [one] = window.__soundhoodMock.tracks;
+      one.genres = ["Drum & Bass and Dubstep"];
+    });
+    await openAll(app, page);
+    for (const width of [390, 360]) {
+      await page.setViewportSize({ width, height: 844 });
+      for (const scale of [1, 1.3]) {
+        await page.evaluate((s) => document.documentElement.style.setProperty("--text-scale", String(s)), scale);
+        await genre(page).click();
+        await app.settled();
+        const cut = await list(page).locator(".Option-label").evaluateAll((els) => els.filter((el) => el.scrollWidth > el.clientWidth || el.scrollHeight > el.clientHeight + 1).map((el) => el.textContent));
+        expect(cut, `${width}, ${scale}`).toEqual([]);
+        const p = await page.locator(".Popover").boundingBox();
+        expect(p.x >= 8 && p.x + p.width <= width - 8, `${width}, ${scale}`).toBe(true);
+        await page.keyboard.press("Escape");
+      }
+    }
+  });
+
   test("a short list has none, and typing jumps as before", async ({ app, page }) => {
     await app.open();
     await goTo(page, "Artists");
@@ -524,6 +597,13 @@ test.describe("with the keyboard", { tag: "@desktop" }, () => {
     await page.keyboard.press("Enter");
     await expect(genre(page)).toHaveText(matches[1]);
     await expect(heading(page)).toHaveText("All songs");
+    // In the empty field Enter has nothing to take until an arrow came to it.
+    await field(page).fill("");
+    expect(await field(page).getAttribute("aria-activedescendant")).toBeNull();
+    await page.keyboard.press("Enter");
+    await expect(genre(page)).toHaveText(matches[1]);
+    await page.keyboard.press("ArrowDown");
+    expect(await hit()).toBe(ENTRIES[0]);
 
     await page.keyboard.press("Escape");
     await expect(page.locator(".Popover")).toHaveCount(0);
@@ -539,6 +619,27 @@ test.describe("with the keyboard", { tag: "@desktop" }, () => {
     await page.keyboard.press("Shift+Tab");
     await expect(page.locator(".Popover")).toHaveCount(0);
     await expect(shown(page.getByRole("button", { name: "Select", exact: true })).first()).toBeFocused();
+  });
+
+  test("typed on the closed list of a low window: the field stays where it first showed", async ({ app, page }) => {
+    await page.setViewportSize({ width: 760, height: 400 });
+    await openAll(app, page);
+    await genre(page).focus();
+    await page.keyboard.press("ArrowDown");
+    await app.settled();
+    const top = async () => Math.round((await field(page).boundingBox()).y);
+    const before = await top();
+    await page.keyboard.type("ja");
+    await expect(list(page).getByRole("option")).toHaveCount(1);
+    await app.settled();
+    expect(await top()).toBe(before);
+    await page.keyboard.press("Escape");
+    await page.keyboard.type("j");
+    await app.settled();
+    const first = await top();
+    await page.keyboard.type("a");
+    await app.settled();
+    expect(await top()).toBe(first);
   });
 
   test("Up on the closed list starts at its last entry, also after a search that found nothing", async ({ app, page }) => {
@@ -588,6 +689,53 @@ test.describe("with the keyboard", { tag: "@desktop" }, () => {
 });
 
 test.describe("on the phone and the tablet", { tag: "@phone" }, () => {
+  test("the keyboard's Done puts it away and ticks nothing", async ({ app, page }, info) => {
+    test.skip(!info.project.name.startsWith("phone"), "a touch screen");
+    await openAll(app, page);
+    await genre(page).tap();
+    for (const text of ["", "jazz"]) {
+      await field(page).tap();
+      await field(page).fill(text);
+      await page.keyboard.press("Enter");
+      await expect(field(page)).not.toBeFocused();
+      await expect(genre(page)).toHaveText("All genres");
+      await expect(page.locator(".Popover")).toBeVisible();
+    }
+    await list(page).getByRole("option").first().tap();
+    await expect(genre(page)).toHaveText("Jazz");
+    await page.keyboard.press("Escape");
+    await expect(page.locator(".Popover")).toHaveCount(0);
+  });
+
+  test("a keyboard that hides the button of the list leaves the list open in what is left", async ({ app, page }) => {
+    for (const [width, height, left] of [[844, 390, 190], [640, 360, 170], [390, 844, 420]]) {
+      for (const scale of [1, 1.3]) {
+        await page.setViewportSize({ width, height });
+        await openAll(app, page);
+        await page.evaluate((s) => document.documentElement.style.setProperty("--text-scale", String(s)), scale);
+        await genre(page).tap();
+        await field(page).tap();
+        await app.settled();
+        const at = `${width} x ${height} to ${left}, ${scale}`;
+        await page.setViewportSize({ width, height: left });
+        await page.waitForTimeout(300);
+        await expect(field(page), at).toBeFocused();
+        await expect(field(page), at).toBeInViewport({ ratio: 1 });
+        await field(page).fill("rap");
+        await expect(list(page).getByRole("option").first(), at).toBeInViewport({ ratio: 0.9 });
+        // Done: the keyboard goes and the window is whole again.
+        await page.keyboard.press("Enter");
+        await page.waitForTimeout(100);
+        await page.setViewportSize({ width, height });
+        await page.waitForTimeout(300);
+        await expect(page.locator(".Popover"), at).toBeVisible();
+        await list(page).getByRole("option").first().tap();
+        await expect(genre(page), at).toHaveText("Hip-Hop");
+        await page.keyboard.press("Escape");
+      }
+    }
+  });
+
   test("Back clears it", async ({ app, page }) => {
     await openAll(app, page);
     await tick(page, "Jazz");

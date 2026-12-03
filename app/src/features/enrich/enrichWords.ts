@@ -34,8 +34,8 @@ export type Counts = { years: number; albums: number; genres: number; lyrics: nu
 
 /** `upload`: the date of a download is the day it was put online. */
 export type YearWas = "missing" | "not_real" | "unclear" | "upload" | "differs";
-/** What the song has in place of a genre: nothing, a word that is none ("Music"), a list of keywords. */
-export type GenreWas = "missing" | "placeholder" | "keywords";
+/** What the song has in place of a genre: nothing, a word that is none ("Music"), a list of keywords, a text nobody knows. */
+export type GenreWas = "missing" | "placeholder" | "keywords" | "unclear";
 export type FoundSong = {
   /** The library path; what `enrich_apply` is told. */
   path: string;
@@ -84,8 +84,8 @@ export type Lacking = {
   songs: number;
 };
 
-/** `enrich_look`. */
-export type EnrichLook = { total: number; lacking: Lacking[]; left: NamedCount[]; found: Found | null; stopped: boolean };
+/** `enrich_look`. `genre_texts_held`: songs without a genre that have a text Undo could not put back exactly, so it stays. */
+export type EnrichLook = { total: number; lacking: Lacking[]; genre_texts_held: number; left: NamedCount[]; found: Found | null; stopped: boolean };
 
 /** `enrich_state`. */
 export type EnrichState = {
@@ -201,14 +201,15 @@ function yearLine(y: NonNullable<FoundSong["year"]>): string {
   return `Year ${y.year}`;
 }
 
-/** Shown of a list of keywords. */
-const KEYWORDS_SHOWN = 60;
+/** Shown of a list of keywords: all of any real one (a video has 500 letters of them), cut only for what is none. */
+const KEYWORDS_SHOWN = 1000;
 
 function genreLine(g: NonNullable<FoundSong["genre"]>): string {
   if (g.was === "placeholder") return `Genre ${g.genre} in place of ${g.had}`;
+  if (g.was === "unclear") return `Genre ${g.genre} in place of "${g.had}"`;
   if (g.was === "keywords") {
     const letters = [...g.had];
-    const shown = letters.length > KEYWORDS_SHOWN ? `${letters.slice(0, KEYWORDS_SHOWN).join("").replace(/,[^,]*$/, ",")} ...` : g.had;
+    const shown = letters.length > KEYWORDS_SHOWN ? `${letters.slice(0, KEYWORDS_SHOWN).join("").replace(/[,;][^,;]*$/, ",")} ...` : g.had;
     return `Genre ${g.genre} in place of a list of keywords: ${shown}`;
   }
   return `Genre ${g.genre}`;

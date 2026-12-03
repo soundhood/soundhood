@@ -8,8 +8,9 @@
 // first option starting with them. MultiSelect keeps the popover open and toggles; its button reads "None", one
 // name or "N chosen". With `searchLabel`, a MultiSelect of more than SEARCH_OVER options has a search field over
 // them (listSearch.ts). Opening the list leaves the focus on the button, so no phone keyboard comes by itself; a
-// letter typed there goes into the field, which then has the focus, and the arrows and Enter work in it too. The
-// open list is a layer (usePopoverLayer): nothing behind it hears the keys
+// letter typed there goes into the field, which then has the focus, and the arrows and Enter work in it too: Enter
+// takes the entry an arrow or the typed text came to, nothing before that, and on a touch screen, without an arrow, it
+// only puts the keyboard away. The open list is a layer (usePopoverLayer): nothing behind it hears the keys
 // heard on the window, Esc closes it first, and a sheet that opens closes it. It is drawn in the
 // shell's overlay layer against its button (usePopoverPlacement), so a sheet body or pane that
 // scrolls never clips it: every option can be scrolled to, seen and picked.
@@ -30,6 +31,8 @@ export interface DropdownOption<V extends string = string> {
   label: string;
   /** A short fact at the option's end ("12 songs"). */
   meta?: string;
+  /** Other names the search field finds it by. */
+  otherNames?: readonly string[];
   disabled?: boolean;
 }
 
@@ -38,6 +41,7 @@ interface ListboxProps {
   label: string;
   labels: readonly string[];
   metaAt: (i: number) => string | undefined;
+  otherNamesAt?: (i: number) => readonly string[] | undefined;
   disabledAt: (i: number) => boolean;
   selectedAt: (i: number) => boolean;
   firstSelected: number;
@@ -54,6 +58,7 @@ function Listbox({
   label,
   labels,
   metaAt,
+  otherNamesAt,
   disabledAt,
   selectedAt,
   firstSelected,
@@ -73,6 +78,8 @@ function Listbox({
   const popover = useRef<HTMLDivElement>(null);
   const list = useRef<HTMLDivElement>(null);
   const field = useRef<HTMLInputElement>(null);
+  // An arrow came to the active option (no phone keyboard has them).
+  const arrowed = useRef(false);
   const [open, setOpen] = useState(!!defaultOpen);
   const [active, setActive] = useState(defaultOpen ? Math.max(0, firstSelected) : -1);
   // Decided as the list opens, so the field never goes while someone types in it.
@@ -83,7 +90,7 @@ function Listbox({
   const typeahead = useTypeahead(labels);
   const layer = useOverlayLayer();
   // The options shown, by their place in `labels`; `active` is a place among them.
-  const found = searching ? foundIn(labels, typed) : labels.map((_, i) => i);
+  const found = searching ? foundIn(labels, typed, otherNamesAt) : labels.map((_, i) => i);
   const last = found.length - 1;
   const at = Math.min(active, last);
 
@@ -94,10 +101,11 @@ function Listbox({
     setWidth(0);
     setActive(Math.min(Math.max(0, i), labels.length - 1));
   };
-  /** What is typed in the field, and the first option it leaves. */
+  /** What is typed in the field, and the first option it leaves; in an empty field no option is chosen yet. */
   const search = (words: string) => {
+    arrowed.current = false;
     setTyped(words);
-    setActive(words.trim() ? 0 : Math.max(0, firstSelected));
+    setActive(words.trim() ? 0 : -1);
   };
   // `refocus`: the focus goes back by the one rule (usePopoverFocus): to the button when the
   // keyboard opened the list, else where the layer under it starts (Space never opens it again).
@@ -119,7 +127,7 @@ function Listbox({
 
   usePopoverLayer(open, popover, () => button.current, close);
   useOutsidePress(open, [root, popover], () => close());
-  usePopoverPlacement(open, root, popover, { onLost: () => close() });
+  usePopoverPlacement(open, root, popover, { onLost: () => close(), searched: searching });
   // Keep the active option in view inside the popover (never scrolls the page).
   useLayoutEffect(() => {
     // Without a field the popover is the list itself.
@@ -138,12 +146,16 @@ function Listbox({
 
   /** The keys of the open list, in the field and on the button. True for one it took. */
   const listKey = (k: string): boolean => {
+    if (k === "Enter") {
+      choose(found[at]);
+      return true;
+    }
     if (k === "ArrowDown") setActive(Math.min(last, at + 1));
     else if (k === "ArrowUp") setActive(Math.max(0, at - 1));
     else if (k === "PageUp") setActive(0);
     else if (k === "PageDown") setActive(last);
-    else if (k === "Enter") choose(found[at]);
     else return false;
+    arrowed.current = true;
     return true;
   };
 
@@ -151,7 +163,11 @@ function Listbox({
     if (e.nativeEvent.isComposing) return;
     // Esc: the layer closes the list. Tab goes on from the button, where the field belongs.
     if (e.key === "Tab") close();
-    else if (listKey(e.key)) e.preventDefault();
+    else if (e.key === "Enter" && !arrowed.current && matchMedia("(pointer: coarse)").matches) {
+      // The phone keyboard's "Done": it goes away, and the list takes its focus.
+      e.preventDefault();
+      list.current?.focus({ preventScroll: true });
+    } else if (listKey(e.key)) e.preventDefault();
   };
 
   const onKeyDown = (e: KeyboardEvent<HTMLButtonElement>) => {
@@ -252,7 +268,7 @@ function Listbox({
                     size={1}
                     role="combobox"
                     inputMode="search"
-                    enterKeyHint="search"
+                    enterKeyHint="done"
                     autoComplete="off"
                     spellCheck={false}
                     value={typed}
@@ -262,12 +278,13 @@ function Listbox({
                     aria-expanded
                     aria-controls={listId}
                     aria-activedescendant={at >= 0 ? optionId(found[at]) : undefined}
+                    onFocus={() => typed || setActive(-1)}
                     onChange={(e) => search(e.currentTarget.value)}
                     onKeyDown={onFieldKeyDown}
                   />
                   {typed && <IconButton icon="close" size={18} label="Clear search" tabIndex={-1} onClick={() => search("")} />}
                 </div>
-                <div ref={list} className="Popover-list" {...listProps}>
+                <div ref={list} className="Popover-list" tabIndex={-1} {...listProps}>
                   {options}
                 </div>
                 {found.length === 0 && <p className="Popover-none">Nothing matches</p>}
@@ -340,6 +357,7 @@ export function MultiSelect<V extends string>({
       {...rest}
       labels={options.map((o) => o.label)}
       metaAt={(i) => options[i].meta}
+      otherNamesAt={(i) => options[i].otherNames}
       disabledAt={(i) => !!options[i].disabled}
       selectedAt={(i) => values.includes(options[i].value)}
       firstSelected={options.findIndex((o) => values.includes(o.value))}

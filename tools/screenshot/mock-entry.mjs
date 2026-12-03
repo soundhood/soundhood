@@ -327,7 +327,7 @@ function undoBatch({ batch }) {
 }
 
 // "Clean up song files": clean_scan, clean_run, clean_stop, clean_last (mock-clean.mjs).
-const clean = createCleanMock({ mock, rels: tracks.map((t) => t.rel), relOf, fileName, emit, journal });
+const clean = createCleanMock({ mock, tracks, relOf, fileName, emit, journal });
 // "Enrich songs": the enrich_* commands (mock-enrich.mjs).
 const enrich = createEnrichMock({ mock, tracks, fixtureRoot: FIXTURE_ROOT, relOf, fileName, emit, journal });
 

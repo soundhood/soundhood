@@ -19,9 +19,10 @@ import { changeOf } from "../../coreIpc";
 import type { Notices } from "../../hooks/useNotices";
 import type { TrackEdits } from "../../hooks/useTrackEdits";
 import { journaled } from "../../lib/journal";
+import { takeWritten } from "../../lib/takeWritten";
 import type { Setter, Track } from "../../lib/types";
 import { ENRICHING_NEW, leftArriving, leftPlaying, newSongsText, notReached, type EnrichReport, type FoundSong, type Pick } from "./enrichWords";
-import { plain, takeWritten } from "./useEnrich";
+import { plain } from "./useEnrich";
 
 /** What the downloads see of it: a download was filed; the short write that goes now, if one does. */
 export type NewSongs = { filed: (lib: string, paths: string[]) => void; whenIdle: () => Promise<void> };

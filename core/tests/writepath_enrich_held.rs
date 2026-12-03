@@ -7,7 +7,7 @@ mod support;
 use lofty::config::{ParseOptions, WriteOptions};
 use lofty::file::AudioFile;
 use lofty::flac::FlacFile;
-use lofty::mp4::{Atom, AtomData, AtomIdent, Mp4File};
+use lofty::mp4::{Atom, AtomIdent, Mp4File};
 use lofty::ogg::tag::VorbisComments;
 use lofty::ogg::{OpusFile, VorbisFile};
 use lofty::tag::TagExt;
@@ -15,10 +15,11 @@ use soundhood_core::fixtures::FixtureReport;
 use soundhood_core::genres::GenreTag;
 use soundhood_core::ingest::tagwrite::{apply, ApplyOptions};
 use soundhood_core::ingest::{
-  enrich_songs, look_at_songs, undo, BatchReport, EnrichOptions, EnrichReport, Op, SongChange, SongLook, YearWrite,
+  enrich_songs, look_at_songs, scan_extras, undo, BatchReport, EnrichOptions, EnrichReport, GenreWrite, Op, SongChange,
+  SongLook, YearWrite,
 };
 use soundhood_core::model::{Library, RelPath, TagSet};
-use soundhood_core::tags;
+use soundhood_core::tags::{self, CleanKind};
 use support::*;
 
 const YEAR_HELD: &str = "the file holds a year the app cannot read whole, so it was left alone";
@@ -48,62 +49,9 @@ fn skipped(r: &EnrichReport) -> Vec<&str> {
   r.report.skipped.iter().map(|s| s.reason.as_str()).collect()
 }
 
-/// A text frame in Latin-1.
-fn text(id: &[u8; 4], value: &str) -> (Vec<u8>, Vec<u8>) {
-  frame(id, 0, value.as_bytes())
-}
-
-/// A text frame: its id, and its content in this encoding.
-fn frame(id: &[u8; 4], encoding: u8, value: &[u8]) -> (Vec<u8>, Vec<u8>) {
-  let mut content = vec![encoding];
-  content.extend_from_slice(value);
-  (id.to_vec(), content)
-}
-
 fn utf16(text: &str) -> Vec<u8> {
   let units = text.encode_utf16().flat_map(u16::to_le_bytes);
   [0xff, 0xfe].into_iter().chain(units).collect()
-}
-
-/// The audio of an MP3 of the fixture library.
-fn audio(lib: &Library, fixture: &FixtureReport) -> Vec<u8> {
-  let mut mp3 = read_bytes(lib, &track_with_ext(fixture, "mp3"));
-  let size = |b: &[u8]| b.iter().fold(0usize, |n, x| (n << 7) | usize::from(*x));
-  match mp3.starts_with(b"ID3") {
-    true => mp3.split_off(10 + size(&mp3[6..10])),
-    false => mp3,
-  }
-}
-
-/// An MP3 with an ID3v2 tag of a title, an artist and `frames`, and `after` behind its audio.
-fn mp3(major: u8, frames: &[(Vec<u8>, Vec<u8>)], audio: &[u8], after: &[u8]) -> Vec<u8> {
-  let mut body = Vec::new();
-  let all = [text(b"TIT2", "Song"), text(b"TPE1", "Band")];
-  for (id, content) in all.iter().chain(frames) {
-    let n = u32::try_from(content.len()).unwrap();
-    body.extend_from_slice(id);
-    if major == 4 {
-      body.extend([21, 14, 7, 0].map(|s| ((n >> s) & 0x7f) as u8));
-    } else {
-      body.extend_from_slice(&n.to_be_bytes());
-    }
-    body.extend_from_slice(&[0, 0]);
-    body.extend_from_slice(content);
-  }
-  let n = body.len();
-  let mut out = vec![b'I', b'D', b'3', major, 0, 0];
-  out.extend([21, 14, 7, 0].map(|s| ((n >> s) & 0x7f) as u8));
-  out.extend(body);
-  out.extend_from_slice(audio);
-  out.extend_from_slice(after);
-  out
-}
-
-fn put(lib: &Library, name: &str, bytes: &[u8]) -> RelPath {
-  let r = rel(name);
-  std::fs::write(lib.abs(&r), bytes).unwrap();
-  age(&lib.abs(&r));
-  r
 }
 
 /// The bytes of an m4a with the data type of the atom `kind` changed to `code`.
@@ -413,11 +361,18 @@ fn keywords() -> String {
 }
 
 fn give_genre(lib: &Library, r: &RelPath, genre: &str) -> EnrichReport {
+  choose_genre(lib, r, genre, false)
+}
+
+fn choose_genre(lib: &Library, r: &RelPath, genre: &str, replace: bool) -> EnrichReport {
   let song = SongChange {
     seen: seen(lib, r),
     year: None,
     album: None,
-    genre: Some(genre.into()),
+    genre: Some(GenreWrite {
+      genre: genre.into(),
+      replace,
+    }),
     lyrics: None,
   };
   enrich_songs(lib, &[song], &EnrichOptions::default(), &|_, _| {}, &|| false).unwrap()
@@ -468,48 +423,6 @@ fn tcon_texts(mp3: &[u8]) -> Vec<String> {
     at += 10 + n;
   }
   out
-}
-
-/// Sets the genre items of a song of the fixture library, one for each text.
-fn set_genres(lib: &Library, r: &RelPath, texts: &[&str]) {
-  let abs = lib.abs(r);
-  let mut f = std::fs::File::open(&abs).unwrap();
-  let o = ParseOptions::new();
-  let filled = |mut c: VorbisComments| {
-    let _ = c.remove("GENRE").count();
-    for t in texts {
-      c.push("GENRE".into(), t.to_string());
-    }
-    c
-  };
-  match abs.extension().unwrap().to_str().unwrap() {
-    "flac" => {
-      let c = FlacFile::read_from(&mut f, o).unwrap().remove_vorbis_comments();
-      filled(c.unwrap_or_default())
-        .save_to_path(&abs, WriteOptions::default())
-        .unwrap();
-    }
-    "opus" => {
-      let c = OpusFile::read_from(&mut f, o).unwrap().vorbis_comments().clone();
-      filled(c).save_to_path(&abs, WriteOptions::default()).unwrap();
-    }
-    "ogg" => {
-      let c = VorbisFile::read_from(&mut f, o).unwrap().vorbis_comments().clone();
-      filled(c).save_to_path(&abs, WriteOptions::default()).unwrap();
-    }
-    ext => {
-      assert_eq!(ext, "m4a");
-      let mut ilst = Mp4File::read_from(&mut f, o).unwrap().ilst().cloned().unwrap();
-      let gen = AtomIdent::Fourcc(*b"\xa9gen");
-      let _ = ilst.remove(&gen).count();
-      let data: Vec<AtomData> = texts.iter().map(|t| AtomData::UTF8(t.to_string())).collect();
-      if let Some(atom) = Atom::from_collection(gen, data) {
-        ilst.insert(atom);
-      }
-      ilst.save_to_path(&abs, WriteOptions::default()).unwrap();
-    }
-  }
-  age(&abs);
 }
 
 /// Every kind of file, and everything that counts as no genre: the new genre goes in, and Undo brings the old text
@@ -707,19 +620,9 @@ fn a_real_genre_stays_byte_for_byte() {
       songs.push(r);
     }
   }
-  for (n, value) in [
-    "17",
-    "(17)",
-    "(4)Eurodisco",
-    "Rock",
-    "Rock/Pop",
-    "Music, Jazz",
-    "dj set",
-    "Remix",
-    "12",
-  ]
-  .iter()
-  .enumerate()
+  for (n, value) in ["17", "(17)", "(4)Eurodisco", "Rock", "Rock/Pop", "Music, Jazz"]
+    .iter()
+    .enumerate()
   {
     for major in [3, 4] {
       songs.push(put(
@@ -732,7 +635,7 @@ fn a_real_genre_stays_byte_for_byte() {
   for r in &songs {
     let bytes = read_bytes(&lib, r);
     assert_eq!(seen(&lib, r).genre_tag, GenreTag::Real, "{r}");
-    let report = give_genre(&lib, r, "Rock");
+    let report = choose_genre(&lib, r, "Rock", true);
     assert!(report.enriched.is_empty(), "{r}: {}", show(&report.report));
     assert!(
       [GENRE_THERE, GENRE_HELD].contains(&skipped(&report)[0]),
@@ -740,6 +643,103 @@ fn a_real_genre_stays_byte_for_byte() {
       show(&report.report)
     );
     assert!(read_bytes(&lib, r) == bytes, "{r}");
+  }
+}
+
+/// Names with brackets and lists somebody made are genres: no lookup writes over them and no clean-up takes them out.
+#[test]
+fn a_shops_names_and_somebodys_own_list_are_no_keywords() {
+  let (_d, lib, fixture) = fixture_lib(30, true);
+  let a = audio(&lib, &fixture);
+  let mut songs: Vec<RelPath> = Vec::new();
+  for (n, value) in [
+    "Techno (Raw / Deep / Hypnotic)",
+    "Electro (Classic / Detroit / Modern)",
+    "Jazz; Bebop; Hard Bop; Saxophone; Blue Note; 1957",
+    "Electronic, Ambient, Berlin School, 1970s, Synth, Kosmische",
+    "Opera; Aria; Verdi; La Traviata",
+    "Classical; Piano; Solo Piano; Chopin; Nocturnes",
+    "Hip-Hop; Italian; Underground; Roma",
+  ]
+  .iter()
+  .enumerate()
+  {
+    for ext in ["m4a", "flac", "opus", "ogg"] {
+      let r = rel(&format!("{n}.{ext}"));
+      std::fs::copy(lib.abs(&track_with_ext(&fixture, ext)), lib.abs(&r)).unwrap();
+      set_genres(&lib, &r, &[value]);
+      songs.push(r);
+    }
+    for major in [3, 4] {
+      let bytes = mp3(major, &[text(b"TCON", value)], &a, b"");
+      songs.push(put(&lib, &format!("{major}-{n}.mp3"), &bytes));
+    }
+  }
+  for r in &songs {
+    let bytes = read_bytes(&lib, r);
+    assert_eq!(seen(&lib, r).genre_tag, GenreTag::Real, "{r}");
+    let report = choose_genre(&lib, r, "Rock", true);
+    assert!(report.enriched.is_empty(), "{r}: {}", show(&report.report));
+    assert_eq!(skipped(&report), [GENRE_THERE], "{r}");
+    assert!(read_bytes(&lib, r) == bytes, "{r}");
+    let extras = tags::extras(&lib.abs(r)).unwrap().extras;
+    assert!(
+      extras
+        .iter()
+        .all(|x| !matches!(x.kind, CleanKind::KeywordGenre | CleanKind::VideoGenre)),
+      "{r}: {extras:?}"
+    );
+  }
+  let scan = scan_extras(&lib, &|_, _| {}, &|| false).unwrap();
+  let keywords = scan.kinds.iter().find(|k| k.kind == CleanKind::KeywordGenre).unwrap();
+  assert_eq!(keywords.files, 1, "the fixture's own");
+}
+
+/// A text that is no genre makes room only when the user chose it, and Undo brings it back to the letter.
+#[test]
+fn an_unclear_text_goes_only_when_the_user_says_so() {
+  let (_d, lib, fixture) = fixture_lib(30, true);
+  let a = audio(&lib, &fixture);
+  let mut songs: Vec<RelPath> = Vec::new();
+  for (n, value) in ["dj set", "Other", "Live", "Some Place, Some Club"].iter().enumerate() {
+    for ext in ["m4a", "flac", "opus", "ogg"] {
+      let r = rel(&format!("{n}.{ext}"));
+      std::fs::copy(lib.abs(&track_with_ext(&fixture, ext)), lib.abs(&r)).unwrap();
+      set_genres(&lib, &r, &[value]);
+      songs.push(r);
+    }
+    for major in [3, 4] {
+      let bytes = mp3(major, &[text(b"TCON", value)], &a, b"");
+      songs.push(put(&lib, &format!("{major}-{n}.mp3"), &bytes));
+    }
+  }
+  for r in &songs {
+    let bytes = read_bytes(&lib, r);
+    let was = raw_genres(&lib, r);
+    let look = seen(&lib, r);
+    assert_eq!(look.genre_tag, GenreTag::Unclear, "{r}");
+    assert_eq!(skipped(&give_genre(&lib, r, "Rock")), [GENRE_THERE], "{r}");
+    assert!(read_bytes(&lib, r) == bytes, "{r}");
+    let report = choose_genre(&lib, r, "Rock", true);
+    assert_eq!(report.enriched.len(), 1, "{r}: {}", show(&report.report));
+    let back = undo::undo_batch(&lib, &report.report.batch).unwrap();
+    assert!(
+      back.skipped.is_empty() && back.failed.is_empty(),
+      "{r}: {}",
+      show(&back)
+    );
+    assert_eq!(seen(&lib, r).genre, look.genre, "{r}");
+    assert_eq!(raw_genres(&lib, r), was, "{r}");
+  }
+  // A number is nothing Undo could bring back.
+  for major in [3, 4] {
+    let r = put(
+      &lib,
+      &format!("{major}-code.mp3"),
+      &mp3(major, &[text(b"TCON", "12")], &a, b""),
+    );
+    assert!(seen(&lib, &r).genre_held, "{r}");
+    assert_eq!(skipped(&choose_genre(&lib, &r, "Rock", true)), [GENRE_HELD]);
   }
 }
 
@@ -761,7 +761,10 @@ fn a_genre_that_cannot_be_written_stops_nothing_else() {
       replace: false,
     }),
     album: Some("A Found Album".into()),
-    genre: Some("Rock".into()),
+    genre: Some(GenreWrite {
+      genre: "Rock".into(),
+      replace: true,
+    }),
     lyrics: None,
   };
   let report = enrich_songs(&lib, &[song], &EnrichOptions::default(), &|_, _| {}, &|| false).unwrap();

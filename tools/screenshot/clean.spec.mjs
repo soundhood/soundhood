@@ -5,7 +5,7 @@
 // the focus. The host's side
 // (mock-clean.mjs) is core/CONTRACT.md's; what the files look like is the core's own tests.
 import { expect, test } from "./harness.mjs";
-import { closeSettings, openPlaylist, openSettings, playSong, report, row, settingRow } from "./ui.mjs";
+import { closeSettings, goTo, openPlaylist, openSettings, playSong, report, row, settingRow } from "./ui.mjs";
 
 const sheet = (page) => page.locator(".CleanSheet");
 const button = (page, name) => sheet(page).getByRole("button", { name, exact: true });
@@ -132,17 +132,61 @@ test.describe("both layouts", { tag: ["@desktop", "@phone"] }, () => {
     expect(await mock(page, () => window.__soundhoodMock.clean.files.filter((f) => f.kinds.includes("keyword_genre")).length)).toBe(2);
   });
 
-  test("more keyword lists than the sheet shows are counted", async ({ app, page }) => {
+  test("every keyword list is shown, however many there are", async ({ app, page }) => {
     await app.open();
     await mock(page, () => {
       const { clean, tracks } = window.__soundhoodMock;
-      clean.files = tracks.slice(0, 23).map((t) => ({ rel: t.path.split("/").slice(-1)[0], kinds: ["keyword_genre"] }));
+      clean.files = tracks.slice(0, 43).map((t) => ({ rel: t.path.split("/").slice(-1)[0], kinds: ["keyword_genre"] }));
     });
     await openClean(app, page);
     await check(app, page);
     const texts = sheet(page).getByRole("list", { name: "Keyword lists that would go" }).getByRole("listitem");
-    await expect(texts).toHaveCount(21);
-    await expect(texts.last()).toHaveText("and in 3 files more");
+    await expect(texts).toHaveCount(43);
+    await texts.last().scrollIntoViewIfNeeded();
+    await expect(texts.last()).toContainText("Orrin Tal");
+    await expect(button(page, "Clean 43 files")).toBeDisabled();
+  });
+
+  test("a genre that went is out of the Genre list at once, also after a run that ended in an error", async ({ app, page }) => {
+    await app.open();
+    const rels = await mock(page, () => {
+      const { clean, tracks } = window.__soundhoodMock;
+      const three = tracks.filter((t) => t.genres.includes("Jazz")).slice(0, 3);
+      clean.files = three.map((t) => ({ rel: t.rel, kinds: ["keyword_genre"] }));
+      return three.map((t) => t.rel);
+    });
+    const jazz = async () => {
+      if (await page.locator(".SettingsSheet").count()) await closeSettings(page);
+      await goTo(page, "Folders");
+      await page.locator(".ListRow", { hasText: "All songs" }).filter({ visible: true }).click();
+      await page.getByRole("combobox", { name: "Genre", exact: true }).filter({ visible: true }).click();
+      const texts = await page.getByRole("listbox", { name: "Genre" }).getByRole("option").allInnerTexts();
+      await page.keyboard.press("Escape");
+      const line = texts.map((t) => t.replace(/\s+/g, " ")).find((t) => t.startsWith("Jazz"));
+      return Number(line?.match(/(\d+) song/)?.[1] ?? 0);
+    };
+    const before = await jazz();
+    expect(before).toBeGreaterThan(3);
+    const scans = () => page.evaluate(() => window.__soundhoodIpc.calls.filter((c) => c === "scan_music_folder").length);
+    const scanned = await scans();
+    await readyToClean(app, page);
+    await button(page, "Clean 3 files").click();
+    await expect(report(page).getByRole("heading").first()).toHaveText("Cleaned 3 songs");
+    await report(page).locator(".Sheet-foot").getByRole("button", { name: "Done" }).click();
+    expect(await jazz()).toBe(before - 3);
+    expect(await scans()).toBe(scanned);
+    // The host wrote a song before it gave up.
+    await mock(page, (list) => {
+      const { clean, tracks } = window.__soundhoodMock;
+      clean.files = tracks.filter((t) => t.genres.includes("Jazz")).slice(0, 1).map((t) => ({ rel: t.rel, kinds: ["keyword_genre"] }));
+      clean.runError = "The disk is full";
+      for (const t of tracks.filter((x) => list.includes(x.rel))) t.genres = ["Jazz"];
+    }, rels.slice(0, 1));
+    await readyToClean(app, page);
+    await button(page, "Clean 1 file").click();
+    await expect(sheet(page)).toContainText("The disk is full");
+    await button(page, "Cancel").click();
+    expect(await jazz()).toBe(before - 2);
   });
 
   test("nothing chosen, nothing to agree to", async ({ app, page }) => {

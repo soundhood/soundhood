@@ -12,7 +12,8 @@ import { listen } from "@tauri-apps/api/event";
 import { libraryKey, type ChangeSummary } from "../../coreIpc";
 import type { TrackEdits } from "../../hooks/useTrackEdits";
 import { journaled } from "../../lib/journal";
-import type { HeldPlayback } from "../../lib/types";
+import { takeWritten } from "../../lib/takeWritten";
+import type { HeldPlayback, Setter, Track } from "../../lib/types";
 import { cleanProgress, type CleanProgress } from "./cleanProgress";
 import { CLEANING, cleanOutcome, joinReports, PLAYING_NOW, type CleanKind, type CleanReport, type CleanScan } from "./cleanWords";
 
@@ -29,6 +30,7 @@ type CleanArgs = {
   dlBusy: boolean;
   syncBusy: boolean;
   devBusy: boolean;
+  setAllTracks: Setter<Track[]>;
   currentPathRef: MutableRefObject<string>;
   releasePlayingTrack: (path: string) => HeldPlayback | null;
   reloadHeldTrack: (held: HeldPlayback, path: string) => Promise<void>;
@@ -46,6 +48,7 @@ export function useClean({
   dlBusy,
   syncBusy,
   devBusy,
+  setAllTracks,
   currentPathRef,
   releasePlayingTrack,
   reloadHeldTrack,
@@ -209,6 +212,8 @@ export function useClean({
     }
     busyRef.current = "";
     edits.endWriting();
+    // A genre that went is out of the Genre list too, also after a run that ended half way.
+    await takeWritten(lib, folderRef, setAllTracks);
     await refreshLastChange(lib);
     if (parts.length === 0) {
       setError({ title: "The clean-up stopped with an error", detail: `${failure}. Check files again to see what is left to do.` });

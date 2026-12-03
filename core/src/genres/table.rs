@@ -58,6 +58,12 @@ pub fn known_genre(genre: &str) -> Option<KnownGenre> {
   TABLE.get(&genre_key(genre)).copied()
 }
 
+/// The same for MusicBrainz' own name of a genre, letter for letter: what users vote for under another spelling
+/// ("hip-hop" for "hip hop") is no genre there.
+pub fn official_genre(name: &str) -> Option<KnownGenre> {
+  OFFICIAL_NAMES.get(name).copied()
+}
+
 const OFFICIAL: &str = include_str!("table.tsv");
 const MORE: &str = include_str!("more.tsv");
 
@@ -76,6 +82,18 @@ static TABLE: LazyLock<HashMap<String, KnownGenre>> = LazyLock::new(|| {
     }
   }
   table
+});
+
+static OFFICIAL_NAMES: LazyLock<HashMap<&'static str, KnownGenre>> = LazyLock::new(|| {
+  let of = |(name, broad)| {
+    let g = KnownGenre {
+      name,
+      broad,
+      official: true,
+    };
+    (name, g)
+  };
+  rows(OFFICIAL).map(of).collect()
 });
 
 /// The rows of a table file: a name, a tab, its broad genre or `-`.
@@ -118,7 +136,26 @@ mod tests {
     have.sort_unstable();
     assert_eq!(have, want);
     assert_eq!(official.len(), 2228);
-    assert_eq!(rows(OFFICIAL).filter(|(_, b)| b.is_some()).count(), 1937);
+    assert_eq!(rows(OFFICIAL).filter(|(_, b)| b.is_some()).count(), 1935);
+    assert_eq!(rows(MORE).count(), 433);
+    assert_eq!(rows(MORE).filter(|(_, b)| b.is_some()).count(), 388);
+  }
+
+  #[test]
+  fn an_official_name_is_one_to_the_letter() {
+    assert_eq!(official_genre("hip hop").map(|g| g.broad), Some(Some("Hip-Hop")));
+    for spelling in [
+      "hip-hop",
+      "hiphop",
+      "hip-hop/rap",
+      "Hip Hop",
+      "rap",
+      "psy-trance",
+      "soundtrack",
+    ] {
+      assert_eq!(official_genre(spelling), None, "{spelling}");
+    }
+    assert!(rows(OFFICIAL).all(|(name, _)| name == name.to_lowercase()));
   }
 
   #[test]
@@ -192,7 +229,7 @@ mod tests {
       ("House & Techno", "house, deep house, techno, trance, psytrance, hardstyle, edm, dance, eurodance, french house, amapiano"),
       ("Drum & Bass and Dubstep", "drum and bass, DnB, jungle, dubstep, uk garage, breakbeat, neurofunk"),
       ("Ambient", "dark ambient, new age, drone, chillout, Meditation"),
-      ("Reggae", "ska, dancehall, roots reggae, rocksteady, lovers rock"),
+      ("Reggae", "ska, dancehall, roots reggae, rocksteady, lovers rock, dub poetry, Roots/Lovers Rock/One Drop"),
       ("Dub", "dub, ambient dub, Dub Reggae"),
       ("Classical", "baroque, opera, symphony, string quartet, minimalism, gregorian chant, Neoclassical"),
       ("Film & Game Music", "soundtrack, Film Score, OST, Video Game Music, Anime, Colonna sonora"),
@@ -224,6 +261,11 @@ mod tests {
       "Other",
       "Oldies",
       "Garage",
+      // Of several styles: "Reggae, Conscious", "rap, beat", "Jazz, Waltz", a rock ballad.
+      "Conscious",
+      "Beat",
+      "waltz",
+      "ballad",
     ] {
       assert_eq!(broad(name), None, "{name}");
     }

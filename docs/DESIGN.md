@@ -274,8 +274,10 @@ or "N chosen". With `searchLabel` a MultiSelect of more than 8 options (`SEARCH_
 (`role="combobox"`, `aria-autocomplete="list"`, `aria-activedescendant` in the listbox) over its options; the field
 stays while they scroll under it, and the list keeps the width it opened with. Opening the list leaves the focus on
 the button (no phone keyboard by itself); a letter typed there goes into the field, where Space types, the arrows and
-Enter act on the list, and Tab goes on from the button. A hidden `role="status"` says how many match. Without a field,
-typing jumps as above. An option may end in a short fact (`meta`: "12 songs", `--fg-1`, tabular figures), read
+Enter act on the list, and Tab goes on from the button. Enter takes the entry an arrow or the typed text came to, nothing
+in an empty field; on a touch screen, where no arrow was used, it is the keyboard's Done and only puts it away. An option is found by its label or by
+the start of one of its `otherNames`. A long name takes a second line there. A hidden `role="status"` says how many match.
+Without a field, typing jumps as above. An option may end in a short fact (`meta`: "12 songs", `--fg-1`, tabular figures), read
 out after its name. The open list is
 a popover (Overlays, Popovers): drawn in the shell's overlay layer against its button, so every
 option can be scrolled to, seen and picked wherever the button sits, and a layer (Overlays, Layers).
@@ -487,7 +489,9 @@ on the side where it fits whole when one does; capped (8 px from the shell's edg
 inside, never moving what is behind it) only when it fits on neither; a menu at the pointer instead
 slides over the pointer until it fits whole; right-aligned when it would leave the shell on the
 right, never outside it. A list or MenuButton's menu follows its button while it is open (a sheet
-still sliding in, a resize) and closes when its button scrolls out of sight; a row menu closes when
+still sliding in, a resize) and closes when its button scrolls out of sight. A list with a search field stays on the side it opened to,
+its field where it was, while the list gets shorter; while someone types in it, it never closes by itself, and where a phone
+keyboard leaves too little room beside the button it takes the top of what is left. A row menu closes when
 the list scrolls or the window changes size, never on its own scroll; either way the focus goes by
 the focus rule (Accessibility). Home, End and type-ahead scroll the active option into view inside
 the list. With the owner's 29 playlists "Where should this go?" shows every one, at every size

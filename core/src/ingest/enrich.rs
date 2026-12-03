@@ -15,7 +15,7 @@ use super::tagwrite::{
 use super::{companions, fault, journal, undo, Applied, BatchReport, ChangeSummary, Kind};
 use crate::error::{Error, Result};
 use crate::fs;
-use crate::genres::{genre_tag, is_placeholder, GenreTag, BROAD_GENRES};
+use crate::genres::{genre_tag, is_placeholder, GenreTag, SongNames, BROAD_GENRES};
 use crate::index;
 use crate::lyrics;
 use crate::model::{Library, RelPath, TagSet};
@@ -133,7 +133,7 @@ impl SongLook {
       year_held: held.year,
       album_held: held.album,
       genre: genre_text(t),
-      genre_tag: genre_tag(&t.genres),
+      genre_tag: genre_of(t),
       genre_held: held.genre,
       uploaded: upload_date(&t.year).is_some() && is_link(&t.comment),
     }
@@ -149,6 +149,15 @@ fn genre_text(t: &TagRead) -> String {
   t.genres.join("; ")
 }
 
+fn genre_of(t: &TagRead) -> GenreTag {
+  let song = SongNames {
+    title: &t.title,
+    artist: &t.artist,
+    album: &t.album,
+  };
+  genre_tag(&t.genres, &song)
+}
+
 /// What the file holds that the app does not read (see [`SongLook::year_held`]).
 struct Held {
   year: bool,
@@ -162,7 +171,7 @@ fn held(c: &Closer) -> Held {
   let real = |text: &str| matches!(year_tag(text), YearTag::Real(_));
   let says_year = |text: &str| matches!(year_tag(text), YearTag::Real(_) | YearTag::Unclear);
   let says_genre = |g: &String| !is_placeholder(g) && !g.eq_ignore_ascii_case("Other");
-  let no_genre = genre_tag(&c.tags.genres) != GenreTag::Real;
+  let no_genre = genre_of(&c.tags) != GenreTag::Real;
   Held {
     year: !c.year_exact || (!real(&c.tags.year) && c.others.iter().any(|o| says_year(&o.year))),
     album: !c.album_exact || (c.tags.album.is_empty() && c.others.iter().any(|o| !o.album.is_empty())),
@@ -281,6 +290,16 @@ pub struct YearWrite {
   pub replace: bool,
 }
 
+/// A genre to write.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct GenreWrite {
+  /// One of [`BROAD_GENRES`]; anything else is not written.
+  pub genre: String,
+  /// The user chose it over a text that is no genre ([`GenreTag::Unclear`]). Without it only what is missing, a
+  /// stand-in or a list of keywords makes room. A real genre never does.
+  pub replace: bool,
+}
+
 /// New lyrics, as they were received.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum NewLyrics {
@@ -295,8 +314,7 @@ pub struct SongChange {
   pub seen: SongLook,
   pub year: Option<YearWrite>,
   pub album: Option<String>,
-  /// One of [`BROAD_GENRES`]; anything else is not written.
-  pub genre: Option<String>,
+  pub genre: Option<GenreWrite>,
   pub lyrics: Option<NewLyrics>,
 }
 
@@ -493,17 +511,22 @@ fn write_fields(
         notes.push(ALBUM_CHANGED);
       }
     }
-    if let Some(genre) = c.genre.as_ref().filter(|g| BROAD_GENRES.contains(&g.as_str())) {
+    if let Some(g) = c.genre.as_ref().filter(|g| BROAD_GENRES.contains(&g.genre.as_str())) {
       // Never over a genre; what stands for none, or is a video's keywords, goes.
+      let stays = match genre_of(now) {
+        GenreTag::Real => true,
+        GenreTag::Unclear => !g.replace,
+        _ => false,
+      };
       if genre_text(now) != c.seen.genre {
         notes.push(GENRE_CHANGED);
       } else if held.genre {
         notes.push(GENRE_HELD);
-      } else if genre_tag(&now.genres) == GenreTag::Real {
+      } else if stays {
         notes.push(GENRE_THERE);
       } else {
-        changes.genre = Some(genre.clone());
-        got.genre = Some(genre.clone());
+        changes.genre = Some(g.genre.clone());
+        got.genre = Some(g.genre.clone());
       }
     }
     Ok(changes)

@@ -13,7 +13,7 @@ import { libraryKey, type ChangeSummary } from "../../coreIpc";
 import type { Notices } from "../../hooks/useNotices";
 import type { TrackEdits } from "../../hooks/useTrackEdits";
 import { journaled } from "../../lib/journal";
-import { withDetails } from "../../lib/details";
+import { takeWritten } from "../../lib/takeWritten";
 import { sameFolder } from "../../testLibrary";
 import type { HeldPlayback, Setter, Track } from "../../lib/types";
 import type { CleanProgress } from "../clean/cleanProgress";
@@ -66,16 +66,6 @@ type EnrichArgs = {
 
 /** An error as one plain line. */
 export const plain = (err: unknown) => String(err).split("\n")[0].slice(0, 200);
-
-/** The list as the index has it now, its years and genres taken over: what was written shows without a scan. */
-export async function takeWritten(lib: string, folderRef: MutableRefObject<string>, setAllTracks: Setter<Track[]>) {
-  try {
-    const tracks = await invoke<Track[]>("list_tracks", { dir: lib });
-    if (folderRef.current === lib) setAllTracks((prev) => withDetails(prev, tracks, true));
-  } catch {
-    /* the next scan brings them */
-  }
-}
 
 export function useEnrich({
   folder,

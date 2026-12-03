@@ -222,6 +222,7 @@ pub async fn enrich_state(app: AppHandle, library_dir: String) -> Result<EnrichS
 pub struct EnrichLook {
   pub total: usize,
   pub lacking: Vec<Lacking>,
+  pub genre_texts_held: usize,
   pub left: Vec<NamedCount>,
   /// Results of an earlier lookup that still wait, read from the cache.
   pub found: Option<FoundView>,
@@ -264,6 +265,7 @@ pub async fn enrich_look(app: AppHandle, library_dir: String) -> Result<EnrichLo
     Ok(EnrichLook {
       total: looked.songs.len(),
       lacking: found::lacking(&looked.songs, cache.as_ref()),
+      genre_texts_held: found::genre_texts_held(&looked.songs),
       left: looked.left,
       found,
       stopped: looked.stopped,

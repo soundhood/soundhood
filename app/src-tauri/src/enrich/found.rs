@@ -6,10 +6,10 @@ use soundhood_core::api::Core;
 use soundhood_core::enrich::{
   Ask, Cache, Confidence, Enricher, Kept, Lyrics, Part, Proposal, SongFacts, Stop, StopCode, YearFound,
 };
-use soundhood_core::genres::GenreTag;
+use soundhood_core::genres::{listed_genres, GenreTag, SongNames};
 use soundhood_core::ingest::{
-  upload_date, year_tag, EnrichOptions, EnrichReport, NamedCount, NewLyrics, Skipped, SongChange, SongLook, YearTag,
-  YearWrite,
+  upload_date, year_tag, EnrichOptions, EnrichReport, GenreWrite, NamedCount, NewLyrics, Skipped, SongChange, SongLook,
+  YearTag, YearWrite,
 };
 use soundhood_core::RelPath;
 use std::collections::HashMap;
@@ -47,9 +47,30 @@ fn lacks_album(look: &SongLook) -> bool {
   !look.album_held && look.album.is_empty()
 }
 
-/// A video category, a word for "unknown" and a list of keywords count as none.
+/// Every song the list of songs has under "No genre yet", and one with a list of keywords.
 fn lacks_genre(look: &SongLook) -> bool {
   !look.genre_held && look.genre_tag != GenreTag::Real
+}
+
+/// Songs that have no genre, but a text in its place the app could not put back exactly: they stay as they are.
+pub fn genre_texts_held(songs: &[SongLook]) -> usize {
+  let held = |s: &&SongLook| s.genre_held && s.genre_tag != GenreTag::Real;
+  songs.iter().filter(held).count()
+}
+
+/// The broad genres a song's list of keywords names besides `genre`.
+fn also_named(look: &SongLook, genre: &str) -> Vec<String> {
+  if look.genre_tag != GenreTag::Keywords {
+    return Vec::new();
+  }
+  let song = SongNames {
+    title: &look.title,
+    artist: &look.artist,
+    album: &look.album,
+  };
+  let mut named = listed_genres(&look.genre, &song);
+  named.retain(|g| g != genre);
+  named
 }
 
 fn needs(look: &SongLook, ask: &Ask) -> bool {
@@ -152,11 +173,19 @@ impl FoundSong {
     let genre = match &p.genre {
       Part::Found {
         value, confidence, why, ..
-      } if lacks_genre(look) => Some(FoundGenre {
-        genre: value.clone(),
-        sure: sure(confidence),
-        why: why.clone(),
-      }),
+      } if lacks_genre(look) => {
+        // A text that may mean something to the user goes only when the user says so.
+        let also = also_named(look, value);
+        let mut why = why.clone();
+        if !also.is_empty() {
+          why += &format!(" The list also names {}.", also.join(", "));
+        }
+        Some(FoundGenre {
+          genre: value.clone(),
+          sure: sure(confidence) && also.is_empty() && look.genre_tag != GenreTag::Unclear,
+          why,
+        })
+      }
       _ => None,
     };
     let lyrics = match &p.lyrics {
@@ -366,7 +395,10 @@ fn changes(songs: &[FoundSong], picks: &[Pick], cache: Option<&Cache>) -> (Vec<S
       replace: matches!(y.was, YearWas::Differs | YearWas::Unclear | YearWas::Upload),
     });
     let album = song.album.as_ref().filter(|_| pick.album).map(|a| a.album.clone());
-    let genre = song.genre.as_ref().filter(|_| pick.genre).map(|g| g.genre.clone());
+    let genre = song.genre.as_ref().filter(|_| pick.genre).map(|g| GenreWrite {
+      genre: g.genre.clone(),
+      replace: song.look.genre_tag == GenreTag::Unclear,
+    });
     let mut lyrics = None;
     if song.lyrics.is_some() && pick.lyrics {
       lyrics = cache.and_then(|c| words(c, &song.look));
@@ -497,7 +529,7 @@ pub struct AlbumView {
 #[derive(Serialize, Clone, Debug)]
 pub struct GenreView {
   pub genre: String,
-  /// What the song has now: nothing, a stand-in or a list of keywords.
+  /// What the song has now: nothing, a stand-in, a list of keywords or a text that is no genre.
   pub was: GenreTag,
   /// The genre tag's own text.
   pub had: String,

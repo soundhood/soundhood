@@ -10,11 +10,16 @@ function plain(text: string): string {
     .replace(/[^\p{L}\p{N}]/gu, "");
 }
 
-/** The places in `labels` whose label holds every word of `text`; all of them while nothing is typed. */
-export function foundIn(labels: readonly string[], text: string): number[] {
+/**
+ * The places in `labels` whose label holds every word of `text`, or that have another name (`others`) which starts
+ * with it; all of them while nothing is typed.
+ */
+export function foundIn(labels: readonly string[], text: string, others?: (i: number) => readonly string[] | undefined): number[] {
   const words = text.split(/\s+/).map(plain).filter(Boolean);
+  const whole = plain(text);
   // Signs alone ("?") are text too: nothing holds them.
   if (words.length === 0 && text.trim()) return [];
   const all = labels.map((_, i) => i);
-  return words.length === 0 ? all : all.filter((i) => words.every((w) => plain(labels[i]).includes(w)));
+  if (words.length === 0) return all;
+  return all.filter((i) => words.every((w) => plain(labels[i]).includes(w)) || others?.(i)?.some((o) => plain(o).startsWith(whole)));
 }

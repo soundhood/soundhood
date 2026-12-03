@@ -94,8 +94,10 @@ then by title. A new order starts at its first songs.
 **Genre.** The genres of this list's songs, each with how many songs have it, the most songs first (then
 A to Z), and "No genre yet" last, for the songs without one. There are at most 25 broad genres (Rock, Hip-Hop, House &
 Techno, ...): a song with a finer one in its tag, such as Thrash Metal, is under Metal. With more than 8 entries a
-**search field** sits on top: type a part of a name ("hip hop" finds Hip-Hop) and only the entries that match show. It
-does not take the focus by itself, so the phone's keyboard stays away until you tap it; with a keyboard, just type.
+**search field** sits on top: type a part of a name ("hip hop" finds Hip-Hop), or how another common name begins ("rap"
+finds Hip-Hop, "dnb" Drum & Bass and Dubstep), and only the entries that match show. It
+does not take the focus by itself, so the phone's keyboard stays away until you tap it, and its **Done** puts it away without
+ticking anything; with a keyboard, just type, and Enter ticks the first match or the one the arrows came to.
 Tick one or several: the list shows the
 songs with any of them, and everything that acts on the list takes those songs only: Play, Shuffle, a
 song played from it, Next and the queue ("Next from All songs (Rock)"), Ctrl+A, Select all, and so
@@ -342,8 +344,8 @@ Settings, the same on the phone and the PC.
   while its songs are here as it left them.
 - **The check** shows how far it is and has **Stop**; nothing is written.
 - **What was found.** One row per kind with a tick (ticked to begin with), the number of files, the size
-  and one example; under **Genre that is a list of keywords** the whole text of each list that would go (up to 20
-  songs), because a real genre can be among them; the always-kept line; the fields the app does not know, which stay; the files it
+  and one example; under **Genre that is a list of keywords** the whole text of every list that would go, all genre fields of a song
+  together, because a real genre can be among them; the always-kept line; the fields the app does not know, which stay; the files it
   could not check, by reason (online only files among them: they are not opened); then the warning. On the
   PC: the files are rewritten and Proton Drive uploads them again; the phone does not fetch them, so run
   it there too once Proton Drive is done. On the phone: sync does not send them, so run it on the PC too;
@@ -359,7 +361,7 @@ Settings, the same on the phone and the PC.
   screen stays on meanwhile.
 - **The report** lists every cleaned song with what was taken out, what was skipped or failed and why,
   how many songs had nothing to remove, and **Undo this batch**, which puts every file of the run back
-  exactly. Files keep their size (the room is left empty), names and playlists are not touched. Three
+  exactly. A genre that went is out of the Genre list at once. Files keep their size (the room is left empty), names and playlists are not touched. Three
   songs in a row whose rewritten copy does not check out stop the run; a song whose own tags would read
   differently afterwards (a second tag behind the first) is skipped and never counts. A run that stopped
   because the record of changes could not be written says that instead.
@@ -377,7 +379,9 @@ phone and the PC. It looks up what songs lack and shows it; nothing is changed u
   or Jazz, from MusicBrainz." About how long it takes, counted from the ticks: one question to MusicBrainz for each song
   that is not known from an earlier lookup and one for each album, about 2 seconds each, and 1 to 2 seconds a song for lyrics. That a year of 1900 or older, or one that has not come yet,
   counts as missing, and that the year of a download (a date of eight digits and a link as the comment) is looked up too.
-  A genre that is only a video's category or a list of keywords counts as missing too; any other genre stays.
+  A genre that is only a video's category or a list of keywords counts as missing too, even when the list names a genre. A
+  text that is no genre, such as "dj set", is looked up as well, and the user chooses; a real genre always stays. So every
+  song under "No genre yet" in the lists is counted, and the songs whose text could not be put back exactly are named apart.
   A year, album or genre the app cannot read whole counts as there. **Last time** (how many songs, when) with **Undo**, as long as any of its songs can still be put
   back, also after a restart. The **Online lookups** switch is on this page too, on or off, always in the same place, and a
   line under it says which; a service that is off disables its tick. While the test library is shown it says that nothing is looked up for its made-up songs, and **Start** is off.
@@ -387,9 +391,12 @@ phone and the PC. It looks up what songs lack and shows it; nothing is changed u
 - **The results** in up to three groups: **Sure** (ticked), **Please check** (a detail does not quite agree, the tag
   holds a text that is no year, or the year of a download; unticked) and **Different from yours** (both years; unticked). One row per song with
   what would change and why; a year that cannot be is named ("Year 2004 in place of 1900, which cannot be right"), and so is
-  what a genre replaces ("Genre Rock in place of Music", "Genre Dub in place of a list of keywords: ..."). A genre is sure
-  when at least 4 votes on MusicBrainz, most of them for it, and the artist's own agree; the row says how many. Any other
-  genre, above all one that only the artist has, is under Please check.
+  what a genre replaces, whole ("Genre Rock in place of Music", "Genre Dub in place of a list of keywords: ...", 'Genre Blues in
+  place of "dj set"'). A genre is sure
+  when at least 4 votes on MusicBrainz, most of them for it, and the artist's own agree, and the song's own votes do not say
+  something else; the row says how many. Any other
+  genre, above all one that only the artist has, one in place of a text such as "dj set", or one in place of keywords that
+  name another real genre (the row says which), is under Please check.
   Above them how many songs, and why the lookup ended early (offline, stopped, a service that is not available), then
   with **Go on looking up**, which asks for the same again. A long group shows 50 rows and more on request; **Tick all** takes the whole group. **Enrich N songs** counts the songs the
   ticks are about; **Discard results** forgets them and goes back to the first page. "Nothing new found" when there is

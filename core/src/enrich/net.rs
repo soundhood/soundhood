@@ -81,6 +81,11 @@ impl Request {
     }
   }
 
+  /// About an album or artist, by its id.
+  fn is_by_id(&self) -> bool {
+    matches!(self, Request::ReleaseGroup { .. } | Request::Artist { .. })
+  }
+
   /// Largest answer read. The biggest real page is about 0.5 MB (a song on 350 releases).
   pub fn max_bytes(&self) -> usize {
     match self {
@@ -361,8 +366,9 @@ pub(crate) struct Gate {
 struct GateState {
   /// No request before this.
   not_before: u64,
-  /// Failures in a row.
-  failures: u32,
+  /// Failures in a row, of the questions for a song and of those for an album or artist: searches that go well
+  /// say nothing about the others.
+  failures: [u32; 2],
   /// Left alone until then, and why.
   paused: Option<(u64, String)>,
 }
@@ -515,9 +521,10 @@ impl Gate {
         state.wait_for(until);
       }
     }
+    let kind = usize::from(request.is_by_id());
     Some(match self.judge(reply, tries, asked, parse) {
       Step::Answer(answer) => {
-        state.failures = 0;
+        state.failures[kind] = 0;
         Ok(answer)
       }
       Step::Again(wait) => {
@@ -525,10 +532,10 @@ impl Gate {
         return None;
       }
       Step::Failed(code) => {
-        state.failures += 1;
-        if state.failures >= FAILURES_TO_PAUSE {
+        state.failures[kind] += 1;
+        if state.failures[kind] >= FAILURES_TO_PAUSE {
           let text = format!("{} does not answer properly right now.", self.service.name());
-          state.failures = 0;
+          state.failures = [0; 2];
           state.pause(now + PAUSE.as_millis() as u64, &text);
           Err(CallError::ServiceOut(text))
         } else {

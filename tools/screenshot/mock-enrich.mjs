@@ -3,7 +3,8 @@
 // what a lookup finds is the list below. A test reads and steers it through window.__soundhoodMock.enrich:
 // - `finds`: what a lookup over the library finds (the host's song shape: path, title, artist, year, album,
 //   genre, lyrics); `newFinds`: the same for new downloads, by library path;
-// - `lacking`, `left`: what the look says the songs lack, and the files it could not look at;
+// - `lacking`, `left`: what the look says the songs lack, and the files it could not look at; `textsHeld`: the songs
+//   whose genre text must stay;
 // - `starts`, `applies`, `news`, `stops`, `writeStops`, `dismissed`, `looks`: the calls so far;
 // - `holdLookup` / `holdApply`: it goes on until the test calls `finish()`, or it is stopped;
 // - `stopped`: why a lookup ends early ({ code, text }, offline for instance); `startError` / `applyError` /
@@ -246,7 +247,7 @@ export function createEnrichMock({ mock, tracks, fixtureRoot, relOf, fileName, e
         founds.set(libraryDir, view(look({ ...all, recheck: true }), all, { restored: true }));
       }
       const here = founds.get(libraryDir)?.songs.length ? structuredClone(founds.get(libraryDir)) : null;
-      return { total: tracks.length, lacking: structuredClone(enrich.lacking), left: structuredClone(enrich.left), found: here, stopped: false };
+      return { total: tracks.length, lacking: structuredClone(enrich.lacking), genre_texts_held: enrich.textsHeld ?? 0, left: structuredClone(enrich.left), found: here, stopped: false };
     },
     enrich_look_stop: () => null,
     enrich_start,

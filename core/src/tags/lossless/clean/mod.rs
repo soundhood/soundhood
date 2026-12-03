@@ -27,7 +27,7 @@ pub(crate) use recipe::{Piece, Recipe};
 use super::bytes::Source;
 use super::{Format, Group, Item};
 use crate::error::{Error, Result};
-use crate::genres::{is_keyword_list, is_video_category};
+use crate::genres::{is_keyword_list, is_video_category, split_genres, SongNames};
 use crate::tags::{self, TagRead};
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
@@ -86,6 +86,13 @@ pub struct Extra {
   pub bytes: u64,
 }
 
+impl Extra {
+  fn for_journal(mut self) -> Extra {
+    self.text = one_line(&self.text, JOURNAL_TEXT_MAX);
+    self
+  }
+}
+
 /// What [`analyse`] found in one file.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Analysis {
@@ -96,9 +103,11 @@ pub struct Analysis {
 
 /// The longest text an [`Extra`] carries.
 const TEXT_MAX: usize = 120;
-/// The same for a genre: whoever takes out a list of keywords sees all of it first, as it may hold a real
-/// genre too.
-const GENRE_TEXT_MAX: usize = 600;
+/// The same for a genre: whoever takes out a list of keywords sees all of it first, as it may hold a real genre
+/// too. No real list comes near it.
+const GENRE_TEXT_MAX: usize = 20_000;
+/// The same for a genre on the journal's line, which must stay short. The bytes that go are kept beside it.
+const JOURNAL_TEXT_MAX: usize = 600;
 
 /// `text` on one line, cut to `max` characters.
 fn one_line(text: &str, max: usize) -> String {
@@ -168,8 +177,9 @@ struct Finder {
 }
 
 impl Finder {
-  /// What the file's genre items are when none of them is a genre: they go together, or all stay.
-  fn genre_kind(&self) -> Option<CleanKind> {
+  /// What the file's genre items are when none of them is a genre: they go together, or all stay. `song` reads the
+  /// file's tags.
+  fn genre_kind(&self, song: impl FnOnce() -> Option<TagRead>) -> Option<CleanKind> {
     let values: Vec<&String> = self.genres.iter().flat_map(|(values, _)| values).collect();
     let readable = self
       .genres
@@ -181,11 +191,21 @@ impl Finder {
     if values.iter().all(|v| is_video_category(v)) {
       return Some(CleanKind::VideoGenre);
     }
-    is_keyword_list(&values).then_some(CleanKind::KeywordGenre)
+    // Few files have more than a genre or two: only those are read a second time.
+    if values.iter().map(|v| split_genres(v).len()).sum::<usize>() < 3 {
+      return None;
+    }
+    let tags = song().unwrap_or_default();
+    let song = SongNames {
+      title: &tags.title,
+      artist: &tags.artist,
+      album: &tags.album,
+    };
+    is_keyword_list(&values, &song).then_some(CleanKind::KeywordGenre)
   }
 
-  fn finish(mut self) -> (Vec<Candidate>, Vec<String>) {
-    if let Some(kind) = self.genre_kind() {
+  fn finish(mut self, song: impl FnOnce() -> Option<TagRead>) -> (Vec<Candidate>, Vec<String>) {
+    if let Some(kind) = self.genre_kind(song) {
       self.found.extend(self.genres.into_iter().map(|(_, mut c)| {
         c.extra.kind = kind;
         c
@@ -229,7 +249,7 @@ impl Layout {
       Format::Flac => Layout::Flac(vorbis::read_flac(&mut src, &mut finder)?),
       Format::Ogg(codec) => Layout::Ogg(vorbis::read_ogg(&mut src, codec, &mut finder)?),
     };
-    let (found, kept) = finder.finish();
+    let (found, kept) = finder.finish(|| tags::read(path).ok());
     Ok((layout, found, kept))
   }
 
@@ -317,7 +337,7 @@ pub(crate) fn plan(path: &Path, kinds: &[CleanKind]) -> Result<Option<Plan>> {
       format,
       recipe,
       back,
-      extras: chosen.into_iter().map(|c| c.extra).collect(),
+      extras: chosen.into_iter().map(|c| c.extra.for_journal()).collect(),
       gone,
       changed,
       before,

@@ -4,7 +4,7 @@
 //! below needs no request. A song whose votes do not settle it gets no genre: a wrong one is worse.
 
 use super::{Confidence, Reason, ReasonCode};
-use crate::genres::{known_genre, BROAD_GENRES};
+use crate::genres::{genre_key, official_genre, BROAD_GENRES};
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
 
@@ -17,6 +17,9 @@ const ROCK: &str = "Rock";
 const ELECTRONIC: &str = "Electronic";
 const REGGAE: &str = "Reggae";
 const FILM: &str = "Film & Game Music";
+
+/// Votes of a song, its album or its artist from which on they say something.
+const ENOUGH: u64 = 4;
 
 /// Words that also stand for what they are the family of: a vote for "rock" may mean metal. Each is also
 /// the broad genre of its family.
@@ -107,12 +110,15 @@ pub(crate) struct Found {
   pub why: String,
 }
 
-/// Votes put under the broad genres. Only official genre names count.
+/// Votes put under the broad genres. Only official genre names count, spelled as MusicBrainz spells them: one person
+/// may vote for "hip hop", "hip-hop" and "hiphop".
 #[derive(Default)]
 struct Tally {
   broad: BTreeMap<&'static str, u64>,
   /// The names behind each broad genre.
   names: BTreeMap<&'static str, Vec<(&'static str, u64)>>,
+  /// A family's word that counts for one of its children, and its votes.
+  moved: BTreeMap<&'static str, (&'static str, u64)>,
   /// Real genres without a broad one ("instrumental") were named.
   outside: bool,
 }
@@ -124,7 +130,7 @@ impl Tally {
     let mut words: Vec<(usize, u64)> = Vec::new();
     for (name, count) in &votes.0 {
       let count = u64::from(*count);
-      let Some(g) = known_genre(name).filter(|g| g.official) else {
+      let Some(g) = official_genre(name) else {
         continue;
       };
       let Some(broad) = g.broad else {
@@ -139,12 +145,22 @@ impl Tally {
       t.names.entry(broad).or_default().push((g.name, count));
     }
     for (family, count) in words {
-      let (_, parent, children) = FAMILIES[family];
+      let (word, parent, children) = FAMILIES[family];
       let has = |b: &str| t.broad.get(b).copied().unwrap_or_default();
       let child = children.iter().copied().max_by_key(|c| has(c)).unwrap_or(parent);
-      // To the strongest child, when it has as many votes as the family's other names and half the word's.
-      let moves = has(child) >= has(parent).max(1) && has(child) * 2 >= count;
-      *t.broad.entry(if moves { child } else { parent }).or_default() += count;
+      // To the strongest child, when it has as many votes as the family's other names and half the word's. Reggae
+      // artists have dub versions, so there it needs more than the word.
+      let enough = match parent {
+        REGGAE => has(child) > count,
+        _ => has(child) * 2 >= count,
+      };
+      let to = if enough && has(child) >= has(parent).max(1) {
+        t.moved.insert(child, (word, count));
+        child
+      } else {
+        parent
+      };
+      *t.broad.entry(to).or_default() += count;
     }
     t
   }
@@ -177,18 +193,23 @@ impl Tally {
   }
 
   /// "12 of 14 votes on MusicBrainz (classic rock, hard rock)": the two names most voted for, when they say more
-  /// than the genre itself.
+  /// than the genre itself. Votes a family's word gave are said: "12 of 14 votes on MusicBrainz, 6 of them for rock
+  /// (heavy metal)".
   fn says(&self, broad: &str) -> String {
     let mut names = self.names.get(broad).cloned().unwrap_or_default();
-    names.retain(|(n, _)| !n.eq_ignore_ascii_case(broad));
+    names.retain(|(n, _)| genre_key(n) != genre_key(broad));
     names.sort_by_key(|(n, count)| (std::cmp::Reverse(*count), *n));
     let names: Vec<&str> = names.iter().take(2).map(|(n, _)| *n).collect();
     let (votes, total) = (self.votes(broad), self.total());
     let unit = if total == 1 { "vote" } else { "votes" };
-    match names.is_empty() {
-      true => format!("{votes} of {total} {unit} on MusicBrainz"),
-      false => format!("{votes} of {total} {unit} on MusicBrainz ({})", names.join(", ")),
+    let mut out = format!("{votes} of {total} {unit} on MusicBrainz");
+    if let Some((word, n)) = self.moved.get(broad) {
+      out += &format!(", {n} of them for {word}");
     }
+    if !names.is_empty() {
+      out += &format!(" ({})", names.join(", "));
+    }
+    out
   }
 }
 
@@ -205,6 +226,7 @@ pub(crate) fn decide(e: &Evidence, album: Option<&Album>, artist: &Votes) -> std
     votes.add(&a.votes);
   }
   let song = Tally::of(&votes);
+  let own = Tally::of(&e.votes);
   let by = Tally::of(artist);
   let (winner, artists) = (song.winner(), by.winner());
   let found = |genre: &'static str, confidence, why: String| {
@@ -233,20 +255,22 @@ pub(crate) fn decide(e: &Evidence, album: Option<&Album>, artist: &Votes) -> std
   if let Some(w) = winner {
     let same = artists == Some(w);
     let says = song.says(w);
+    // An album of another style must not outvote a song people voted for.
+    let agrees = own.total() < ENOUGH || (own.winner() == Some(w) && own.share(w, 60));
     if e.restyled {
-      if song.total() >= 4 && song.share(w, 60) {
+      if song.total() >= ENOUGH && song.share(w, 60) {
         return found(w, Confidence::Medium, format!("{says}, for this version."));
       }
-    } else if song.total() >= 4 && song.share(w, 60) && same {
+    } else if song.total() >= ENOUGH && song.share(w, 60) && same && agrees {
       return found(w, Confidence::High, format!("{says}, and its artist is {w} too."));
-    } else if song.total() >= 4 && song.share(w, 50) && song.votes(w) >= song.second(w) + 2 && by.share(w, 20) {
+    } else if song.total() >= ENOUGH && song.share(w, 50) && song.votes(w) >= song.second(w) + 2 && by.share(w, 20) {
       return found(w, Confidence::Medium, format!("{says}."));
     } else if same && song.total() >= 3 && song.share(w, 40) {
       return found(w, Confidence::Medium, format!("{says}, and its artist is {w} too."));
     }
   }
   if song.total() == 0 && e.plain {
-    if let Some(w) = artists.filter(|w| by.total() >= 4 && by.share(w, 70)) {
+    if let Some(w) = artists.filter(|w| by.total() >= ENOUGH && by.share(w, 70)) {
       let why = format!("From the artist, not this song: {}.", by.says(w));
       return found(w, Confidence::Medium, why);
     }
@@ -375,8 +399,12 @@ mod tests {
       ("electronic 6, house 2, techno 2, idm 1", "House & Techno"),
       ("electronic 9, techno 2", "Electronic"),
       ("reggae 4, dub 5", "Dub"),
+      ("reggae 4, dub 4, ska 1", "Reggae"),
       ("reggae 4, dub 1", "Reggae"),
       ("reggae 6", "Reggae"),
+      // Reggae singers with a few dub records.
+      ("dub 3, reggae 3, roots reggae 2", "Reggae"),
+      ("reggae 6, dub poetry 5, dub 1", "Reggae"),
       ("rock 4", "Rock"),
     ] {
       let t = Tally::of(&votes(by_song));
@@ -384,6 +412,30 @@ mod tests {
     }
     let t = Tally::of(&votes("rock 4, heavy metal 2"));
     assert_eq!((t.total(), t.votes("Metal"), t.votes("Rock")), (6, 6, 0));
+  }
+
+  /// The album's votes never outvote the song's own.
+  #[test]
+  fn an_album_of_another_style_makes_no_certain_answer() {
+    let mixed = song("reggae 5, roots reggae 4, dub 4, hardcore punk 11");
+    let punk = album("hardcore punk 9, punk 4");
+    assert_eq!(ask(&mixed, Some(&punk), "hardcore punk 9"), Ok(("Punk", Medium)));
+    // Too few votes of its own to say anything against it.
+    let quiet = song("reggae 3");
+    assert_eq!(ask(&quiet, Some(&punk), "hardcore punk 9"), Ok(("Punk", High)));
+    let same = song("hardcore punk 3, reggae 1");
+    assert_eq!(ask(&same, Some(&punk), "hardcore punk 9"), Ok(("Punk", High)));
+    let tied = song("hardcore punk 2, reggae 2");
+    assert_eq!(ask(&tied, Some(&punk), "hardcore punk 9"), Ok(("Punk", Medium)));
+  }
+
+  #[test]
+  fn one_genre_counts_under_one_spelling() {
+    let spelled = song("hip-hop 1, hip hop 1, hiphop 1, hip-hop/rap 1");
+    assert_eq!(ask(&spelled, None, "hip hop 1"), Err(Unsure));
+    let t = Tally::of(&votes("hip-hop 4, hip hop 5, hiphop 2, psy-trance 3, psytrance 2"));
+    assert_eq!((t.votes("Hip-Hop"), t.votes("House & Techno")), (5, 2));
+    assert_eq!(t.says("Hip-Hop"), "5 of 7 votes on MusicBrainz");
   }
 
   #[test]
@@ -480,6 +532,10 @@ mod tests {
     );
     assert_eq!(why(&song("jazz 4"), "jazz 2, rock 8"), "4 of 4 votes on MusicBrainz.");
     assert_eq!(
+      why(&song("rock 4, heavy metal 2, jazz 1"), "heavy metal 5"),
+      "6 of 7 votes on MusicBrainz, 4 of them for rock (heavy metal), and its artist is Metal too."
+    );
+    assert_eq!(
       why(&song(""), "jazz 4"),
       "From the artist, not this song: 4 of 4 votes on MusicBrainz."
     );
@@ -511,7 +567,7 @@ mod tests {
   #[test]
   fn the_families_are_of_the_table() {
     for (word, parent, children) in FAMILIES {
-      let g = known_genre(word).unwrap();
+      let g = official_genre(word).unwrap();
       assert_eq!((g.name, g.broad, g.official), (word, Some(parent), true));
       assert!(children.iter().all(|c| BROAD_GENRES.contains(c)));
     }

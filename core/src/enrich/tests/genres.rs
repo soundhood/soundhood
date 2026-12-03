@@ -508,6 +508,43 @@ fn a_busy_answer_is_asked_again_and_never_kept() {
   assert_eq!(asked(&b).0, 1, "the search was kept");
 }
 
+/// Searches answer, albums never do: each is asked about once, and then MusicBrainz is left alone.
+#[test]
+fn an_album_that_fails_is_not_asked_about_again_and_several_pause_the_run() {
+  let busy = |r: &Request| match r {
+    Request::Recordings { title, .. } => {
+      let album = rel("Album", &format!("Album {}", &title[..1]), "1985-03-01");
+      ok(answer(&[rec(title, &["Band"], 200_000, &[album])]))
+    }
+    _ => later(503, "1"),
+  };
+  let everything = Ask {
+    years: true,
+    albums: true,
+    ..GENRES
+  };
+  // Two songs of one album: one search each, five tries of the album.
+  let b = Bench::new(move |r, _| busy(r));
+  let (all, _) = b.run(
+    &[song("A One", "Band", 200_000), song("A Two", "Band", 200_000)],
+    &everything,
+  );
+  assert!(all.iter().all(|p| genre(p) == Err(ReasonCode::ServiceBusy)));
+  assert!(all.iter().all(|p| year(p) == Err(ReasonCode::ServiceBusy)));
+  assert_eq!(asked(&b), (2, 5, 0));
+  // Albums that fail one after the other: the third ends the run, whatever the searches say.
+  let b = Bench::new(move |r, _| busy(r));
+  let songs: Vec<SongFacts> = ["A", "B", "C", "D", "E", "F"]
+    .iter()
+    .map(|t| song(&format!("{t} Song"), "Band", 200_000))
+    .collect();
+  let (all, report) = b.run(&songs, &everything);
+  assert_eq!((all.len(), asked(&b)), (3, (3, 15, 0)));
+  let stopped = report.stopped.unwrap();
+  assert_eq!((stopped.code, report.not_reached), (StopCode::ServicesOut, 3));
+  assert_eq!(report.notes, ["MusicBrainz does not answer properly right now."]);
+}
+
 #[test]
 fn only_ids_of_musicbrainz_itself_are_sent_for_votes() {
   let b = bench(

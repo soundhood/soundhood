@@ -2,7 +2,7 @@
 // clean_run, clean_stop and clean_last as core/CONTRACT.md "Host IPC" has them, over a few songs of
 // the fixture library. A test reads and steers it through window.__soundhoodMock.clean:
 // - `files`: the songs that hold extras, { rel, kinds } (rel as on disk); a run takes the chosen kinds
-//   out of them, its undo puts them back;
+//   out of them, its undo puts them back; a genre that goes is gone from the song's `genres` too;
 // - `left`, `kept`: what the scan says it leaves alone; `skipped`: { rel: reason } a run leaves;
 // - `runs`: every clean_run call; `stops`: how often clean_stop was called;
 // - `holdScan` / `holdRun`: the call answers only when the test calls `finish()`, or when it is
@@ -21,7 +21,8 @@ const EXAMPLES = {
 const ORDER = ["comment", "description", "link", "encoder", "purchase", "video_genre", "keyword_genre", "extra_picture", "text", "other"];
 const BYTES = { comment: 80, description: 2100, encoder: 37, video_genre: 29, keyword_genre: 96, extra_picture: 180000 };
 
-export function createCleanMock({ mock, rels, relOf, fileName, emit, journal }) {
+export function createCleanMock({ mock, tracks, relOf, fileName, emit, journal }) {
+  const rels = tracks.map((t) => t.rel);
   const kinds = ["comment", "description", "encoder", "video_genre"];
   const clean = {
     files: rels.slice(3, 9).map((rel, i) => ({ rel, kinds: i === 5 ? ["encoder"] : [...kinds] })),
@@ -45,7 +46,7 @@ export function createCleanMock({ mock, rels, relOf, fileName, emit, journal }) 
       const files = clean.files.filter((f) => f.kinds.includes(kind));
       if (!files.length) continue;
       const example = EXAMPLES[kind] ?? { name: kind, text: "" };
-      found.push({ kind, files: files.length, bytes: files.length * (BYTES[kind] ?? 50), examples: files.slice(0, kind === "keyword_genre" ? 20 : 3).map((f) => ({ path: f.rel, ...example })) });
+      found.push({ kind, files: files.length, bytes: files.length * (BYTES[kind] ?? 50), examples: files.slice(0, kind === "keyword_genre" ? files.length : 3).map((f) => ({ path: f.rel, ...example })) });
     }
     const combinations = new Map();
     for (const f of clean.files.filter((x) => x.kinds.length)) {
@@ -66,7 +67,8 @@ export function createCleanMock({ mock, rels, relOf, fileName, emit, journal }) 
 
   /** Puts the entries of one batch back, as the core's undo of a clean-up does. */
   const undoOf = (entries) => () =>
-    entries.map(({ file, took }) => {
+    entries.map(({ file, took, t, genresWere }) => {
+      if (t) t.genres = genresWere;
       file.kinds = ORDER.filter((k) => file.kinds.includes(k) || took.includes(k));
       return { label: `Put back what was cleaned from ${fileName(file.rel)}`, path_before: file.rel, path_after: file.rel };
     });
@@ -84,7 +86,9 @@ export function createCleanMock({ mock, rels, relOf, fileName, emit, journal }) 
       }
       const took = file.kinds.filter((k) => chosen.includes(k));
       file.kinds = file.kinds.filter((k) => !chosen.includes(k));
-      entries.push({ file, took });
+      const t = took.includes("keyword_genre") ? tracks.find((x) => x.rel === file.rel) : null;
+      entries.push({ file, took, t, genresWere: t?.genres });
+      if (t) t.genres = [];
     }
     const row = ({ file }) => ({ label: `Cleaned ${fileName(file.rel)}`, path_before: file.rel, path_after: file.rel });
     let id = "fixture-clean-none";

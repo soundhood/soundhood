@@ -424,27 +424,53 @@ test.describe("both layouts", { tag: ["@desktop", "@phone"] }, () => {
     expect(await fits()).toEqual({ wide: [], out: [] });
   });
 
+  test("genres: songs whose text must stay are named, never as songs that have a genre", async ({ app, page }) => {
+    await open(app, page);
+    const help = () => sheet(page).locator(".EnrichChoice .SettingRow-help").nth(3);
+    const look = async (songs, textsHeld) => {
+      await mock(page, ([n, held]) => {
+        const { enrich } = window.__soundhoodMock;
+        enrich.lacking = [{ ...enrich.lacking[3], genre: n > 0, songs: n || 1, place: 0 }];
+        enrich.textsHeld = held;
+      }, [songs, textsHeld]);
+      await openEnrich(app, page);
+    };
+    const what = "One genre per song, such as Rock or Jazz, from MusicBrainz.";
+    await look(12, 2);
+    await expect(help()).toHaveText(`${what} 12 songs have none. In 2 songs a text that is no genre stays, because the app could not put it back exactly.`);
+    await button(page, "Cancel").click();
+    await closeSettings(page);
+    await look(0, 1);
+    await expect(help()).toHaveText(`${what} In 1 song a text that is no genre stays, because the app could not put it back exactly.`);
+    await button(page, "Cancel").click();
+    await closeSettings(page);
+    await look(0, 0);
+    await expect(help()).toHaveText(`${what} Every song has a genre.`);
+  });
+
   // Owner, 2026-12-02: the list of genres held artists and albums, and one or two songs a genre.
   test("genres: counted, ticked when certain, also in place of what is none; in the list of genres at once", async ({ app, page }) => {
     await open(app, page);
     // Four songs without a genre; the file of each says something else.
     const rels = await mock(page, () => {
       const m = window.__soundhoodMock;
-      const four = m.tracks.filter((t) => !t.genres.length).slice(0, 4);
+      const five = m.tracks.filter((t) => !t.genres.length).slice(0, 5);
       const found = (genre, was, had, sure, why) => ({ genre, was, had, sure, why });
       const all = [
         found("Rock", "missing", "", true, "12 of 14 votes on MusicBrainz (classic rock, hard rock), and its artist is Rock too."),
         found("Rock", "placeholder", "Music", true, "4 of 4 votes on MusicBrainz, and its artist is Rock too."),
         found("Dub", "keywords", "Some Band, Some Album, deep house mix, dj set", true, "6 of 6 votes on MusicBrainz, and its artist is Dub too."),
         found("Jazz", "missing", "", false, "From the artist, not this song: 9 of 10 votes on MusicBrainz."),
+        found("Blues", "unclear", "dj set", false, "8 of 8 votes on MusicBrainz, and its artist is Blues too."),
       ];
-      m.enrich.finds = four.map((t, i) => ({ path: t.rel, title: t.title, artist: t.artist, year: null, album: null, genre: all[i], lyrics: null }));
+      m.enrich.finds = five.map((t, i) => ({ path: t.rel, title: t.title, artist: t.artist, year: null, album: null, genre: all[i], lyrics: null }));
       m.enrich.lacking = [{ ...m.enrich.lacking[3], genre: true, songs: 300, place: 0 }];
-      return four.map((t) => t.rel);
+      return five.map((t) => t.rel);
     });
     await openEnrich(app, page);
     await expect(sheet(page).locator(".EnrichChoice .SettingRow-help").nth(3)).toHaveText("One genre per song, such as Rock or Jazz, from MusicBrainz. 300 songs have none.");
-    await expect(sheet(page)).toContainText("A genre that is only a video's category, such as Music, or a list of its keywords counts as missing too. Any other genre stays as it is.");
+    await expect(sheet(page)).toContainText("A genre that is only a video's category, such as Music, or a list of its keywords counts as missing too, even when the list names a genre.");
+    await expect(sheet(page)).toContainText('A text that is no genre, such as "dj set", is looked up as well, and you choose. A real genre always stays as it is.');
     for (const name of ["Release year", "Album", "Lyrics"]) await tick(page, name).click();
     // 300 songs and 1 album at 2.2 seconds.
     await expect(sheet(page)).toContainText("About 11 minutes, at the pace the services allow.");
@@ -460,9 +486,9 @@ test.describe("both layouts", { tag: ["@desktop", "@phone"] }, () => {
       "Genre Dub in place of a list of keywords: Some Band, Some Album, deep house mix, dj set",
     ]);
     await expect(group(page, "Sure").locator(".EnrichRow-why").first()).toHaveText("12 of 14 votes on MusicBrainz (classic rock, hard rock), and its artist is Rock too.");
-    await expect(group(page, "Please check").locator(".EnrichRow-change")).toHaveText(["Genre Jazz"]);
+    await expect(group(page, "Please check").locator(".EnrichRow-change")).toHaveText(["Genre Jazz", 'Genre Blues in place of "dj set"']);
     for (const box of await group(page, "Sure").getByRole("checkbox").all()) await expect(box).toBeChecked();
-    await expect(group(page, "Please check").getByRole("checkbox").first()).not.toBeChecked();
+    for (const box of await group(page, "Please check").getByRole("checkbox").all()) await expect(box).not.toBeChecked();
     await button(page, "Enrich 3 songs").click();
     const r = report(page);
     await expect(r.getByRole("heading").first()).toHaveText("Enriched 3 songs");

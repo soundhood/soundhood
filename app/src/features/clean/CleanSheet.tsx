@@ -59,7 +59,6 @@ function StartPage() {
 function KeywordTexts({ kind }: { kind: KindCount }) {
   const texts = keywordTexts(kind);
   if (!texts.length) return null;
-  const more = kind.files - texts.length;
   return (
     <ul className="CleanTexts" aria-label="Keyword lists that would go">
       {texts.map((t) => (
@@ -68,7 +67,6 @@ function KeywordTexts({ kind }: { kind: KindCount }) {
           <span>{t.text}</span>
         </li>
       ))}
-      {more > 0 && <li>{`and in ${fileCount(more)} more`}</li>}
     </ul>
   );
 }

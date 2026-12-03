@@ -29,6 +29,17 @@ describe("the search field of an open list", () => {
     expect(found("film rock")).toEqual([]);
   });
 
+  it("finds an entry by the start of another name of it", () => {
+    const OTHERS: Record<string, string[]> = { "Hip-Hop": ["Rap"], "Drum & Bass and Dubstep": ["DnB", "D&B"], Rock: ["Hard Rock", "New Wave"] };
+    const by = (text: string) => foundIn(LABELS, text, (i) => OTHERS[LABELS[i]]).map((i) => LABELS[i]);
+    expect(by("rap")).toEqual(["Hip-Hop"]);
+    for (const t of ["dnb", "d&b", "D&B"]) expect(by(t), t).toEqual(["Drum & Bass and Dubstep"]);
+    for (const t of ["new w", "newwave", "hard rock"]) expect(by(t), t).toEqual(["Rock"]);
+    // Not a part in the middle, nor one word of several.
+    for (const t of ["wave", "ard rock", "rap rock"]) expect(by(t), t).toEqual([]);
+    expect(by("")).toEqual(LABELS);
+  });
+
   it("finds nothing for what no name holds", () => {
     for (const t of ["zzz", "?", "..."]) expect(found(t), t).toEqual([]);
   });

@@ -48,6 +48,10 @@ function StartPage() {
   const on = { on: prefs.lookups, musicbrainz: prefs.musicbrainz, lrclib: prefs.lrclib, new_downloads: prefs.newDownloads };
   const ask = look ? asking(look.lacking, choice, on) : null;
   const missing = (n: number | undefined, what: string) => (n === undefined ? "" : n === 0 ? ` Every song has ${what}.` : ` ${songCount(n)} ${n === 1 ? "has" : "have"} none.`);
+  // Songs whose text must stay are under "No genre yet" in the lists too.
+  const held = look?.genre_texts_held ?? 0;
+  const genresMissing = () =>
+    (held && !lack?.genres ? "" : missing(lack?.genres, "a genre")) + (held ? ` In ${songCount(held)} a text that is no genre stays, because the app could not put it back exactly.` : "");
   const off = (service: string) => ` ${service} is off in Settings.`;
   return (
     <>
@@ -84,7 +88,7 @@ function StartPage() {
         />
         <TickRow
           label="Genre"
-          help={`One genre per song, such as Rock or Jazz, from MusicBrainz.${prefs.musicbrainz ? missing(lack?.genres, "a genre") : off("MusicBrainz")}`}
+          help={`One genre per song, such as Rock or Jazz, from MusicBrainz.${prefs.musicbrainz ? genresMissing() : off("MusicBrainz")}`}
           checked={choice.genres && prefs.musicbrainz}
           onChange={(v) => enrich.choose("genres", v)}
           disabled={!prefs.musicbrainz}
@@ -107,7 +111,8 @@ function StartPage() {
       )}
       <p className="SheetNote">
         A year of 1900 or older, or one that has not come yet, cannot be right: it counts as missing, and a found year takes its place. The year of a download is often the year it was put online: it is
-        looked up too, and you choose. A genre that is only a video's category, such as Music, or a list of its keywords counts as missing too. Any other genre stays as it is.
+        looked up too, and you choose. A genre that is only a video's category, such as Music, or a list of its keywords counts as missing too, even when the list names a genre. A text that is no
+        genre, such as "dj set", is looked up as well, and you choose. A real genre always stays as it is.
       </p>
       {look?.left.map((l) => (
         <p className="SheetNote" key={l.name}>{`${l.files} ${l.files === 1 ? "file" : "files"} not looked at: ${l.name}.`}</p>

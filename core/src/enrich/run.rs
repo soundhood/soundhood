@@ -119,6 +119,7 @@ impl Enricher {
       enricher: self,
       net,
       out: HashMap::new(),
+      failed: HashMap::new(),
     };
     let mut report = RunReport {
       progress: Progress {
@@ -228,6 +229,8 @@ struct Run<'a> {
   net: Net<'a>,
   /// Services that are out for the rest of the run, and why.
   out: HashMap<Service, String>,
+  /// Albums and artists the service did not answer about, by cache key: not asked about again in this run.
+  failed: HashMap<String, Reason>,
 }
 
 /// Why a song's question has no answer yet.
@@ -301,6 +304,24 @@ impl Run<'_> {
       self.enricher.cache.put(&key, lasting, &answer, now);
     }
     Ok(answer)
+  }
+
+  /// [`Run::remembered`] for an album or an artist. One that could not be asked about is left alone for this run:
+  /// its songs get no answer, and a later run asks.
+  fn asked_once<T: Serialize + for<'d> Deserialize<'d>>(
+    &mut self,
+    key: &str,
+    lasting: impl Fn(&T) -> bool,
+    ask: impl FnOnce(&mut Self) -> std::result::Result<T, Halt>,
+  ) -> std::result::Result<T, Halt> {
+    if let Some(reason) = self.failed.get(key) {
+      return Err(Halt::Reason(reason.clone()));
+    }
+    let answer = self.remembered(key, lasting, ask);
+    if let Err(Halt::Reason(reason)) = &answer {
+      self.failed.insert(key.to_string(), reason.clone());
+    }
+    answer
   }
 
   /// The same for what is no answer about a song by itself.
@@ -404,7 +425,7 @@ impl Run<'_> {
   /// An album or single with its votes, asked for once. The votes of its artists come along.
   fn album(&mut self, id: &str) -> std::result::Result<genre::Album, Halt> {
     let lasting = |a: &genre::Album| a.year.is_some() && !a.votes.is_empty();
-    self.remembered(&cache::key(&["album", id]), lasting, |run| {
+    self.asked_once(&cache::key(&["album", id]), lasting, |run| {
       let answer = run.call(&Request::ReleaseGroup { id: id.into() }, musicbrainz::Group::read)?;
       let (album, artists) = answer.unwrap_or_default();
       let now = run.enricher.clock.unix();
@@ -421,7 +442,7 @@ impl Run<'_> {
       return Ok(genre::Votes::default());
     }
     let lasting = |v: &genre::Votes| !v.is_empty();
-    self.remembered(&cache::key(&["artist", id]), lasting, |run| {
+    self.asked_once(&cache::key(&["artist", id]), lasting, |run| {
       let answer = run.call(&Request::Artist { id: id.into() }, musicbrainz::read_artist)?;
       Ok(answer.unwrap_or_default())
     })

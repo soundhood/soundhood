@@ -136,8 +136,9 @@ on.
 **Genre** gives each song one of 25 broad genres, such as Rock, Hip-Hop or House & Techno, so that the Genre list of All songs
 works. People vote for genres on MusicBrainz. When at least four votes for the song and its album agree with those for its
 artist, the genre is under **Sure**. "From the artist, not this song" is a guess from the artist alone: look at it first. "Genre
-Rock in place of Music" means the file only held a video's category; a list of a video's keywords is replaced too. A genre
-you have is never changed. Less known songs, and many Italian ones, have too few votes: they stay under "No genre yet".
+Rock in place of Music" means the file only held a video's category; a list of a video's keywords is replaced too. When such
+a list names another real genre, or the file holds a text like "dj set", the row waits under **Please check** and shows all
+of it. A real genre you have is never changed. Less known songs, and many Italian ones, have too few votes: they stay under "No genre yet".
 
 Lyrics come as a small text file beside the song. A lyrics file you already have is never touched. A year of 1900 or
 older cannot be right, so it counts as missing. A song you downloaded has the year it was put online: the real one is
@@ -172,7 +173,8 @@ artist, album, year, cover, lyrics and chapters stay.
 2. Do it on one device only, and let Proton Drive finish syncing before you do it on the other.
 3. Settings, Tools, **Clean up song files**, **Check files**. This only looks.
 4. Untick anything you want to keep. **Genre that is a list of keywords** shows every list that would go: the search
-   words of a video, which an older download wrote as the genre. If a list holds a genre you want, untick it. Read the warning, tick **I understand these files will be
+   words of a video, which an older download wrote as the genre. A list that looks like your own (it starts with a real
+   genre, or names several) is not there. If a list holds a genre you want, untick it. Read the warning, tick **I understand these files will be
    rewritten**, and press **Clean N files**. Keep the app open, and the phone's screen on, until the
    report shows. **Stop** is safe at any time.
 5. The report says what was done. **Undo this batch** puts every file back exactly as it was. Later you

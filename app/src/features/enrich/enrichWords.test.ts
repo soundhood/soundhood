@@ -105,15 +105,16 @@ describe("a genre", () => {
         song("a/Two.m4a", { genre: genre("Rock", "placeholder", "Music", true) }),
         song("a/Three.m4a", { genre: genre("House & Techno", "keywords", keywords, true) }),
         song("a/Four.m4a", { genre: genre("Jazz", "placeholder", "People & Blogs", false) }),
+        song("a/Six.m4a", { genre: genre("Jazz", "unclear", "dj set", false) }),
         song("a/Five.m4a", { genre: genre("Jazz", "keywords", "Some Band, Some Album, dj set", false), year: year(1998, "missing", "", true) }),
       ]),
     );
     expect(groups.map((g) => [g.id, g.rows.flatMap((r) => r.changes)])).toEqual([
       [
         "sure",
-        ["Genre Rock", "Genre Rock in place of Music", "Genre House & Techno in place of a list of keywords: Some Band, Some Album, deep house mix, deep house, dj set, ...", "Year 1998"],
+        ["Genre Rock", "Genre Rock in place of Music", "Genre House & Techno in place of a list of keywords: Some Band, Some Album, deep house mix, deep house, dj set, summer mix 2015", "Year 1998"],
       ],
-      ["check", ["Genre Jazz in place of People & Blogs", "Genre Jazz in place of a list of keywords: Some Band, Some Album, dj set"]],
+      ["check", ["Genre Jazz in place of People & Blogs", 'Genre Jazz in place of "dj set"', "Genre Jazz in place of a list of keywords: Some Band, Some Album, dj set"]],
     ]);
     expect(groups[0].rows[0].why).toBe("The votes.");
     const picks = picksOf(groups, tickedAtFirst(groups));
@@ -123,6 +124,18 @@ describe("a genre", () => {
       ["a/Three.m4a", true, false],
       ["a/Five.m4a", false, true],
     ]);
+  });
+});
+
+describe("a list of keywords", () => {
+  it("is shown whole, however its texts are kept apart, so a real genre in it is seen before it goes", () => {
+    const line = (had: string) => groupsOf(found([song("a/One.m4a", { genre: genre("Rock", "keywords", had, true) })]))[0].rows[0].changes[0];
+    for (const apart of [", ", "; "]) {
+      const list = Array.from({ length: 30 }, (_, i) => `keyword ${i}`).concat("Jazz").join(apart);
+      expect(line(list)).toBe(`Genre Rock in place of a list of keywords: ${list}`);
+    }
+    // No real list is that long; one that is ends between two texts.
+    expect(line("some keyword; ".repeat(200))).toMatch(/some keyword, \.\.\.$/);
   });
 });
 

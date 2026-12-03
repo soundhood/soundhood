@@ -277,8 +277,9 @@ format and the file have (`©day`, `TDRC`, `TYER`, `DATE`, `YEAR`). A date of ex
 the day it was put online: a certain answer may take its place.
 
 A genre is one of the 25 [broad genres](#genres), one text, in the field the format has for it (`©gen`, `TCON`,
-`GENRE`). It is written only where there is none yet: an empty field, a video category or a word for "unknown", or a list
-of keywords, which it takes the place of. Any other genre text stays.
+`GENRE`). It is written where there is none yet: an empty field, a video category or a word for "unknown", or a list
+of keywords, which it takes the place of. A text that lists the song under nothing ("dj set") makes room only when the user
+ticked it. A real genre, and a text that may be your own, always stays.
 
 A year or album the file holds in a form the app does not read whole (TYER in an ID3v2.4 tag, a full date in TYER, two
 year fields, an m4a field of another data type, one that only an ID3v1 or APE tag has) counts as there and is never
@@ -370,16 +371,18 @@ The `genre` column holds every genre value of a file's tag, as written, joined w
 lists a song under is worked out from it each time (`core/src/genres.rs`) and never written back, so a
 tag keeps its own text.
 
-- `;` separates the values of a tag (NUL in ID3). Inside one value `,` and a `/` with spaces around it
-  separate genres. A tight `/` ("Hip-Hop/Rap") and `&` are part of a name, and "Folk, World, & Country"
-  is one genre.
-- An ID3 code ("17", "(17)") reads as its name ("Rock").
-- The 14 YouTube upload categories ("Music", "People & Blogs") and the words "Unknown", "<unknown>",
-  "n/a" and "None" are no genre: a song with nothing else has none.
+- `;` separates the values of a tag (NUL in ID3). Inside one value `,`, `|` and a `/` with spaces around it
+  separate genres, but not inside brackets ("Techno (Raw / Deep / Hypnotic)"). A tight `/` ("Hip-Hop/Rap") and `&` are part
+  of a name, and so is everything in a name of the table ("Folk, World, & Country").
+- An ID3 code that is the whole value ("17"), or in brackets at its start ("(17)"), reads as its name ("Rock"). A number
+  beside other texts ("Adele, 21") is no code.
+- The 14 YouTube upload categories ("Music", "People & Blogs") and the words "Unknown", "<unknown>", "Unknown Genre",
+  "No Genre", "Genre", "n/a", "None", "Default", "Undefined", "Unclassified", "Misc", "Miscellaneous" and "Various" are no
+  genre: a song with nothing else has none.
 - Spellings that differ in case, accents, spaces, hyphens or underscores are one genre, and so are a
   few known others ("Hip-Hop/Rap" and "Hip-Hop", "R&B/Soul" and "Soul & R&B", "DnB" and "Drum & Bass").
 - A table of real genres (`core/src/genres/`) says what a genre is: every official genre name of MusicBrainz, the
-  names of ID3 and iTunes and some other spellings, each with one of 25 broad genres or none. A song is listed under
+  names of ID3, iTunes and other shops and some other spellings, each with one of 25 broad genres or none. A song is listed under
   the **broad** genres of the real ones its tag names ("Thrash Metal; Deep House": Metal, House & Techno).
 - Any other text (an artist, an album, a keyword, "dj set") lists the song under nothing. A song listed under nothing
   has no genre yet.
@@ -387,16 +390,19 @@ tag keeps its own text.
   broad genre ("Dungeon Swing", "Christmas Music") lists the song under that text. It must be short (40 characters,
   four words), hold no word of videos (mix, set, dj, live, official, remix and the like) and not be the song's own
   title, artist or album. So a list of keywords never shows.
-- **A list of keywords**, which the clean-up may take out: at least three texts of a file are no known genre, and they
-  are at least half of all its genre texts.
+- **A list of keywords**, which the clean-up may take out, is one that is clearly a video's. Of all genre texts of a file at
+  least three are no known genre, and two of those hold a word of videos or are the song's own title, artist or album; or
+  the list has ten texts or more. A list that starts with a real genre, or names two, is taken for your own
+  ("Classical; Piano; Chopin; Nocturnes", "Jazz; Bebop; Saxophone; 1957"): it counts as keywords only with ten texts or more
+  and two that are clearly a video's.
 
 The 25 broad genres, as they are shown and written: Rock, Metal, Punk, Indie & Alternative, Pop, Singer-Songwriter,
 Italian Songwriters, Folk, Country, Blues, Jazz, Soul & R&B, Funk & Disco, Hip-Hop, Electronic, House & Techno,
 Drum & Bass and Dubstep, Ambient, Reggae, Dub, Classical, Film & Game Music, Latin, World, Vocal & Easy Listening.
 
-**A song with no genre yet**, for a lookup: its genre texts are missing, only video categories and words for "unknown", or
-a list of keywords. A lookup finds one broad genre from votes of MusicBrainz' users; the votes themselves are never
-written to a file.
+**A song with no genre yet**, for a lookup: every song that is listed under nothing, and one with a list of keywords, also
+when the list names a real genre. A lookup finds one broad genre from votes of MusicBrainz' users; the votes themselves are
+never written to a file.
 
 New downloads carry a genre only when the site itself gives one, or the downloaded file has one: never a video's
 category or keywords.
