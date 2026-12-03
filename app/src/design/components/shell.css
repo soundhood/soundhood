@@ -61,8 +61,10 @@
   min-width: 0;
 }
 
-/* No room of its own while nothing is docked. On a very low screen it scrolls. */
+/* No room of its own while nothing is docked. On a very low screen it scrolls. Its own width picks the notice's layout:
+   beside the right pane it is narrow in a wide window. */
 .Shell-notice {
+  container: dock / inline-size;
   grid-area: notice;
   position: relative;
   z-index: 4;

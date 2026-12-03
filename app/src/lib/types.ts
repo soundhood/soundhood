@@ -29,8 +29,11 @@ export type PlaylistFile = { name: string; entries: string[]; cover?: string };
 /** A link waiting to be downloaded, with the folder and playlists it was given. */
 export type QueuedLink = { url: string; added: number; target?: string; playlists?: string[] };
 
-/** What the phone's in-app yt-dlp answers when a download ends. */
-export type PhoneDownloadResult = { exitCode: number; files: string[]; log: string };
+/**
+ * What the phone's in-app yt-dlp answers when a download ends. `done`: its record of the songs the link has brought.
+ * `error`: it ended with one; what it brought before stays.
+ */
+export type PhoneDownloadResult = { exitCode: number; files: string[]; log: string; done?: string[]; error?: string };
 
 /** The "Where should this go?" choices for a link that just arrived. */
 export type QueueDraft = { url: string; target: string; playlists: string[] };

@@ -3,15 +3,23 @@
 import { useEffect, useRef, useState } from "react";
 import type { MutableRefObject } from "react";
 import { invoke } from "@tauri-apps/api/core";
-import { KEY_SHARE_QUEUE, storePromise } from "../lib/store";
+import { DEFAULT_DOWNLOAD_TARGET, KEY_SHARE_QUEUE, storePromise } from "../lib/store";
 import type { QueuedLink } from "../lib/types";
 import type { Notices } from "./useNotices";
 
 type LinkQueueArgs = { isMobile: boolean; folder: string; folderRef: MutableRefObject<string>; notify: Notices["notify"] };
 
+/** Two choices of where a link's songs go. */
+function samePlace(a: QueuedLink, b: QueuedLink): boolean {
+  const of = (q: QueuedLink) => JSON.stringify([q.target || DEFAULT_DOWNLOAD_TARGET, [...(q.playlists ?? [])].sort()]);
+  return of(a) === of(b);
+}
+
 export function useLinkQueue({ isMobile, folder, folderRef, notify }: LinkQueueArgs) {
   const [shareQueue, setShareQueue] = useState<QueuedLink[]>([]);
   async function saveQueue(next: QueuedLink[]) {
+    // At once, not with the next render: a download that starts now reads its link's entry.
+    shareQueueRef.current = next;
     setShareQueue(next);
     try {
       const store = await storePromise;
@@ -60,8 +68,23 @@ export function useLinkQueue({ isMobile, folder, folderRef, notify }: LinkQueueA
   }
   /** Remove on a waiting link. */
   function removeQueuedLink(url: string) {
-    saveQueue(shareQueue.filter((x) => x.url !== url));
+    saveQueue(shareQueueRef.current.filter((x) => x.url !== url));
+  }
+  /** What is to be kept of a link: what the queue has of it, if that was put in after `since`, else `item`. */
+  function newerOf(item: QueuedLink, since: number): QueuedLink {
+    const there = shareQueueRef.current.find((q) => q.url === item.url);
+    return there && (there.added || 0) >= since ? there : item;
+  }
+  /** Puts a link into the queue, unless what it has of it is newer; hands back what the queue has then. */
+  function keepLink(item: QueuedLink, since: number): QueuedLink {
+    const keep = newerOf(item, since);
+    if (!shareQueueRef.current.includes(keep)) void saveQueue([keep, ...shareQueueRef.current.filter((q) => q.url !== keep.url)]);
+    return keep;
+  }
+  /** A queued link has come: it leaves the queue, unless it was put in again meanwhile for another place. */
+  function linkDone(item: QueuedLink) {
+    void saveQueue(shareQueueRef.current.filter((q) => q.url !== item.url || !samePlace(q, item)));
   }
 
-  return { shareQueue, setShareQueue, shareQueueRef, saveQueue, copyQueuedLink, removeQueuedLink };
+  return { shareQueue, setShareQueue, shareQueueRef, saveQueue, newerOf, keepLink, linkDone, copyQueuedLink, removeQueuedLink };
 }

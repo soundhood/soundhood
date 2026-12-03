@@ -316,6 +316,7 @@
 
 .NoticeBar-text {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   min-width: 0;
 }
 
@@ -345,7 +346,22 @@
   margin-left: auto;
 }
 
-@container shell (min-width: 720px) {
+/* On the phone the full player and a list that is searched need the room: one line of the text, the buttons stay. */
+@container shell (max-width: 719px) {
+  .Shell[data-view="playing"] .NoticeBar,
+  .Shell-frame:has(.Shell-main input:focus) .NoticeBar {
+    padding-block: var(--sp-2);
+  }
+
+  .Shell[data-view="playing"] .NoticeBar-detail,
+  .Shell-frame:has(.Shell-main input:focus) .NoticeBar-detail {
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+  }
+}
+
+@container dock (min-width: 640px) {
   .NoticeBar {
     grid-template-columns: auto minmax(0, 1fr) auto;
   }

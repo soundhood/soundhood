@@ -6,20 +6,22 @@ import type { Notices } from "./useNotices";
 
 type Filing = {
   lib: string;
-  paths: string[];
-  playlists: string[];
+  /** The songs each playlist gets. */
+  adds: { name: string; paths: string[] }[];
   notify: Notices["notify"];
   loadPlaylists: (lib: string) => Promise<PlaylistFile[] | null>;
   setDlLogs: Setter<string>;
   appendLog: (lines: string[]) => void;
 };
 
-export async function fileSongs({ lib, paths, playlists, notify, loadPlaylists, setDlLogs, appendLog }: Filing): Promise<void> {
+/** Hands back the playlists that took them. */
+export async function fileSongs({ lib, adds, notify, loadPlaylists, setDlLogs, appendLog }: Filing): Promise<string[]> {
   // Through the journal, like every playlist write: never between a write and its report. A
   // playlist that refuses (a file in use) keeps the others: the toast says which was missed.
   const added: string[] = [];
   const missed: { name: string; reason: string }[] = [];
-  for (const name of playlists) {
+  for (const { name, paths } of adds) {
+    if (!paths.length) continue;
     try {
       await journaled<PlaylistFile>("playlist_add", { args: { libraryDir: lib, name, paths } });
       added.push(name);
@@ -28,8 +30,10 @@ export async function fileSongs({ lib, paths, playlists, notify, loadPlaylists, 
     }
   }
   await loadPlaylists(lib);
-  const files = `${paths.length} file${paths.length === 1 ? "" : "s"}`;
+  const n = Math.max(...adds.map((a) => a.paths.length));
+  const files = `${n} file${n === 1 ? "" : "s"}`;
   if (added.length) setDlLogs((prev) => prev + `[soundhood] ${files} added to: ${added.join(", ")}\n`);
   if (missed.length) appendLog(missed.map((m) => `[error] ${files} not added to ${m.name}: ${m.reason}`));
-  notify({ text: filedStatus(paths.length, added.length, missed) });
+  notify({ text: filedStatus(n, added.length, missed) });
+  return added;
 }

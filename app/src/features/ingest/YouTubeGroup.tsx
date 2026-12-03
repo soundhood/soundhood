@@ -29,7 +29,15 @@ export function YouTubeGroup({ onShowLinks }: { onShowLinks: () => void }) {
       {prefs.downloader && (
         <>
           <RefusedRow />
-          {dl.failure && dl.failure.url !== dl.refused.view?.url && <ErrorRow title={dl.failure.title} detail={dl.failure.detail} onCopyLog={() => void log.copyLog()} onRetry={dl.failure.retry} />}
+          {dl.failure && dl.failure.url !== dl.refused.view?.url && (
+            <ErrorRow title={dl.failure.title} detail={dl.failure.detail} onCopyLog={() => void log.copyLog()} onRetry={dl.failure.retry}>
+              {dl.failure.refused && (
+                <Button small variant="link" onClick={dl.refused.openHelp}>
+                  Why?
+                </Button>
+              )}
+            </ErrorRow>
+          )}
           <SettingRow label="Download a link" help="Then choose its folder and playlists" stacked>
             <div className="SettingRow-inline">
               <TextField

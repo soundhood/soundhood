@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { Button, ErrorRow, NoticeBar, SettingRow, Sheet, type NoticeAction } from "../../design";
 import { useApp } from "../../app/context";
-import { refusedText, refusedTitle } from "./refusedWords";
+import { refusedSay, refusedText, refusedTitle } from "./refusedWords";
 import "../settings/settings.css";
 
 /** What can be pressed, the same wherever it shows. */
@@ -17,22 +17,21 @@ function useRefusedActions(): NoticeAction[] {
 
 /** In the shell, as long as it lasts. */
 export function RefusedNotice() {
-  const { view } = useApp().dl.refused;
+  const { dl, isMobile } = useApp();
+  const { view } = dl.refused;
   const actions = useRefusedActions();
-  // Read out at a refusal and when the VPN or the reason to wait changes, not at every minute.
-  const say = view && (view.phase === "stopped" ? `${view.serial} stopped` : `${view.serial} ${view.vpn} ${view.held}`);
-  return <NoticeBar notice={view && say ? { title: refusedTitle(view), text: refusedText(view), actions, say } : null} />;
+  return <NoticeBar notice={view && { title: refusedTitle(view), text: refusedText(view, isMobile), actions, say: refusedSay(view) }} />;
 }
 
 /** In Settings and in Links waiting, where a failed download shows. */
 export function RefusedRow() {
-  const { dl, log } = useApp();
+  const { dl, isMobile, log } = useApp();
   const { view } = dl.refused;
   // The sheet around it has a Close of its own.
   const actions = useRefusedActions().filter((a) => a.label !== "Close");
   if (!view) return null;
   return (
-    <ErrorRow title={refusedTitle(view)} detail={refusedText(view)} onCopyLog={() => void log.copyLog()}>
+    <ErrorRow title={refusedTitle(view)} detail={refusedText(view, isMobile)} onCopyLog={() => void log.copyLog()}>
       {actions.map((a) => (
         <Button key={a.label} small variant={a.variant} onClick={a.onClick}>
           {a.label}
@@ -57,6 +56,8 @@ export function HelperRow({ help }: { help: string }) {
 /** "Why?": what happens, and what helps. */
 export function RefusedHelp() {
   const { dl, isMobile, log } = useApp();
+  // As it was when the help was opened: the steps do not move while they are read.
+  const [noVpn] = useState(() => dl.refused.view?.phase === "waiting" && dl.refused.view.vpn === "off");
   const [path, setPath] = useState("");
   useEffect(() => {
     if (isMobile) return;
@@ -70,14 +71,18 @@ export function RefusedHelp() {
   }, [isMobile]);
   return (
     <Sheet open onClose={dl.refused.closeHelp} title="Why YouTube refuses" className="RefusedHelp">
-      <p className="SheetNote">YouTube thinks this connection may be a robot. Many people share one VPN address, so a VPN is refused more often.</p>
+      <p className="SheetNote">
+        YouTube thinks this connection may be a robot. A VPN is an app that hides your home address behind one that many people share, so a VPN is
+        refused more often.
+      </p>
       <h3 className="RefusedHelp-head">What helps</h3>
       <ol className="RefusedHelp-list">
-        <li>Turn the VPN off for the download.</li>
+        {noVpn && <li>Wait. It often passes by itself.</li>}
+        <li>{noVpn ? "If you use a VPN after all, turn it off for the download." : "Turn the VPN off for the download."}</li>
         <li>Or choose another country in the VPN, then press Try now.</li>
         <li>
-          Or let the VPN leave out only {isMobile ? "the Soundhood app" : "the downloader"}. Many VPNs call this split tunneling. YouTube and your
-          internet provider then see your home address for downloads.
+          Or let the VPN leave out only {isMobile ? "the Soundhood app" : "the downloader"}, then press Try now. Many VPNs call this split tunneling.
+          YouTube and your internet provider then see your home address for downloads.
           {path && (
             <span className="RefusedHelp-path">
               <span>The program to leave out:</span>
@@ -88,7 +93,7 @@ export function RefusedHelp() {
             </span>
           )}
         </li>
-        <li>Or wait. It often passes by itself.</li>
+        {!noVpn && <li>Or wait. It often passes by itself.</li>}
       </ol>
       {isMobile ? (
         <HelperRow help="An old one can be refused too" />

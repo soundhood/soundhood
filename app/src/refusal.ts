@@ -50,3 +50,25 @@ export function refusedByYouTube(link: string, output: string): boolean {
     .split("\n")
     .some((line) => refusalLine(link, line.trim()));
 }
+
+// What an ERROR line says when there is no way to the internet. The last one is the phone's own way out, which could not
+// reach the site (LocalProxy.kt).
+const NO_INTERNET = [
+  "getaddrinfo failed",
+  "failed to resolve",
+  "name resolution",
+  "name or service not known",
+  "no address associated with hostname",
+  "network is unreachable",
+  "unreachable network",
+  "unreachable host",
+  "no route to host",
+  "tunnel connection failed: 502",
+];
+
+/** True when one of yt-dlp's own ERROR lines in `output` says that there is no way to the internet. */
+export function noInternet(output: string): boolean {
+  return String(output ?? "")
+    .split("\n")
+    .some((line) => line.trim().startsWith("ERROR:") && NO_INTERNET.some((n) => line.toLowerCase().includes(n)));
+}

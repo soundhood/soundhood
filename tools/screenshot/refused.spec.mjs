@@ -1,16 +1,20 @@
 // A download YouTube turned away (docs/SCREENS.md, "When YouTube refuses a download") on the mocked UI: what the user sees
 // with a VPN on, off and unknown; the VPN that goes off; Try now, Stop, three tries; the queue that waits behind it and a
 // link added meanwhile; what is not locked and what the next try waits for; Settings and Links waiting; the app closed
-// and opened again; the keyboard, the screen reader and the help. On the phone: a share, a refusal that comes as a
-// rejection, the page asleep and awake, Cancel. The waiting itself, with a fake clock: app/src/lib/refusedWait.test.ts.
+// and opened again; a link added again for another folder; a playlist link that was half done; no internet; the keyboard,
+// the screen reader and the help. On the phone: a share, a refusal that comes as a rejection or as an answer, the page
+// asleep and awake, Cancel, Update. The waiting itself, with a fake clock: app/src/lib/refusedWait.test.ts.
 import { expect, test } from "./harness.mjs";
-import { closeSettings, openPlaylist, openSettings, row, settingRow } from "./ui.mjs";
+import { closeSettings, goTo, openPlayer, openPlaylist, openSettings, playSong, row, settingRow } from "./ui.mjs";
 
 const VIDEO = "https://www.youtube.com/watch?v=AbCdEfGhIjK";
 const [A, B, C] = ["aaaaaaaaaaa", "bbbbbbbbbbb", "ccccccccccc"].map((id) => `https://www.youtube.com/watch?v=${id}`);
+const LIST = "https://www.youtube.com/playlist?list=PLabcdefghijklmnopqrstuvwxyz012345";
 const LINE = "ERROR: [youtube] AbCdEfGhIjK: Sign in to confirm you\u2019re not a bot. Use --cookies-from-browser or --cookies for the authentication";
 const TITLE = "YouTube refused the download";
 const VPN_ON = "Your VPN is on, and YouTube often refuses VPN addresses. Turn it off and the download goes on by itself, or wait: next try in 15 minutes.";
+const PHONE_VPN_ON = VPN_ON.replace("Your VPN is on", "A VPN or an app like one is on");
+const NO_INTERNET = "ERROR: [youtube] AbCdEfGhIjK: Unable to download API page: [Errno 11001] getaddrinfo failed (caused by TransportError('[Errno 11001] getaddrinfo failed'))";
 const NO_VPN = "YouTube is refusing this connection for now. Next try in 15 minutes.";
 
 const emit = (page, event, payload) => page.evaluate(([e, p]) => window.__soundhoodEmit(e, p), [event, payload]);
@@ -67,6 +71,16 @@ async function refuse(page, line = LINE) {
   await emit(page, "ytdlp:done", 1);
 }
 
+/** Puts a link into the queue for a new folder. */
+async function queueInto(page, folder, url = VIDEO) {
+  await paste(page, url);
+  await where(page).getByRole("combobox", { name: "Folder" }).click();
+  await page.getByRole("option", { name: "New folder" }).click();
+  await where(page).getByRole("textbox", { name: "New folder name" }).fill(folder);
+  await where(page).getByRole("button", { name: "Queue", exact: true }).click();
+  await expect(toast(page, "Link queued")).toBeVisible();
+}
+
 /** Pastes a link, downloads it into Focus and lets YouTube refuse it. */
 async function refusedDownload(page) {
   await paste(page, VIDEO);
@@ -80,6 +94,8 @@ async function refusedDownload(page) {
 }
 
 const started = (page, n) => expect.poll(async () => (await downloads(page)).length, { timeout: 8000 }).toBe(n);
+/** As `started`, after the VPN went off: it must be off for some seconds first. */
+const goesOn = (page, n) => expect.poll(async () => (await downloads(page)).length, { timeout: 20_000 }).toBe(n);
 /** Nothing starts for a while. */
 async function stays(page, n, ms = 2500) {
   await page.waitForTimeout(ms);
@@ -157,7 +173,9 @@ test.describe("on the PC", { tag: "@desktop" }, () => {
     await start(app, page, { vpn: "on" });
     await refusedDownload(page);
     await setMock(page, { vpn: "off" });
-    await started(page, 2);
+    // The words say so first.
+    await expect(notice(page).locator(".NoticeBar-detail")).toHaveText("The VPN is off. The download goes on in a few seconds.", { timeout: 9000 });
+    await goesOn(page, 2);
     const [first, second] = await downloads(page);
     expect(second).toEqual(first);
     await expect(notice(page)).toHaveCount(0);
@@ -174,17 +192,9 @@ test.describe("on the PC", { tag: "@desktop" }, () => {
   test("the VPN connects again, as when another country is chosen: nothing starts by itself", async ({ app, page }) => {
     await start(app, page, { vpn: "on" });
     await refusedDownload(page);
-    // Off for one look only.
-    await page.evaluate(() => {
-      const m = window.__soundhoodMock;
-      m.vpn = "off";
-      const seen = m.vpnLooks;
-      const t = setInterval(() => {
-        if (m.vpnLooks === seen) return;
-        clearInterval(t);
-        m.vpn = "on";
-      }, 20);
-    });
+    await setMock(page, { vpn: "off" });
+    await page.waitForTimeout(7000);
+    await setMock(page, { vpn: "on" });
     await stays(page, 1, 8000);
     await expect(notice(page).locator(".NoticeBar-detail")).toContainText("Your VPN is on");
   });
@@ -331,6 +341,218 @@ test.describe("on the PC", { tag: "@desktop" }, () => {
     await stays(page, 2);
   });
 
+  test("the link queued again for another folder while its first download runs: the next try goes there", async ({ app, page }) => {
+    await start(app, page, { vpn: "off" });
+    await paste(page, VIDEO);
+    await where(page).getByRole("button", { name: "Download", exact: true }).click();
+    await started(page, 1);
+    await queueInto(page, "Live Sets");
+    await refuse(page);
+    await expect(notice(page)).toBeVisible();
+    expect(await queueOf(page)).toMatchObject([{ url: VIDEO, target: "Live Sets" }]);
+    await page.waitForTimeout(450);
+    await press(page, "Try now").click();
+    await started(page, 2);
+    expect((await downloads(page)).map((d) => d.targetFolder)).toEqual(["Downloads", "Live Sets"]);
+    await emit(page, "ytdlp:done", 0);
+    await expect.poll(() => queueOf(page)).toEqual([]);
+  });
+
+  test("a link that waited in the queue for one folder, then downloaded into another: the later choice counts", async ({ app, page }) => {
+    await start(app, page, { vpn: "off" });
+    await queueInto(page, "Old Choice");
+    await paste(page, VIDEO);
+    await where(page).getByRole("button", { name: "Download", exact: true }).click();
+    await started(page, 1);
+    await refuse(page);
+    await expect(notice(page)).toBeVisible();
+    expect(await queueOf(page)).toMatchObject([{ url: VIDEO, target: "Downloads" }]);
+    await page.waitForTimeout(450);
+    await press(page, "Try now").click();
+    await started(page, 2);
+    expect((await downloads(page)).map((d) => d.targetFolder)).toEqual(["Downloads", "Downloads"]);
+    await emit(page, "ytdlp:done", 0);
+    await expect.poll(() => queueOf(page)).toEqual([]);
+  });
+
+  test("queued again for another folder while a try runs: refused, the next try goes there; come, the entry stays", async ({ app, page }) => {
+    await start(app, page, { vpn: "off" });
+    await refusedDownload(page);
+    await press(page, "Try now").click();
+    await started(page, 2);
+    await queueInto(page, "Live Sets");
+    await refuse(page);
+    await expect(notice(page)).toBeVisible();
+    await later(page, 15 * MINUTE);
+    await started(page, 3);
+    expect((await downloads(page))[2].targetFolder).toBe("Live Sets");
+    // Queued once more, for a third folder, while this one runs: it comes, and the newer wish is not lost.
+    await queueInto(page, "Chill");
+    await emit(page, "ytdlp:done", 0);
+    await stays(page, 3);
+    expect(await queueOf(page)).toMatchObject([{ url: VIDEO, target: "Chill" }]);
+  });
+
+  test("queued again for another folder after Stop: Retry goes there", async ({ app, page }) => {
+    await start(app, page, { vpn: "off" });
+    await refusedDownload(page);
+    await press(page, "Stop").click();
+    await expect(notice(page)).toHaveCount(0);
+    await queueInto(page, "Live Sets");
+    await openSettings(app, page);
+    await sheet(page).locator(".ErrorRow").getByRole("button", { name: "Retry" }).click();
+    await started(page, 2);
+    expect((await downloads(page))[1].targetFolder).toBe("Live Sets");
+    await emit(page, "ytdlp:done", 0);
+    await expect.poll(() => queueOf(page)).toEqual([]);
+  });
+
+  test("a playlist link that was half done: its songs are filed at once and left alone by the next tries", async ({ app, page }) => {
+    await page.addInitScript(() => window.__soundhoodMock.addPlaylists(["First", "Second"]));
+    await start(app, page, { vpn: "off" });
+    const [one, two, three] = app.data.tracks.slice(0, 3).map((t) => t.path);
+    await paste(page, LIST);
+    await intoPlaylist(page, "First");
+    await where(page).getByRole("button", { name: "Download", exact: true }).click();
+    await started(page, 1);
+    const end = async (files, record, code) => {
+      await emit(page, "ytdlp:files", files);
+      await emit(page, "ytdlp:record", record);
+      if (code) await refuse(page);
+      else await emit(page, "ytdlp:done", 0);
+    };
+    await end([one], ["youtube aaaaaaaaaaa"], 1);
+    await expect(notice(page)).toBeVisible();
+    await expect(toast(page, "Downloaded 1 and added to 1 playlist")).toBeVisible();
+    await expect.poll(() => journalLabels(page)).toEqual(["Added 1 track to First"]);
+    // It waits. The user wants its songs in another playlist as well.
+    await paste(page, LIST);
+    await intoPlaylist(page, "Second");
+    await where(page).getByRole("button", { name: "Queue", exact: true }).click();
+    await later(page, 15 * MINUTE);
+    await started(page, 2);
+    await end([two], ["youtube aaaaaaaaaaa", "youtube bbbbbbbbbbb"], 1);
+    await expect(notice(page)).toBeVisible();
+    await page.waitForTimeout(450);
+    await press(page, "Try now").click();
+    await started(page, 3);
+    await end([three], ["youtube aaaaaaaaaaa", "youtube bbbbbbbbbbb", "youtube ccccccccccc"], 0);
+    await expect.poll(() => queueOf(page)).toEqual([]);
+    expect((await downloads(page)).map((d) => d.done)).toEqual([[], ["youtube aaaaaaaaaaa"], ["youtube aaaaaaaaaaa", "youtube bbbbbbbbbbb"]]);
+    // Each song once in the first playlist; the second got the earlier song with the next one.
+    expect(await journalLabels(page)).toEqual([
+      "Added 1 track to First",
+      "Added 1 track to First",
+      "Added 2 tracks to Second",
+      "Added 1 track to First",
+      "Added 1 track to Second",
+    ]);
+    // Asked for anew, all of it comes.
+    await paste(page, LIST);
+    await where(page).getByRole("button", { name: "Download", exact: true }).click();
+    await started(page, 4);
+    expect((await downloads(page))[3].done).toEqual([]);
+  });
+
+  test("a half done playlist: Stop and Retry leave its songs alone too; another folder starts from the beginning", async ({ app, page }) => {
+    await start(app, page, { vpn: "off" });
+    await paste(page, LIST);
+    await where(page).getByRole("button", { name: "Download", exact: true }).click();
+    await started(page, 1);
+    await emit(page, "ytdlp:files", [app.data.tracks[0].path]);
+    await emit(page, "ytdlp:record", ["youtube aaaaaaaaaaa"]);
+    await refuse(page);
+    await expect(toast(page, "Downloaded 1 file")).toBeVisible();
+    await page.waitForTimeout(450);
+    await press(page, "Stop").click();
+    await openSettings(app, page);
+    await sheet(page).locator(".ErrorRow").getByRole("button", { name: "Retry" }).click();
+    await started(page, 2);
+    expect((await downloads(page))[1].done).toEqual(["youtube aaaaaaaaaaa"]);
+    await refuse(page);
+    await closeSettings(page);
+    await queueInto(page, "Live Sets", LIST);
+    await page.waitForTimeout(450);
+    await press(page, "Try now").click();
+    await started(page, 3);
+    expect((await downloads(page))[2]).toMatchObject({ targetFolder: "Live Sets", done: [] });
+  });
+
+  test("a link of another site keeps no record, and half done it is not tried again by itself", async ({ app, page }) => {
+    await start(app, page, { vpn: "off" });
+    await paste(page, "https://example.com/songs");
+    await where(page).getByRole("button", { name: "Download", exact: true }).click();
+    await started(page, 1);
+    expect((await downloads(page))[0].done).toBeNull();
+    await emit(page, "ytdlp:files", [app.data.tracks[0].path]);
+    await refuse(page);
+    await expect(toast(page, "Download failed: YouTube refused the download. The link is in the download queue.")).toBeVisible();
+    await page.waitForTimeout(1500);
+    await expect(notice(page)).toHaveCount(0);
+    expect(await queueOf(page)).toHaveLength(1);
+  });
+
+  test("no internet when it goes on by itself: the link waits a little longer and the queue behind it too", async ({ app, page }) => {
+    await start(app, page, { vpn: "on" }, [A, B]);
+    await openSettings(app, page);
+    await sheet(page).getByRole("button", { name: "Download queue (2)" }).click();
+    await closeSettings(page);
+    await started(page, 1);
+    await refuse(page);
+    await expect(notice(page)).toBeVisible();
+    await setMock(page, { vpn: "off" });
+    await goesOn(page, 2);
+    await refuse(page, NO_INTERNET);
+    await expect(notice(page).locator(".NoticeBar-detail")).toHaveText("No internet just now. Next try in 2 minutes.");
+    await expect(page.locator(".Toast").filter({ hasText: /failed|stopped|getaddrinfo/i })).toHaveCount(0);
+    await later(page, 2 * MINUTE);
+    await started(page, 3);
+    await emit(page, "ytdlp:done", 0);
+    await started(page, 4);
+    expect((await downloads(page)).map((d) => d.url)).toEqual([A, A, A, B]);
+    // Pressed by the user, no internet is an error as before.
+    await refuse(page);
+    await expect(notice(page)).toBeVisible();
+    await page.waitForTimeout(450);
+    await press(page, "Try now").click();
+    await started(page, 5);
+    await refuse(page, NO_INTERNET);
+    await expect(toast(page, "Queue stopped: [youtube] AbCdEfGhIjK: Unable to download API page")).toBeVisible();
+    await expect(notice(page)).toHaveCount(0);
+  });
+
+  test("a VPN that was on and then cannot be told: the words say what to press", async ({ app, page }) => {
+    await start(app, page, { vpn: "on" });
+    await refusedDownload(page);
+    await setMock(page, { vpn: "unknown" });
+    await expect(notice(page).locator(".NoticeBar-detail")).toHaveText("YouTube is refusing this connection for now. VPN off? Press Try now. Next try in 15 minutes.", { timeout: 9000 });
+    await stays(page, 1);
+  });
+
+  test("a try that fails for another reason, with no queue behind it: no queue was stopped", async ({ app, page }) => {
+    await start(app, page, { vpn: "off" });
+    await refusedDownload(page);
+    await press(page, "Try now").click();
+    await started(page, 2);
+    await refuse(page, "ERROR: [youtube] AbCdEfGhIjK: Video unavailable");
+    await expect(toast(page, "Download failed: [youtube] AbCdEfGhIjK: Video unavailable").getByRole("button", { name: "Retry" })).toBeVisible();
+    expect((await queueOf(page)).map((q) => q.url)).toEqual([VIDEO]);
+  });
+
+  test("refused while a sheet is open: a toast says it over the sheet, with Why?", async ({ app, page }) => {
+    await start(app, page, { vpn: "on" });
+    await paste(page, VIDEO);
+    await where(page).getByRole("button", { name: "Download", exact: true }).click();
+    await started(page, 1);
+    await openSettings(app, page);
+    await refuse(page);
+    const said = toast(page, "YouTube refused the download. It waits and tries again.");
+    await expect(said).toBeVisible();
+    await page.waitForTimeout(450);
+    await said.getByRole("button", { name: "Why?" }).click();
+    await expect(help(page)).toBeVisible();
+  });
+
   test("Download queue and the Retry of another link mean Try now: the waiting one first, then the rest", async ({ app, page }) => {
     await start(app, page, { vpn: "off" }, [A, B]);
     await refusedDownload(page);
@@ -382,7 +604,7 @@ test.describe("on the PC", { tag: "@desktop" }, () => {
     await emit(page, "ytdlp:done", 0);
     await started(page, 3);
     expect((await downloads(page)).map((d) => d.url)).toEqual([A, A, C]);
-    // C is refused and removed: the wait is over.
+    // C is refused and removed: the wait is over, and no row about it is left.
     await refuse(page);
     await expect(links.locator(".ErrorRow")).toContainText(TITLE);
     await rows.nth(0).getByRole("button", { name: "Remove from the list" }).click();
@@ -390,6 +612,49 @@ test.describe("on the PC", { tag: "@desktop" }, () => {
     await later(page, 60 * MINUTE);
     await stays(page, 3);
   });
+
+  test("the refused link removed: how many links still wait is said", async ({ app, page }) => {
+    await start(app, page, { vpn: "off" }, [A, B, C]);
+    await openSettings(app, page);
+    await sheet(page).getByRole("button", { name: "Download queue (3)" }).click();
+    await started(page, 1);
+    await refuse(page);
+    await sheet(page).getByRole("button", { name: /^Links waiting/ }).click();
+    const links = page.getByRole("dialog", { name: "Links waiting" });
+    await expect(links.locator(".ErrorRow")).toContainText(TITLE);
+    await links.getByRole("listitem").nth(0).getByRole("button", { name: "Remove from the list" }).click();
+    await expect(toast(page, "2 links still waiting in the queue")).toBeVisible();
+    await later(page, 60 * MINUTE);
+    await stays(page, 1);
+  });
+
+  for (const after of ["Stop", "three tries"]) {
+    test(`after ${after}, the link removed leaves no row about it in Settings`, async ({ app, page }) => {
+      await start(app, page, { vpn: "off" });
+      await refusedDownload(page);
+      if (after === "Stop") await press(page, "Stop").click();
+      else {
+        for (const [i, minutes] of [15, 30, 60].entries()) {
+          await expect(notice(page).locator(".NoticeBar-detail")).toContainText(`Next try in ${minutes} minutes`);
+          await later(page, minutes * MINUTE);
+          await started(page, i + 2);
+          await refuse(page);
+        }
+        await expect(notice(page).locator(".NoticeBar-title")).toHaveText("YouTube still refuses");
+      }
+      await openSettings(app, page);
+      await expect(sheet(page).locator(".ErrorRow")).toHaveCount(1);
+      await expect(sheet(page).locator(".ErrorRow").getByRole("button", { name: "Why?" })).toBeVisible();
+      await sheet(page).getByRole("button", { name: /^Links waiting/ }).click();
+      const links = page.getByRole("dialog", { name: "Links waiting" });
+      await links.getByRole("button", { name: "Remove from the list" }).click();
+      await expect(links.getByText("No links waiting")).toBeVisible();
+      await links.getByRole("button", { name: "Close", exact: true }).first().click();
+      await expect(sheet(page).locator(".ErrorRow")).toHaveCount(0);
+      await closeSettings(page);
+      await expect(notice(page)).toHaveCount(0);
+    });
+  }
 
   test("other work comes first: a try that is due waits for a clean-up and then starts once", async ({ app, page }) => {
     await start(app, page, { vpn: "off" });
@@ -405,6 +670,11 @@ test.describe("on the PC", { tag: "@desktop" }, () => {
     await later(page, 15 * MINUTE);
     await stays(page, 1, 3000);
     await expect(notice(page).locator(".NoticeBar-detail")).toHaveText("YouTube is refusing this connection for now. Next try when other work is done.");
+    // It still looks at the VPN: what it says of it stays true.
+    await setMock(page, { vpn: "on" });
+    await expect(notice(page).locator(".NoticeBar-detail")).toContainText("Your VPN is on", { timeout: 9000 });
+    await setMock(page, { vpn: "off" });
+    await expect(notice(page).locator(".NoticeBar-detail")).toHaveText("YouTube is refusing this connection for now. Next try when other work is done.", { timeout: 9000 });
     await page.evaluate(() => {
       window.__soundhoodMock.clean.holdRun = false;
       window.__soundhoodMock.clean.finish();
@@ -435,7 +705,7 @@ test.describe("on the PC", { tag: "@desktop" }, () => {
     await openSettings(app, page);
     await sheet(page).getByRole("switch", { name: "Downloader" }).click();
     await refuse(page);
-    await expect(toast(page, "Queue stopped: YouTube refused the download")).toBeVisible();
+    await expect(toast(page, "Download failed: YouTube refused the download. The link is in the download queue.")).toBeVisible();
     await page.waitForTimeout(1500);
     await expect(notice(page)).toHaveCount(0);
   });
@@ -449,7 +719,9 @@ test.describe("on the PC", { tag: "@desktop" }, () => {
     await sheet(page).getByRole("button", { name: /^Links waiting/ }).click();
     await page.getByRole("dialog", { name: "Links waiting" }).getByRole("button", { name: "Remove from the list" }).click();
     await refuse(page);
-    await expect(toast(page, "Queue stopped: YouTube refused the download")).toBeVisible();
+    const said = toast(page, "Download failed: YouTube refused the download");
+    await expect(said).toBeVisible();
+    await expect(said).not.toContainText("in the download queue");
     await page.waitForTimeout(1500);
     await expect(notice(page)).toHaveCount(0);
     expect(await queueOf(page)).toEqual([]);
@@ -466,6 +738,41 @@ test.describe("on the PC", { tag: "@desktop" }, () => {
     await later(page, 60 * MINUTE);
     await stays(page, 1);
     expect((await queueOf(page)).map((q) => q.url)).toEqual([VIDEO]);
+  });
+
+  test("another music folder is opened after three tries: the notice and its Retry go", async ({ app, page }) => {
+    await start(app, page, { vpn: "off", pickFolder: "C:/Other Music" });
+    await refusedDownload(page);
+    for (const [i, minutes] of [15, 30, 60].entries()) {
+      await expect(notice(page).locator(".NoticeBar-detail")).toContainText(`Next try in ${minutes} minutes`);
+      await later(page, minutes * MINUTE);
+      await started(page, i + 2);
+      await refuse(page);
+    }
+    await expect(notice(page).locator(".NoticeBar-title")).toHaveText("YouTube still refuses");
+    await openSettings(app, page);
+    await settingRow(page, "Music folder").getByRole("button").first().click();
+    await expect(toast(page, "Another music folder is open. The link is in the download queue.")).toBeVisible();
+    await expect(sheet(page).locator(".ErrorRow")).toHaveCount(0);
+    await closeSettings(page);
+    await expect(notice(page)).toHaveCount(0);
+    expect((await queueOf(page)).map((q) => q.url)).toEqual([VIDEO]);
+  });
+
+  test("another music folder is opened during the first download: refused, the link is in the queue and Why? is there", async ({ app, page }) => {
+    await start(app, page, { vpn: "on", pickFolder: "C:/Other Music" });
+    await paste(page, VIDEO);
+    await where(page).getByRole("button", { name: "Download", exact: true }).click();
+    await started(page, 1);
+    await openSettings(app, page);
+    await settingRow(page, "Music folder").getByRole("button").first().click();
+    await app.settled();
+    await refuse(page);
+    await expect(toast(page, "Download failed: YouTube refused the download. The link is in the download queue.")).toBeVisible();
+    expect((await queueOf(page)).map((q) => q.url)).toEqual([VIDEO]);
+    await sheet(page).locator(".ErrorRow").getByRole("button", { name: "Why?" }).click();
+    await expect(help(page)).toBeVisible();
+    await stays(page, 1);
   });
 
   test("the app closed and opened again: the link is in the queue, nothing waits and nothing starts", async ({ app, page }) => {
@@ -554,8 +861,9 @@ test.describe("on the PC", { tag: "@desktop" }, () => {
     });
     await press(page, "Why?").click();
     await expect(help(page).getByRole("listitem")).toHaveCount(4);
-    await expect(help(page)).toContainText("YouTube thinks this connection may be a robot. Many people share one VPN address");
-    await expect(help(page)).toContainText("leave out only the downloader");
+    await expect(help(page)).toContainText("YouTube thinks this connection may be a robot. A VPN is an app that hides your home address behind one that many people share");
+    await expect(help(page)).toContainText("leave out only the downloader, then press Try now.");
+    await expect(help(page).getByRole("listitem").first()).toHaveText("Turn the VPN off for the download.");
     await expect(help(page)).toContainText("YouTube and your internet provider then see your home address for downloads.");
     await expect(help(page)).toContainText("An old downloader can be refused too.");
     const path = await page.evaluate(() => window.__soundhoodMock.downloaderPath);
@@ -565,7 +873,7 @@ test.describe("on the PC", { tag: "@desktop" }, () => {
     expect(await page.evaluate(() => window.__copied)).toEqual([path]);
     // It goes on behind the help.
     await setMock(page, { vpn: "off" });
-    await started(page, 2);
+    await goesOn(page, 2);
     await expect(help(page)).toBeVisible();
     // The path is shown only: it is in no log.
     await help(page).getByRole("button", { name: "Close", exact: true }).click();
@@ -573,6 +881,34 @@ test.describe("on the PC", { tag: "@desktop" }, () => {
     await sheet(page).getByRole("button", { name: /^View log/ }).click();
     await expect(page.locator(".LogText")).not.toContainText("yt-dlp.exe");
   });
+});
+
+test.describe("on the PC, more of the help and the notice", { tag: "@desktop" }, () => {
+  test("with the VPN off, waiting comes first in the help", async ({ app, page }) => {
+    await start(app, page, { vpn: "off" });
+    await refusedDownload(page);
+    await press(page, "Why?").click();
+    await expect(help(page).getByRole("listitem")).toHaveCount(4);
+    await expect(help(page).getByRole("listitem").nth(0)).toHaveText("Wait. It often passes by itself.");
+    await expect(help(page).getByRole("listitem").nth(1)).toHaveText("If you use a VPN after all, turn it off for the download.");
+  });
+
+  for (const scale of [1, 1.3]) {
+    test(`beside the queue pane, at ${scale * 100} % text, the notice keeps its words wide and low`, async ({ app, page }, testInfo) => {
+      test.skip(testInfo.project.name !== "desktop-1280x800", "one desktop size");
+      await page.setViewportSize({ width: 1080, height: 700 });
+      await start(app, page, { vpn: "on" });
+      await page.evaluate((s) => document.documentElement.style.setProperty("--text-scale", String(s)), scale);
+      await refusedDownload(page);
+      await page.keyboard.press("q");
+      await expect(page.locator(".Shell-right")).toBeVisible();
+      const words = await notice(page).locator(".NoticeBar-detail").boundingBox();
+      expect(words.width).toBeGreaterThan(350);
+      expect((await notice(page).boundingBox()).height).toBeLessThan(scale === 1 ? 150 : 190);
+      const why = await press(page, "Why?").boundingBox();
+      expect(why.y).toBeGreaterThanOrEqual(words.y + words.height);
+    });
+  }
 });
 
 test.describe("on the phone", { tag: "@phone" }, () => {
@@ -592,11 +928,11 @@ test.describe("on the phone", { tag: "@phone" }, () => {
   test("a shared link that is refused waits, and goes on when the VPN is off", async ({ app, page }) => {
     await start(app, page, { vpn: "on", phoneDownload: refusal });
     await shareRefused(page);
-    await expect(notice(page).locator(".NoticeBar-detail")).toHaveText(VPN_ON);
+    await expect(notice(page).locator(".NoticeBar-detail")).toHaveText(PHONE_VPN_ON);
     await expect(page.locator(".Toast").filter({ hasText: /failed|stopped/i })).toHaveCount(0);
     expect(await queueOf(page)).toMatchObject([{ url: VIDEO, target: "Downloads" }]);
     await setMock(page, { vpn: "off", phoneDownload: { exitCode: 0, files: [app.data.tracks[1].path], log: "" } });
-    await started(page, 2);
+    await goesOn(page, 2);
     await expect(notice(page)).toHaveCount(0);
     await expect.poll(() => queueOf(page)).toEqual([]);
     await stays(page, 2);
@@ -612,6 +948,48 @@ test.describe("on the phone", { tag: "@phone" }, () => {
     await expect(toast(page, "Download failed: [youtube] AbCdEfGhIjK: Video unavailable").getByRole("button", { name: "Retry" })).toBeVisible();
     await expect(notice(page)).toHaveCount(0);
     await later(page, 90 * MINUTE);
+    await stays(page, 2);
+  });
+
+  test("a half done playlist link, as the phone answers it: filed, waits, and the next try leaves its songs alone", async ({ app, page }) => {
+    const error = `\n[youtube] AbCdEfGhIjK: Downloading webpage\n${LINE}`;
+    const [one, two] = app.data.tracks.slice(0, 2).map((t) => t.path);
+    await page.addInitScript(() => window.__soundhoodMock.addPlaylists(["First"]));
+    await start(app, page, { vpn: "off", phoneDownload: { exitCode: 1, files: [one], log: "", done: ["youtube aaaaaaaaaaa"], error } });
+    await share(page, LIST);
+    await intoPlaylist(page, "First");
+    await where(page).getByRole("button", { name: "Download", exact: true }).tap();
+    await expect(notice(page)).toBeVisible();
+    await expect(toast(page, "Downloaded 1 and added to 1 playlist")).toBeVisible();
+    await setMock(page, { phoneDownload: { exitCode: 0, files: [two], log: "", done: ["youtube aaaaaaaaaaa", "youtube bbbbbbbbbbb"] } });
+    await later(page, 15 * MINUTE);
+    await started(page, 2);
+    expect((await downloads(page)).map((d) => d.done)).toEqual([[], ["youtube aaaaaaaaaaa"]]);
+    await expect.poll(() => journalLabels(page)).toEqual(["Added 1 track to First", "Added 1 track to First"]);
+    await expect.poll(() => queueOf(page)).toEqual([]);
+  });
+
+  test("another error, as the phone answers it, fails as before", async ({ app, page }) => {
+    await start(app, page, { vpn: "off", phoneDownload: { exitCode: 1, files: [], log: "", done: [], error: "\nERROR: [youtube] AbCdEfGhIjK: Video unavailable" } });
+    await share(page);
+    await where(page).getByRole("button", { name: "Download", exact: true }).tap();
+    await expect(toast(page, "Download failed: [youtube] AbCdEfGhIjK: Video unavailable").getByRole("button", { name: "Retry" })).toBeVisible();
+    await expect(notice(page)).toHaveCount(0);
+    expect((await queueOf(page)).map((q) => q.url)).toEqual([VIDEO]);
+  });
+
+  test("a try waits for the downloader's Update, which the help offers", async ({ app, page }) => {
+    await start(app, page, { vpn: "on", phoneDownload: refusal, holdUpdate: true });
+    await shareRefused(page);
+    await press(page, "Why?").tap();
+    await help(page).getByRole("button", { name: "Update" }).tap();
+    await expect(help(page).getByRole("button", { name: "Updating" })).toBeDisabled();
+    await setMock(page, { vpn: "off", phoneDownload: { exitCode: 0, files: [], log: "" } });
+    await stays(page, 1, 16_000);
+    await help(page).getByRole("button", { name: "Close", exact: true }).tap();
+    await expect(notice(page).locator(".NoticeBar-detail")).toContainText("Next try when other work is done.");
+    await page.evaluate(() => window.__soundhoodMock.finishUpdate());
+    await started(page, 2);
     await stays(page, 2);
   });
 
@@ -703,6 +1081,34 @@ test.describe("on the phone", { tag: "@phone" }, () => {
     await expect(help(page).getByRole("button", { name: "Update" })).toBeEnabled();
     expect(await page.evaluate(() => window.__soundhoodIpc.calls.includes("downloader_path"))).toBe(false);
   });
+
+  for (const scale of [1, 1.3]) {
+    test(`at 360 px and ${scale * 100} % text it leaves the full player its buttons and a search its results`, async ({ app, page }, testInfo) => {
+      test.skip(testInfo.project.name !== "phone-390x844", "a phone's width");
+      await page.setViewportSize({ width: 360, height: 640 });
+      await start(app, page, { vpn: "on", phoneDownload: refusal });
+      await page.evaluate((s) => document.documentElement.style.setProperty("--text-scale", String(s)), scale);
+      await openPlaylist(page, "Late Night");
+      await playSong(app, page, "Lunar Comets");
+      await shareRefused(page);
+      await openPlayer(page);
+      await page.waitForTimeout(700);
+      const bar = await notice(page).boundingBox();
+      for (const b of await page.locator(".FullPlayer-actions button").all()) {
+        const box = await b.boundingBox();
+        expect(box.y + box.height, await b.getAttribute("aria-label")).toBeLessThanOrEqual(bar.y + 1);
+      }
+      for (const name of ["Try now", "Stop", "Why?"]) await expect(press(page, name)).toBeVisible();
+      // The keyboard is up: a low screen.
+      await page.setViewportSize({ width: 360, height: 500 });
+      await goTo(page, "Playlists");
+      const wide = (await notice(page).boundingBox()).height;
+      await page.getByRole("textbox", { name: "Search" }).filter({ visible: true }).tap();
+      await page.keyboard.type("lunar");
+      await expect(page.locator(".TrackRow").filter({ visible: true }).first()).toBeInViewport();
+      expect((await notice(page).boundingBox()).height).toBeLessThan(wide);
+    });
+  }
 
   for (const height of [640, 560]) {
     test(`at 360 x ${height} and 130 % text the message and the help fit, with every button in reach`, async ({ app, page }, testInfo) => {

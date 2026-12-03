@@ -11,20 +11,39 @@ export type Vpn = "on" | "off" | "unknown";
 const MINUTE = 60_000;
 /** How long a link waits before each try it makes by itself. After the last of them it stops. */
 export const WAITS_MS = [15 * MINUTE, 30 * MINUTE, 60 * MINUTE];
+/** How long it waits after a try it made by itself met no internet, as right after the PC woke up. */
+export const NO_INTERNET_MS = 2 * MINUTE;
 /** How often it looks whether a VPN is on. */
 export const LOOK_MS = 3_000;
-/**
- * How many looks in a row must agree. A VPN that connects again, or goes to another country, is off for a moment: a
- * download then would go out with the home address, which nobody asked for.
- */
+/** How many looks in a row must agree before the words change. */
 export const SAME_LOOKS = 2;
+/**
+ * How many looks in a row must say off before it goes on, 9 to 13 seconds. A VPN that connects again, or goes to another
+ * country, is off for some seconds: a download then would go out with the home address, which nobody asked for.
+ */
+export const OFF_LOOKS = 4;
 /** A host that does not answer by then says nothing: unknown. */
 export const LOOK_LIMIT_MS = 1_500;
 
 /** What the screens show. `serial` changes with every refusal; `minutes` is rounded up. */
 export type RefusedView =
-  | { phase: "waiting"; serial: number; url: string; vpn: Vpn; minutes: number; /** Due, but other work comes first. */ held: boolean }
+  | {
+      phase: "waiting";
+      serial: number;
+      url: string;
+      vpn: Vpn;
+      minutes: number;
+      /** Due, but other work comes first. */
+      held: boolean;
+      /** A VPN was on since the refusal. */
+      hadVpn: boolean;
+      /** The last try met no internet. */
+      noInternet: boolean;
+    }
   | { phase: "stopped"; serial: number; url: string };
+
+/** How a download ended, as far as the wait cares. */
+export type End = "refused" | "noInternet" | "other";
 
 export type RefusedDeps = {
   now: () => number;
@@ -54,6 +73,9 @@ type Wait = {
   due: number;
   length: number;
   asked: Asked;
+  /** Why the try in flight was made. */
+  by: Asked;
+  noInternet: boolean;
   vpn: Vpn;
   /** A VPN was on since the refusal. */
   sawVpn: boolean;
@@ -75,7 +97,7 @@ export function createRefusedWait(first?: RefusedDeps) {
     if (w?.phase === "stopped") return { phase: "stopped", serial: w.serial, url: w.item.url };
     if (w?.phase !== "waiting") return null;
     const minutes = Math.max(1, Math.ceil((w.due - deps.now()) / MINUTE));
-    return { phase: "waiting", serial: w.serial, url: w.item.url, vpn: w.vpn, minutes, held: w.asked !== "" };
+    return { phase: "waiting", serial: w.serial, url: w.item.url, vpn: w.vpn, minutes, held: w.asked !== "", hadVpn: w.sawVpn, noInternet: w.noInternet };
   }
 
   /** Tells the screens, when what they show changed; runs the clock only while a link waits. */
@@ -106,7 +128,8 @@ export function createRefusedWait(first?: RefusedDeps) {
     const vpn = await look();
     if (cur !== w || w.phase !== "looking") return;
     Object.assign(w, { phase: "waiting", vpn, lastLook: vpn, sawVpn: vpn === "on", lookedAt: deps.now() });
-    deps.log(`[soundhood] YouTube refused the download (VPN: ${vpn}); next try by itself in ${Math.round(w.length / MINUTE)} minutes`);
+    const why = w.noInternet ? "no internet" : `YouTube refused the download (VPN: ${vpn})`;
+    deps.log(`[soundhood] ${why}; next try by itself in ${Math.round(w.length / MINUTE)} minutes`);
     update();
   }
 
@@ -122,7 +145,7 @@ export function createRefusedWait(first?: RefusedDeps) {
     if (w.same < SAME_LOOKS) return;
     w.vpn = vpn;
     if (vpn === "on") w.sawVpn = true;
-    if (vpn === "off" && w.sawVpn && !w.asked) w.asked = "vpn";
+    if (vpn === "off" && w.sawVpn && !w.asked && w.same >= OFF_LOOKS) w.asked = "vpn";
     if (w.asked) go(w);
     else update();
   }
@@ -134,7 +157,9 @@ export function createRefusedWait(first?: RefusedDeps) {
     // A clock that was set back never makes the wait longer.
     if (w.due - now > w.length) w.due = now + w.length;
     if (!w.asked && now >= w.due) w.asked = "clock";
-    if (w.asked) return go(w);
+    if (w.asked) go(w);
+    // Held back by other work it still looks: what the screens say of the VPN stays true.
+    if (w.phase !== "waiting") return;
     if (Math.abs(now - w.lookedAt) >= LOOK_MS) void lookAgain(w);
     update();
   }
@@ -143,6 +168,7 @@ export function createRefusedWait(first?: RefusedDeps) {
   function go(w: Wait) {
     if (deps.busy()) return update();
     const by = w.asked;
+    w.by = by;
     w.asked = "";
     w.phase = "trying";
     if (by !== "user") w.tries++;
@@ -169,25 +195,29 @@ export function createRefusedWait(first?: RefusedDeps) {
     },
 
     /**
-     * A download of `item` ended, `refused` by YouTube or in any other way. "waits": it is tried again later.
-     * "stopped": it had its tries. null: not a refusal, or another link waits already.
+     * A download of `item` ended: refused by YouTube, with no internet, or in any other way. "waits": it is tried again
+     * later. "stopped": it had its tries. null: nothing to wait for, or another link waits already.
      */
-    ended(item: QueuedLink, refused: boolean): "waits" | "stopped" | null {
+    ended(item: QueuedLink, how: End): "waits" | "stopped" | null {
       const mine = cur?.phase === "trying" && cur.item.url === item.url ? cur : null;
-      if (!refused || (cur && !mine && cur.phase !== "stopped")) {
+      const tries = mine?.tries ?? 0;
+      // Nobody pressed anything for this try: the internet may be back in a moment. It counts as one of the three.
+      const noInternet = how === "noInternet" && mine !== null && mine.by !== "user" && tries < WAITS_MS.length;
+      if ((how !== "refused" && !noInternet) || (cur && !mine && cur.phase !== "stopped")) {
         if (mine) set(null);
         return null;
       }
-      const tries = mine?.tries ?? 0;
-      const length = WAITS_MS[tries] ?? 0;
+      const length = noInternet ? NO_INTERNET_MS : (WAITS_MS[tries] ?? 0);
       const w: Wait = {
-        item: mine?.item ?? item,
+        item,
         phase: length ? "looking" : "stopped",
         serial: ++serial,
         tries,
         due: deps.now() + length,
         length,
         asked: "",
+        by: "",
+        noInternet,
         vpn: "unknown",
         sawVpn: false,
         lastLook: "unknown",
@@ -210,11 +240,6 @@ export function createRefusedWait(first?: RefusedDeps) {
       w.phase = "waiting";
       w.asked = "user";
       go(w);
-    },
-
-    /** The same link was put into the queue again, with another folder or other playlists. */
-    replace(item: QueuedLink) {
-      if (cur && cur.item.url === item.url) cur.item = item;
     },
 
     /** A download starts; true when it is a try of the link that waited. Else "YouTube still refuses" is no news any more. */

@@ -11,10 +11,12 @@ type YtdlpEventsArgs = {
   noteDlOutput: (text: string) => void;
   setDlLogs: Setter<string>;
   lastDownloadRef: MutableRefObject<string[]>;
-  finishDownloadRef: MutableRefObject<(exitCode: number, filePaths: string[]) => Promise<void>>;
+  finishDownloadRef: MutableRefObject<(exitCode: number, filePaths: string[], done: string[]) => Promise<void>>;
 };
 
 export function useYtdlpEvents({ noteDlOutput, setDlLogs, lastDownloadRef, finishDownloadRef }: YtdlpEventsArgs) {
+  // The downloader's record of the songs that are done, for the next try of a refused link.
+  const recordRef = useRef<string[]>([]);
   // The newest noteDlOutput (it reads the platform); the listeners are registered once.
   const noteRef = useRef(noteDlOutput);
   useEffect(() => {
@@ -27,6 +29,7 @@ export function useYtdlpEvents({ noteDlOutput, setDlLogs, lastDownloadRef, finis
     let unlistenErr: (() => void) | undefined;
     let unlistenDone: (() => void) | undefined;
     let unlistenFile: (() => void) | undefined;
+    let unlistenRecord: (() => void) | undefined;
 
     const setup = async () => {
       // The log keeps its tail (capLog), like the phone's, so a long download cannot grow it forever.
@@ -47,11 +50,17 @@ export function useYtdlpEvents({ noteDlOutput, setDlLogs, lastDownloadRef, finis
         lastDownloadRef.current = Array.isArray(e.payload) ? e.payload : [];
       });
 
+      const uRecord = await listen<string[]>("ytdlp:record", (e) => {
+        recordRef.current = Array.isArray(e.payload) ? e.payload : [];
+      });
+
       const uDone = await listen<number>("ytdlp:done", async (e) => {
         setDlLogs((prev) => capLog(prev) + `\n[done] exit code: ${e.payload}\n`);
         const filePaths = lastDownloadRef.current;
         lastDownloadRef.current = [];
-        await finishDownloadRef.current(e.payload, filePaths);
+        const done = recordRef.current;
+        recordRef.current = [];
+        await finishDownloadRef.current(e.payload, filePaths, done);
       });
 
       // If StrictMode unmounted us before the awaits finished, immediately unlisten.
@@ -59,6 +68,7 @@ export function useYtdlpEvents({ noteDlOutput, setDlLogs, lastDownloadRef, finis
         uOut();
         uErr();
         uFile();
+        uRecord();
         uDone();
         return;
       }
@@ -66,6 +76,7 @@ export function useYtdlpEvents({ noteDlOutput, setDlLogs, lastDownloadRef, finis
       unlistenOut = uOut;
       unlistenErr = uErr;
       unlistenFile = uFile;
+      unlistenRecord = uRecord;
       unlistenDone = uDone;
     };
 
@@ -76,6 +87,7 @@ export function useYtdlpEvents({ noteDlOutput, setDlLogs, lastDownloadRef, finis
       unlistenOut?.();
       unlistenErr?.();
       unlistenFile?.();
+      unlistenRecord?.();
       unlistenDone?.();
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
