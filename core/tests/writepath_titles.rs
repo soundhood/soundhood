@@ -71,6 +71,19 @@ fn proposals(lib: &Library) -> Vec<TitleProposal> {
   scan_extras(lib, &|_, _| {}, &|| false).unwrap().titles
 }
 
+/// The kinds of extras a song holds, each once, in the order of the kinds.
+fn extras_of(lib: &Library, r: &RelPath) -> Vec<CleanKind> {
+  let mut kinds: Vec<CleanKind> = tags::extras(&lib.abs(r))
+    .unwrap()
+    .extras
+    .iter()
+    .map(|x| x.kind)
+    .collect();
+  kinds.sort();
+  kinds.dedup();
+  kinds
+}
+
 fn ticked(lib: &Library) -> Vec<TitleChange> {
   proposals(lib).iter().map(|p| p.change().unwrap()).collect()
 }
@@ -133,8 +146,10 @@ fn the_look_proposes_titles_and_writes_nothing() {
       artist: artist.clone(),
       certain: true,
       reason: "The artist is in the title too.".into(),
+      kinds: extras_of(&lib, r),
     })
     .collect();
+  assert!(want.iter().all(|p| p.kinds.contains(&CleanKind::Comment)), "the link");
   want.sort_by(|a, b| a.path.cmp(&b.path));
   assert_eq!(got, want);
   // Stopped: nothing is said, because all artists are needed to say it.

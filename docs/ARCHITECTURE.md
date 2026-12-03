@@ -104,7 +104,9 @@ write keeps its place and starts right after it; no second write goes first.
 
 **Titles of new downloads** are put right by the host (`download_titles`, `app/src-tauri/src/titles.rs`) when the page
 calls it (`app/src/hooks/newTitles.ts`): on the PC and the phone alike, with exactly the download's files, before they are
-listed, filed or looked up. Those files need not settle for 10 s first, because the program that wrote them has ended.
+listed, filed or looked up, also when the download ended with an error: both platforms tell the page which files came then
+too. Until that is done a list the page reads leaves the songs of the running download out (`app/src/lib/arriving.ts`).
+Those files need not settle for 10 s first, because the program that wrote them has ended.
 Nothing more is asked of yt-dlp for it: the title, the channel and the library's own artists are enough to be certain.
 
 **Which files a download brought** is decided by names, not by times: the folder is listed before the helper starts, and

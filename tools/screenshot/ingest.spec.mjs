@@ -7,7 +7,7 @@
 // says why; the running one is filed into its own playlists; Undo last change waits for its end; a
 // second end while the first is filed files nothing); a playlist that refuses the song (the toast says
 // the download worked and which playlist missed it); a queued run that stops on a channel link (the
-// links left still wait); a video's title is corrected before its song is listed, and trouble with that fails nothing;
+// links left still wait); the titles of downloads are in new-titles.spec.mjs;
 // Enter in the New folder field; the links waiting with copy and remove; the narrow window. On the
 // phone: a shared link, a refused queue, Cancel, a Retry tapped while another download runs.
 import { readFileSync } from "node:fs";
@@ -98,58 +98,6 @@ test.describe("desktop layout (platform windows)", { tag: "@desktop" }, () => {
     await emit(page, "ytdlp:done", 0);
     await expect(toast(page, "Downloaded 1 and added to 1 playlist")).toBeVisible();
     await expect(page.locator(".Toast").filter({ hasText: "Downloading" })).toHaveCount(0);
-  });
-
-  test("a download's video title is corrected before its song is listed and filed, and Undo has it", async ({ app, page }) => {
-    const song = app.data.tracks.find((t) => t.name.startsWith("Quiet Bloom"));
-    const rel = song.path.slice(app.data.root.length + 1);
-    await beforeLoad(
-      page,
-      ([path, is, was]) => {
-        window.__soundhoodMock.newTitles = { [path]: is };
-        const t = window.__soundhoodMock.tracks.find((x) => x.rel === path);
-        Object.assign(t, was);
-      },
-      [rel, { title: "A Corrected Title" }, { title: "Salt Harbour - A Corrected Title", artist: "Salt Harbour" }],
-    );
-    await app.open();
-    await paste(page, VIDEO);
-    await togglePlaylist(page, "Focus");
-    await where(page).getByRole("button", { name: "Download", exact: true }).click();
-    await expect.poll(() => ipcCount(page, "downloads")).toBe(1);
-    const scans = await ipcCount(page, "scans");
-    await emit(page, "ytdlp:files", [song.path]);
-    await emit(page, "ytdlp:done", 0);
-    await expect(toast(page, "Downloaded 1 and added to 1 playlist")).toBeVisible();
-    // Asked once, with exactly its files, before the list was read and the playlist written.
-    expect(await page.evaluate(() => window.__soundhoodMock.titleCalls)).toEqual([[song.path]]);
-    const calls = await page.evaluate(() => window.__soundhoodIpc.calls);
-    const at = calls.lastIndexOf("download_titles");
-    expect(calls.indexOf("scan_music_folder", at)).toBeGreaterThan(at);
-    expect(calls.indexOf("playlist_add", at)).toBeGreaterThan(at);
-    expect(await ipcCount(page, "scans")).toBe(scans + 1);
-    expect((await journalLabels(page)).slice(-2)).toEqual([`Corrected the title of ${song.name}`, "Added 1 track to Focus"]);
-    await openSettings(app, page);
-    await sheet(page).getByRole("button", { name: /^View log/ }).click();
-    await expect(page.getByText('title "Salt Harbour - A Corrected Title" is now "A Corrected Title".')).toBeVisible();
-  });
-
-  test("trouble with the titles never fails the download: the log says it", async ({ app, page }) => {
-    await beforeLoad(page, () => void (window.__soundhoodMock.newTitlesError = "the journal could not be read"));
-    await app.open();
-    await paste(page, VIDEO);
-    await togglePlaylist(page, "Focus");
-    await where(page).getByRole("button", { name: "Download", exact: true }).click();
-    await expect.poll(() => ipcCount(page, "downloads")).toBe(1);
-    const file = app.data.tracks.find((t) => t.name.startsWith("Quiet Bloom")).path;
-    await emit(page, "ytdlp:files", [file]);
-    await emit(page, "ytdlp:done", 0);
-    await expect(toast(page, "Downloaded 1 and added to 1 playlist")).toBeVisible();
-    // A failed download has no files and is not asked about.
-    expect(await ipcCount(page, "titleCalls")).toBe(1);
-    await openSettings(app, page);
-    await sheet(page).getByRole("button", { name: /^View log/ }).click();
-    await expect(page.getByText("[titles] not checked: the journal could not be read")).toBeVisible();
   });
 
   test("the sidebar's Download item opens the sheet with an empty link field", async ({ app, page }) => {
@@ -738,28 +686,6 @@ test.describe("phone layout (platform android)", { tag: "@phone" }, () => {
     await page.waitForTimeout(1000);
     expect(await ipcCount(page, "downloads")).toBe(1);
     await expect(sheet(page).getByRole("button", { name: "Download queue (2)" })).toBeVisible();
-  });
-
-  test("a phone download's video title is corrected before its song is listed", async ({ app, page }) => {
-    const song = app.data.tracks.find((t) => t.name.startsWith("Quiet Bloom"));
-    const rel = song.path.slice(app.data.root.length + 1);
-    await beforeLoad(
-      page,
-      ([path, file]) => {
-        window.__soundhoodMock.newTitles = { [path]: { title: "A Corrected Title" } };
-        window.__soundhoodMock.phoneDownload = { exitCode: 0, files: [file], log: "" };
-      },
-      [rel, song.path],
-    );
-    await app.open();
-    expect(await page.evaluate(() => window.__soundhoodShare("https://youtu.be/AbCdEfGhIjK"))).toBe(true);
-    await where(page).getByRole("button", { name: "Download", exact: true }).tap();
-    await expect(toast(page, "Downloaded 1")).toBeVisible();
-    expect(await page.evaluate(() => window.__soundhoodMock.titleCalls)).toEqual([[song.path]]);
-    const calls = await page.evaluate(() => window.__soundhoodIpc.calls);
-    const at = calls.lastIndexOf("download_titles");
-    expect(calls.indexOf("scan_music_folder", at)).toBeGreaterThan(at);
-    expect(await page.evaluate((p) => window.__soundhoodMock.tracks.find((t) => t.rel === p).title, rel)).toBe("A Corrected Title");
   });
 
   test("a shared link: Where should this go?, Download, then the download's toast with Cancel", async ({ app, page }) => {

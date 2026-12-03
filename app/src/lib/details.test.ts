@@ -1,7 +1,7 @@
 // The dates and genres the host reads in the background (details.ts): what is taken over, and what is not.
 // @ts-expect-error vitest is installed in tools/, not in app/: tools/ runs this file.
 import { describe, expect, it } from "vitest";
-import { withDetails } from "./details";
+import { withDetails, withTitles } from "./details";
 import type { Track } from "./types";
 
 const song = (title: string, more: Partial<Track> = {}): Track => ({
@@ -48,5 +48,19 @@ describe("details that arrive later", () => {
     expect(withDetails(list, [])).toBe(list);
     const plain = [song("C")];
     expect(withDetails(plain, [{ ...plain[0], year: null, genres: [] }])).toBe(plain);
+  });
+});
+
+describe("titles that were just written", () => {
+  const list = [song("Glass - Salt Harbour"), song("Moss")];
+  it("only those songs get the title and the artist, the others keep their object", () => {
+    const now = { ...list[0], title: "Glass", artist: "Salt Harbour", year: 2015 };
+    const out = withTitles(list, [now]);
+    expect([out[0].title, out[0].artist, out[0].year, out[0].name]).toEqual(["Glass", "Salt Harbour", undefined, list[0].name]);
+    expect(out[1]).toBe(list[1]);
+  });
+  it("nothing new: the same list", () => {
+    expect(withTitles(list, [])).toBe(list);
+    expect(withTitles(list, [{ ...list[0] }, song("Deleted meanwhile")])).toBe(list);
   });
 });

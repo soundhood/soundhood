@@ -15,6 +15,7 @@
 // download holds it, so each one's results are filed into its own playlists; a Retry then keeps its error row.
 import { useEffect, useRef, useState, type MutableRefObject } from "react";
 import { invoke } from "@tauri-apps/api/core";
+import { capLog } from "../coreIpc";
 import { CHANNEL_REFUSAL, filedStatus, isChannelLink, lastErrorLine, progressIn, queueEndStatus, queueStopStatus } from "../downloads";
 import { ENRICHING_NEW } from "../features/enrich/enrichWords";
 import type { NewSongs } from "../features/enrich/useNewSongs";
@@ -22,12 +23,13 @@ import { checkFolderName, folderNameRefusal } from "../folderName";
 import { firstUrl, isPlaylistLink } from "../lib/links";
 import { DEFAULT_DOWNLOAD_TARGET, KEY_SHARE_QUEUE, storePromise } from "../lib/store";
 import type { PhoneDownloadResult, PlaylistFile, QueueDraft, QueuedLink, Setter, Track } from "../lib/types";
-import { journaled } from "../lib/journal";
 import type { Notices } from "./useNotices";
 import { useSharedLinks } from "./useSharedLinks";
 import { useDownloadSlot } from "./downloadSlot";
 import { useDownloadTarget } from "./downloadTarget";
+import { addToPlaylists } from "./addToPlaylists";
 import { correctNewTitles } from "./newTitles";
+import { arriving } from "../lib/arriving";
 import { songCount } from "../features/library/trackInfo";
 
 // The yt-dlp listeners live in their own file; the shell imports them from here, as before.
@@ -264,8 +266,9 @@ export function useDownloads({
   const retriedQueuedRef = useRef(false);
 
   const lastDownloadRef = useRef<string[]>([]);
-  // Destination of the download in flight: the sheet's choices, or a queued link's own.
-  const activeDlRef = useRef<{ url: string; target: string; playlists: string[]; queued: QueuedLink | null }>({
+  // The download in flight: its library, and its destination, the sheet's choices or a queued link's own.
+  const activeDlRef = useRef<{ lib: string; url: string; target: string; playlists: string[]; queued: QueuedLink | null }>({
+    lib: "",
     url: "",
     target: DEFAULT_DOWNLOAD_TARGET,
     playlists: [],
@@ -370,11 +373,14 @@ export function useDownloads({
     }
     // Before anything can wait from here on: no second start gets past the check above.
     slot.take();
-    activeDlRef.current = { url, target: folderName, playlists, queued };
+    arriving.begins(lib, folderName, allTracks);
+    activeDlRef.current = { lib, url, target: folderName, playlists, queued };
     dlOutputRef.current = "";
     // That link's own failure goes with it; another link's stays, with its Retry, until retried.
     setFailure((f) => (f && f.url !== url ? f : null));
-    setDlLogs(queued ? `[soundhood] queued link → ${folderName}${playlists.length ? " + " + playlists.join(", ") : ""}\n` : "");
+    // A queue's log goes on from link to link: it holds what was said of each one's songs.
+    const into = `${folderName}${playlists.length ? " + " + playlists.join(", ") : ""}`;
+    setDlLogs((prev) => (queued ? `${capLog(prev)}[soundhood] queued link → ${into}\n` : ""));
     const playlist = isPlaylistLink(url);
     if (isMobile) {
       // Phone: yt-dlp lives inside the app (soundhood-ytdl plugin); the result comes back directly.
@@ -445,7 +451,9 @@ export function useDownloads({
     const active = activeDlRef.current;
     let next = false;
     try {
-      if (exitCode === 0) await correctNewTitles(lib, filePaths, appendLog);
+      // Also of a download that failed: a playlist link with one video that is gone brought all the others.
+      await correctNewTitles(active.lib, filePaths, appendLog);
+      arriving.over();
       const found = await invoke<Track[]>("scan_music_folder", { dir: lib });
       // Another folder chosen meanwhile keeps its songs on screen; the download is filed where it was for.
       if (folderRef.current === lib) setAllTracks(found);
@@ -455,18 +463,7 @@ export function useDownloads({
       if (exitCode === 0 && filePaths.length && targets.length) {
         const paths = filePaths.filter((fp) => found.some((x) => x.path === fp));
         if (paths.length) {
-          // Through the journal, like every playlist write: never between a write and its report. A
-          // playlist that refuses (a file in use) keeps the others: the toast says which was missed.
-          const added: string[] = [];
-          const missed: { name: string; reason: string }[] = [];
-          for (const name of targets) {
-            try {
-              await journaled<PlaylistFile>("playlist_add", { args: { libraryDir: lib, name, paths } });
-              added.push(name);
-            } catch (err) {
-              missed.push({ name, reason: String(err).split("\n")[0].slice(0, 120) });
-            }
-          }
+          const { added, missed } = await addToPlaylists(lib, targets, paths);
           await loadPlaylists(lib);
           const files = `${paths.length} file${paths.length === 1 ? "" : "s"}`;
           if (added.length) setDlLogs((prev) => prev + `[soundhood] ${files} added to: ${added.join(", ")}\n`);

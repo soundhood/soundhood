@@ -24,4 +24,17 @@ export function withDetails(list: Track[], found: readonly Track[], allGenres = 
   return changed ? out : list;
 }
 
+/** `list` with the titles and artists of `found`, songs that have just got them. */
+export function withTitles(list: Track[], found: readonly Track[]): Track[] {
+  const byPath = new Map(found.map((t) => [t.path, t]));
+  let changed = false;
+  const out = list.map((t) => {
+    const f = byPath.get(t.path);
+    if (!f || (f.title === t.title && f.artist === t.artist)) return t;
+    changed = true;
+    return { ...t, title: f.title, artist: f.artist };
+  });
+  return changed ? out : list;
+}
+
 const sameGenres = (a: Track, b: Track): boolean => (a.genres ?? []).join("\n") === (b.genres ?? []).join("\n");

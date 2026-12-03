@@ -9,9 +9,13 @@ describe("the log of a download's titles", () => {
   it("has one line per changed song, with what changed", () => {
     const title = { path: "Downloads/Glass - Salt Harbour.m4a", old_title: "Glass - Salt Harbour", old_artist: "Salt Harbour", title: "Glass", artist: "Salt Harbour" };
     const both = { ...title, path: "Downloads/b.m4a", old_artist: "SaltHarbourVEVO" };
-    expect(newTitleLines(report({ titles: [title, both] }))).toEqual([
-      '[titles] Downloads/Glass - Salt Harbour.m4a: title "Glass - Salt Harbour" is now "Glass".',
-      '[titles] Downloads/b.m4a: title "Glass - Salt Harbour" is now "Glass". artist "SaltHarbourVEVO" is now "Salt Harbour".',
+    const artist = { ...both, old_title: "Glass" };
+    const none = { ...title, old_title: "", old_artist: "" };
+    expect(newTitleLines(report({ titles: [title, both, artist, none] }))).toEqual([
+      "[titles] Title: Glass - Salt Harbour is now Glass",
+      "[titles] Title: Glass - Salt Harbour is now Glass. Artist: SaltHarbourVEVO is now Salt Harbour",
+      "[titles] Artist of Glass: SaltHarbourVEVO is now Salt Harbour",
+      "[titles] Title: (none) is now Glass. Artist: (none) is now Salt Harbour",
     ]);
   });
 

@@ -14,7 +14,7 @@ use super::tagwrite::{audio_guard, settle_guard, write_tags_back, Batch, OpResul
 use super::{journal, undo, upload_date, BatchReport, JournalEntry, Kind};
 use crate::error::Result;
 use crate::model::{Library, RelPath, TagSet};
-use crate::tags::{self, TagRead};
+use crate::tags::{self, CleanKind, TagRead};
 use crate::titles::{suggest, Known, SongText, TitleFix};
 use serde::Serialize;
 use std::collections::{HashMap, HashSet};
@@ -45,6 +45,8 @@ pub struct TitleProposal {
   pub certain: bool,
   /// Why, in plain words.
   pub reason: String,
+  /// The extras the song holds too, so that a song with both is counted once.
+  pub kinds: Vec<CleanKind>,
 }
 
 /// A title and an artist to write, and those the song had when it was looked at.
@@ -160,6 +162,7 @@ pub(crate) fn proposals(lib: &Library, songs: &[SongTags]) -> Vec<TitleProposal>
         artist: fix.artist,
         certain: fix.certain,
         reason: fix.reason,
+        kinds: Vec::new(),
       })
     })
     .collect();

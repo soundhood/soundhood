@@ -290,7 +290,9 @@ export function createEnrichMock({ mock, tracks, fixtureRoot, relOf, fileName, e
       }
       const on = switches();
       if (!on.on || !on.new_downloads || args.libraryDir === fixtureRoot) return { songs: [], stopped: null };
-      const songs = args.paths.map((p) => enrich.newFinds[relOf(p)]).filter((s) => s && !takenBack.has(s.path));
+      // Named as the song is now: the download has put its title right before this.
+      const titled = (s) => s && { ...s, title: tracks.find((t) => t.rel === s.path)?.title ?? s.title };
+      const songs = args.paths.map((p) => titled(enrich.newFinds[relOf(p)])).filter((s) => s && !takenBack.has(s.path));
       for (const s of songs) fresh.set(s.path, structuredClone(s));
       return { songs: structuredClone(songs), stopped: enrich.stopped };
     },

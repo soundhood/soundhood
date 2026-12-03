@@ -560,7 +560,7 @@ the id each change's own report carried, and Undo this batch undoes exactly thos
 whatever came after them, stopping at the first one that is refused with a line naming it; the report
 that follows counts what was really undone ("Undid 2 of 3 changes"). Undo this batch is left out when
 nothing was applied and on the report of an undo. A done row's second line is "Was ...", or a note of
-what was done (a clean-up: "Took out: comment, description"). While its undo runs the Undo button waits;
+what was done (a clean-up: "Took out: comment, description", "Title was Glass - Salt Harbour"). While its undo runs the Undo button waits;
 `undoingLabel` is what it says then (a clean-up: "Undoing 120 of 2400").
 
 **TidyRow.** A proposed change waiting for a tick in Tidy (Phase 2): a checkbox, before and after

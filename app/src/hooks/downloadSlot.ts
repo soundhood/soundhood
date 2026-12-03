@@ -13,6 +13,7 @@
 import { useEffect, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import { addPluginListener, invoke } from "@tauri-apps/api/core";
+import { arriving } from "../lib/arriving";
 import type { Notices } from "./useNotices";
 
 export type DownloadSlot = ReturnType<typeof useDownloadSlot>;
@@ -120,6 +121,7 @@ export function useDownloadSlot({ isMobile, notify, onPhoneLine, appendLog }: Sl
     },
     /** The download is over (filed, failed or refused by the host): another one may start. */
     release() {
+      arriving.over();
       held.current = false;
       helper.current = false;
       setRunning(false);

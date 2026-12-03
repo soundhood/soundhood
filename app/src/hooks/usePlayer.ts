@@ -158,7 +158,8 @@ export function usePlayer({ isMobile, setStatus, allTracks, filteredTracks, open
   /** Loads the song at `path` into the player; plays it when `play`. */
   function loadPath(path: string, play: boolean) {
     const t = trackByPathRef.current.get(path);
-    const label = displayName(t?.name ?? fileName(path));
+    // The title: a download's file keeps its video's name.
+    const label = t ? trackTitle(t) : displayName(fileName(path));
     showPath(path);
     setCurrentName(label);
     setCurrentPlaylist(t?.playlist || "(root)");
@@ -471,6 +472,7 @@ export function usePlayer({ isMobile, setStatus, allTracks, filteredTracks, open
   }, [currentPath, cover]);
   useEffect(() => () => cover.clear(), [cover]);
 
+  const shownTitle = currentTrack ? trackTitle(currentTrack) : currentName;
   // The phone's lock screen, notification, headphones and car. The folder stands in for the album.
   usePhoneControls({
     isMobile,
@@ -478,7 +480,7 @@ export function usePlayer({ isMobile, setStatus, allTracks, filteredTracks, open
     clock,
     song: {
       state: !currentPath ? "none" : starting ? "loading" : isPlaying ? "playing" : "paused",
-      title: currentTrack ? trackTitle(currentTrack) : currentName,
+      title: shownTitle,
       artist: currentTrack ? trackArtist(currentTrack) : "",
       album: currentPlaylist === "(root)" ? "" : currentPlaylist,
       path: currentPath,
@@ -493,14 +495,14 @@ export function usePlayer({ isMobile, setStatus, allTracks, filteredTracks, open
     if (!ms) return;
     try {
       ms.metadata = new MediaMetadata({
-        title: currentName || "Soundhood",
+        title: shownTitle || "Soundhood",
         artist: currentTrack?.artist || "",
         album: currentPlaylist || "",
         artwork: coverUrl ? [{ src: coverUrl, sizes: "512x512", type: "image/jpeg" }] : [],
       });
       ms.playbackState = currentPath ? (isPlaying ? "playing" : "paused") : "none";
     } catch { /* older webview */ }
-  }, [currentName, currentPath, currentPlaylist, isPlaying, currentTrack?.artist, coverUrl]);
+  }, [shownTitle, currentPath, currentPlaylist, isPlaying, currentTrack?.artist, coverUrl]);
   useEffect(() => {
     const ms = (navigator as any).mediaSession as MediaSession | undefined;
     if (!ms) return;

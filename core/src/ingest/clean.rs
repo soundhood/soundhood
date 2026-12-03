@@ -135,6 +135,7 @@ pub fn scan_extras(lib: &Library, progress: Progress, stop: Stop) -> Result<Clea
     map.entry(name).or_insert_with(|| (0, rel.to_string())).0 += 1;
   };
   let mut songs = Vec::new();
+  let mut held: HashMap<String, Vec<CleanKind>> = HashMap::new();
   for (rel, a, song) in found.into_iter().flatten() {
     songs.extend(song);
     let a = match a {
@@ -178,6 +179,7 @@ pub fn scan_extras(lib: &Library, progress: Progress, stop: Stop) -> Result<Clea
     }
     if !own.is_empty() {
       own.sort();
+      held.insert(rel.to_string(), own.clone());
       *combinations.entry(own).or_default() += 1;
     }
   }
@@ -198,6 +200,9 @@ pub fn scan_extras(lib: &Library, progress: Progress, stop: Stop) -> Result<Clea
   out.kept = named(kept);
   if !out.stopped {
     out.titles = proposals(lib, &songs);
+    for t in &mut out.titles {
+      t.kinds = held.remove(&t.path).unwrap_or_default();
+    }
   }
   Ok(out)
 }

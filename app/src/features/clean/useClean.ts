@@ -1,11 +1,11 @@
-// "Clean up song files" (Settings, Tools): the scan, the choice of kinds, the run and its report.
+// "Clean up song files" (Settings, Tools): the scan, the choice of kinds and titles, the run and its report.
 // While a run goes nothing else writes: it holds the same turn as a tag edit or a delete
 // (startWriting), and `busyRef` keeps downloads, sync and Undo from starting (App.tsx hands it to
 // them). It does not start while one of those runs (`blocked` says which). How far it is lives outside
 // React state (cleanProgress). The song that plays is
 // left for last: the player lets go of it, it is cleaned alone in the same batch, and it plays on
 // where it was. The report is the one every tier-1 write ends in, with Undo this batch.
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import type { MutableRefObject } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
@@ -15,7 +15,8 @@ import { journaled } from "../../lib/journal";
 import { takeWritten } from "../../lib/takeWritten";
 import type { HeldPlayback, Setter, Track } from "../../lib/types";
 import { cleanProgress, type CleanProgress } from "./cleanProgress";
-import { CLEANING, cleanOutcome, joinReports, PLAYING_NOW, type CleanKind, type CleanReport, type CleanScan } from "./cleanWords";
+import { CLEANING, cleanOutcome, filesToClean, joinReports, PLAYING_NOW, type CleanKind, type CleanReport, type CleanScan } from "./cleanWords";
+import { sureTitles } from "./titleWords";
 
 export type Clean = ReturnType<typeof useClean>;
 
@@ -59,6 +60,8 @@ export function useClean({
   const [step, setStep] = useState<CleanStep>("start");
   const [scan, setScan] = useState<CleanScan | null>(null);
   const [chosen, setChosen] = useState<ReadonlySet<CleanKind>>(new Set());
+  // The titles that are ticked, by the path of their song.
+  const [ticked, setTicked] = useState<ReadonlySet<string>>(new Set());
   const [agreed, setAgreed] = useState(false);
   const [stopping, setStopping] = useState(false);
   const [error, setError] = useState<{ title: string; detail: string } | null>(null);
@@ -139,6 +142,7 @@ export function useClean({
       }
       setScan(found);
       setChosen(new Set(found.kinds.map((k) => k.kind)));
+      setTicked(sureTitles(found.titles));
       goTo("choose");
     } catch (err) {
       if (turn.current !== mine) return;
@@ -155,6 +159,18 @@ export function useClean({
       return next;
     });
   }
+
+  // The same function every time, so that a row of a long list is drawn again only when its own tick changes.
+  const tickTitles = useCallback((paths: readonly string[], on: boolean) => {
+    setTicked((prev) => {
+      const next = new Set(prev);
+      for (const p of paths) {
+        if (on) next.add(p);
+        else next.delete(p);
+      }
+      return next;
+    });
+  }, []);
 
   function stop() {
     stopRef.current = true;
@@ -174,14 +190,14 @@ export function useClean({
     setOpen(false);
   }
 
-  async function runOn(lib: string, kinds: CleanKind[], more: Record<string, unknown>): Promise<CleanReport> {
-    const { value } = await journaled<CleanReport>("clean_run", { args: { libraryDir: lib, kinds, ...more } });
+  async function runOn(lib: string, what: { kinds: CleanKind[]; titles: string[] }, more: Record<string, unknown>): Promise<CleanReport> {
+    const { value } = await journaled<CleanReport>("clean_run", { args: { libraryDir: lib, ...what, ...more } });
     return value;
   }
 
   async function run() {
     const lib = folderRef.current;
-    if (!lib || !scan || stepRef.current !== "choose" || !agreed || chosen.size === 0 || blocked) return;
+    if (!lib || !scan || stepRef.current !== "choose" || !agreed || filesToClean(scan, chosen, ticked) === 0 || blocked) return;
     if (!edits.startWriting()) return;
     busyRef.current = CLEANING;
     stopRef.current = false;
@@ -189,12 +205,15 @@ export function useClean({
     setError(null);
     setStopping(false);
     cleanProgress.reset();
-    const kinds = scan.kinds.map((k) => k.kind).filter((k) => chosen.has(k));
+    const what = {
+      kinds: scan.kinds.map((k) => k.kind).filter((k) => chosen.has(k)),
+      titles: scan.titles.map((t) => t.path).filter((p) => ticked.has(p)),
+    };
     const parts: CleanReport[] = [];
     let failure = "";
     try {
       const playing = currentPathRef.current;
-      const first = await runOn(lib, kinds, { playing: playing || null });
+      const first = await runOn(lib, what, { playing: playing || null });
       parts.push(first);
       // The song that played when the run came to it: now the player lets go of it for a moment.
       const key = playing ? libraryKey(lib, playing) : "";
@@ -202,7 +221,7 @@ export function useClean({
       if (left && !first.aborted && !stopRef.current) {
         const held = releasePlayingTrack(playing);
         try {
-          parts.push(await runOn(lib, kinds, { only: [playing], batch: first.batch }));
+          parts.push(await runOn(lib, what, { only: [playing], batch: first.batch }));
         } finally {
           if (held) await reloadHeldTrack(held, playing);
         }
@@ -212,8 +231,8 @@ export function useClean({
     }
     busyRef.current = "";
     edits.endWriting();
-    // A genre that went is out of the Genre list too, also after a run that ended half way.
-    await takeWritten(lib, folderRef, setAllTracks);
+    // The new titles, and the genres without those that went, show at once, also after a run that ended half way.
+    await takeWritten(lib, folderRef, setAllTracks, what.titles);
     await refreshLastChange(lib);
     if (parts.length === 0) {
       setError({ title: "The clean-up stopped with an error", detail: `${failure}. Check files again to see what is left to do.` });
@@ -235,6 +254,7 @@ export function useClean({
     step,
     scan,
     chosen,
+    ticked,
     agreed,
     stopping,
     error,
@@ -244,6 +264,7 @@ export function useClean({
     close,
     check,
     toggle,
+    tickTitles,
     setAgreed,
     stop,
     run,

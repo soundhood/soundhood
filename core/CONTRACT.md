@@ -386,7 +386,8 @@ run again for the rest of a clean-up batch, by what this device put back.
 ```rust
 // Titles that came from a video (`ingest/titles.rs`): the writes.
 pub const TITLES_SOURCE: &str = "titles"; pub const DOWNLOAD_SOURCE: &str = "download"; // `source` of the entries
-pub struct TitleProposal { pub path, pub old_title, pub old_artist, pub title, pub artist, pub certain: bool, pub reason }
+pub struct TitleProposal { pub path, pub old_title, pub old_artist, pub title, pub artist, pub certain: bool, pub reason,
+                           pub kinds: Vec<CleanKind> /*the extras the song holds too*/ }
 impl TitleProposal { pub fn change(&self) -> Option<TitleChange> }
 pub struct TitleChange { pub rel: RelPath, pub old_title, pub old_artist, pub title, pub artist }
 pub struct TitledSong { pub path, pub old_title, pub old_artist, pub title, pub artist }  // what was changed
@@ -791,14 +792,15 @@ New:
   track's lyrics (`lyrics::find`), null when it has none; an error for a path that is no song of that library.
 - `download_titles {args:{libraryDir, paths}}` → a `BatchReport` plus `titles: [{path, old_title, old_artist, title, artist}]`:
   the songs a download has just brought (`paths` absolute, others are ignored) get the titles and artists that are certain
-  (`Core::correct_new_titles`). On both platforms, called by the page when a download ended well, before it lists, files or
-  looks up its songs; `[]` when nothing was to do. Emits `core:batch` like every mutating command. Label "Corrected the
+  (`Core::correct_new_titles`). On both platforms, called by the page when a download ended, also with an error, before it
+  lists, files or looks up its songs; `[]` when nothing was to do. Emits `core:batch` like every mutating command. Label "Corrected the
   title of <file name>"; its Undo is the history's (`undo_last`, `undo_batch`).
 - `clean_scan {libraryDir}` → `CleanScan {total, kinds:[{kind, files, bytes, examples:[{path, name, text}]}],
   combinations:[{kinds, files}], left:[{name, files, path}], kept:[{name, files, path}],
-  titles:[{path /*in the library*/, old_title, old_artist, title, artist, certain, reason}], stopped}`; writes nothing.
-  `titles` is sorted by path; one of title and artist can be as it was; `reason` is one or more plain sentences. The
-  host keeps the list of the newest whole scan per library for the run.
+  titles:[{path /*in the library*/, old_title, old_artist, title, artist, certain, reason, kinds}], stopped}`; writes nothing.
+  `titles` is sorted by path; one of title and artist can be as it was; `reason` is one or more plain sentences; `kinds`
+  are the extras the song holds too, so that a song with both is counted once. The host keeps the list of the newest whole
+  scan per library for the run.
 - `clean_run {args:{libraryDir, kinds, titles?, playing?, only?, batch?}}` → `CleanReport`: a `BatchReport` plus
   `cleaned:[{path, kinds}], titles:[{path, old_title, old_artist, title, artist}], bytes, nothing, total, stopped`.
   `titles` in the arguments: the `path`s of the ticked proposals, certain ones and those to check alike; what is written

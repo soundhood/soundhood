@@ -82,7 +82,7 @@ function ToolsGroup({ onViewLog }: { onViewLog: () => void }) {
         </span>
       </button>
       {lib.folder && (
-        <SettingRow label="Clean up song files" help="Takes out the extra data downloads leave in them. Looks first, asks before it changes anything.">
+        <SettingRow label="Clean up song files" help="Takes out extra data and fixes titles that came from a video. Looks first, asks before it changes anything.">
           <Button small onClick={clean.openSheet}>
             Open
           </Button>

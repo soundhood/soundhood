@@ -55,7 +55,7 @@ const TRIES = 5;
  * What was found for one download: written from `at` on, once no song of it plays if it waits for that (`playing`).
  * `batch`: the change it goes on with.
  */
-type Group = { lib: string; picks: Pick[]; tries: number; at: number; playing: boolean; batch: string | null };
+type Group = { lib: string; picks: Pick[]; titles: ReadonlyMap<string, string>; tries: number; at: number; playing: boolean; batch: string | null };
 
 export function useNewSongs({
   newSongsRef,
@@ -90,7 +90,8 @@ export function useNewSongs({
         const r = await invoke<{ songs: FoundSong[] }>("enrich_new", { args: { libraryDir: next.lib, paths: next.paths } });
         if (!wantedRef.current) continue;
         const picks = r.songs.map((s) => ({ path: s.path, year: !!s.year, album: !!s.album, genre: !!s.genre, lyrics: !!s.lyrics }));
-        if (picks.length) toWrite.current.push({ lib: next.lib, picks, tries: 0, at: next.at + SETTLED_MS, playing: false, batch: null });
+        const titles = new Map(r.songs.map((s) => [s.path, s.title]));
+        if (picks.length) toWrite.current.push({ lib: next.lib, picks, titles, tries: 0, at: next.at + SETTLED_MS, playing: false, batch: null });
         writeRef.current();
       } catch (err) {
         // Not the download's failure, and nothing the user asked for just now: the log keeps it.
@@ -129,7 +130,7 @@ export function useNewSongs({
       ...report.failed.map((f) => `[enrich] ${f.path}: ${f.error}`),
     ]);
     const change = changeOf(report);
-    if (change) notices.undoable(newSongsText(report.enriched), [change]);
+    if (change) notices.undoable(newSongsText(report.enriched, g.titles), [change]);
   }
 
   /** Writes what is ready, if nothing else writes, downloads or checks at this moment. */

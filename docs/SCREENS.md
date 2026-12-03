@@ -329,11 +329,14 @@ sheet opens when the setup closes (never under it).
 - **Titles.** YouTube often says nothing about the song itself, so the file gets the video's title ("Band - Song") and
   the channel as its artist ("BandVEVO"). When a download has ended, and before its songs are listed, filed or looked up, the
   title and the artist that are certain are put right ([Titles](LIBRARY_FORMAT.md#titles)); the list never shows the raw
-  ones. It is part of downloading: no setting, no network, no question. The log says what changed, one line per song; Undo
-  last change has it, and what was undone is not changed by itself again. What is not certain waits for
-  [Clean up song files](#clean-up-song-files). Trouble with it never fails the download. A download that ended with an
-  error (a playlist link with one video that is gone) is not corrected; the clean-up finds its songs. The video's
-  description is not written into the song; its link is.
+  ones. That holds for one link, each link of a queue, a playlist link and a link shared to the phone, and for the songs
+  that came with a download that ended with an error (a playlist link with one video that is gone). While a download runs
+  its songs are in no list, also when the folder is read again (an undo, another folder and back); they come with its end.
+  It is part of downloading: no setting, no network, no question. The log has one line per song ("Title: Glass - Salt
+  Harbour is now Glass"); the log of a queue goes on from link to link. Undo last change has it, and what was undone is not
+  changed by itself again. What is not certain waits for [Clean up song files](#clean-up-song-files). Trouble with it never
+  fails the download. File names keep the video's title, so no message and no player shows a file name where the song has a
+  title. The video's description is not written into the song; its link is.
 - **Failures.** A download that fails gives a toast with Retry and the error row in Settings,
   YouTube. A queue stops at the first failure ("Queue stopped: ...") and that link stays queued. Its
   Retry downloads that link alone; then a toast says how many links still wait ("2 links still
@@ -345,7 +348,7 @@ sheet opens when the setup closes (never under it).
   toast says how many links still wait.
 - **Enrich new downloads** (Settings, Online lookups). Once a download's songs are filed they are looked up in the
   background, and the year, album, genre and lyrics they lack are added when the answer is certain: one change per download,
-  and a toast that says what ("Added to Paper Bloom: year 1998, album Sea Glass, genre Rock, lyrics", "Enriched 3 songs: ...") with
+  and a toast that says what ("Added to Paper Bloom: year 1998, album Sea Glass, genre Rock, lyrics", with the song's title; "Enriched 3 songs: ...") with
   Undo. The download never waits for it and never fails because of it; nothing is said when it is off, offline, or
   nothing certain was found. What was found is written about 11 seconds after the download, in a moment when no download,
   Proton Drive check, undo or other write goes (in a queue, between two links). A download pressed meanwhile starts right after. A song
@@ -410,22 +413,25 @@ cannot be written the playlist is made all the same, and a toast says that its o
 Settings, Tools, **Clean up song files** (shown once a music folder is chosen) opens a sheet over
 Settings, the same on the phone and the PC.
 
-- **First page.** What it is for, what is always kept (one line), and that **Check files** only looks.
+- **First page.** What it is for (extra data, and titles that came from a video), what is never taken out (one line), and
+  that **Check files** only looks.
   While the test library is shown it says that only that library is checked and cleaned. **Last
   clean-up** (how many songs, when) with **Undo**, as long as any of its songs can still be put back,
   whatever changes came after it (a second clean-up that was undone too) and also after a restart. When
   this device has none, one made on another device or before a reinstall is offered and said to be so,
   while its songs are here as it left them.
 - **The check** shows how far it is and has **Stop**; nothing is written.
-- **What was found.** One row per kind with a tick (ticked to begin with), the number of files, the size
+- **What was found.** How many files hold extra data and how many songs have a title or an artist that came from a video,
+  each said only when there are any. Then **Titles and artists** ([below](#titles-and-artists)), when there are any. Then one
+  row per kind of extra data with a tick (ticked to begin with), the number of files, the size
   and one example; under **Genre that is a list of keywords** the whole text of every list that would go, all genre fields of a song
-  together, because a real genre can be among them; the always-kept line; the fields the app does not know, which stay; the files it
+  together, because a real genre can be among them; the line about what is never taken out; the fields the app does not know, which stay; the files it
   could not check, by reason (online only files among them: they are not opened); then the warning. On the
   PC: the files are rewritten and Proton Drive uploads them again; the phone does not fetch them, so run
   it there too once Proton Drive is done. On the phone: nothing sends them, so run it on the PC too;
   keep the app open and the screen on. On both: make a backup; a later change to a song blocks Undo for it.
-  **Clean N files** counts the files the ticked kinds would change and stays off until **I
-  understand these files will be rewritten** is ticked. A library with nothing to take out says
+  **Clean N files** counts the files the ticks would change, a song with extra data and a new title once, and stays off until **I
+  understand these files will be rewritten** is ticked. A library with nothing to take out and no title to put right says
   "Nothing to clean up".
 - **It waits** for a running download, Proton Drive check or other write, and says for which. While it runs no
   download, check or Undo starts (a link is queued instead, a toast says why).
@@ -433,15 +439,35 @@ Settings, the same on the phone and the PC.
   at; running it again goes on with the rest. The song that is playing is left for last: the player
   lets go of it for a moment, it is cleaned in the same batch, and it plays on where it was. The phone's
   screen stays on meanwhile.
-- **The report** lists every cleaned song with what was taken out, what was skipped or failed and why,
+- **The report** says how many titles were put right and lists every song of the run, the new titles first ("Glass", "Title
+  was Glass - Salt Harbour. Took out: comment"; with a new artist "Glass by Salt Harbour"), one row per song, what was skipped or failed and why,
   how many songs had nothing to remove, and **Undo this batch**, which puts every file of the run back
-  exactly. A genre that went is out of the Genre list at once. Files keep their size (the room is left empty), names and playlists are not touched. Three
+  exactly, titles and extra data together. New titles are in every list, in the search, in the queue and in Playing at once, and a genre
+  that went is out of the Genre list. A file that only lost extra data keeps its size (the room is left empty); file names and playlists are not touched. Three
   songs in a row whose rewritten copy does not check out stop the run; a song whose own tags would read
   differently afterwards (a second tag behind the first) is skipped and never counts. A run that stopped
   because the record of changes could not be written says that instead.
 - **The undo of a clean-up**, wherever it is pressed, counts on its button ("Undoing 120 of 2400") and
   keeps the phone's screen on. Until it is done no download and no Proton Drive check starts and no tag edit, move or
   delete is written; a toast says why, before the player lets go of a song. The report can be closed.
+
+### Titles and artists
+
+A part of what the check found, shown only when there is something: songs whose title or artist came from a video
+([Titles](LIBRARY_FORMAT.md#titles)). A row that opens and closes it says how many there are, how many are ticked and how
+many are to check. It starts closed, and open when there is nothing else to choose.
+
+- Two groups: **Sure**, ticked, and **Please check**, unticked, each with how many of it are ticked and **Tick all** or
+  **Untick all** for the whole group. A long group shows 50 rows; each press of **Show more** shows as many again and moves
+  the focus to the first new one. A library of 2,400 such songs opens at once.
+- One row per song: the title as it is, with what goes of it struck through, under it the new title, and the artist (the old
+  one struck through, then the new) when it changes. Under **Please check** also the reason in a few words. A tap anywhere
+  on the row changes the tick. A screen reader hears the title as it is as the name of the tick, then "New title: ...",
+  "Artist now: ... New artist: ..." and the reason.
+- What the check proposed is what is written, and only that. A song that changed since the check is left alone and named in the report. A title
+  that was typed in the app is never proposed. A title that was put back by Undo is proposed again by the next check.
+
+A run with only titles ticked rewrites no other file.
 
 ## Check Proton Drive
 

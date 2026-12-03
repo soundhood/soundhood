@@ -25,6 +25,17 @@ describe("the lines that name a downloaded file", () => {
     expect(kotlin).toEqual(rust);
   });
 
+  it("are told to the page also when the download failed, so that what came gets its titles", () => {
+    const desktop = read("app/src-tauri/src/download.rs");
+    const end = desktop.slice(desktop.indexOf("CommandEvent::Terminated"), desktop.indexOf('"ytdlp:done", code'));
+    expect(end).toContain('emit("ytdlp:files", files)');
+    expect(end).not.toMatch(/if code/);
+    const plugin = read(`${KOTLIN}/YtdlPlugin.kt`);
+    const caught = plugin.slice(plugin.indexOf("catch (e: YoutubeDL.CanceledException)"), plugin.indexOf("fun cancel(invoke"));
+    expect(caught.match(/endedEarly\(/g)).toHaveLength(2);
+    expect(caught).not.toContain("invoke.reject");
+  });
+
   it("decide on the phone, not the files' times alone", () => {
     const plugin = read(`${KOTLIN}/YtdlPlugin.kt`);
     expect(plugin).toContain("DownloadFiles.claimed(");
