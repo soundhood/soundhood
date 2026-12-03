@@ -37,6 +37,8 @@ pub struct DownloadArgs {
   pub ffmpeg: Option<PathBuf>,
   /// `<app config>/cookies.txt`, only when that file exists.
   pub cookies: Option<PathBuf>,
+  /// The songs this link brought already, left alone (`record.rs`): only when there is such a record.
+  pub record: Option<PathBuf>,
   /// Absolute output folder (`<root>/<target folder>`).
   pub out_dir: PathBuf,
 }
@@ -70,6 +72,10 @@ pub fn build(a: &DownloadArgs) -> Result<Vec<String>> {
   if let Some(cookies) = &a.cookies {
     argv.push("--cookies".into());
     argv.push(cookies.to_string_lossy().to_string());
+  }
+  if let Some(record) = &a.record {
+    argv.push("--download-archive".into());
+    argv.push(record.to_string_lossy().to_string());
   }
   let output_template = a.out_dir.join(OUTPUT_TEMPLATE).to_string_lossy().to_string();
   // Order matters: clean the title first, then parse it into `mh_name`.
@@ -268,6 +274,7 @@ mod tests {
       deno: PathBuf::from("/b/deno.exe"),
       ffmpeg: None,
       cookies: None,
+      record: None,
       out_dir: PathBuf::from(DIR),
     }
   }
@@ -353,6 +360,23 @@ mod tests {
       ]
     );
     assert_eq!(argv.len(), 3 + 2 + tail().len());
+  }
+
+  #[test]
+  fn songs_that_came_are_left_alone_only_with_a_record() {
+    let a = DownloadArgs {
+      record: Some(PathBuf::from("/cache/record.txt")),
+      ..base()
+    };
+    let mut want = vec![
+      "--no-playlist",
+      "--js-runtimes",
+      "deno:/b/deno.exe",
+      "--download-archive",
+      "/cache/record.txt",
+    ];
+    want.extend(tail());
+    assert_eq!(build(&a).unwrap(), want);
   }
 
   #[test]

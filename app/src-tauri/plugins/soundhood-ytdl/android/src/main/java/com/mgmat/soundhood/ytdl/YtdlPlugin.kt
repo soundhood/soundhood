@@ -19,6 +19,7 @@ import app.tauri.plugin.JSObject
 import app.tauri.plugin.Plugin
 import com.yausername.ffmpeg.FFmpeg
 import com.yausername.youtubedl_android.YoutubeDL
+import com.yausername.youtubedl_android.YoutubeDLException
 import com.yausername.youtubedl_android.YoutubeDLRequest
 import java.io.File
 import kotlin.concurrent.thread
@@ -29,6 +30,8 @@ class DownloadArgs {
   lateinit var outDir: String
   var playlist: Boolean = false
   var id: String = "dl"
+  /** The songs this link brought already, as yt-dlp's record names them: left alone. null = no record is kept. */
+  var done: List<String>? = null
 }
 
 @InvokeArg
@@ -216,6 +219,24 @@ class YtdlPlugin(private val activity: Activity) : Plugin(activity) {
       val before = DownloadFiles.keys(audioIn(outDir).map { it.name })
       val said = java.util.Collections.synchronizedSet(HashSet<String>())
       val lines = ArrayDeque<String>()
+      val record = args.done?.let { DownloadRecord.begin(activity.cacheDir, it) }
+      // What it brought, also when it failed: a playlist link may have brought some.
+      fun result(exitCode: Int, log: String): JSObject {
+        val files = JSArray()
+        val now = audioIn(outDir).associate { it.name to it.lastModified() }
+        val mine = DownloadFiles.claimed(before, since, now, said.toList())
+        audioIn(outDir)
+          .filter { it.name in mine }
+          .sortedBy { it.lastModified() }
+          .forEach { files.put(it.absolutePath) }
+        Log.i(TAG, "download done: exit $exitCode, ${files.length()} file(s)")
+        return JSObject().apply {
+          put("exitCode", exitCode)
+          put("files", files)
+          put("log", log)
+          put("done", JSArray().apply { record?.let(DownloadRecord::read)?.forEach { put(it) } })
+        }
+      }
       try {
         val titleJunk = "(?i)\\s*[\\(\\[][^\\)\\]]*\\b(official|lyrics?|audio|visuali[sz]er|4k|hd|hq|music video|video|clip|full album|full)\\b[^\\)\\]]*[\\)\\]]"
         val mhNameParse = "%(track)s - %(artist)s:(?P<mh_name>(?!NA - ).+ - (?!NA\$).+)"
@@ -223,6 +244,7 @@ class YtdlPlugin(private val activity: Activity) : Plugin(activity) {
         val noJunkGenre = ":(?P<categories>)(?P<tags>)"
         val req = YoutubeDLRequest(args.url)
         if (args.playlist) req.addOption("--yes-playlist") else req.addOption("--no-playlist")
+        record?.let { req.addOption("--download-archive", it.absolutePath) }
         req.addOption("-f", "bestaudio[ext=m4a]/bestaudio")
         // three-argument options go in as raw command words
         req.addCommands(listOf("--replace-in-metadata", "title", titleJunk, ""))
@@ -255,25 +277,21 @@ class YtdlPlugin(private val activity: Activity) : Plugin(activity) {
           Log.i(TAG, "yt-dlp: $line")
           emit("progress", JSObject().apply { put("id", args.id); put("progress", progress); put("eta", eta); put("line", line) })
         }
-        val files = JSArray()
-        val now = audioIn(outDir).associate { it.name to it.lastModified() }
-        val mine = DownloadFiles.claimed(before, since, now, said.toList())
-        audioIn(outDir)
-          .filter { it.name in mine }
-          .sortedBy { it.lastModified() }
-          .forEach { files.put(it.absolutePath) }
-        val res = JSObject()
-        res.put("exitCode", resp.exitCode)
-        res.put("files", files)
-        res.put("log", (lines.joinToString("\n") + "\n" + resp.err).takeLast(6000))
-        Log.i(TAG, "download done: exit ${resp.exitCode}, ${files.length()} file(s)")
-        invoke.resolve(res)
+        invoke.resolve(result(resp.exitCode, (lines.joinToString("\n") + "\n" + resp.err).takeLast(6000)))
       } catch (e: YoutubeDL.CanceledException) {
         invoke.reject("cancelled")
+      } catch (e: YoutubeDLException) {
+        // yt-dlp's own end with an error.
+        Log.e(TAG, "download failed", e)
+        val tail = lines.joinToString("\n").takeLast(3000)
+        val words = ((e.message ?: e.toString()) + "\n" + tail).take(6000)
+        invoke.resolve(result(1, "").apply { put("error", words) })
       } catch (e: Throwable) {
         Log.e(TAG, "download failed", e)
         val tail = lines.joinToString("\n").takeLast(3000)
         invoke.reject(((e.message ?: e.toString()) + "\n" + tail).take(6000))
+      } finally {
+        record?.delete()
       }
     }
   }
