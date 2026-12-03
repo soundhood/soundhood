@@ -2,10 +2,10 @@
 //!
 //! [`split_genres`] takes the text of a tag apart, [`genre_key`] says when two spellings are one genre,
 //! [`known_genre`] which texts are real genres and what broad genre they belong to, [`listed_genres`]
-//! what a song is listed under, [`is_keyword_list`] which texts are a video's keywords, and
-//! [`is_placeholder`] which stand for no genre. The song lists, the clean-up and everything later that
-//! reads or proposes genres ask here, so they agree. No file is ever changed from here: a tag keeps its
-//! own text.
+//! what a song is listed under, [`is_keyword_list`] which texts are a video's keywords,
+//! [`is_placeholder`] which stand for no genre, and [`genre_tag`] whether a song still lacks one. The song
+//! lists, the clean-up and the lookups ask here, so they agree. No file is ever changed from here: a tag
+//! keeps its own text.
 
 mod table;
 
@@ -13,6 +13,7 @@ pub use table::{known_genre, KnownGenre, BROAD_GENRES};
 
 use crate::index::artists::{fold_name, split_artists};
 use lofty::id3::v1::GENRES;
+use serde::{Deserialize, Serialize};
 use std::collections::HashSet;
 
 /// The upload categories of YouTube that are no music genre. "Comedy" is left out: it is a real
@@ -205,6 +206,33 @@ pub fn is_keyword_list<S: AsRef<str>>(values: &[S]) -> bool {
   let all = split_genres(&joined);
   let unknown = all.iter().filter(|t| broad_of(t).is_none()).count();
   unknown >= KEYWORDS_FROM && unknown * 2 >= all.len()
+}
+
+/// What the genre values of one file say, for a lookup.
+#[derive(Serialize, Deserialize, Clone, Copy, Debug, PartialEq, Eq)]
+#[serde(rename_all = "snake_case")]
+pub enum GenreTag {
+  Missing,
+  /// Nothing but video categories and words for "unknown".
+  Placeholder,
+  /// A video's keywords ([`is_keyword_list`]).
+  Keywords,
+  /// A genre, or a text that may be the user's own: never written over.
+  Real,
+}
+
+/// Reads all genre values of one file together.
+pub fn genre_tag<S: AsRef<str>>(values: &[S]) -> GenreTag {
+  let says = |v: &S| !v.as_ref().trim().is_empty();
+  if !values.iter().any(says) {
+    GenreTag::Missing
+  } else if values.iter().all(|v| split_genres(v.as_ref()).is_empty()) {
+    GenreTag::Placeholder
+  } else if is_keyword_list(values) {
+    GenreTag::Keywords
+  } else {
+    GenreTag::Real
+  }
 }
 
 /// How one genre is written in the app: a numeric code as its name, a known other spelling as the
@@ -568,6 +596,41 @@ mod tests {
       assert!(!is_keyword_list(&[keep]), "{keep}");
     }
     assert!(!is_keyword_list::<&str>(&[]));
+  }
+
+  #[test]
+  fn what_counts_as_no_genre_yet() {
+    use GenreTag::*;
+    for (values, want) in [
+      (&[][..], Missing),
+      (&["", "  "], Missing),
+      (&["Music"], Placeholder),
+      (&["Music", "People & Blogs"], Placeholder),
+      (&["People & Blogs, Music"], Placeholder),
+      (&["n/a"], Placeholder),
+      (&["-"], Placeholder),
+      (&[KEYWORDS], Keywords),
+      (&["Some Band", "Some Album", "dj set"], Keywords),
+      (&["Rock"], Real),
+      (&["17"], Real),
+      (&["Music", "Rock"], Real),
+      (&["Music; Rock"], Real),
+      (&["Rock", "Jazz"], Real),
+      (&["Christmas Music"], Real),
+      (&["Other"], Real),
+      // May be the user's own, so they stay.
+      (&["Dungeon Swing"], Real),
+      (&["Dungeon Swing", "Moon Polka"], Real),
+      (&["dj set"], Real),
+    ] {
+      assert_eq!(genre_tag(values), want, "{values:?}");
+    }
+    for c in VIDEO_CATEGORIES {
+      assert_eq!(genre_tag(&[c]), Placeholder, "{c}");
+    }
+    for b in BROAD_GENRES {
+      assert_eq!(genre_tag(&[b]), Real, "{b}");
+    }
   }
 
   /// `app/src/lib/genres.ts` joins the names this module gives by the same rule.

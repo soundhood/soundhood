@@ -1,4 +1,4 @@
-//! "Enrich songs", the writes: a year and an album into the song's tags, lyrics into a new file beside it.
+//! "Enrich songs", the writes: a year, an album and a genre into the song's tags, lyrics into a new file beside it.
 //! What to write was looked up elsewhere (`enrich`, feature `online`); nothing here reaches the network.
 //!
 //! A whole run is one batch. The tags are one journaled tag edit per song, decided from what the file says
@@ -15,6 +15,7 @@ use super::tagwrite::{
 use super::{companions, fault, journal, undo, Applied, BatchReport, ChangeSummary, Kind};
 use crate::error::{Error, Result};
 use crate::fs;
+use crate::genres::{genre_tag, is_placeholder, GenreTag, BROAD_GENRES};
 use crate::index;
 use crate::lyrics;
 use crate::model::{Library, RelPath, TagSet};
@@ -42,6 +43,9 @@ const YEAR_THERE: &str = "it has a year already, so it was left alone";
 const YEAR_HELD: &str = "the file holds a year the app cannot read whole, so it was left alone";
 const ALBUM_HELD: &str = "the file holds an album the app cannot read whole, so it was left alone";
 const ALBUM_CHANGED: &str = "the album changed since the lookup, so it was left alone";
+const GENRE_THERE: &str = "it has a genre already, so it was left alone";
+const GENRE_CHANGED: &str = "the genre changed since the lookup, so it was left alone";
+const GENRE_HELD: &str = "the file holds a genre the app cannot put back exactly, so it was left alone";
 const LYRICS_FILE_THERE: &str = "there is a lyrics file already, so none was added";
 const LYRICS_THERE: &str = "it has lyrics already, so none were added";
 const NO_WORDS: &str = "the lyrics found cannot be read as lyrics, so none were added";
@@ -104,6 +108,11 @@ pub struct SongLook {
   /// whatever `year` says, it has one, and it is left alone.
   pub year_held: bool,
   pub album_held: bool,
+  /// The genre values as written, with "; " between them, and what they say together.
+  pub genre: String,
+  pub genre_tag: GenreTag,
+  /// As `year_held`: a number, several values, a genre only another tag has.
+  pub genre_held: bool,
   /// The date tag looks like the day a download was put online, not like a year the user gave the song
   /// ([`upload_date`]), and the comment is the link it came from.
   pub uploaded: bool,
@@ -112,7 +121,7 @@ pub struct SongLook {
 impl SongLook {
   fn of(rel: &RelPath, c: &Closer, has_file: bool) -> SongLook {
     let t = &c.tags;
-    let (year_held, album_held) = held(c);
+    let held = held(c);
     SongLook {
       rel: rel.clone(),
       title: t.title.clone(),
@@ -121,8 +130,11 @@ impl SongLook {
       year: t.year.clone(),
       duration_ms: t.duration_ms,
       has_lyrics: has_file || c.lyrics,
-      year_held,
-      album_held,
+      year_held: held.year,
+      album_held: held.album,
+      genre: genre_text(t),
+      genre_tag: genre_tag(&t.genres),
+      genre_held: held.genre,
       uploaded: upload_date(&t.year).is_some() && is_link(&t.comment),
     }
   }
@@ -133,14 +145,29 @@ impl SongLook {
   }
 }
 
-/// Whether the file holds a year, and an album, that the app does not read (see [`SongLook::year_held`]). Another
-/// tag's year counts only while the app reads none that can be one, its album only while it reads none.
-fn held(c: &Closer) -> (bool, bool) {
+fn genre_text(t: &TagRead) -> String {
+  t.genres.join("; ")
+}
+
+/// What the file holds that the app does not read (see [`SongLook::year_held`]).
+struct Held {
+  year: bool,
+  album: bool,
+  genre: bool,
+}
+
+/// Another tag's year counts only while the app reads none that can be one, its album and its genre only while it
+/// reads none. "Other" in an ID3v1 tag is what programs write there for no genre.
+fn held(c: &Closer) -> Held {
   let real = |text: &str| matches!(year_tag(text), YearTag::Real(_));
   let says_year = |text: &str| matches!(year_tag(text), YearTag::Real(_) | YearTag::Unclear);
-  let year = !c.year_exact || (!real(&c.tags.year) && c.others.iter().any(|(y, _)| says_year(y)));
-  let album = !c.album_exact || (c.tags.album.is_empty() && c.others.iter().any(|(_, a)| !a.is_empty()));
-  (year, album)
+  let says_genre = |g: &String| !is_placeholder(g) && !g.eq_ignore_ascii_case("Other");
+  let no_genre = genre_tag(&c.tags.genres) != GenreTag::Real;
+  Held {
+    year: !c.year_exact || (!real(&c.tags.year) && c.others.iter().any(|o| says_year(&o.year))),
+    album: !c.album_exact || (c.tags.album.is_empty() && c.others.iter().any(|o| !o.album.is_empty())),
+    genre: !c.genre_exact || (no_genre && c.others.iter().flat_map(|o| &o.genres).any(says_genre)),
+  }
 }
 
 /// The year of a date written as eight digits, the way a download carries the day its video was put online
@@ -268,6 +295,8 @@ pub struct SongChange {
   pub seen: SongLook,
   pub year: Option<YearWrite>,
   pub album: Option<String>,
+  /// One of [`BROAD_GENRES`]; anything else is not written.
+  pub genre: Option<String>,
   pub lyrics: Option<NewLyrics>,
 }
 
@@ -287,6 +316,7 @@ pub struct EnrichedSong {
   pub path: String,
   pub year: Option<i32>,
   pub album: Option<String>,
+  pub genre: Option<String>,
   /// The new lyrics file's name.
   pub lyrics: Option<String>,
 }
@@ -351,6 +381,7 @@ fn enrich_one(b: &mut Batch, c: &SongChange) -> Option<EnrichedSong> {
     path: rel.to_string(),
     year: None,
     album: None,
+    genre: None,
     lyrics: None,
   };
   let row = Applied {
@@ -360,7 +391,7 @@ fn enrich_one(b: &mut Batch, c: &SongChange) -> Option<EnrichedSong> {
   };
   let before = (b.report.skipped.len(), b.report.failed.len());
   let mut tagged = false;
-  if c.year.is_some() || c.album.is_some() {
+  if c.year.is_some() || c.album.is_some() || c.genre.is_some() {
     let mut notes = Vec::new();
     let outcome = write_fields(b, c, &row, &mut got, &mut notes);
     for reason in notes {
@@ -372,7 +403,7 @@ fn enrich_one(b: &mut Batch, c: &SongChange) -> Option<EnrichedSong> {
       b.record(outcome);
     }
     if !tagged {
-      (got.year, got.album) = (None, None);
+      (got.year, got.album, got.genre) = (None, None, None);
     }
   }
   if b.stopped {
@@ -411,7 +442,7 @@ fn said_once(report: &mut BatchReport, from: (usize, usize)) {
   }
 }
 
-/// The year and the album, as one tag edit. `notes`: why a single field was left alone.
+/// The year, the album and the genre, as one tag edit. `notes`: why a single field was left alone.
 fn write_fields(
   b: &mut Batch,
   c: &SongChange,
@@ -432,7 +463,7 @@ fn write_fields(
       return Err(SONG_CHANGED.to_string());
     }
     // Read for this write: whatever changes after it, the write path sees.
-    let (year_held, album_held) = match tags::read_closer(&abs) {
+    let held = match tags::read_closer(&abs) {
       Ok(closer) if closer.tags == *now => held(&closer),
       Ok(_) => return Err(SONG_CHANGED.to_string()),
       Err(_) => return Err(UNREADABLE_TAGS.to_string()),
@@ -442,7 +473,7 @@ fn write_fields(
       let missing = matches!(year_tag(&now.year), YearTag::Missing | YearTag::NotReal(_));
       if now.year != c.seen.year {
         notes.push(YEAR_CHANGED);
-      } else if year_held {
+      } else if held.year {
         notes.push(YEAR_HELD);
       } else if !missing && !y.replace {
         notes.push(YEAR_THERE);
@@ -453,13 +484,26 @@ fn write_fields(
     }
     if let Some(album) = c.album.as_ref().filter(|a| !a.trim().is_empty()) {
       // Only ever into an empty field.
-      if album_held {
+      if held.album {
         notes.push(ALBUM_HELD);
       } else if now.album.is_empty() && c.seen.album.is_empty() {
         changes.album = Some(album.trim().to_string());
         got.album = Some(album.trim().to_string());
       } else {
         notes.push(ALBUM_CHANGED);
+      }
+    }
+    if let Some(genre) = c.genre.as_ref().filter(|g| BROAD_GENRES.contains(&g.as_str())) {
+      // Never over a genre; what stands for none, or is a video's keywords, goes.
+      if genre_text(now) != c.seen.genre {
+        notes.push(GENRE_CHANGED);
+      } else if held.genre {
+        notes.push(GENRE_HELD);
+      } else if genre_tag(&now.genres) == GenreTag::Real {
+        notes.push(GENRE_THERE);
+      } else {
+        changes.genre = Some(genre.clone());
+        got.genre = Some(genre.clone());
       }
     }
     Ok(changes)

@@ -120,17 +120,24 @@ together: a deleted track comes back in the same folder and the same playlists.
 
 ## Enrich songs
 
-Adds the release year, the album and the lyrics your songs lack. It asks two free services on the internet,
-MusicBrainz and LRCLIB. They get a song's title, artist, album and length, and see your internet address, nothing
-else. Nothing is sent until you turn it on.
+Adds the release year, the album, the genre and the lyrics your songs lack. It asks two free services on the internet,
+MusicBrainz and LRCLIB. They get a song's title, artist, album and length, and see your internet address. MusicBrainz also
+gets back its own public numbers of albums and artists it just named. Nothing else is sent, and nothing until you turn it
+on.
 
 1. Settings, Online lookups: switch **Online lookups** on.
-2. Settings, Tools, **Enrich songs**. Tick what to look up and press **Start**. A big library takes an hour or two. You
+2. Settings, Tools, **Enrich songs**. Tick what to look up and press **Start**. The sheet says about how long it takes: two to three hours for a big library, much less the next time. You
    can close the sheet: it goes on, and a message says when it is done. You can stop and go on another day.
 3. You get three lists. **Sure** is ticked. **Please check** is probably right: tick what is. **Different from
    yours** (only when you ticked that) shows your year and the found one: tick the ones to replace.
 4. Press **Enrich N songs**. The report says what each song got, with **Undo this batch**. Later the same undo
    is on the first page of Enrich songs, under **Last time**.
+
+**Genre** gives each song one of 25 broad genres, such as Rock, Hip-Hop or House & Techno, so that the Genre list of All songs
+works. People vote for genres on MusicBrainz. When at least four votes for the song and its album agree with those for its
+artist, the genre is under **Sure**. "From the artist, not this song" is a guess from the artist alone: look at it first. "Genre
+Rock in place of Music" means the file only held a video's category; a list of a video's keywords is replaced too. A genre
+you have is never changed. Less known songs, and many Italian ones, have too few votes: they stay under "No genre yet".
 
 Lyrics come as a small text file beside the song. A lyrics file you already have is never touched. A year of 1900 or
 older cannot be right, so it counts as missing. A song you downloaded has the year it was put online: the real one is
@@ -141,12 +148,12 @@ as they are.
 answers that are certain; a message says what was added, with **Undo**. While a download or a sync runs, the Undo waits:
 the message comes back. A song you undid is not enriched by itself again.
 
-Do it on the PC. The new lyrics files reach the phone with the next sync. A new year or album often does not, for the
+Do it on the PC. The new lyrics files reach the phone with the next sync. A new year, album or genre often does not, for the
 reason given at the end of [Clean up song files](#clean-up-song-files): run Enrich songs on the phone too.
 
 **What the phone's sync can take back.** Until sync is rebuilt, know these three things:
 
-- It brings songs down before it sends any up. A song that is on Proton Drive already and gets a new year or album **only
+- It brings songs down before it sends any up. A song that is on Proton Drive already and gets a new year, album or genre **only
   on the phone** can change its size. The next sync then puts the old file back, without a message. So do such songs on
   the PC first, wait until Proton Drive has synced, sync the phone, and only then run Enrich songs on the phone for what
   it still lacks. New downloads on the phone are safe: they are written before the first sync takes them up, or they get

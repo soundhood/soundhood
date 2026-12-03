@@ -123,11 +123,12 @@ It has three parts, all in `tools/screenshot/` (the spec table is in
   alone, the undo, what waits for what, new downloads with and without the setting and in a queue, the keyboard, 360 px
   at 130 % text. The writes are the core's: `core/tests/writepath_enrich.rs` (each format, every reason a song is left
   alone, lyrics that never go over anything, also when a file appears at the last moment, the undo),
-  `core/tests/writepath_enrich_held.rs` (years and albums the app cannot read whole, the net under every tag edit, that
-  ordinary files pass it) and `core/tests/kill_enrich.rs` (a crash at every step of both). Which files a download brought:
+  `core/tests/writepath_enrich_held.rs` (years, albums and genres the app cannot read whole, the net under every tag edit, that
+  ordinary files pass it, a genre that goes there and back to the letter in every kind of file) and `core/tests/kill_enrich.rs` (a crash at every step of both). Which files a download brought:
   `core/src/ytdlp/files.rs`; `tools/lint/download-lines.test.mjs` holds the phone's Kotlin to the same list, and `download-genre.test.mjs` the option that keeps categories and keywords out of the genre. The host's half (`app/src-tauri/src/enrich/tests.rs`: the
   switches, results, picks, a restart, switching off in the middle) runs over a generated library with answers made in
-  the test. Nothing in any of them goes online.
+  the test. The genre rules: `core/src/enrich/genre.rs` and `core/src/enrich/tests/genres.rs`, with made-up votes only (real
+  ones may not be copied into the repository, [LEGAL](../LEGAL.md)). Nothing in any of them goes online.
 - **What the phone asks of rclone.** `plugins/soundhood-ytdl/src/sync.rs` puts the arguments together and
   its tests hold them word for word, with the files each direction may and may not carry: above all no
   journal over another. rclone itself is not run by a test.

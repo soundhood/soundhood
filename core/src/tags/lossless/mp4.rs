@@ -363,11 +363,15 @@ impl Meta {
 
   /// The atoms of `f` are the one [`write`] makes of `value`, which the app read from them.
   pub(super) fn exact(&self, f: Field, value: &str) -> bool {
-    if !self.has_ilst || matches!(f, Field::Genre | Field::Comment) {
+    if !self.has_ilst || f == Field::Comment {
       return true;
     }
     let mut held = Vec::new();
     for atom in self.atoms.iter().filter(|a| a.field == Some(f)) {
+      // A genre as a number is not what the writer makes, whatever its data says.
+      if atom.kind != kind_of(f) {
+        return false;
+      }
       match texts(&atom.bytes) {
         Some(texts) => held.extend(texts.into_iter().filter(|t| !t.trim().is_empty())),
         None => return false,

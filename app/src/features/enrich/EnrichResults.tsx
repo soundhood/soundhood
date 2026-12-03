@@ -66,7 +66,7 @@ export function EnrichResults() {
     <>
       {enrich.error && <ErrorRow title={enrich.error.title} detail={enrich.error.detail} />}
       {count === 0 ? (
-        <EmptyState icon="done" title="Nothing new found" text="No certain answer for what your songs lack. A wrong year or wrong lyrics would be worse than none." />
+        <EmptyState icon="done" title="Nothing new found" text="No certain answer for what your songs lack. A wrong answer would be worse than none." />
       ) : (
         <p className="SheetNote" role="status">
           {`Found something for ${songCount(count)}. Nothing is changed yet.`}

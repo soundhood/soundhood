@@ -15,7 +15,8 @@
 //!
 //! A field is edited only while Undo could bring its items back: the items the file holds for it must be the ones
 //! this writer would make of the value the app read from them (`Format::exact`), since that value is all the
-//! journal keeps. A year in a frame the app does not read, or an album of another data type, is refused.
+//! journal keeps. A year in a frame the app does not read, an album of another data type or a genre as a number is
+//! refused.
 //!
 //! The snapshots come from small parsers here (MP4 boxes, ID3v2 frames, FLAC blocks, Ogg pages),
 //! not from lofty, so a lofty parse that drops something cannot hide its own loss.
@@ -308,24 +309,29 @@ impl Format {
   }
 }
 
-/// Whether the year and the album of the file at `path` are held just as the app reads them (`read`). A file the
-/// tag writer does not change at all holds nothing it could lose.
-pub(super) fn year_and_album_exact(path: &Path, read: &super::TagRead) -> Result<[bool; 2]> {
+/// Whether the year, the album and the genre of the file at `path` are held just as the app reads them (`read`). A
+/// file the tag writer does not change at all holds nothing it could lose.
+pub(super) fn found_fields_exact(path: &Path, read: &super::TagRead) -> Result<[bool; 3]> {
+  let fields = [
+    (Field::Year, read.year.as_str()),
+    (Field::Album, &read.album),
+    (Field::Genre, &read.genre),
+  ];
   super::guarded(path, || match Format::of(path) {
-    Ok(format) => match format.exact(path, [(Field::Year, &read.year), (Field::Album, &read.album)]) {
-      Err(Error::Refused(_) | Error::Tag(_)) => Ok([true; 2]),
+    Ok(format) => match format.exact(path, fields) {
+      Err(Error::Refused(_) | Error::Tag(_)) => Ok([true; 3]),
       exact => exact,
     },
-    Err(Error::Refused(_)) => Ok([true; 2]),
+    Err(Error::Refused(_)) => Ok([true; 3]),
     Err(e) => Err(e),
   })
 }
 
-/// `held` is the text the writer would make of `value`. A year and an album must be it to the letter; around the
-/// other fields' text spaces may be lost, as the app has always trimmed them.
+/// `held` is the text the writer would make of `value`. A year, an album and a genre must be it to the letter; around
+/// the other fields' text spaces may be lost, as the app has always trimmed them.
 fn same_text(f: Field, held: &str, value: &str) -> bool {
   match f {
-    Field::Year | Field::Album => held == value,
+    Field::Year | Field::Album | Field::Genre => held == value,
     _ => held.trim() == value,
   }
 }
@@ -391,6 +397,7 @@ fn ensure_exact(path: &Path, wanted: &Wanted, exact: impl Fn(Field, &str) -> boo
     (Field::Artist, &r.artist),
     (Field::Album, &r.album),
     (Field::AlbumArtist, &r.album_artist),
+    (Field::Genre, &r.genre),
     (Field::Year, &r.year),
   ];
   match read.iter().find(|(f, v)| wanted.touches(*f) && !exact(*f, v)) {

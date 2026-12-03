@@ -17,11 +17,11 @@ export function LookupsGroup() {
       />
       {prefs.lookups && (
         <>
-          <SwitchRow label="MusicBrainz" help="Release years and albums, from musicbrainz.org" checked={prefs.musicbrainz} onChange={prefs.setMusicbrainz} />
+          <SwitchRow label="MusicBrainz" help="Release years, albums and genres, from musicbrainz.org" checked={prefs.musicbrainz} onChange={prefs.setMusicbrainz} />
           <SwitchRow label="LRCLIB" help="Lyrics, from lrclib.net" checked={prefs.lrclib} onChange={prefs.setLrclib} />
           <SwitchRow
             label="Enrich new downloads"
-            help="After a download, adds the year, album and lyrics its songs lack, when the answer is certain. A message says what, with Undo."
+            help="After a download, adds the year, album, genre and lyrics its songs lack, when the answer is certain. A message says what, with Undo."
             checked={prefs.newDownloads}
             onChange={prefs.setNewDownloads}
           />

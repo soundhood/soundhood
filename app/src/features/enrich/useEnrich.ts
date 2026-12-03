@@ -19,6 +19,7 @@ import type { HeldPlayback, Setter, Track } from "../../lib/types";
 import type { CleanProgress } from "../clean/cleanProgress";
 import { lookProgress, lookupProgress, NO_LOOKUP, writeProgress } from "./enrichProgress";
 import {
+  countsLine,
   endedText,
   ENRICHING,
   enrichOutcome,
@@ -66,11 +67,11 @@ type EnrichArgs = {
 /** An error as one plain line. */
 export const plain = (err: unknown) => String(err).split("\n")[0].slice(0, 200);
 
-/** The list as the index has it now, its years taken over: what was written shows without a scan. */
-export async function takeYears(lib: string, folderRef: MutableRefObject<string>, setAllTracks: Setter<Track[]>) {
+/** The list as the index has it now, its years and genres taken over: what was written shows without a scan. */
+export async function takeWritten(lib: string, folderRef: MutableRefObject<string>, setAllTracks: Setter<Track[]>) {
   try {
     const tracks = await invoke<Track[]>("list_tracks", { dir: lib });
-    if (folderRef.current === lib) setAllTracks((prev) => withDetails(prev, tracks));
+    if (folderRef.current === lib) setAllTracks((prev) => withDetails(prev, tracks, true));
   } catch {
     /* the next scan brings them */
   }
@@ -97,7 +98,7 @@ export function useEnrich({
   const [open, setOpen] = useState(false);
   const [step, setStep] = useState<EnrichStep>("start");
   const [look, setLook] = useState<EnrichLook | null>(null);
-  const [choice, setChoice] = useState<Choice>({ years: true, albums: true, lyrics: true, recheck: false });
+  const [choice, setChoice] = useState<Choice>({ years: true, albums: true, genres: true, lyrics: true, recheck: false });
   const [found, setFound] = useState<Found | null>(null);
   const [ticked, setTicked] = useState<ReadonlySet<string>>(new Set());
   const [last, setLast] = useState<ChangeSummary | null>(null);
@@ -240,7 +241,7 @@ export function useEnrich({
   /** On the results of a lookup that ended early: the same again. What is known comes from what was kept. */
   async function goOn() {
     if (stepRef.current !== "found" || !found) return;
-    const same = { years: found.years, albums: found.albums, lyrics: found.lyrics, recheck: found.recheck };
+    const same = { years: found.years, albums: found.albums, genres: found.genres, lyrics: found.lyrics, recheck: found.recheck };
     setChoice(same);
     await ask(same);
   }
@@ -273,7 +274,7 @@ export function useEnrich({
     appendLog([`[enrich] ${endedText(note)}`]);
     if (!openRef.current || stepRef.current !== "asking") {
       const text = endedText(note);
-      notices.notify(note.years || note.albums || note.lyrics ? { text, action: { label: "Show", onClick: () => void showResults() } } : { text });
+      notices.notify(countsLine(note) ? { text, action: { label: "Show", onClick: () => void showResults() } } : { text });
       return;
     }
     if (note.error) {
@@ -391,7 +392,7 @@ export function useEnrich({
     }
     busyRef.current = "";
     edits.endWriting();
-    await takeYears(lib, folderRef, setAllTracks);
+    await takeWritten(lib, folderRef, setAllTracks);
     await refreshLastChange(lib);
     if (!whole) {
       setError({ title: "Nothing was written", detail: failure });

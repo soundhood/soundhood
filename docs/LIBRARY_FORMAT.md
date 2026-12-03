@@ -264,7 +264,7 @@ again) is offered, if three of its files, read here, hold its `file_hash_after`.
 
 ### Enrichments
 
-"Enrich songs" and "Enrich new downloads" write what a lookup found: a release year and an album into a song's
+"Enrich songs" and "Enrich new downloads" write what a lookup found: a release year, an album and a genre into a song's
 tags, lyrics into a new file beside it. A whole run is one batch, every entry with `source: "enrich"`:
 
 - one `tags` entry per song whose tags changed, exactly a tag edit (above), with the label "Enriched <file name>";
@@ -276,9 +276,15 @@ when the user ticked another year; one that changed since the lookup is left alo
 format and the file have (`©day`, `TDRC`, `TYER`, `DATE`, `YEAR`). A date of exactly eight digits on a new download is
 the day it was put online: a certain answer may take its place.
 
+A genre is one of the 25 [broad genres](#genres), one text, in the field the format has for it (`©gen`, `TCON`,
+`GENRE`). It is written only where there is none yet: an empty field, a video category or a word for "unknown", or a list
+of keywords, which it takes the place of. Any other genre text stays.
+
 A year or album the file holds in a form the app does not read whole (TYER in an ID3v2.4 tag, a full date in TYER, two
 year fields, an m4a field of another data type, one that only an ID3v1 or APE tag has) counts as there and is never
-written. The same holds under every tag edit: a title, artist, album, album artist or year whose stored form could not
+written. The same goes for a genre whose text Undo could not put back to the letter: a number, several values (also of keywords),
+spaces around it, or one only another tag has; the clean-up can take a list of keywords with several values out, and its
+Undo is byte exact. The same holds under every tag edit: a title, artist, album, album artist, genre or year whose stored form could not
 be made again from the journaled value is not changed, with a plain reason.
 
 Undo puts the tags back and takes the lyrics file to the bin, each only while it is as the enrichment left it, the
@@ -287,7 +293,7 @@ lyrics file byte for byte. As for a clean-up, the undo may be run again for the 
 does not know `kind: lyrics` skips those lines.
 
 Results that wait are not kept in the library: what an earlier lookup found is worked out again from the engine's cache
-(`enrich-cache.sqlite` in the app data folder, with the answers, lyrics text among them, for at most 180 days), and
+(`enrich-cache.sqlite` in the app data folder, with the answers, lyrics text and MusicBrainz' genre votes among them, for at most 180 days), and
 `library-<root hash>-lookup.json` beside the index says only what was asked.
 
 ## Bins
@@ -387,6 +393,10 @@ tag keeps its own text.
 The 25 broad genres, as they are shown and written: Rock, Metal, Punk, Indie & Alternative, Pop, Singer-Songwriter,
 Italian Songwriters, Folk, Country, Blues, Jazz, Soul & R&B, Funk & Disco, Hip-Hop, Electronic, House & Techno,
 Drum & Bass and Dubstep, Ambient, Reggae, Dub, Classical, Film & Game Music, Latin, World, Vocal & Easy Listening.
+
+**A song with no genre yet**, for a lookup: its genre texts are missing, only video categories and words for "unknown", or
+a list of keywords. A lookup finds one broad genre from votes of MusicBrainz' users; the votes themselves are never
+written to a file.
 
 New downloads carry a genre only when the site itself gives one, or the downloaded file has one: never a video's
 category or keywords.

@@ -47,8 +47,13 @@ pub enum Request {
     studio: bool,
     offset: u32,
   },
-  /// The first release date of an album or single, by the public id from the answer before.
+  /// The first release date of an album or single and what it and its artists were voted to be, by the public id
+  /// from the answer before.
   ReleaseGroup {
+    id: String,
+  },
+  /// What an artist was voted to be, by the public id from an answer before.
+  Artist {
     id: String,
   },
   LyricsGet {
@@ -71,7 +76,7 @@ const MAX_FIELD: usize = 200;
 impl Request {
   pub fn service(&self) -> Service {
     match self {
-      Request::Recordings { .. } | Request::ReleaseGroup { .. } => Service::Musicbrainz,
+      Request::Recordings { .. } | Request::ReleaseGroup { .. } | Request::Artist { .. } => Service::Musicbrainz,
       Request::LyricsGet { .. } | Request::LyricsSearch { .. } => Service::Lrclib,
     }
   }
@@ -80,7 +85,7 @@ impl Request {
   pub fn max_bytes(&self) -> usize {
     match self {
       Request::Recordings { .. } => 2 << 20,
-      Request::ReleaseGroup { .. } => 256 << 10,
+      Request::ReleaseGroup { .. } | Request::Artist { .. } => 512 << 10,
       Request::LyricsGet { .. } => 1 << 20,
       Request::LyricsSearch { .. } => 4 << 20,
     }
@@ -116,8 +121,12 @@ impl Request {
         ("/ws/2/recording", params)
       }
       Request::ReleaseGroup { id } => {
-        let id = encode(id);
-        return format!("https://{}/ws/2/release-group/{id}?fmt=json", self.service().host());
+        let path = format!("/ws/2/release-group/{}?inc=genres+artist-credits&fmt=json", encode(id));
+        return format!("https://{}{path}", self.service().host());
+      }
+      Request::Artist { id } => {
+        let path = format!("/ws/2/artist/{}?inc=genres&fmt=json", encode(id));
+        return format!("https://{}{path}", self.service().host());
       }
       Request::LyricsGet {
         title,
@@ -674,7 +683,12 @@ mod tests {
     let r = Request::ReleaseGroup { id: "../../x?y".into() };
     assert_eq!(
       r.url(),
-      "https://musicbrainz.org/ws/2/release-group/..%2F..%2Fx%3Fy?fmt=json"
+      "https://musicbrainz.org/ws/2/release-group/..%2F..%2Fx%3Fy?inc=genres+artist-credits&fmt=json"
+    );
+    let r = Request::Artist { id: "a b/..".into() };
+    assert_eq!(
+      r.url(),
+      "https://musicbrainz.org/ws/2/artist/a%20b%2F..?inc=genres&fmt=json"
     );
     let long = Request::LyricsSearch {
       title: "x".repeat(5000),

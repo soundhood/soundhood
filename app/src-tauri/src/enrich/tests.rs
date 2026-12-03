@@ -71,12 +71,30 @@ fn knows_all(r: &Request) -> Answer {
     Request::Recordings {
       title, artist, to_ms, ..
     } => reply(200, recordings(title, artist, length(*to_ms), 1998)),
-    Request::ReleaseGroup { .. } => reply(200, serde_json::json!({"id": "x", "first-release-date": "1998-01-01"})),
+    // "An Album" was voted rock, and so was whoever it is by.
+    Request::ReleaseGroup { id } => reply(200, album(id, &[("hard rock", 6)], &[("rock", 9)])),
+    Request::Artist { id } => reply(200, serde_json::json!({"id": id, "genres": voted(&[("rock", 9)])})),
     Request::LyricsGet {
       title, artist, seconds, ..
     } => reply(200, words(title, artist, *seconds)),
     Request::LyricsSearch { .. } => reply(200, serde_json::json!([])),
   }
+}
+
+fn voted(list: &[(&str, u32)]) -> serde_json::Value {
+  list
+    .iter()
+    .map(|(name, count)| serde_json::json!({"name": name, "count": count}))
+    .collect()
+}
+
+/// The album with this id, by the artist [`recordings`] gives it.
+fn album(id: &str, votes: &[(&str, u32)], artists: &[(&str, u32)]) -> serde_json::Value {
+  let n = u64::from_str_radix(&id[24..], 16).unwrap();
+  let by = serde_json::json!({"id": uuid(n / 8 * 8 + 5), "name": "x", "genres": voted(artists)});
+  serde_json::json!({
+    "id": id, "first-release-date": "1998-01-01", "genres": voted(votes), "artist-credit": [{"name": "x", "artist": by}]
+  })
 }
 
 /// The length of the song a question is about: lengths up to 30 s off are asked for with it.
@@ -196,6 +214,20 @@ impl Bench {
     )
   }
 
+  fn set_genre(&self, song: &SongLook, genre: &str) {
+    use soundhood_core::ingest::tagwrite;
+    let changes = soundhood_core::TagSet {
+      genre: Some(genre.into()),
+      ..Default::default()
+    };
+    let op = soundhood_core::ingest::Op::WriteTags {
+      rel: song.rel.clone(),
+      changes,
+    };
+    let r = tagwrite::apply(&self.core.lib, vec![op], &tagwrite::ApplyOptions::default());
+    assert!(r.failed.is_empty(), "{:?}", r.failed);
+  }
+
   fn set_year(&self, song: &SongLook, year: &str) {
     self.set_year_and_comment(song, year, None);
   }
@@ -222,6 +254,7 @@ fn pick(path: &str) -> Pick {
     path: path.into(),
     year: true,
     album: true,
+    genre: true,
     lyrics: true,
   }
 }
@@ -327,6 +360,7 @@ fn results_are_there_after_a_restart_without_asking_anyone() {
   let words_only = Pick {
     year: false,
     album: false,
+    genre: false,
     ..pick(&target)
   };
   let writing = Writing {
@@ -402,7 +436,7 @@ fn the_day_a_download_was_put_online_is_no_year_of_the_users() {
     (1998, YearWas::Upload, "20190301", true)
   );
   assert_eq!(serde_json::to_value(y.was).unwrap(), "upload");
-  let l = lacking(&[b.songs().into_iter().find(|s| s.rel == song.rel).unwrap()]);
+  let l = lacking(&[b.songs().into_iter().find(|s| s.rel == song.rel).unwrap()], None);
   assert!(l[0].year, "its year is looked up");
   let mut songs = found.songs.clone();
   let r = b.apply(&mut songs, &[pick(path)]).unwrap();
@@ -491,7 +525,7 @@ fn what_the_file_holds_unread_is_never_asked_about() {
   let quiet = b.enricher(allowed, |_| panic!("nobody is asked"));
   let found = look_up(&b.core, &quiet, years, Some(&only), &never, &|_| {}).unwrap();
   assert!(found.songs.is_empty() && found.ended.complete == 1);
-  assert!(!lacking(std::slice::from_ref(&now))[0].year);
+  assert!(!lacking(std::slice::from_ref(&now), None)[0].year);
   // With its album missing the song is asked about, and only the album comes of it.
   let found = b.look_up(Ask { albums: true, ..years }, knows_all);
   let view = found.view();
@@ -518,6 +552,7 @@ fn what_the_user_took_back_is_not_enriched_by_itself_again() {
   let words_only = Pick {
     year: false,
     album: false,
+    genre: false,
     ..picks[0].clone()
   };
   let r = b.apply(&mut songs, &[words_only]).unwrap();
@@ -687,11 +722,23 @@ fn the_test_library_and_an_empty_choice_are_refused() {
     library_dir: String::new(),
     years,
     albums: false,
+    genres: true,
     lyrics: true,
     recheck,
   };
   assert!(args(true, true).ask().recheck_years);
   assert!(!args(false, true).ask().recheck_years, "only with the years");
+  assert!(args(false, false).ask().genres && Ask::missing().genres);
+  let only_genres = Ask {
+    genres: true,
+    ..Ask::default()
+  };
+  std::fs::remove_file(b.core.lib.root.join(MARKER)).unwrap();
+  assert_eq!(may_look_up(&b.core, &only_genres), Ok(()));
+  // What an earlier version noted for a restart has no word of genres.
+  let before = r#"{"years":true,"albums":false,"lyrics":true,"recheck_years":false}"#;
+  std::fs::write(pending_file(&b.core), before).unwrap();
+  assert_eq!(read_pending(&b.core).map(|a| (a.years, a.genres)), Some((true, false)));
 }
 
 /// New downloads: only what is sure, only these files, and only missing fields.
@@ -782,11 +829,154 @@ fn what_the_library_lacks_is_counted_by_combination() {
   let b = Bench::new();
   let song = b.song();
   b.set_year(&song, "1900");
-  let all = lacking(&b.songs());
+  let all = lacking(&b.songs(), None);
   assert_eq!(all.iter().map(|l| l.songs).sum::<usize>(), 12);
   assert!(all.iter().all(|l| l.lyrics), "the fixture songs have no lyrics");
   let mine = all.iter().find(|l| l.year && l.album && l.lyrics).unwrap();
   assert!(mine.songs >= 1, "1900 is no year");
+}
+
+const GENRES: Ask = Ask {
+  years: false,
+  albums: false,
+  lyrics: false,
+  genres: true,
+  recheck_years: false,
+};
+
+const KEYWORDS: &str = "Some Band, Some Album, deep house mix, deep house, dj set";
+
+/// What counts as no genre is proposed and written, and one Undo brings each text back; a genre is never asked about.
+#[test]
+fn a_genre_goes_where_there_is_none_and_nowhere_else() {
+  let b = Bench::new();
+  let mut with_names = b.songs();
+  with_names.retain(|s| !s.title.is_empty() && !s.artist.is_empty());
+  let texts = ["", "Music", KEYWORDS, "Jazz", "Dungeon Swing", "Music; Rock"];
+  let songs: Vec<SongLook> = with_names.into_iter().take(texts.len()).collect();
+  assert_eq!(songs.len(), texts.len());
+  for (s, text) in songs.iter().zip(texts) {
+    b.set_genre(s, text);
+  }
+  let found = b.look_up(GENRES, knows_all);
+  let view = found.view();
+  assert!(view.genres && !view.years);
+  let of = |i: usize| view.songs.iter().find(|s| s.path == songs[i].rel.as_str());
+  for (i, was) in [(0, "missing"), (1, "placeholder"), (2, "keywords")] {
+    let g = of(i).unwrap().genre.as_ref().unwrap();
+    assert_eq!((g.genre.as_str(), g.had.as_str(), g.sure), ("Rock", texts[i], true));
+    assert_eq!(serde_json::to_value(g.was).unwrap(), was);
+    assert!(g.why.contains("votes on MusicBrainz"), "{}", g.why);
+  }
+  for (i, text) in texts.iter().enumerate().skip(3) {
+    assert!(of(i).is_none(), "{text}");
+  }
+  assert_eq!(found.songs.len(), 3);
+  // Certain, so a new download would get it by itself, also in place of a stand-in.
+  assert_eq!(found.songs.iter().cloned().filter_map(FoundSong::only_sure).count(), 3);
+
+  let mut left = found.songs.clone();
+  let picks: Vec<Pick> = songs.iter().map(|s| pick(s.rel.as_str())).collect();
+  let r = b.apply(&mut left, &picks).unwrap();
+  assert!(left.is_empty());
+  assert_eq!(r.enriched.len(), 3);
+  assert!(r.enriched.iter().all(|e| e.genre.as_deref() == Some("Rock")));
+  let wire = serde_json::to_value(&r).unwrap();
+  assert_eq!(wire["enriched"][0]["genre"], "Rock");
+  let genre = |s: &SongLook| tags::read(&b.core.lib.abs(&s.rel)).unwrap().genre;
+  // The list of songs has it at once.
+  let listed = |s: &SongLook| {
+    let all = b.core.tracks().unwrap();
+    let abs = b.core.lib.abs(&s.rel);
+    let track = all.into_iter().find(|t| Path::new(&t.path) == abs).unwrap();
+    track.genres
+  };
+  for s in &songs[..3] {
+    assert_eq!((genre(s).as_str(), listed(s)), ("Rock", vec!["Rock".to_string()]));
+  }
+  assert!(b.look_up(GENRES, |_| panic!("nothing lacks a genre")).songs.is_empty());
+  b.core.undo_batch(&r.report.batch).unwrap();
+  for (s, text) in songs.iter().zip(texts) {
+    assert_eq!(genre(s), text);
+  }
+  assert!(listed(&songs[1]).is_empty());
+}
+
+/// A genre that is only likely is shown, and never written by itself.
+#[test]
+fn a_likely_genre_waits_for_the_user() {
+  let b = Bench::new();
+  let song = b.song();
+  b.set_genre(&song, "");
+  // Nobody voted for the song or its album.
+  let found = b.look_up(GENRES, |r| match r {
+    Request::ReleaseGroup { id } => reply(200, album(id, &[], &[("rock", 9)])),
+    r => knows_all(r),
+  });
+  let view = found.view();
+  let g = view_of(&view, song.rel.as_str()).genre.as_ref().unwrap();
+  assert_eq!((g.genre.as_str(), g.sure), ("Rock", false));
+  assert!(g.why.starts_with("From the artist, not this song"), "{}", g.why);
+  assert!(found
+    .songs
+    .into_iter()
+    .filter_map(FoundSong::only_sure)
+    .next()
+    .is_none());
+}
+
+/// A genre the user gave the song after the lookup stays.
+#[test]
+fn a_genre_given_meanwhile_stays() {
+  let b = Bench::new();
+  let song = b.song();
+  b.set_genre(&song, "Music");
+  let mut found = b.look_up(GENRES, knows_all);
+  b.set_genre(&song, "Jazz");
+  let r = b.apply(&mut found.songs, &[pick(song.rel.as_str())]).unwrap();
+  assert!(r.enriched.is_empty());
+  let reason = "the genre changed since the lookup, so it was left alone";
+  assert_eq!(r.report.skipped[0].reason, reason);
+  assert_eq!(tags::read(&b.core.lib.abs(&song.rel)).unwrap().genre, "Jazz");
+  assert!(found.songs.is_empty(), "nothing is left to offer");
+}
+
+/// The time is counted from what would really be asked: what is kept is not asked again, and the songs of an album
+/// share one question.
+#[test]
+fn what_is_kept_is_counted_as_kept() {
+  let b = Bench::new();
+  let song = b.song();
+  b.set_genre(&song, "");
+  let mine = |cache: Option<&Cache>| {
+    let now = b.songs().into_iter().find(|s| s.rel == song.rel).unwrap();
+    lacking(&[now], cache)[0]
+  };
+  let l = mine(Some(&b.cache()));
+  assert!(l.genre && !l.kept_genre && !l.kept_search && l.place == Some(0));
+  b.look_up(GENRES, knows_all);
+  let l = mine(Some(&b.cache()));
+  assert!(l.genre && l.kept_genre && l.kept_search && !l.kept_lyrics);
+  assert!(!mine(None).kept_search);
+  let wire = serde_json::to_value(l).unwrap();
+  assert_eq!((&wire["genre"], &wire["kept_search"]), (&true.into(), &true.into()));
+  // Songs of one album by one artist have one number; songs without an album each their own.
+  let all = lacking(&b.songs(), None);
+  let places: std::collections::HashSet<usize> = all.iter().filter_map(|l| l.place).collect();
+  let albums: std::collections::HashSet<(String, String)> = b
+    .songs()
+    .into_iter()
+    .map(
+      |s| match s.album.is_empty() || s.title.is_empty() || s.artist.is_empty() {
+        true => (s.rel.to_string(), String::new()),
+        false => (s.artist, s.album),
+      },
+    )
+    .collect();
+  assert!(
+    places.len() <= albums.len() && places.len() >= 2,
+    "{places:?} {albums:?}"
+  );
 }
 
 #[test]

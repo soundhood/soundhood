@@ -21,7 +21,7 @@ import type { TrackEdits } from "../../hooks/useTrackEdits";
 import { journaled } from "../../lib/journal";
 import type { Setter, Track } from "../../lib/types";
 import { ENRICHING_NEW, leftArriving, leftPlaying, newSongsText, notReached, type EnrichReport, type FoundSong, type Pick } from "./enrichWords";
-import { plain, takeYears } from "./useEnrich";
+import { plain, takeWritten } from "./useEnrich";
 
 /** What the downloads see of it: a download was filed; the short write that goes now, if one does. */
 export type NewSongs = { filed: (lib: string, paths: string[]) => void; whenIdle: () => Promise<void> };
@@ -60,7 +60,7 @@ const TRIES = 5;
 type Group = { lib: string; picks: Pick[]; tries: number; at: number; playing: boolean; batch: string | null };
 
 /** Nothing that would change a song's own file. */
-const lyricsOnly = (picks: Pick[]): Pick[] => picks.filter((p) => p.lyrics).map((p) => ({ ...p, year: false, album: false }));
+const lyricsOnly = (picks: Pick[]): Pick[] => picks.filter((p) => p.lyrics).map((p) => ({ ...p, year: false, album: false, genre: false }));
 
 export function useNewSongs({
   newSongsRef,
@@ -96,7 +96,7 @@ export function useNewSongs({
       try {
         const r = await invoke<{ songs: FoundSong[] }>("enrich_new", { args: { libraryDir: next.lib, paths: next.paths } });
         if (!wantedRef.current) continue;
-        const all = r.songs.map((s) => ({ path: s.path, year: !!s.year, album: !!s.album, lyrics: !!s.lyrics }));
+        const all = r.songs.map((s) => ({ path: s.path, year: !!s.year, album: !!s.album, genre: !!s.genre, lyrics: !!s.lyrics }));
         const picks = next.syncs === syncs.current ? all : lyricsOnly(all);
         if (picks.length) toWrite.current.push({ lib: next.lib, picks, tries: 0, at: next.at + SETTLED_MS, playing: false, batch: null });
         writeRef.current();
@@ -162,7 +162,7 @@ export function useNewSongs({
     })();
     void writing.current.then(async () => {
       writeRef.current(); // found meanwhile
-      await takeYears(lib, folderRef, setAllTracks);
+      await takeWritten(lib, folderRef, setAllTracks);
       await refreshLastChange(lib);
     });
   }

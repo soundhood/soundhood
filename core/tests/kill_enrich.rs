@@ -7,6 +7,7 @@
 mod support;
 
 use soundhood_core::fixtures::FixtureReport;
+use soundhood_core::genres::GenreTag;
 use soundhood_core::ingest::fault::CRASH_ENV;
 use soundhood_core::ingest::tagwrite::{apply, cleanup_orphans, ApplyOptions};
 use soundhood_core::ingest::{
@@ -75,6 +76,7 @@ fn write(lib: &Library, songs: &[RelPath], what: &str) -> EnrichReport {
     .songs
     .into_iter()
     .map(|seen| SongChange {
+      genre: (what == "tags" && seen.genre_tag != GenreTag::Real).then(|| "Rock".to_string()),
       seen,
       year: (what == "tags").then_some(YearWrite {
         year: 1998,

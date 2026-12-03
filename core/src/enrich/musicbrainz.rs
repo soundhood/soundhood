@@ -1,10 +1,12 @@
-//! Reading MusicBrainz' answers and deciding the first release year and the album.
+//! Reading MusicBrainz' answers: which recordings are the song ([`matched`]), and from those the first release year
+//! and the album. The genre is decided from the votes of the same recordings (`genre`).
 //!
 //! Only official releases count. Recordings are told apart by title, artist, version and length;
 //! what does not agree is dropped, and when the rest does not settle the year, there is no year.
 //! MusicBrainz' own `first-release-date` of a recording is not used: it is wrong now and then (a
 //! live recording dated by the studio album), so the dates of the releases are read instead.
 
+use super::genre::{Album, Evidence, VotedIn, Votes};
 use super::text::{self, same_guests, Agree, Agreed, Credit, Extra, Kind, Place, Reading, Title};
 use super::{Confidence, MbIds, Reason, ReasonCode};
 use serde::{Deserialize, Serialize};
@@ -76,6 +78,7 @@ pub(crate) struct Recording {
   #[serde(rename = "artist-credit")]
   artist_credit: Option<Vec<CreditIn>>,
   releases: Option<Vec<ReleaseIn>>,
+  tags: Option<Vec<VotedIn>>,
 }
 
 #[derive(Deserialize)]
@@ -91,6 +94,7 @@ struct ArtistIn {
   name: Option<String>,
   disambiguation: Option<String>,
   aliases: Option<Vec<AliasIn>>,
+  genres: Option<Vec<VotedIn>>,
 }
 
 #[derive(Deserialize)]
@@ -122,16 +126,49 @@ struct GroupIn {
   secondary: Option<Vec<String>>,
 }
 
+/// An album or single with its votes and its artists'.
 #[derive(Deserialize)]
 pub(crate) struct Group {
   #[serde(rename = "first-release-date")]
   first: Option<String>,
+  #[serde(rename = "secondary-types")]
+  secondary: Option<Vec<String>>,
+  genres: Option<Vec<VotedIn>>,
+  #[serde(rename = "artist-credit")]
+  artist_credit: Option<Vec<CreditIn>>,
 }
 
 impl Group {
-  pub fn year(&self) -> Option<i32> {
-    year_of(self.first.as_deref()?)
+  /// What is kept of it, and the votes of each of its artists.
+  pub fn read(body: &[u8]) -> Option<(Album, Vec<(String, Votes)>)> {
+    let g: Group = serde_json::from_slice(body).ok()?;
+    let credits = g.artist_credit.as_deref().unwrap_or_default();
+    let artists = credits.iter().filter_map(|c| c.artist.as_ref()).take(MAX_NAMES);
+    let artists: Vec<(String, Votes)> = artists
+      .filter_map(|a| Some((a.id.clone()?, Votes::read(a.genres.as_deref()))))
+      .filter(|(id, _)| is_id(id))
+      .collect();
+    let album = Album {
+      year: g.first.as_deref().and_then(year_of),
+      soundtrack: g.secondary.iter().flatten().any(|s| s == "Soundtrack"),
+      votes: Votes::read(g.genres.as_deref()),
+      artists: artists.iter().map(|a| a.0.clone()).collect(),
+    };
+    Some((album, artists))
   }
+}
+
+/// An artist with its votes.
+#[derive(Deserialize)]
+struct ArtistOut {
+  id: String,
+  genres: Option<Vec<VotedIn>>,
+}
+
+/// The votes of an artist.
+pub(crate) fn read_artist(body: &[u8]) -> Option<Votes> {
+  let a: ArtistOut = serde_json::from_slice(body).ok()?;
+  is_id(&a.id).then(|| Votes::read(a.genres.as_deref()))
 }
 
 /// The year a date or year text starts with ("1975-11-21", "1975"); `None` when there is none.
@@ -177,6 +214,8 @@ struct Release {
   group_key: String,
   /// An album or EP; else a single or something else.
   album: bool,
+  /// By various artists: its votes are not about the song.
+  various: bool,
 }
 
 /// One recording that may be the song, reduced to what the decision needs.
@@ -190,6 +229,7 @@ struct Candidate {
   remaster: bool,
   lead_id: String,
   artist_ids: Vec<String>,
+  votes: Votes,
   /// The earliest release of each album or single.
   releases: Vec<Release>,
   /// The song's own album is among its official releases.
@@ -302,8 +342,25 @@ fn ambiguous<T>(text: &str) -> std::result::Result<T, Reason> {
   Err(Reason::new(ReasonCode::Ambiguous, text))
 }
 
-/// Decides from everything MusicBrainz gave for the question.
-pub(crate) fn decide(want: &Wanted, mut pile: Pile) -> std::result::Result<Found, Reason> {
+/// The recordings that are the song.
+pub(crate) struct Matched {
+  /// On the song's own album, when that is among the answers.
+  close: Vec<Candidate>,
+  /// The rest, on other albums.
+  elsewhere: Vec<Candidate>,
+  /// The song of another length.
+  near: Vec<Candidate>,
+  /// Title, artist, guests and album agree exactly.
+  sure: bool,
+  /// `sure`, whatever the album.
+  same: bool,
+  own_album: bool,
+  /// The artist is a composer: the recording could be anyone's.
+  composer: bool,
+}
+
+/// Picks the recordings that are the song out of everything MusicBrainz gave for the question.
+pub(crate) fn matched(want: &Wanted, mut pile: Pile) -> std::result::Result<Matched, Reason> {
   if pile.close.is_empty() {
     return Err(pile.nothing(want));
   }
@@ -326,9 +383,6 @@ pub(crate) fn decide(want: &Wanted, mut pile: Pile) -> std::result::Result<Found
     {
       return ambiguous("Versions with different guests fit, and the song does not say which one it is.");
     }
-  }
-  if close.iter().any(|c| c.composer) {
-    return ambiguous("The artist is a composer, so the recording could be anyone's.");
   }
   // The song's own album, when it is among the answers, settles what the rest leaves open.
   let on_album = |c: &Candidate| c.on_album;
@@ -354,12 +408,13 @@ pub(crate) fn decide(want: &Wanted, mut pile: Pile) -> std::result::Result<Found
   close.retain(|c| c.lead_id == lead);
   near.retain(|c| c.lead_id == lead);
 
-  let plain = want.title().is_plain();
   let live = want.title().kinds.contains(&Kind::Live);
   if live {
     live_proof(want, &mut close)?;
     sure &= want.reading.names_concert();
   }
+  let composer = close.iter().any(|c| c.composer);
+  let same = sure;
   let own_album = close.iter().any(|c| c.on_own_album);
   let here = |c: &Candidate| if own_album { c.on_own_album } else { c.on_album };
   let mut elsewhere = Vec::new();
@@ -372,7 +427,82 @@ pub(crate) fn decide(want: &Wanted, mut pile: Pile) -> std::result::Result<Found
     }
     sure = false;
   }
+  Ok(Matched {
+    close,
+    elsewhere,
+    near,
+    sure,
+    same,
+    own_album,
+    composer,
+  })
+}
 
+impl Matched {
+  /// What the votes say of the song, and the album to ask about: its own, else the first.
+  pub fn evidence(&self, want: &Wanted) -> Evidence {
+    let all = || self.close.iter().chain(&self.elsewhere);
+    let known = |c: &&Candidate| !c.unknown_comment;
+    let clear = all().any(|c| known(&c));
+    let mut votes = Votes::default();
+    for c in all().filter(|c| !clear || known(c)) {
+      votes.add(&c.votes);
+    }
+    let kinds = &want.title().kinds;
+    let restyled = |k: &Kind| {
+      matches!(
+        k,
+        Kind::Remix | Kind::DjMix | Kind::Cover | Kind::Orchestral | Kind::Speed
+      )
+    };
+    Evidence {
+      votes,
+      plain: want.title().is_plain(),
+      restyled: kinds.iter().any(restyled),
+      sure: self.same && clear,
+      composer: self.composer,
+      artist: self
+        .close
+        .first()
+        .map(|c| c.lead_id.clone())
+        .filter(|id| is_id(id))
+        .unwrap_or_default(),
+      album: self.album(want),
+    }
+  }
+
+  fn album(&self, want: &Wanted) -> Option<String> {
+    let all = || self.close.iter().chain(&self.elsewhere);
+    let of_artist = || {
+      let own = all().flat_map(Candidate::own);
+      own.filter(|r| !r.group_id.is_empty() && !r.various)
+    };
+    let named = of_artist().filter(|r| !want.album.is_empty() && r.group_key == want.album);
+    let first = |list: Vec<&Release>| {
+      let best = list
+        .into_iter()
+        .min_by_key(|r| (!r.album, r.tier, r.date.clone(), r.group_id.clone()));
+      best.map(|r| r.group_id.clone())
+    };
+    first(named.collect()).or_else(|| first(of_artist().collect()))
+  }
+}
+
+/// Decides the year and the album from the recordings that are the song.
+pub(crate) fn decide(want: &Wanted, found: Matched) -> std::result::Result<Found, Reason> {
+  let Matched {
+    mut close,
+    mut elsewhere,
+    mut near,
+    mut sure,
+    own_album,
+    composer,
+    ..
+  } = found;
+  if composer {
+    return ambiguous("The artist is a composer, so the recording could be anyone's.");
+  }
+  let plain = want.title().is_plain();
   let dated = |c: &Candidate| c.first(&OWN).is_some();
   if close.iter().any(|c| dated(c) && !c.unknown_comment) {
     close.retain(|c| !c.unknown_comment);
@@ -678,6 +808,7 @@ fn candidate(want: &Wanted, r: &Recording) -> std::result::Result<Candidate, Mis
     remaster: title.remaster || text::says_remaster(comment),
     lead_id: credits.first().map(|c| c.id.clone()).unwrap_or_default(),
     artist_ids: credits.iter().map(|c| c.id.clone()).filter(|id| is_id(id)).collect(),
+    votes: Votes::read(r.tags.as_deref()),
     releases: first.into_values().collect(),
     on_album,
     on_own_album,
@@ -752,6 +883,7 @@ fn release(r: &ReleaseIn, kinds: &BTreeSet<Kind>) -> Option<Release> {
     group_title: title,
     group_key,
     album: matches!(primary, "Album" | "EP"),
+    various,
   })
 }
 

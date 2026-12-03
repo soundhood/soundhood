@@ -119,7 +119,7 @@ fn several(c: Option<&Comments>, wanted: &Wanted) -> Option<Field> {
 
 /// The comments of `f` are the one the writer makes of `value`, which the app read from them.
 fn exact(c: Option<&Comments>, f: Field, value: &str) -> bool {
-  let Some(c) = c.filter(|_| !matches!(f, Field::Genre | Field::Comment)) else {
+  let Some(c) = c.filter(|_| f != Field::Comment) else {
     return true;
   };
   let mut held = Vec::new();

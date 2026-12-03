@@ -257,7 +257,7 @@ order:
   files** and **Enrich songs** open their sheets ([below](#clean-up-song-files)); while a lookup runs the row of
   Enrich songs says how far it is.
 - **About.** "Soundhood" with the version, the typeface (Inter, SIL Open Font License 1.1), the
-  licences, and where song details and lyrics come from.
+  licences, and where song details, genres and lyrics come from.
 - **Developer**, hidden at the bottom. On the phone, tap the version row in About 7 times in a row
   (each tap within 1.5 s of the last); on the PC press Ctrl+Alt+Shift+D. The same gesture hides it
   again, a toast says which, and the app remembers. It holds **Test library** (a switch), **Run
@@ -300,8 +300,8 @@ sheet opens when the setup closes (never under it).
   a download before a music folder is chosen. A queued run that meets such a link stops there, and a
   toast says how many links still wait.
 - **Enrich new downloads** (Settings, Online lookups). Once a download's songs are filed they are looked up in the
-  background, and the year, album and lyrics they lack are added when the answer is certain: one change per download,
-  and a toast that says what ("Added to Paper Bloom: year 1998, album Sea Glass, lyrics", "Enriched 3 songs: ...") with
+  background, and the year, album, genre and lyrics they lack are added when the answer is certain: one change per download,
+  and a toast that says what ("Added to Paper Bloom: year 1998, album Sea Glass, genre Rock, lyrics", "Enriched 3 songs: ...") with
   Undo. The download never waits for it and never fails because of it; nothing is said when it is off, offline, or
   nothing certain was found. What was found is written about 11 seconds after the download, in a moment when no download,
   sync, undo or other write goes (in a queue, between two links). A download pressed meanwhile starts right after. A song
@@ -372,11 +372,13 @@ Settings, the same on the phone and the PC.
 Settings, Tools, **Enrich songs** (shown once a music folder is chosen) opens a sheet over Settings, the same on the
 phone and the PC. It looks up what songs lack and shows it; nothing is changed until the user says so.
 
-- **First page.** Ticks for **Release year**, **Album** and **Lyrics**, each with where it comes from and how many songs
-  have none, and **Also show years that differ from mine** (off). About how long it takes (2 seconds a song for years
-  and albums, 1 to 2 for lyrics), counted from the ticks. That a year of 1900 or older, or one that has not come yet,
+- **First page.** Ticks for **Release year**, **Album**, **Genre** and **Lyrics**, each with where it comes from and how many songs
+  have none, and **Also show years that differ from mine** (off). Genre says what it adds: "One genre per song, such as Rock
+  or Jazz, from MusicBrainz." About how long it takes, counted from the ticks: one question to MusicBrainz for each song
+  that is not known from an earlier lookup and one for each album, about 2 seconds each, and 1 to 2 seconds a song for lyrics. That a year of 1900 or older, or one that has not come yet,
   counts as missing, and that the year of a download (a date of eight digits and a link as the comment) is looked up too.
-  A year or album the app cannot read whole counts as there. **Last time** (how many songs, when) with **Undo**, as long as any of its songs can still be put
+  A genre that is only a video's category or a list of keywords counts as missing too; any other genre stays.
+  A year, album or genre the app cannot read whole counts as there. **Last time** (how many songs, when) with **Undo**, as long as any of its songs can still be put
   back, also after a restart. The **Online lookups** switch is on this page too, on or off, always in the same place, and a
   line under it says which; a service that is off disables its tick. While the test library is shown it says that nothing is looked up for its made-up songs, and **Start** is off.
 - **The lookup** shows how far it is, what it found so far, and **Stop**. Closing the sheet leaves it running: a toast
@@ -384,7 +386,10 @@ phone and the PC. It looks up what songs lack and shows it; nothing is changed u
   Stop leaves writes alone. Opening another library ends it; its results wait in the library they are of.
 - **The results** in up to three groups: **Sure** (ticked), **Please check** (a detail does not quite agree, the tag
   holds a text that is no year, or the year of a download; unticked) and **Different from yours** (both years; unticked). One row per song with
-  what would change and why; a year that cannot be is named ("Year 2004 in place of 1900, which cannot be right").
+  what would change and why; a year that cannot be is named ("Year 2004 in place of 1900, which cannot be right"), and so is
+  what a genre replaces ("Genre Rock in place of Music", "Genre Dub in place of a list of keywords: ..."). A genre is sure
+  when at least 4 votes on MusicBrainz, most of them for it, and the artist's own agree; the row says how many. Any other
+  genre, above all one that only the artist has, is under Please check.
   Above them how many songs, and why the lookup ended early (offline, stopped, a service that is not available), then
   with **Go on looking up**, which asks for the same again. A long group shows 50 rows and more on request; **Tick all** takes the whole group. **Enrich N songs** counts the songs the
   ticks are about; **Discard results** forgets them and goes back to the first page. "Nothing new found" when there is
@@ -394,10 +399,10 @@ phone and the PC. It looks up what songs lack and shows it; nothing is changed u
   undo starts. It shows how far it is; **Stop**, Esc and the close button end it after the song it is at, and the rest
   of the results stays. The song that is playing is written last, in the same change, and plays on where it was; the
   phone's screen stays on.
-- **The report** lists every song with what it got, and what was left alone and why: a field or a song that changed
+- **The report** lists every song with what it got ("Added: year 1998, genre Rock"), and what was left alone and why: a field or a song that changed
   since the lookup, a lyrics file that is there already, a file in use, read-only or online only. **Undo this batch**
   puts all of it back, the lyrics files to the bin; one changed since is left as it is. A lyrics file is never written
-  over anything, and a song that has lyrics gets none.
+  over anything, and a song that has lyrics gets none. New genres are in the Genre list of every list of songs at once.
 - **The undo** of an enrichment counts on its button and makes everything that writes wait, as for a clean-up.
 
 ## Reports after a write
@@ -455,7 +460,7 @@ download helper updated has no row in Settings until the phase that uses it.
 
 - Phase 2: Tidy (proposed renames and clean-ups, possible duplicates, missing art, words to strip,
   the bin), and the app fetching and updating its own download helper.
-- Phase 4: smart playlists, play history, more to look up (genres, covers) and more search filters.
+- Phase 4: smart playlists, play history, more to look up (covers) and more search filters.
 - Phase 5: lining plain lyrics up with the song.
 - Settings groups arrive with the phase that gives them a working row: Playback, Lyrics, Car.
 

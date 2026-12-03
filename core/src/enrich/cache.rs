@@ -16,6 +16,8 @@ pub const FOUND_DAYS: i64 = 180;
 const MAX_ROWS: i64 = 50_000;
 /// Part of every key: raise it when the matching rules change, so old decisions are made again.
 const RULES: u32 = 2;
+/// The same for what was added with the genres, so that the answers from before are kept.
+const VOTE_RULES: u32 = 1;
 const SCHEMA: i32 = 1;
 const DAY: i64 = 24 * 60 * 60;
 
@@ -117,8 +119,12 @@ impl Cache {
 
 /// A key out of everything the answer depends on; the parts themselves are not stored in it.
 pub(crate) fn key(parts: &[&str]) -> String {
+  let rules = match parts.first() {
+    Some(&("search" | "album" | "artist")) => VOTE_RULES,
+    _ => RULES,
+  };
   let mut h = blake3::Hasher::new();
-  h.update(&RULES.to_le_bytes());
+  h.update(&rules.to_le_bytes());
   for p in parts {
     h.update(&(p.len() as u64).to_le_bytes());
     h.update(p.as_bytes());

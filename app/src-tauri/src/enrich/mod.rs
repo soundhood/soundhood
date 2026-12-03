@@ -260,9 +260,10 @@ pub async fn enrich_look(app: AppHandle, library_dir: String) -> Result<EnrichLo
         }
       }
     }
+    let cache = open_cache(app, core).ok();
     Ok(EnrichLook {
       total: looked.songs.len(),
-      lacking: found::lacking(&looked.songs),
+      lacking: found::lacking(&looked.songs, cache.as_ref()),
       left: looked.left,
       found,
       stopped: looked.stopped,
@@ -280,6 +281,8 @@ pub struct StartArgs {
   #[serde(default)]
   albums: bool,
   #[serde(default)]
+  genres: bool,
+  #[serde(default)]
   lyrics: bool,
   #[serde(default)]
   recheck: bool,
@@ -291,6 +294,7 @@ impl StartArgs {
       years: self.years,
       albums: self.albums,
       lyrics: self.lyrics,
+      genres: self.genres,
       recheck_years: self.years && self.recheck,
     }
   }
@@ -347,7 +351,7 @@ fn take_turn(lookup: &Mutex<Lookup>, cancel: &AtomicBool, key: &str, patience: D
 
 /// Refused before anything could go online: nothing chosen, or a library whose songs are made up.
 fn may_look_up(core: &Core, ask: &Ask) -> Result<(), String> {
-  if !ask.years && !ask.albums && !ask.lyrics {
+  if !ask.years && !ask.albums && !ask.genres && !ask.lyrics {
     return Err(NOTHING_ASKED.into());
   }
   if is_test_library(core) {
@@ -367,6 +371,7 @@ struct EndedNote {
   dir: String,
   years: usize,
   albums: usize,
+  genres: usize,
   lyrics: usize,
   stopped: Option<Stop>,
   /// It could not run at all.
@@ -393,6 +398,7 @@ fn run_library(
     dir: core.lib.root.to_string_lossy().into_owned(),
     years: 0,
     albums: 0,
+    genres: 0,
     lyrics: 0,
     stopped: None,
     error: None,
@@ -400,7 +406,8 @@ fn run_library(
   match result {
     Ok(found) => {
       let at = lock(&state.lookup).progress;
-      (note.years, note.albums, note.lyrics) = (at.years, at.albums, at.lyrics);
+      (note.years, note.albums) = (at.years, at.albums);
+      (note.genres, note.lyrics) = (at.genres, at.lyrics);
       note.stopped = found.ended.stopped.clone();
       if found.songs.is_empty() {
         forget_pending(&core);

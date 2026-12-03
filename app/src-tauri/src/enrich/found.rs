@@ -4,8 +4,9 @@
 use serde::{Deserialize, Serialize};
 use soundhood_core::api::Core;
 use soundhood_core::enrich::{
-  Ask, Cache, Confidence, Enricher, Lyrics, Part, Proposal, SongFacts, Stop, StopCode, YearFound,
+  Ask, Cache, Confidence, Enricher, Kept, Lyrics, Part, Proposal, SongFacts, Stop, StopCode, YearFound,
 };
+use soundhood_core::genres::GenreTag;
 use soundhood_core::ingest::{
   upload_date, year_tag, EnrichOptions, EnrichReport, NamedCount, NewLyrics, Skipped, SongChange, SongLook, YearTag,
   YearWrite,
@@ -32,6 +33,7 @@ pub fn facts(look: &SongLook) -> SongFacts {
     },
     keep_year: look.year_held,
     keep_album: look.album_held,
+    has_genre: !lacks_genre(look),
     has_lyrics: look.has_lyrics,
     file_name: look.rel.file_name().to_string(),
   }
@@ -45,9 +47,15 @@ fn lacks_album(look: &SongLook) -> bool {
   !look.album_held && look.album.is_empty()
 }
 
+/// A video category, a word for "unknown" and a list of keywords count as none.
+fn lacks_genre(look: &SongLook) -> bool {
+  !look.genre_held && look.genre_tag != GenreTag::Real
+}
+
 fn needs(look: &SongLook, ask: &Ask) -> bool {
   (ask.years && (lacks_year(look) || (ask.recheck_years && !look.year_held)))
     || (ask.albums && lacks_album(look))
+    || (ask.genres && lacks_genre(look))
     || (ask.lyrics && !look.has_lyrics)
 }
 
@@ -82,6 +90,13 @@ struct FoundAlbum {
 }
 
 #[derive(Clone, Debug, PartialEq)]
+struct FoundGenre {
+  genre: String,
+  sure: bool,
+  why: String,
+}
+
+#[derive(Clone, Debug, PartialEq)]
 struct FoundLyrics {
   timed: bool,
   sure: bool,
@@ -94,6 +109,7 @@ pub struct FoundSong {
   look: SongLook,
   year: Option<FoundYear>,
   album: Option<FoundAlbum>,
+  genre: Option<FoundGenre>,
   lyrics: Option<FoundLyrics>,
 }
 
@@ -133,6 +149,16 @@ impl FoundSong {
       }),
       _ => None,
     };
+    let genre = match &p.genre {
+      Part::Found {
+        value, confidence, why, ..
+      } if lacks_genre(look) => Some(FoundGenre {
+        genre: value.clone(),
+        sure: sure(confidence),
+        why: why.clone(),
+      }),
+      _ => None,
+    };
     let lyrics = match &p.lyrics {
       Part::Found {
         value, confidence, why, ..
@@ -147,13 +173,14 @@ impl FoundSong {
       look: look.clone(),
       year,
       album,
+      genre,
       lyrics,
     };
     (!song.is_empty()).then_some(song)
   }
 
   fn is_empty(&self) -> bool {
-    self.year.is_none() && self.album.is_none() && self.lyrics.is_none()
+    self.year.is_none() && self.album.is_none() && self.genre.is_none() && self.lyrics.is_none()
   }
 
   /// Only what may be written without the user looking at it.
@@ -162,6 +189,7 @@ impl FoundSong {
       .year
       .filter(|y| y.sure && matches!(y.was, YearWas::Missing | YearWas::NotReal | YearWas::Upload));
     self.album = self.album.filter(|a| a.sure);
+    self.genre = self.genre.filter(|g| g.sure);
     self.lyrics = self.lyrics.filter(|l| l.sure);
     (!self.is_empty()).then_some(self)
   }
@@ -173,6 +201,9 @@ impl FoundSong {
       .year
       .filter(|_| same && now.year == self.look.year && !now.year_held);
     self.album = self.album.filter(|_| same && lacks_album(now));
+    self.genre = self
+      .genre
+      .filter(|_| same && now.genre == self.look.genre && lacks_genre(now));
     self.lyrics = self.lyrics.filter(|_| same && !now.has_lyrics);
     (!self.is_empty()).then_some(self)
   }
@@ -215,6 +246,7 @@ pub struct LookupProgress {
   pub total: usize,
   pub years: usize,
   pub albums: usize,
+  pub genres: usize,
   pub lyrics: usize,
 }
 
@@ -269,6 +301,7 @@ pub fn look_up(
     if let Some(song) = by_id.get(p.id.as_str()).and_then(|look| FoundSong::of(look, p)) {
       progress.years += usize::from(song.year.is_some());
       progress.albums += usize::from(song.album.is_some());
+      progress.genres += usize::from(song.genre.is_some());
       progress.lyrics += usize::from(song.lyrics.is_some());
       songs.push(song);
     }
@@ -314,6 +347,8 @@ pub struct Pick {
   #[serde(default)]
   pub album: bool,
   #[serde(default)]
+  pub genre: bool,
+  #[serde(default)]
   pub lyrics: bool,
 }
 
@@ -331,6 +366,7 @@ fn changes(songs: &[FoundSong], picks: &[Pick], cache: Option<&Cache>) -> (Vec<S
       replace: matches!(y.was, YearWas::Differs | YearWas::Unclear | YearWas::Upload),
     });
     let album = song.album.as_ref().filter(|_| pick.album).map(|a| a.album.clone());
+    let genre = song.genre.as_ref().filter(|_| pick.genre).map(|g| g.genre.clone());
     let mut lyrics = None;
     if song.lyrics.is_some() && pick.lyrics {
       lyrics = cache.and_then(|c| words(c, &song.look));
@@ -341,11 +377,12 @@ fn changes(songs: &[FoundSong], picks: &[Pick], cache: Option<&Cache>) -> (Vec<S
         });
       }
     }
-    if year.is_some() || album.is_some() || lyrics.is_some() {
+    if year.is_some() || album.is_some() || genre.is_some() || lyrics.is_some() {
       out.push(SongChange {
         seen: song.look.clone(),
         year,
         album,
+        genre,
         lyrics,
       });
     }
@@ -424,6 +461,7 @@ pub struct FoundView {
   /// What was asked for.
   pub years: bool,
   pub albums: bool,
+  pub genres: bool,
   pub lyrics: bool,
   pub recheck: bool,
 }
@@ -435,6 +473,7 @@ pub struct SongView {
   pub artist: String,
   pub year: Option<YearView>,
   pub album: Option<AlbumView>,
+  pub genre: Option<GenreView>,
   pub lyrics: Option<LyricsView>,
 }
 
@@ -456,6 +495,17 @@ pub struct AlbumView {
 }
 
 #[derive(Serialize, Clone, Debug)]
+pub struct GenreView {
+  pub genre: String,
+  /// What the song has now: nothing, a stand-in or a list of keywords.
+  pub was: GenreTag,
+  /// The genre tag's own text.
+  pub had: String,
+  pub sure: bool,
+  pub why: String,
+}
+
+#[derive(Serialize, Clone, Debug)]
 pub struct LyricsView {
   pub timed: bool,
   pub sure: bool,
@@ -469,6 +519,7 @@ impl Found {
       ended: self.ended.clone(),
       years: self.ask.years,
       albums: self.ask.albums,
+      genres: self.ask.genres,
       lyrics: self.ask.lyrics,
       recheck: self.ask.recheck_years,
     }
@@ -493,6 +544,13 @@ impl FoundSong {
         sure: a.sure,
         why: a.why.clone(),
       }),
+      genre: self.genre.as_ref().map(|g| GenreView {
+        genre: g.genre.clone(),
+        was: self.look.genre_tag,
+        had: self.look.genre.clone(),
+        sure: g.sure,
+        why: g.why.clone(),
+      }),
       lyrics: self.lyrics.as_ref().map(|l| LyricsView {
         timed: l.timed,
         sure: l.sure,
@@ -502,31 +560,52 @@ impl FoundSong {
   }
 }
 
-/// How many songs lack exactly these things (what a choice would look up is counted from it).
-#[derive(Serialize, Clone, Copy, Debug, PartialEq, Eq)]
+/// How many songs lack exactly these things, and what a lookup of them would not have to ask for again. How many
+/// requests a choice takes is counted from it ([`Kept`]).
+#[derive(Serialize, Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
 pub struct Lacking {
   pub year: bool,
   pub album: bool,
+  pub genre: bool,
   pub lyrics: bool,
+  pub kept_year: bool,
+  pub kept_genre: bool,
+  pub kept_lyrics: bool,
+  pub kept_search: bool,
+  /// Songs with the same number share the question for their album; `None`: no such question is left.
+  pub place: Option<usize>,
   pub songs: usize,
 }
 
-/// The songs by what they lack.
-pub fn lacking(songs: &[SongLook]) -> Vec<Lacking> {
-  let mut counts: HashMap<(bool, bool, bool), usize> = HashMap::new();
+/// The songs by what they lack. Without a `cache` nothing is kept.
+pub fn lacking(songs: &[SongLook], cache: Option<&Cache>) -> Vec<Lacking> {
+  let mut counts: HashMap<Lacking, usize> = HashMap::new();
+  let mut places: HashMap<String, usize> = HashMap::new();
+  let nothing = Cache::in_memory().ok();
   for s in songs {
-    let key = (lacks_year(s), lacks_album(s), !s.has_lyrics);
+    let kept = cache.or(nothing.as_ref()).map(|c| c.kept(&facts(s)));
+    let is = |what: fn(&Kept) -> bool| kept.as_ref().is_some_and(what);
+    let (kept_year, kept_genre) = (is(|k| k.year), is(|k| k.genre));
+    let album = kept.as_ref().map(|k| k.album.clone()).unwrap_or_default();
+    let next = places.len();
+    let key = Lacking {
+      year: lacks_year(s),
+      album: lacks_album(s),
+      genre: lacks_genre(s),
+      lyrics: !s.has_lyrics,
+      kept_year,
+      kept_genre,
+      kept_lyrics: is(|k| k.lyrics),
+      kept_search: is(|k| k.search),
+      place: (!kept_year || !kept_genre).then(|| *places.entry(album).or_insert(next)),
+      songs: 0,
+    };
     *counts.entry(key).or_default() += 1;
   }
   let mut out: Vec<Lacking> = counts
     .into_iter()
-    .map(|((year, album, lyrics), songs)| Lacking {
-      year,
-      album,
-      lyrics,
-      songs,
-    })
+    .map(|(key, songs)| Lacking { songs, ..key })
     .collect();
-  out.sort_by_key(|l| (l.year, l.album, l.lyrics));
+  out.sort();
   out
 }

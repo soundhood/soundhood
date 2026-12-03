@@ -108,7 +108,7 @@ function AboutGroup({ version }: { version: string }) {
         label="Licences"
         help="Soundhood is MIT licensed. yt-dlp, deno, ffmpeg, youtubedl-android, rclone, Tauri, React, SQLite and lofty each keep their own licence (LEGAL.md in the source)."
       />
-      <SettingRow label="Song details and lyrics" help="Release years and albums from MusicBrainz (CC0), lyrics from LRCLIB, only while Online lookups are on." />
+      <SettingRow label="Song details and lyrics" help="Release years, albums and genre names from MusicBrainz (CC0), its users' votes for genres (CC BY-NC-SA 3.0), lyrics from LRCLIB. Only while Online lookups are on." />
     </SettingGroup>
   );
 }
