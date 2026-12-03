@@ -472,7 +472,10 @@ Pure functions. `args.rs` ports the current desktop argument list exactly (tests
 `args::NO_JUNK_GENRE` empties a video's category and keywords, which yt-dlp would write as the genre;
 `YtdlPlugin.kt` has the same (`tools/lint/download-genre.test.mjs`). `pins.rs` holds the minimum yt-dlp version, the bootstrap build hash and the deno release hashes;
 `errors.rs` starts the classifier (bot wall, 429, missing JS runtime, archive skip) from stderr
-fixtures. `files.rs` says which files a download brought: `Claim::begin(dir)` before the helper starts, `line` for each
+fixtures. `refusal.rs`: `refused_by_youtube(link, output)`, whether YouTube turned a download away: an `ERROR:` line of
+yt-dlp's own with a bot wall or a 429, about YouTube, and never a word of a path in it. The page decides in the app with the
+same rule (`app/src/refusal.ts`); `tools/screenshot/refusals.json` holds both. The apostrophe of "you're" may be any sign or
+missing. `args.rs` asks for `--encoding utf-8`, so that the PC's lines, names in other letters among them, come whole. `files.rs` says which files a download brought: `Claim::begin(dir)` before the helper starts, `line` for each
 line it prints, `files` at its end: the audio names that were not there, and those the helper says it wrote. File times
 only order them. The phone's `DownloadFiles.kt` is the same rule; `tools/lint/download-lines.test.mjs` compares the lists.
 
@@ -683,7 +686,8 @@ Unchanged names and shapes (the UI keeps calling them exactly as today):
 `delete_track {args:{path, libraryDir}}` → void · `write_tags {args:{path, libraryDir, title, artist}}` → `Track` ·
 `read_file_bytes {path}` → raw bytes · `cover_art {path}` → raw bytes · `queue_read {libraryDir}` → string ·
 `queue_write {libraryDir, json}` → void · `platform` → string ·
-`ytdlp_download_audio {args:{url, libraryDir, targetFolder, playlist}}` + events `ytdlp:stdout|stderr|files|done`.
+`ytdlp_download_audio {args:{url, libraryDir, targetFolder, playlist}}` + events `ytdlp:stdout|stderr|files|done` ·
+`vpn_state` → `"on" | "off" | "unknown"` · `downloader_path` → string (the PC's yt-dlp in use, shown and never logged).
 
 Behaviour behind the same shapes:
 - every mutating command goes through `soundhood_core::api::Core` (journal + verify + bin); a single-op command
@@ -704,6 +708,11 @@ Behaviour behind the same shapes:
 - channel links are refused by `ytdlp::args::is_channel_link` (core), called by the desktop host before it creates
   the target folder and by the plugin's `check_download`, with `args::CHANNEL_REFUSED` as the one sentence; the UI's
   `isChannelLink` is a port held to the same vectors (`tools/screenshot/channel-links.json`). Kotlin has no copy.
+- `vpn_state` sends nothing. On Windows it asks for the adapter the best route to a public address goes through: of kind 53
+  (WireGuard, Wintun) or 131 (tunnel), or with the driver of a known VPN, it is `on`; of kind 23 (PPP) only when a real card
+  is online under it; a real card, and the software cards of Hyper-V, WSL, Docker, VirtualBox and VMware, are `off`; the rest
+  is `unknown`. On Android: whether the app's active network has `TRANSPORT_VPN`. Elsewhere `unknown`. No name is kept. The
+  page asks only after a refusal, and every 3 seconds while a link waits.
 
 Removed: `fix_tags_from_filenames`.
 

@@ -101,6 +101,9 @@ pub fn build(a: &DownloadArgs) -> Result<Vec<String>> {
       "m4a",
       "--no-progress",
       "--console-title",
+      // Else yt-dlp prints in Windows' local code page, and other letters of a name are lost in its lines.
+      "--encoding",
+      "utf-8",
       // End of options: whatever follows is a URL, never a flag.
       "--",
       a.url.as_str(),
@@ -297,6 +300,8 @@ mod tests {
       "m4a",
       "--no-progress",
       "--console-title",
+      "--encoding",
+      "utf-8",
       "--",
       URL,
     ]

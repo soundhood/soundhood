@@ -77,8 +77,8 @@ impl Claim {
     mine.into_iter().map(|(name, _)| self.dir.join(name)).collect()
   }
 
-  /// The helper named this file. On Windows it leaves out or garbles the letters its console does not have, so a
-  /// name may come back with only its plain letters: that is enough for a file that did change since.
+  /// The helper named this file. It prints UTF-8 (`args::build` asks for that on the PC), so the name is whole. A name
+  /// that came garbled all the same still has its plain letters: that is enough for a file that did change since.
   fn says(&self, name: &str, changed: bool) -> bool {
     let key = path_key(name);
     let plain = plain_letters(name);
@@ -235,6 +235,31 @@ mod tests {
     let got = names(&c);
     assert_eq!(got.len(), 4);
     assert!(!got.contains(&"\u{97f3} - \u{697d}.m4a".to_string()));
+  }
+
+  /// Names in other letters, as yt-dlp prints them with `--encoding utf-8`: also one that did not change.
+  #[test]
+  fn a_name_in_other_letters_is_known_again() {
+    let dir = tempfile::tempdir().unwrap();
+    let d = dir.path();
+    let names_there = [
+      "Caf\u{e9}\u{ff1a} Live.m4a",
+      "\u{66f2} - \u{4eba}.m4a",
+      "\u{97f3} - \u{697d}.m4a",
+    ];
+    for name in names_there {
+      put(d, name, b"1");
+    }
+    let mut c = Claim::begin(d).unwrap();
+    for name in &names_there[..2] {
+      c.line(&format!(
+        "[download] {} has already been downloaded",
+        d.join(name).display()
+      ));
+    }
+    let mut got = names(&c);
+    got.sort();
+    assert_eq!(got, &names_there[..2]);
   }
 
   #[test]

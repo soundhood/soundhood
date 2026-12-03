@@ -1,0 +1,287 @@
+{
+  "note": "What counts as YouTube turning a download away. The page (app/src/refusal.ts) decides in the app; the core's rule (core/src/ytdlp/refusal.rs) is held to the same list. Every id and name here is made up.",
+  "cases": [
+    {
+      "name": "robot check, straight apostrophe",
+      "link": "https://www.youtube.com/watch?v=Qx7mB2nLp4K",
+      "output": "[youtube] Qx7mB2nLp4K: Downloading webpage\nERROR: [youtube] Qx7mB2nLp4K: Sign in to confirm you're not a bot. Use --cookies-from-browser or --cookies for the authentication. See  https://github.com/yt-dlp/yt-dlp/wiki/FAQ#how-do-i-pass-cookies-to-yt-dlp  for how to manually pass cookies\n\n[done] exit code: 1",
+      "refused": true
+    },
+    {
+      "name": "robot check, typographic apostrophe",
+      "link": "https://www.youtube.com/watch?v=Qx7mB2nLp4K",
+      "output": "ERROR: [youtube] Qx7mB2nLp4K: Sign in to confirm you\u2019re not a bot. Use --cookies-from-browser or --cookies for the authentication. See  https://github.com/yt-dlp/yt-dlp/wiki/FAQ#how-do-i-pass-cookies-to-yt-dlp  for how to manually pass cookies",
+      "refused": true
+    },
+    {
+      "name": "robot check, apostrophe that could not be read",
+      "link": "https://www.youtube.com/watch?v=Qx7mB2nLp4K",
+      "output": "ERROR: [youtube] Qx7mB2nLp4K: Sign in to confirm you\ufffdre not a bot. Use --cookies-from-browser or --cookies for the authentication. See  https://github.com/yt-dlp/yt-dlp/wiki/FAQ#how-do-i-pass-cookies-to-yt-dlp  for how to manually pass cookies",
+      "refused": true
+    },
+    {
+      "name": "robot check, apostrophe read as several letters",
+      "link": "https://www.youtube.com/watch?v=Qx7mB2nLp4K",
+      "output": "ERROR: [youtube] Qx7mB2nLp4K: Sign in to confirm you\u00e2\u20ac\u2122re not a bot. Use --cookies-from-browser or --cookies for the authentication. See  https://github.com/yt-dlp/yt-dlp/wiki/FAQ#how-do-i-pass-cookies-to-yt-dlp  for how to manually pass cookies",
+      "refused": true
+    },
+    {
+      "name": "robot check, apostrophe of another code page",
+      "link": "https://www.youtube.com/watch?v=Qx7mB2nLp4K",
+      "output": "ERROR: [youtube] Qx7mB2nLp4K: Sign in to confirm you\u00c6re not a bot. Use --cookies-from-browser or --cookies for the authentication. See  https://github.com/yt-dlp/yt-dlp/wiki/FAQ#how-do-i-pass-cookies-to-yt-dlp  for how to manually pass cookies",
+      "refused": true
+    },
+    {
+      "name": "robot check, apostrophe printed as a question mark",
+      "link": "https://www.youtube.com/watch?v=Qx7mB2nLp4K",
+      "output": "ERROR: [youtube] Qx7mB2nLp4K: Sign in to confirm you?re not a bot. Use --cookies-from-browser or --cookies for the authentication. See  https://github.com/yt-dlp/yt-dlp/wiki/FAQ#how-do-i-pass-cookies-to-yt-dlp  for how to manually pass cookies",
+      "refused": true
+    },
+    {
+      "name": "robot check, apostrophe left out",
+      "link": "https://www.youtube.com/watch?v=Qx7mB2nLp4K",
+      "output": "ERROR: [youtube] Qx7mB2nLp4K: Sign in to confirm youre not a bot. Use --cookies-from-browser or --cookies for the authentication. See  https://github.com/yt-dlp/yt-dlp/wiki/FAQ#how-do-i-pass-cookies-to-yt-dlp  for how to manually pass cookies",
+      "refused": true
+    },
+    {
+      "name": "robot check, a short link",
+      "link": "https://youtu.be/Qx7mB2nLp4K",
+      "output": "ERROR: [youtube] Qx7mB2nLp4K: Sign in to confirm you're not a bot. Use --cookies-from-browser or --cookies for the authentication. See  https://github.com/yt-dlp/yt-dlp/wiki/FAQ#how-do-i-pass-cookies-to-yt-dlp  for how to manually pass cookies",
+      "refused": true
+    },
+    {
+      "name": "robot check, Windows line ends",
+      "link": "https://www.youtube.com/watch?v=Qx7mB2nLp4K",
+      "output": "[youtube] Qx7mB2nLp4K: Downloading webpage\r\nERROR: [youtube] Qx7mB2nLp4K: Sign in to confirm you\u2019re not a bot. Use --cookies-from-browser or --cookies for the authentication. See  https://github.com/yt-dlp/yt-dlp/wiki/FAQ#how-do-i-pass-cookies-to-yt-dlp  for how to manually pass cookies\r",
+      "refused": true
+    },
+    {
+      "name": "robot check on one song of a playlist link, the others done",
+      "link": "https://www.youtube.com/playlist?list=PLabc",
+      "output": "ERROR: [youtube] Qx7mB2nLp4K: Private video. Sign in if you've been granted access to this video\nERROR: [youtube] Qx7mB2nLp4K: Sign in to confirm you\u2019re not a bot. Use --cookies-from-browser or --cookies for the authentication. See  https://github.com/yt-dlp/yt-dlp/wiki/FAQ#how-do-i-pass-cookies-to-yt-dlp  for how to manually pass cookies\n[download] Finished downloading playlist: Late",
+      "refused": true
+    },
+    {
+      "name": "robot check, then another error",
+      "link": "https://www.youtube.com/playlist?list=PLabc",
+      "output": "ERROR: [youtube] Qx7mB2nLp4K: Sign in to confirm you\u2019re not a bot. Use --cookies-from-browser or --cookies for the authentication. See  https://github.com/yt-dlp/yt-dlp/wiki/FAQ#how-do-i-pass-cookies-to-yt-dlp  for how to manually pass cookies\nERROR: [youtube] Nm7qW3eRt5Y: Video unavailable",
+      "refused": true
+    },
+    {
+      "name": "the robot check names YouTube, whatever the link was",
+      "link": "https://soundsite.example/track/1",
+      "output": "ERROR: [youtube] Qx7mB2nLp4K: Sign in to confirm you\u2019re not a bot. Use --cookies-from-browser or --cookies for the authentication. See  https://github.com/yt-dlp/yt-dlp/wiki/FAQ#how-do-i-pass-cookies-to-yt-dlp  for how to manually pass cookies",
+      "refused": true
+    },
+    {
+      "name": "all answers invalid",
+      "link": "https://www.youtube.com/watch?v=Qx7mB2nLp4K",
+      "output": "ERROR: [youtube] Qx7mB2nLp4K: All player responses are invalid. Your IP is likely being blocked by Youtube",
+      "refused": true
+    },
+    {
+      "name": "too many requests, web page",
+      "link": "https://www.youtube.com/watch?v=Qx7mB2nLp4K",
+      "output": "ERROR: [youtube] Qx7mB2nLp4K: Unable to download webpage: HTTP Error 429: Too Many Requests (caused by <HTTPError 429: Too Many Requests>)",
+      "refused": true
+    },
+    {
+      "name": "too many requests, a playlist",
+      "link": "https://www.youtube.com/playlist?list=PLabc",
+      "output": "ERROR: [youtube:tab] PLabc: Unable to download API page: HTTP Error 429: Too Many Requests (caused by <HTTPError 429: Too Many Requests>); please report this issue on  https://github.com/yt-dlp/yt-dlp/issues",
+      "refused": true
+    },
+    {
+      "name": "too many requests, the song's data",
+      "link": "https://www.youtube.com/watch?v=Qx7mB2nLp4K",
+      "output": "[download] Destination: C:\\Music\\Chill\\A Song.m4a\nERROR: unable to download video data: HTTP Error 429: Too Many Requests",
+      "refused": true
+    },
+    {
+      "name": "too many requests, after the retries",
+      "link": "https://www.youtube.com/watch?v=Qx7mB2nLp4K",
+      "output": "ERROR: \r[download] Got error: HTTP Error 429: Too Many Requests. Giving up after 3 retries",
+      "refused": true
+    },
+    {
+      "name": "session limit",
+      "link": "https://www.youtube.com/watch?v=Qx7mB2nLp4K",
+      "output": "ERROR: [youtube] Qx7mB2nLp4K: This content isn't available, try again later. The current session has been rate-limited by YouTube for up to an hour. It is recommended to use `-t sleep`",
+      "refused": true
+    },
+    {
+      "name": "session limit, short",
+      "link": "https://www.youtube.com/watch?v=Qx7mB2nLp4K",
+      "output": "ERROR: [youtube] Qx7mB2nLp4K: Video unavailable. This content isn\u2019t available, try again later.",
+      "refused": true
+    },
+    {
+      "name": "session limit, apostrophe left out",
+      "link": "https://www.youtube.com/watch?v=Qx7mB2nLp4K",
+      "output": "ERROR: [youtube] Qx7mB2nLp4K: Video unavailable. This content isnt available, try again later.",
+      "refused": true
+    },
+    {
+      "name": "nothing said",
+      "link": "https://www.youtube.com/watch?v=Qx7mB2nLp4K",
+      "output": "",
+      "refused": false
+    },
+    {
+      "name": "a song that came",
+      "link": "https://www.youtube.com/watch?v=Qx7mB2nLp4K",
+      "output": "[download] 100% of 3.21MiB in 00:00:01\n[done] exit code: 0",
+      "refused": false
+    },
+    {
+      "name": "only a warning",
+      "link": "https://www.youtube.com/watch?v=Qx7mB2nLp4K",
+      "output": "WARNING: [youtube] Unable to download webpage: HTTP Error 429: Too Many Requests; retrying (1/3)...\nERROR: [youtube] Qx7mB2nLp4K: Video unavailable",
+      "refused": false
+    },
+    {
+      "name": "a retry that went on",
+      "link": "https://www.youtube.com/watch?v=Qx7mB2nLp4K",
+      "output": "[download] Got error: HTTP Error 429: Too Many Requests. Retrying (1/3)...\n[download] 100% of 3.21MiB",
+      "refused": false
+    },
+    {
+      "name": "not the start of a line",
+      "link": "https://www.youtube.com/watch?v=Qx7mB2nLp4K",
+      "output": "[youtube] ERROR: Sign in to confirm you're not a bot",
+      "refused": false
+    },
+    {
+      "name": "small letters",
+      "link": "https://www.youtube.com/watch?v=Qx7mB2nLp4K",
+      "output": "error: sign in to confirm you're not a bot",
+      "refused": false
+    },
+    {
+      "name": "the age check",
+      "link": "https://www.youtube.com/watch?v=Qx7mB2nLp4K",
+      "output": "ERROR: [youtube] Qx7mB2nLp4K: Sign in to confirm your age. This video may be inappropriate for some users.",
+      "refused": false
+    },
+    {
+      "name": "a private video",
+      "link": "https://www.youtube.com/watch?v=Qx7mB2nLp4K",
+      "output": "ERROR: [youtube] Qx7mB2nLp4K: Private video. Sign in if you've been granted access to this video",
+      "refused": false
+    },
+    {
+      "name": "a removed video",
+      "link": "https://www.youtube.com/watch?v=Qx7mB2nLp4K",
+      "output": "ERROR: [youtube] Qx7mB2nLp4K: Video unavailable. This video has been removed by the uploader",
+      "refused": false
+    },
+    {
+      "name": "not in this country",
+      "link": "https://www.youtube.com/watch?v=Qx7mB2nLp4K",
+      "output": "ERROR: [youtube] Qx7mB2nLp4K: The uploader has not made this video available in your country",
+      "refused": false
+    },
+    {
+      "name": "members only",
+      "link": "https://www.youtube.com/watch?v=Qx7mB2nLp4K",
+      "output": "ERROR: [youtube] Qx7mB2nLp4K: Join this channel to get access to members-only content like this video",
+      "refused": false
+    },
+    {
+      "name": "no network",
+      "link": "https://www.youtube.com/watch?v=Qx7mB2nLp4K",
+      "output": "ERROR: [youtube] Qx7mB2nLp4K: Unable to download webpage: <urllib3.connection.HTTPSConnection object>: Failed to resolve 'www.youtube.com' ([Errno 11001] getaddrinfo failed)",
+      "refused": false
+    },
+    {
+      "name": "the server is busy",
+      "link": "https://www.youtube.com/watch?v=Qx7mB2nLp4K",
+      "output": "ERROR: [youtube] Qx7mB2nLp4K: Unable to download webpage: HTTP Error 503: Service Unavailable",
+      "refused": false
+    },
+    {
+      "name": "forbidden",
+      "link": "https://www.youtube.com/watch?v=Qx7mB2nLp4K",
+      "output": "ERROR: unable to download video data: HTTP Error 403: Forbidden",
+      "refused": false
+    },
+    {
+      "name": "try again later, without the session words",
+      "link": "https://www.youtube.com/watch?v=Qx7mB2nLp4K",
+      "output": "ERROR: [youtube] Qx7mB2nLp4K: Something went wrong, try again later",
+      "refused": false
+    },
+    {
+      "name": "an owner whose name holds such words",
+      "link": "https://www.youtube.com/watch?v=Qx7mB2nLp4K",
+      "output": "ERROR: [youtube] Qx7mB2nLp4K: Video unavailable. This video contains content from Too Many Requests, who has blocked it on copyright grounds",
+      "refused": false
+    },
+    {
+      "name": "a title with the robot check in it",
+      "link": "https://www.youtube.com/watch?v=Qx7mB2nLp4K",
+      "output": "[download] Destination: C:\\Music\\Chill\\Sign in to confirm you're not a bot.m4a\nERROR: [youtube] Qx7mB2nLp4K: Video unavailable",
+      "refused": false
+    },
+    {
+      "name": "a title that starts like an error",
+      "link": "https://www.youtube.com/watch?v=Qx7mB2nLp4K",
+      "output": "[info] ERROR: HTTP Error 429\n[download] ERROR: HTTP Error 429 has already been downloaded",
+      "refused": false
+    },
+    {
+      "name": "an error about a file with such words in its name, on the PC",
+      "link": "https://www.youtube.com/watch?v=Qx7mB2nLp4K",
+      "output": "ERROR: unable to open for writing: [Errno 13] Permission denied: 'C:\\Music\\Chill\\HTTP Error 429 - Paper Comets.m4a.part'",
+      "refused": false
+    },
+    {
+      "name": "an error about a file with such words in its name, on the phone",
+      "link": "https://www.youtube.com/watch?v=Qx7mB2nLp4K",
+      "output": "ERROR: unable to rename file: [Errno 2] No such file or directory: '/storage/emulated/0/Music/Chill/Confirm you\u2019re not a bot.m4a.part'",
+      "refused": false
+    },
+    {
+      "name": "an error after the download, with such words in the name",
+      "link": "https://www.youtube.com/watch?v=Qx7mB2nLp4K",
+      "output": "ERROR: Postprocessing: Error opening input file C:\\Music\\Chill\\All player responses are invalid.webm.",
+      "refused": false
+    },
+    {
+      "name": "another site's limit",
+      "link": "https://soundsite.example/track/1",
+      "output": "ERROR: [soundsite] 1: Unable to download JSON metadata: HTTP Error 429: Too Many Requests",
+      "refused": false
+    },
+    {
+      "name": "another site's limit, without a name",
+      "link": "https://soundsite.example/track/1",
+      "output": "ERROR: unable to download video data: HTTP Error 429: Too Many Requests",
+      "refused": false
+    },
+    {
+      "name": "a site that only ends like YouTube",
+      "link": "https://notyoutube.com/watch?v=1",
+      "output": "ERROR: unable to download video data: HTTP Error 429: Too Many Requests",
+      "refused": false
+    },
+    {
+      "name": "YouTube only in another site's link",
+      "link": "https://soundsite.example/?u=https://www.youtube.com/watch",
+      "output": "ERROR: unable to download video data: HTTP Error 429: Too Many Requests",
+      "refused": false
+    },
+    {
+      "name": "the app's own words",
+      "link": "https://www.youtube.com/watch?v=Qx7mB2nLp4K",
+      "output": "[error] YouTube refused: HTTP Error 429",
+      "refused": false
+    },
+    {
+      "name": "cancelled",
+      "link": "https://www.youtube.com/watch?v=Qx7mB2nLp4K",
+      "output": "cancelled",
+      "refused": false
+    }
+  ]
+}
