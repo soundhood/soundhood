@@ -249,7 +249,8 @@ export function useDownloads({
     setRun(null);
   }
   const refused = useRefused({
-    ...{ folder, folderRef, downloaderRef, notify, appendLog, shareQueueRef, saveQueue, queueRunRef, runTotalRef, setRun, endRun, failed },
+    folder, folderRef, downloaderRef, notify, appendLog, shareQueueRef, saveQueue,
+    queueRunRef, runTotalRef, setRun, endRun, failed,
     start: startQueued,
     busy: () => slot.taken() || !!busyWith(),
   });
