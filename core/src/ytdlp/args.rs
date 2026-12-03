@@ -1,7 +1,7 @@
 //! The desktop yt-dlp argument list, ported verbatim from the pre-rebuild host
 //! (`ytdlp_download_audio`). Phase 2 replaces the arg set (build brief 5.6); until then this
 //! reproduces the old argv exactly, plus two safety changes (`--` before the URL with only http(s)
-//! links accepted, and channel links refused), and the tests below pin it.
+//! links accepted, and channel links refused) and [`NO_JUNK_GENRE`], and the tests below pin it.
 
 use crate::error::{Error, Result};
 use std::path::PathBuf;
@@ -13,6 +13,12 @@ pub const TITLE_JUNK: &str = r"(?i)\s*[\(\[][^\)\]]*\b(official|lyrics?|audio|vi
 /// Sets `mh_name` to "Track - Artist" only when YouTube knows both fields: a missing field renders
 /// as "NA", which the lookaheads reject, so the output template falls back to the cleaned title.
 pub const MH_NAME_PARSE: &str = r"%(track)s - %(artist)s:(?P<mh_name>(?!NA - ).+ - (?!NA$).+)";
+
+/// `--embed-metadata` fills the genre with the first that is there of `genre`, `genres`, `categories`
+/// and `tags`. The last two are a video's category and its keywords, which are no genre: emptied, they
+/// write none, and a genre the site itself gives, or one the downloaded file already has, stays. The phone
+/// passes the same (`YtdlPlugin.kt`; `tools/lint/download-genre.test.mjs` compares them).
+pub const NO_JUNK_GENRE: &str = ":(?P<categories>)(?P<tags>)";
 
 /// File name template, joined onto the output folder.
 pub const OUTPUT_TEMPLATE: &str = "%(mh_name,title)s.%(ext)s";
@@ -81,6 +87,8 @@ pub fn build(a: &DownloadArgs) -> Result<Vec<String>> {
       " ",
       "--parse-metadata",
       MH_NAME_PARSE,
+      "--parse-metadata",
+      NO_JUNK_GENRE,
       "-o",
       output_template.as_str(),
       "--windows-filenames",
@@ -275,6 +283,8 @@ mod tests {
       " ",
       "--parse-metadata",
       r"%(track)s - %(artist)s:(?P<mh_name>(?!NA - ).+ - (?!NA$).+)",
+      "--parse-metadata",
+      ":(?P<categories>)(?P<tags>)",
       "-o",
       OUT,
       "--windows-filenames",
@@ -293,7 +303,7 @@ mod tests {
   }
 
   #[test]
-  fn single_link_without_extras_is_the_old_argv() {
+  fn single_link_without_extras_is_the_pinned_argv() {
     let mut want = vec!["--no-playlist", "--js-runtimes", "deno:/b/deno.exe"];
     want.extend(tail());
     assert_eq!(build(&base()).unwrap(), want);
@@ -514,5 +524,6 @@ mod tests {
   fn constants_are_the_old_host_strings() {
     assert_eq!(TITLE_JUNK, tail()[4]);
     assert_eq!(MH_NAME_PARSE, tail()[11]);
+    assert_eq!(NO_JUNK_GENRE, tail()[13]);
   }
 }

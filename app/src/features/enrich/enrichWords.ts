@@ -27,10 +27,15 @@ const JUST_CHANGED = "changed a few seconds ago, not changed; try again in a mom
 export type Lookups = { on: boolean; musicbrainz: boolean; lrclib: boolean; new_downloads: boolean };
 
 /** `enrich:progress`; `asking` is false while the files are read first. */
-export type LookupProgress = { asking: boolean; done: number; total: number; years: number; albums: number; lyrics: number };
+export type LookupProgress = Counts & { asking: boolean; done: number; total: number };
+
+/** How many years, albums, genres and lyrics. */
+export type Counts = { years: number; albums: number; genres: number; lyrics: number };
 
 /** `upload`: the date of a download is the day it was put online. */
 export type YearWas = "missing" | "not_real" | "unclear" | "upload" | "differs";
+/** What the song has in place of a genre: nothing, a word that is none ("Music"), a list of keywords, a text nobody knows. */
+export type GenreWas = "missing" | "placeholder" | "keywords" | "unclear";
 export type FoundSong = {
   /** The library path; what `enrich_apply` is told. */
   path: string;
@@ -38,6 +43,7 @@ export type FoundSong = {
   artist: string;
   year: { year: number; was: YearWas; had: string; sure: boolean; why: string } | null;
   album: { album: string; sure: boolean; why: string } | null;
+  genre: { genre: string; was: GenreWas; had: string; sure: boolean; why: string } | null;
   lyrics: { timed: boolean; sure: boolean; why: string } | null;
 };
 
@@ -56,15 +62,30 @@ export type Found = {
   restored: boolean;
   years: boolean;
   albums: boolean;
+  genres: boolean;
   lyrics: boolean;
   recheck: boolean;
 };
 
-/** How many songs lack exactly these things. */
-export type Lacking = { year: boolean; album: boolean; lyrics: boolean; songs: number };
+/**
+ * How many songs lack exactly these things. `kept_*`: the answer of an earlier lookup is kept, so it is not asked
+ * for again (`kept_search`: the search for the song). Songs with the same `place` share the question for their album.
+ */
+export type Lacking = {
+  year: boolean;
+  album: boolean;
+  genre: boolean;
+  lyrics: boolean;
+  kept_year: boolean;
+  kept_genre: boolean;
+  kept_lyrics: boolean;
+  kept_search: boolean;
+  place: number | null;
+  songs: number;
+};
 
-/** `enrich_look`. */
-export type EnrichLook = { total: number; lacking: Lacking[]; left: NamedCount[]; found: Found | null; stopped: boolean };
+/** `enrich_look`. `genre_texts_held`: songs without a genre that have a text Undo could not put back exactly, so it stays. */
+export type EnrichLook = { total: number; lacking: Lacking[]; genre_texts_held: number; left: NamedCount[]; found: Found | null; stopped: boolean };
 
 /** `enrich_state`. */
 export type EnrichState = {
@@ -76,40 +97,53 @@ export type EnrichState = {
 };
 
 /** `enrich:ended`. */
-export type EndedNote = { dir: string; years: number; albums: number; lyrics: number; stopped: { code: string; text: string } | null; error: string | null };
+export type EndedNote = Counts & { dir: string; stopped: { code: string; text: string } | null; error: string | null };
 
 /** What to look up. */
-export type Choice = { years: boolean; albums: boolean; lyrics: boolean; recheck: boolean };
+export type Choice = { years: boolean; albums: boolean; genres: boolean; lyrics: boolean; recheck: boolean };
 
-export type Enriched = { path: string; year: number | null; album: string | null; lyrics: string | null };
+export type Enriched = { path: string; year: number | null; album: string | null; genre: string | null; lyrics: string | null };
 
 /** `enrich_apply`: the batch's report, what each song got, and what is left of the results. */
 export type EnrichReport = BatchReport & { enriched: Enriched[]; total: number; stopped: boolean; found: Found | null };
 
 /** What the user ticked for one song. */
-export type Pick = { path: string; year: boolean; album: boolean; lyrics: boolean };
+export type Pick = { path: string; year: boolean; album: boolean; genre: boolean; lyrics: boolean };
 
 const sum = (list: readonly Lacking[], which: (l: Lacking) => boolean) => list.filter(which).reduce((n, l) => n + l.songs, 0);
 
-/** How many songs lack a year, an album, lyrics. */
-export function lackCounts(list: readonly Lacking[]): { years: number; albums: number; lyrics: number } {
-  return { years: sum(list, (l) => l.year), albums: sum(list, (l) => l.album), lyrics: sum(list, (l) => l.lyrics) };
+/** How many songs lack a year, an album, a genre, lyrics. */
+export function lackCounts(list: readonly Lacking[]): Counts {
+  return { years: sum(list, (l) => l.year), albums: sum(list, (l) => l.album), genres: sum(list, (l) => l.genre), lyrics: sum(list, (l) => l.lyrics) };
 }
 
-/** How many songs each service would be asked about, with only the services that are on. */
-export function songsToAsk(list: readonly Lacking[], choice: Choice, on: Lookups): { musicbrainz: number; lrclib: number } {
-  const year = (l: Lacking) => choice.years && (l.year || choice.recheck);
+/** What a lookup takes: the songs it is about, the questions to MusicBrainz, the songs LRCLIB is asked about. */
+export type Asking = { songs: number; musicbrainz: number; lrclib: number };
+
+/** Counted from what is missing and not kept, with only the services that are on: a search for each song, one question for each album. */
+export function asking(list: readonly Lacking[], choice: Choice, on: Lookups): Asking {
+  const year = (l: Lacking) => on.musicbrainz && ((choice.years && (l.year || choice.recheck)) || (choice.albums && l.album));
+  const genre = (l: Lacking) => on.musicbrainz && choice.genres && l.genre;
+  const lyrics = (l: Lacking) => on.lrclib && choice.lyrics && l.lyrics;
+  const askYear = (l: Lacking) => year(l) && !l.kept_year;
+  const askGenre = (l: Lacking) => genre(l) && !l.kept_genre;
+  const albums = new Set(list.filter((l) => askYear(l) || askGenre(l)).map((l) => l.place));
+  albums.delete(null);
   return {
-    musicbrainz: on.musicbrainz ? sum(list, (l) => year(l) || (choice.albums && l.album)) : 0,
-    lrclib: on.lrclib ? sum(list, (l) => choice.lyrics && l.lyrics) : 0,
+    songs: sum(list, (l) => year(l) || genre(l) || lyrics(l)),
+    musicbrainz: sum(list, (l) => (askYear(l) || askGenre(l)) && !l.kept_search) + albums.size,
+    lrclib: sum(list, (l) => lyrics(l) && !l.kept_lyrics),
   };
 }
 
-/** About 2 seconds a song for years and albums, 1 to 2 for lyrics. */
-const SECONDS = { musicbrainz: 2, lrclib: 1.5 };
+/**
+ * MusicBrainz takes one question a second and about half a second to answer, and is too busy for one in four, which
+ * is asked again: 2.2 seconds for each answer (measured over 220 questions). LRCLIB takes 1 to 2 for a song.
+ */
+const SECONDS = { musicbrainz: 2.2, lrclib: 1.5 };
 
-/** "About 40 minutes", from how many songs each service is asked about. */
-export function estimate(ask: { musicbrainz: number; lrclib: number }): string {
+/** "About 40 minutes". */
+export function estimate(ask: Asking): string {
   const seconds = ask.musicbrainz * SECONDS.musicbrainz + ask.lrclib * SECONDS.lrclib;
   const minutes = Math.round(seconds / 60);
   if (minutes < 1) return "Less than a minute";
@@ -118,11 +152,12 @@ export function estimate(ask: { musicbrainz: number; lrclib: number }): string {
   return `About ${unit(Math.round(minutes / 60), "hour")}`;
 }
 
-/** "12 years, 3 albums and 20 lyrics"; "" when there is none of them. */
-export function countsLine(n: { years: number; albums: number; lyrics: number }): string {
+/** "12 years, 3 albums, 9 genres and lyrics for 20 songs"; "" when there is none of them. */
+export function countsLine(n: Counts): string {
   const parts = [
     n.years ? `${n.years} ${n.years === 1 ? "year" : "years"}` : "",
     n.albums ? `${n.albums} ${n.albums === 1 ? "album" : "albums"}` : "",
+    n.genres ? `${n.genres} ${n.genres === 1 ? "genre" : "genres"}` : "",
     n.lyrics ? `lyrics for ${songCount(n.lyrics)}` : "",
   ].filter(Boolean);
   return parts.length < 2 ? (parts[0] ?? "") : `${parts.slice(0, -1).join(", ")} and ${parts[parts.length - 1]}`;
@@ -139,8 +174,11 @@ export function endedText(note: EndedNote): string {
 }
 
 export type GroupId = "sure" | "check" | "differs";
+/** What of a song a row or a pick is about. */
+type Parts = { year: boolean; album: boolean; genre: boolean; lyrics: boolean };
+const NO_PARTS: Parts = { year: false, album: false, genre: false, lyrics: false };
 /** One row of the results: one song in one group, and what would change. */
-export type FoundRow = { key: string; group: GroupId; path: string; song: string; changes: string[]; why: string; year: boolean; album: boolean; lyrics: boolean };
+export type FoundRow = { key: string; group: GroupId; path: string; song: string; changes: string[]; why: string } & Parts;
 export type FoundGroup = { id: GroupId; title: string; help: string; rows: FoundRow[] };
 
 const GROUPS: Record<GroupId, { title: string; help: string }> = {
@@ -163,6 +201,20 @@ function yearLine(y: NonNullable<FoundSong["year"]>): string {
   return `Year ${y.year}`;
 }
 
+/** Shown of a list of keywords: all of any real one (a video has 500 letters of them), cut only for what is none. */
+const KEYWORDS_SHOWN = 1000;
+
+function genreLine(g: NonNullable<FoundSong["genre"]>): string {
+  if (g.was === "placeholder") return `Genre ${g.genre} in place of ${g.had}`;
+  if (g.was === "unclear") return `Genre ${g.genre} in place of "${g.had}"`;
+  if (g.was === "keywords") {
+    const letters = [...g.had];
+    const shown = letters.length > KEYWORDS_SHOWN ? `${letters.slice(0, KEYWORDS_SHOWN).join("").replace(/[,;][^,;]*$/, ",")} ...` : g.had;
+    return `Genre ${g.genre} in place of a list of keywords: ${shown}`;
+  }
+  return `Genre ${g.genre}`;
+}
+
 /** The results in the three groups, empty ones left out. */
 export function groupsOf(found: Found): FoundGroup[] {
   const rows: Record<GroupId, FoundRow[]> = { sure: [], check: [], differs: [] };
@@ -171,11 +223,11 @@ export function groupsOf(found: Found): FoundGroup[] {
       const list = rows[group];
       const last = list[list.length - 1];
       if (last?.path === s.path) return last;
-      const row: FoundRow = { key: `${group}:${s.path}`, group, path: s.path, song: songName(s), changes: [], why: "", year: false, album: false, lyrics: false };
+      const row: FoundRow = { key: `${group}:${s.path}`, group, path: s.path, song: songName(s), changes: [], why: "", ...NO_PARTS };
       list.push(row);
       return row;
     };
-    const add = (group: GroupId, part: "year" | "album" | "lyrics", change: string, why: string) => {
+    const add = (group: GroupId, part: keyof Parts, change: string, why: string) => {
       const row = of(group);
       row[part] = true;
       row.changes.push(change);
@@ -187,6 +239,7 @@ export function groupsOf(found: Found): FoundGroup[] {
       add(at, "year", yearLine(s.year), s.year.why);
     }
     if (s.album) add(group(s.album.sure), "album", `Album: ${s.album.album}`, s.album.why);
+    if (s.genre) add(group(s.genre.sure), "genre", genreLine(s.genre), s.genre.why);
     if (s.lyrics) add(group(s.lyrics.sure), "lyrics", s.lyrics.timed ? "Lyrics that follow the song" : "Lyrics without times", s.lyrics.why);
   }
   return (["sure", "check", "differs"] as const).filter((id) => rows[id].length).map((id) => ({ id, ...GROUPS[id], rows: rows[id] }));
@@ -200,8 +253,8 @@ export function picksOf(groups: readonly FoundGroup[], ticked: ReadonlySet<strin
   const picks = new Map<string, Pick>();
   for (const row of groups.flatMap((g) => g.rows)) {
     if (!ticked.has(row.key)) continue;
-    const p = picks.get(row.path) ?? { path: row.path, year: false, album: false, lyrics: false };
-    picks.set(row.path, { path: row.path, year: p.year || row.year, album: p.album || row.album, lyrics: p.lyrics || row.lyrics });
+    const p = picks.get(row.path) ?? { path: row.path, ...NO_PARTS };
+    picks.set(row.path, { path: row.path, year: p.year || row.year, album: p.album || row.album, genre: p.genre || row.genre, lyrics: p.lyrics || row.lyrics });
   }
   return [...picks.values()];
 }
@@ -233,7 +286,7 @@ export function joinEnrich(first: EnrichReport, second: EnrichReport): EnrichRep
   const redone = new Set([...second.applied.map((a) => a.path_after), ...second.skipped.map((s) => s.path), ...second.failed.map((f) => f.path)]);
   const enriched = first.enriched.map((e) => {
     const more = second.enriched.find((x) => x.path === e.path);
-    return more ? { path: e.path, year: more.year ?? e.year, album: more.album ?? e.album, lyrics: more.lyrics ?? e.lyrics } : e;
+    return more ? { path: e.path, year: more.year ?? e.year, album: more.album ?? e.album, genre: more.genre ?? e.genre, lyrics: more.lyrics ?? e.lyrics } : e;
   });
   const known = new Set(enriched.map((e) => e.path));
   return {
@@ -252,14 +305,15 @@ export function joinEnrich(first: EnrichReport, second: EnrichReport): EnrichRep
 
 const bareName = (path: string): string => displayName(path.slice(path.lastIndexOf("/") + 1));
 
-/** "year 1998, album An Album, lyrics". */
+/** "year 1998, album An Album, genre Rock, lyrics". */
 export function gotWords(e: Enriched): string {
-  return [e.year !== null ? `year ${e.year}` : "", e.album !== null ? `album ${e.album}` : "", e.lyrics !== null ? "lyrics" : ""].filter(Boolean).join(", ");
+  return [e.year !== null ? `year ${e.year}` : "", e.album !== null ? `album ${e.album}` : "", e.genre !== null ? `genre ${e.genre}` : "", e.lyrics !== null ? "lyrics" : ""].filter(Boolean).join(", ");
 }
 
-const gotCounts = (list: readonly Enriched[]) => ({
+const gotCounts = (list: readonly Enriched[]): Counts => ({
   years: list.filter((e) => e.year !== null).length,
   albums: list.filter((e) => e.album !== null).length,
+  genres: list.filter((e) => e.genre !== null).length,
   lyrics: list.filter((e) => e.lyrics !== null).length,
 });
 

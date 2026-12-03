@@ -7,11 +7,12 @@
 mod support;
 
 use soundhood_core::fixtures::FixtureReport;
+use soundhood_core::genres::GenreTag;
 use soundhood_core::ingest::fault::CRASH_ENV;
 use soundhood_core::ingest::tagwrite::{apply, cleanup_orphans, ApplyOptions};
 use soundhood_core::ingest::{
-  enrich_songs, last_enrich, look_at_songs, undo, EnrichOptions, EnrichReport, JournalEntry, Kind, NewLyrics, Op,
-  SongChange, YearWrite, ENRICH_SOURCE,
+  enrich_songs, last_enrich, look_at_songs, undo, EnrichOptions, EnrichReport, GenreWrite, JournalEntry, Kind,
+  NewLyrics, Op, SongChange, YearWrite, ENRICH_SOURCE,
 };
 use soundhood_core::model::{Library, RelPath, TagSet};
 use soundhood_core::tags;
@@ -75,6 +76,10 @@ fn write(lib: &Library, songs: &[RelPath], what: &str) -> EnrichReport {
     .songs
     .into_iter()
     .map(|seen| SongChange {
+      genre: (what == "tags" && seen.genre_tag != GenreTag::Real).then(|| GenreWrite {
+        genre: "Rock".to_string(),
+        replace: false,
+      }),
       seen,
       year: (what == "tags").then_some(YearWrite {
         year: 1998,

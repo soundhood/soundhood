@@ -11,7 +11,7 @@ export function EnrichRow() {
     ? p.asking
       ? `Looking up: ${p.done} of ${songCount(p.total)}`
       : "Looking up"
-    : "Finds the release year, album and lyrics songs lack. Shows what it found before it changes anything.";
+    : "Finds the release year, album, genre and lyrics songs lack. Shows what it found before it changes anything.";
   return (
     <SettingRow label="Enrich songs" help={help}>
       <Button small onClick={enrich.openSheet}>

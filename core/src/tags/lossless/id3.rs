@@ -386,7 +386,9 @@ impl Meta {
         None => return false,
       },
       Field::Year => vec![("TDRC", value.to_string())],
-      Field::Genre | Field::Comment => return true,
+      Field::Genre if tag.major == 3 && !plain_in_v23(value) => return false,
+      Field::Genre => vec![("TCON", value.to_string())],
+      Field::Comment => return true,
     };
     held.len() == made.len()
       && made
@@ -431,6 +433,12 @@ fn encoding(value: &str, id3v23: bool) -> TextEncoding {
   } else {
     TextEncoding::UTF8
   }
+}
+
+/// A genre lofty writes into an ID3v2.3 tag as it is: a number would go into brackets, "Remix" and "Cover" become
+/// codes, and a bracket at the start is read as one.
+fn plain_in_v23(genre: &str) -> bool {
+  genre.parse::<u8>().is_err() && !matches!(genre, "Remix" | "Cover") && !genre.starts_with('(')
 }
 
 /// An ID3v2.3 date: TYER, plus TDAT (DDMM) and TIME (HHMM) for "YYYY-MM-DD[THH:MM]". `None` when 2.3

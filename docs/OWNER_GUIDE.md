@@ -171,17 +171,25 @@ Good to know:
 
 ## Enrich songs
 
-Adds the release year, the album and the lyrics your songs lack. It asks two free services on the internet,
-MusicBrainz and LRCLIB. They get a song's title, artist, album and length, and see your internet address, nothing
-else. Nothing is sent until you turn it on.
+Adds the release year, the album, the genre and the lyrics your songs lack. It asks two free services on the internet,
+MusicBrainz and LRCLIB. They get a song's title, artist, album and length, and see your internet address. MusicBrainz also
+gets back its own public numbers of albums and artists it just named. Nothing else is sent, and nothing until you turn it
+on.
 
 1. Settings, Online lookups: switch **Online lookups** on.
-2. Settings, Tools, **Enrich songs**. Tick what to look up and press **Start**. A big library takes an hour or two. You
+2. Settings, Tools, **Enrich songs**. Tick what to look up and press **Start**. The sheet says about how long it takes: two to three hours for a big library, much less the next time. You
    can close the sheet: it goes on, and a message says when it is done. You can stop and go on another day.
 3. You get three lists. **Sure** is ticked. **Please check** is probably right: tick what is. **Different from
    yours** (only when you ticked that) shows your year and the found one: tick the ones to replace.
 4. Press **Enrich N songs**. The report says what each song got, with **Undo this batch**. Later the same undo
    is on the first page of Enrich songs, under **Last time**.
+
+**Genre** gives each song one of 25 broad genres, such as Rock, Hip-Hop or House & Techno, so that the Genre list of All songs
+works. People vote for genres on MusicBrainz. When at least four votes for the song and its album agree with those for its
+artist, the genre is under **Sure**. "From the artist, not this song" is a guess from the artist alone: look at it first. "Genre
+Rock in place of Music" means the file only held a video's category; a list of a video's keywords is replaced too. When such
+a list names another real genre, or the file holds a text like "dj set", the row waits under **Please check** and shows all
+of it. A real genre you have is never changed. Less known songs, and many Italian ones, have too few votes: they stay under "No genre yet".
 
 Lyrics come as a small text file beside the song. A lyrics file you already have is never touched. A year of 1900 or
 older cannot be right, so it counts as missing. A song you downloaded has the year it was put online: the real one is
@@ -204,7 +212,9 @@ artist, album, year, cover, lyrics and chapters stay.
 1. Make a backup of your music folder first (copy the folder somewhere else).
 2. Do it on one device only, and let Proton Drive finish syncing before you do it on the other.
 3. Settings, Tools, **Clean up song files**, **Check files**. This only looks.
-4. Untick anything you want to keep. Read the warning, tick **I understand these files will be
+4. Untick anything you want to keep. **Genre that is a list of keywords** shows every list that would go: the search
+   words of a video, which an older download wrote as the genre. A list that looks like your own (it starts with a real
+   genre, or names several) is not there. If a list holds a genre you want, untick it. Read the warning, tick **I understand these files will be
    rewritten**, and press **Clean N files**. Keep the app open, and the phone's screen on, until the
    report shows. **Stop** is safe at any time.
 5. The report says what was done. **Undo this batch** puts every file back exactly as it was. Later you

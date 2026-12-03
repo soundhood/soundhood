@@ -35,6 +35,14 @@ describe("details that arrive later", () => {
     expect(withDetails(list, [{ ...list[1], genres: ["Pop"], year: 2021 }])[1]).toMatchObject({ year: 2021, genres: ["Rock"] });
   });
 
+  it("genres that were just written are taken over whatever the song had", () => {
+    const take = (genres?: string[]) => withDetails(list, [{ ...list[1], genres }], true);
+    expect(take(["Pop"])[1].genres).toEqual(["Pop"]);
+    expect(take([])[1].genres).toEqual([]);
+    expect(take(["Rock"])).toBe(list);
+    expect(withDetails(list, [{ ...list[0], genres: undefined }], true)).toBe(list);
+  });
+
   it("nothing new: the same list, so nothing is drawn again", () => {
     expect(withDetails(list, [{ ...list[0] }, { ...list[1] }])).toBe(list);
     expect(withDetails(list, [])).toBe(list);

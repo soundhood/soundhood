@@ -16,9 +16,10 @@ import { changeOf } from "../../coreIpc";
 import type { Notices } from "../../hooks/useNotices";
 import type { TrackEdits } from "../../hooks/useTrackEdits";
 import { journaled } from "../../lib/journal";
+import { takeWritten } from "../../lib/takeWritten";
 import type { Setter, Track } from "../../lib/types";
 import { ENRICHING_NEW, leftArriving, leftPlaying, newSongsText, notReached, type EnrichReport, type FoundSong, type Pick } from "./enrichWords";
-import { plain, takeYears } from "./useEnrich";
+import { plain } from "./useEnrich";
 
 /** What the downloads see of it: a download was filed; the short write that goes now, if one does. */
 export type NewSongs = { filed: (lib: string, paths: string[]) => void; whenIdle: () => Promise<void> };
@@ -88,7 +89,7 @@ export function useNewSongs({
       try {
         const r = await invoke<{ songs: FoundSong[] }>("enrich_new", { args: { libraryDir: next.lib, paths: next.paths } });
         if (!wantedRef.current) continue;
-        const picks = r.songs.map((s) => ({ path: s.path, year: !!s.year, album: !!s.album, lyrics: !!s.lyrics }));
+        const picks = r.songs.map((s) => ({ path: s.path, year: !!s.year, album: !!s.album, genre: !!s.genre, lyrics: !!s.lyrics }));
         if (picks.length) toWrite.current.push({ lib: next.lib, picks, tries: 0, at: next.at + SETTLED_MS, playing: false, batch: null });
         writeRef.current();
       } catch (err) {
@@ -153,7 +154,7 @@ export function useNewSongs({
     })();
     void writing.current.then(async () => {
       writeRef.current(); // found meanwhile
-      await takeYears(lib, folderRef, setAllTracks);
+      await takeWritten(lib, folderRef, setAllTracks);
       await refreshLastChange(lib);
     });
   }

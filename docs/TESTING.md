@@ -123,11 +123,12 @@ It has three parts, all in `tools/screenshot/` (the spec table is in
   alone, the undo, what waits for what, new downloads with and without the setting and in a queue, the keyboard, 360 px
   at 130 % text. The writes are the core's: `core/tests/writepath_enrich.rs` (each format, every reason a song is left
   alone, lyrics that never go over anything, also when a file appears at the last moment, the undo),
-  `core/tests/writepath_enrich_held.rs` (years and albums the app cannot read whole, the net under every tag edit, that
-  ordinary files pass it) and `core/tests/kill_enrich.rs` (a crash at every step of both). Which files a download brought:
-  `core/src/ytdlp/files.rs`; `tools/lint/download-lines.test.mjs` holds the phone's Kotlin to the same list. The host's half (`app/src-tauri/src/enrich/tests.rs`: the
+  `core/tests/writepath_enrich_held.rs` (years, albums and genres the app cannot read whole, the net under every tag edit, that
+  ordinary files pass it, a genre that goes there and back to the letter in every kind of file) and `core/tests/kill_enrich.rs` (a crash at every step of both). Which files a download brought:
+  `core/src/ytdlp/files.rs`; `tools/lint/download-lines.test.mjs` holds the phone's Kotlin to the same list, and `download-genre.test.mjs` the option that keeps categories and keywords out of the genre. The host's half (`app/src-tauri/src/enrich/tests.rs`: the
   switches, results, picks, a restart, switching off in the middle) runs over a generated library with answers made in
-  the test. Nothing in any of them goes online.
+  the test. The genre rules: `core/src/enrich/genre.rs` and `core/src/enrich/tests/genres.rs`, with made-up votes only (real
+  ones may not be copied into the repository, [LEGAL](../LEGAL.md)). Nothing in any of them goes online.
 - **Playlist covers.** `covers.spec.mjs` runs the sheet over the host mocked in `mock-covers.mjs` (real pictures made in
   the test: wide, tall, turned by EXIF, see-through, huge, unreadable; the drag, the keys, the camera button, the songs,
   Save and Undo, what arrives with a sync), and `covers-edge.spec.mjs` its edges (a download running behind it, low

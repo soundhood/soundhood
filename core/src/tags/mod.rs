@@ -96,8 +96,17 @@ pub struct Closer {
   /// would not bring them back, whatever they say.
   pub year_exact: bool,
   pub album_exact: bool,
-  /// The year and the album of the file's other tags (an ID3v1 or APE tag beside an ID3v2 one), as written.
-  pub others: Vec<(String, String)>,
+  pub genre_exact: bool,
+  /// What the file's other tags (an ID3v1 or APE tag beside an ID3v2 one) say, as written.
+  pub others: Vec<OtherTag>,
+}
+
+/// See [`Closer::others`].
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct OtherTag {
+  pub year: String,
+  pub album: String,
+  pub genres: Vec<String>,
 }
 
 /// See [`Closer`]. The audio is not read.
@@ -107,16 +116,21 @@ pub fn read_closer(abs: &Path) -> Result<Closer> {
     let f = &opened.file;
     let read = tag_read(f).map(Tag::tag_type);
     let others = f.tags().iter().filter(|t| Some(t.tag_type()) != read);
-    let others = others.map(|t| (trimmed(year_in(t)), trimmed(t.album().map(|a| a.to_string()))));
+    let others = others.map(|t| OtherTag {
+      year: trimmed(year_in(t)),
+      album: trimmed(t.album().map(|a| a.to_string())),
+      genres: genres_in(t),
+    });
     Ok((extract(&opened), !lyrics_in(f).is_empty(), others.collect()))
   })?;
   drop(opened);
-  let [year_exact, album_exact] = lossless::year_and_album_exact(abs, &tags)?;
+  let [year_exact, album_exact, genre_exact] = lossless::found_fields_exact(abs, &tags)?;
   Ok(Closer {
     tags,
     lyrics,
     year_exact,
     album_exact,
+    genre_exact,
     others,
   })
 }
@@ -216,6 +230,11 @@ fn year_in(t: &Tag) -> Option<String> {
     .map(str::to_string)
 }
 
+fn genres_in(t: &Tag) -> Vec<String> {
+  let all = t.get_strings(ItemKey::Genre).map(|g| g.trim().to_string());
+  all.filter(|g| !g.is_empty()).collect()
+}
+
 fn trimmed(text: Option<String>) -> String {
   text.map(|s| s.trim().to_string()).unwrap_or_default()
 }
@@ -232,12 +251,7 @@ fn extract(o: &Opened) -> TagRead {
     album: text(&|t| t.album().map(|s| s.to_string())),
     album_artist: text(&|t| t.get_string(ItemKey::AlbumArtist).map(str::to_string)),
     genre: text(&|t| t.genre().map(|s| s.to_string())),
-    genres: tag
-      .into_iter()
-      .flat_map(|t| t.get_strings(ItemKey::Genre))
-      .map(|g| g.trim().to_string())
-      .filter(|g| !g.is_empty())
-      .collect(),
+    genres: tag.map(genres_in).unwrap_or_default(),
     year: text(&year_in),
     // The plain comment: ID3v2 COMM frames with a description (iTunNORM, iTunSMPB, ...) are data,
     // and lofty lists them under the same key.

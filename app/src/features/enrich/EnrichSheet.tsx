@@ -10,7 +10,7 @@ import { TickRow } from "../clean/TickRow";
 import { UndoingLabel } from "../clean/UndoingLabel";
 import { songCount } from "../library/trackInfo";
 import { lookProgress, useLookupProgress, useStepProgress, writeProgress } from "./enrichProgress";
-import { countsLine, estimate, lackCounts, songsToAsk, WHAT_IS_SENT } from "./enrichWords";
+import { asking, countsLine, estimate, lackCounts, WHAT_IS_SENT } from "./enrichWords";
 import { EnrichResults } from "./EnrichResults";
 import "../settings/settings.css";
 import "./enrich.css";
@@ -46,8 +46,12 @@ function StartPage() {
   const { look, choice, last } = enrich;
   const lack = look ? lackCounts(look.lacking) : null;
   const on = { on: prefs.lookups, musicbrainz: prefs.musicbrainz, lrclib: prefs.lrclib, new_downloads: prefs.newDownloads };
-  const ask = look ? songsToAsk(look.lacking, choice, on) : null;
+  const ask = look ? asking(look.lacking, choice, on) : null;
   const missing = (n: number | undefined, what: string) => (n === undefined ? "" : n === 0 ? ` Every song has ${what}.` : ` ${songCount(n)} ${n === 1 ? "has" : "have"} none.`);
+  // Songs whose text must stay are under "No genre yet" in the lists too.
+  const held = look?.genre_texts_held ?? 0;
+  const genresMissing = () =>
+    (held && !lack?.genres ? "" : missing(lack?.genres, "a genre")) + (held ? ` In ${songCount(held)} a text that is no genre stays, because the app could not put it back exactly.` : "");
   const off = (service: string) => ` ${service} is off in Settings.`;
   return (
     <>
@@ -83,6 +87,13 @@ function StartPage() {
           disabled={!prefs.musicbrainz}
         />
         <TickRow
+          label="Genre"
+          help={`One genre per song, such as Rock or Jazz, from MusicBrainz.${prefs.musicbrainz ? genresMissing() : off("MusicBrainz")}`}
+          checked={choice.genres && prefs.musicbrainz}
+          onChange={(v) => enrich.choose("genres", v)}
+          disabled={!prefs.musicbrainz}
+        />
+        <TickRow
           label="Lyrics"
           help={`From LRCLIB, as a small text file beside the song. A lyrics file you have is never replaced.${prefs.lrclib ? missing(lack?.lyrics, "lyrics") : off("LRCLIB")}`}
           checked={choice.lyrics && prefs.lrclib}
@@ -93,14 +104,15 @@ function StartPage() {
       {!look && !enrich.error && <Counting />}
       {look && ask && (
         <p className="SheetNote" role="status">
-          {ask.musicbrainz + ask.lrclib === 0
+          {ask.songs === 0
             ? "Nothing to look up with these ticks."
             : `${estimate(ask)}, at the pace the services allow. You can stop at any time and go on later: what was found is kept.`}
         </p>
       )}
       <p className="SheetNote">
         A year of 1900 or older, or one that has not come yet, cannot be right: it counts as missing, and a found year takes its place. The year of a download is often the year it was put online: it is
-        looked up too, and you choose.
+        looked up too, and you choose. A genre that is only a video's category, such as Music, or a list of its keywords counts as missing too, even when the list names a genre. A text that is no
+        genre, such as "dj set", is looked up as well, and you choose. A real genre always stays as it is.
       </p>
       {look?.left.map((l) => (
         <p className="SheetNote" key={l.name}>{`${l.files} ${l.files === 1 ? "file" : "files"} not looked at: ${l.name}.`}</p>
@@ -156,8 +168,8 @@ export function EnrichSheet() {
   if (!enrich.open) return null;
   const { step, found, look, choice } = enrich;
   const on = { on: prefs.lookups, musicbrainz: prefs.musicbrainz, lrclib: prefs.lrclib, new_downloads: prefs.newDownloads };
-  const ask = look ? songsToAsk(look.lacking, choice, on) : null;
-  const ready = prefs.lookups && !lib.fixtureOn && !!ask && ask.musicbrainz + ask.lrclib > 0;
+  const ask = look ? asking(look.lacking, choice, on) : null;
+  const ready = prefs.lookups && !lib.fixtureOn && !!ask && ask.songs > 0;
   const n = enrich.chosenSongs;
 
   let body: ReactNode = <StartPage />;

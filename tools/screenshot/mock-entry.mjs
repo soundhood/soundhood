@@ -347,7 +347,7 @@ function undoBatch({ batch }) {
 // Playlist covers: playlist_cover, playlist_cover_set, playlist_cover_mix (mock-covers.mjs).
 const listCovers = createCoversMock({ mock, known: playlistNamed, journal });
 // "Clean up song files": clean_scan, clean_run, clean_stop, clean_last (mock-clean.mjs).
-const clean = createCleanMock({ mock, rels: tracks.map((t) => t.rel), relOf, fileName, emit, journal });
+const clean = createCleanMock({ mock, tracks, relOf, fileName, emit, journal });
 // "Enrich songs": the enrich_* commands (mock-enrich.mjs).
 const check = createCheckMock({ mock });
 const enrich = createEnrichMock({ mock, tracks, fixtureRoot: FIXTURE_ROOT, relOf, fileName, emit, journal });

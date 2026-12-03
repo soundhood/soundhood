@@ -34,7 +34,7 @@ use std::time::UNIX_EPOCH;
 /// Removed bytes up to this many stay on the journal line; more go to a file of their own. The whole
 /// journal is read at every start and after every edit, so it must stay small.
 const INLINE_MAX: usize = 1024;
-/// Examples kept per kind.
+/// Examples kept per kind. Of keyword lists every one is kept: the user sees the text of each before it goes.
 const EXAMPLES: usize = 3;
 
 /// A cloud file whose bytes are elsewhere: reading it would make the sync client download it.
@@ -53,7 +53,8 @@ pub struct CleanExample {
   pub path: String,
   /// The item's own name ("©cmt", "TXXX:purl").
   pub name: String,
-  /// What it says, cut short; empty when it is not text.
+  /// What it says, cut short; empty when it is not text. Of a keyword list the whole of it, all the file's genre
+  /// values with "; " between them.
   pub text: String,
 }
 
@@ -154,16 +155,19 @@ pub fn scan_extras(lib: &Library, progress: Progress, stop: Stop) -> Result<Clea
         examples: Vec::new(),
       });
       k.bytes += x.bytes;
+      let keywords = x.kind == CleanKind::KeywordGenre;
       if !own.contains(&x.kind) {
         own.push(x.kind);
         k.files += 1;
-        if k.examples.len() < EXAMPLES {
+        if keywords || k.examples.len() < EXAMPLES {
           k.examples.push(CleanExample {
             path: rel.to_string(),
             name: x.name,
             text: x.text,
           });
         }
+      } else if let Some(mine) = k.examples.last_mut().filter(|_| keywords) {
+        mine.text = format!("{}; {}", mine.text, x.text);
       }
     }
     if !own.is_empty() {

@@ -5,7 +5,7 @@ import { useSyncExternalStore } from "react";
 import { createProgress, type CleanProgress } from "../clean/cleanProgress";
 import type { LookupProgress } from "./enrichWords";
 
-export const NO_LOOKUP: LookupProgress = { asking: false, done: 0, total: 0, years: 0, albums: 0, lyrics: 0 };
+export const NO_LOOKUP: LookupProgress = { asking: false, done: 0, total: 0, years: 0, albums: 0, genres: 0, lyrics: 0 };
 
 let now = NO_LOOKUP;
 const listeners = new Set<() => void>();

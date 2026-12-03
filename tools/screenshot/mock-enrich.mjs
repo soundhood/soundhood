@@ -2,8 +2,9 @@
 // core/CONTRACT.md "Host IPC" has them, over a few songs of the fixture library. Nothing is looked up anywhere:
 // what a lookup finds is the list below. A test reads and steers it through window.__soundhoodMock.enrich:
 // - `finds`: what a lookup over the library finds (the host's song shape: path, title, artist, year, album,
-//   lyrics); `newFinds`: the same for new downloads, by library path;
-// - `lacking`, `left`: what the look says the songs lack, and the files it could not look at;
+//   genre, lyrics); `newFinds`: the same for new downloads, by library path;
+// - `lacking`, `left`: what the look says the songs lack, and the files it could not look at; `textsHeld`: the songs
+//   whose genre text must stay;
 // - `starts`, `applies`, `news`, `stops`, `writeStops`, `dismissed`, `looks`: the calls so far;
 // - `holdLookup` / `holdApply`: it goes on until the test calls `finish()`, or it is stopped;
 // - `stopped`: why a lookup ends early ({ code, text }, offline for instance); `startError` / `applyError` /
@@ -16,8 +17,21 @@ const KEYS = { on: "online_lookups", musicbrainz: "lookups_musicbrainz", lrclib:
 
 export function createEnrichMock({ mock, tracks, fixtureRoot, relOf, fileName, emit, journal }) {
   const store = mock.store;
-  const song = (i, parts) => ({ path: tracks[i].rel, title: tracks[i].title, artist: tracks[i].artist, year: null, album: null, lyrics: null, ...parts });
+  const song = (i, parts) => ({ path: tracks[i].rel, title: tracks[i].title, artist: tracks[i].artist, year: null, album: null, genre: null, lyrics: null, ...parts });
   const year = (y, was, had, sure, why) => ({ year: y, was, had, sure, why });
+  const lacks = (songs, more) => ({
+    year: false,
+    album: false,
+    genre: false,
+    lyrics: false,
+    kept_year: false,
+    kept_genre: false,
+    kept_lyrics: false,
+    kept_search: false,
+    place: 0,
+    songs,
+    ...more,
+  });
   const ALBUM = { album: "A Found Album", sure: true, why: 'The first album with the song, "A Found Album".' };
   const enrich = {
     finds: [
@@ -29,10 +43,10 @@ export function createEnrichMock({ mock, tracks, fixtureRoot, relOf, fileName, e
     ],
     newFinds: {},
     lacking: [
-      { year: false, album: false, lyrics: true, songs: 20 },
-      { year: true, album: false, lyrics: true, songs: 10 },
-      { year: true, album: true, lyrics: true, songs: 18 },
-      { year: false, album: false, lyrics: false, songs: 2 },
+      lacks(20, { lyrics: true }),
+      lacks(10, { year: true, lyrics: true }),
+      lacks(18, { year: true, album: true, lyrics: true, place: 1 }),
+      lacks(2, {}),
     ],
     left: [],
     starts: [],
@@ -67,16 +81,18 @@ export function createEnrichMock({ mock, tracks, fixtureRoot, relOf, fileName, e
     lrclib: store.get(KEYS.lrclib) !== false,
     new_downloads: store.get(KEYS.new_downloads) === true,
   });
-  const has = (s) => s.year || s.album || s.lyrics;
+  const PARTS = ["year", "album", "genre", "lyrics"];
+  const has = (s) => PARTS.some((p) => s[p]);
 
   /** What a lookup with this choice finds. */
-  function look({ years, albums, lyrics, recheck }) {
+  function look({ years, albums, genres, lyrics, recheck }) {
     const on = switches();
     return enrich.finds
       .map((s) => ({
         ...s,
         year: years && on.musicbrainz && s.year && (recheck || s.year.was !== "differs") ? s.year : null,
         album: albums && on.musicbrainz ? s.album : null,
+        genre: genres && on.musicbrainz ? s.genre : null,
         lyrics: lyrics && on.lrclib ? s.lyrics : null,
       }))
       .filter(has);
@@ -92,6 +108,7 @@ export function createEnrichMock({ mock, tracks, fixtureRoot, relOf, fileName, e
     restored: false,
     years: !!choice.years,
     albums: !!choice.albums,
+    genres: !!choice.genres,
     lyrics: !!choice.lyrics,
     recheck: !!choice.recheck,
     ...more,
@@ -99,6 +116,7 @@ export function createEnrichMock({ mock, tracks, fixtureRoot, relOf, fileName, e
   const counts = (songs) => ({
     years: songs.filter((s) => s.year).length,
     albums: songs.filter((s) => s.album).length,
+    genres: songs.filter((s) => s.genre).length,
     lyrics: songs.filter((s) => s.lyrics).length,
   });
 
@@ -140,31 +158,33 @@ export function createEnrichMock({ mock, tracks, fixtureRoot, relOf, fileName, e
       const s = songs.find((x) => x.path === pick.path);
       const t = tracks.find((x) => x.rel === pick.path);
       if (!s || !t) continue;
-      let parts = { year: pick.year ? s.year : null, album: pick.album ? s.album : null, lyrics: pick.lyrics ? s.lyrics : null };
+      let parts = Object.fromEntries(PARTS.map((p) => [p, pick[p] ? s[p] : null]));
       const reason = enrich.skipped[pick.path];
       if (reason) {
         skipped.push({ path: pick.path, reason });
         if (/lyrics file/.test(reason)) parts = { ...parts, lyrics: null };
         else if (/year changed/.test(reason)) parts = { ...parts, year: null };
-        else parts = { year: null, album: null, lyrics: /few seconds/.test(reason) ? parts.lyrics : null };
+        else parts = { year: null, album: null, genre: null, lyrics: /few seconds/.test(reason) ? parts.lyrics : null };
       }
-      if (playing && relOf(playing) === pick.path && (parts.year || parts.album)) {
+      if (playing && relOf(playing) === pick.path && (parts.year || parts.album || parts.genre)) {
         skipped.push({ path: pick.path, reason: "playing now" });
-        parts = { year: null, album: null, lyrics: parts.lyrics };
+        parts = { year: null, album: null, genre: null, lyrics: parts.lyrics };
       }
-      if (has(parts)) entries.push({ s, t, parts, was: t.year ?? null });
+      if (has(parts)) entries.push({ s, t, parts, was: t.year ?? null, genresWere: t.genres });
     }
     for (const { s, t, parts } of entries) {
       if (parts.year) t.year = parts.year.year;
-      for (const part of ["year", "album", "lyrics"]) if (parts[part]) s[part] = null;
+      if (parts.genre) t.genres = [parts.genre.genre];
+      for (const part of PARTS) if (parts[part]) s[part] = null;
     }
     const row = ({ t }) => ({ label: `Enriched ${fileName(t.rel)}`, path_before: t.rel, path_after: t.rel });
     const undo = () => {
       for (const { t } of entries) takenBack.add(t.rel);
       const going = mock.history.find((h) => h.enriched === entries) ?? { enriched: entries };
-      return going.enriched.map(({ s, t, parts, was }) => {
+      return going.enriched.map(({ s, t, parts, was, genresWere }) => {
         if (parts.year) t.year = was;
-        for (const part of ["year", "album", "lyrics"]) if (parts[part]) s[part] = parts[part];
+        if (parts.genre) t.genres = genresWere;
+        for (const part of PARTS) if (parts[part]) s[part] = parts[part];
         return { label: `Restored tags of ${fileName(t.rel)}`, path_before: t.rel, path_after: t.rel };
       });
     };
@@ -191,6 +211,7 @@ export function createEnrichMock({ mock, tracks, fixtureRoot, relOf, fileName, e
         path: t.rel,
         year: parts.year?.year ?? null,
         album: parts.album?.album ?? null,
+        genre: parts.genre?.genre ?? null,
         lyrics: parts.lyrics ? `${fileName(t.rel).replace(/\.[^.]+$/, "")}${parts.lyrics.timed ? ".lrc" : ".txt"}` : null,
       })),
       total: picks.length,
@@ -222,11 +243,11 @@ export function createEnrichMock({ mock, tracks, fixtureRoot, relOf, fileName, e
       void emit("enrich:look", { done: 12, total: tracks.length });
       if (enrich.waiting && !founds.has(libraryDir)) {
         enrich.waiting = false;
-        const all = { years: true, albums: true, lyrics: true };
+        const all = { years: true, albums: true, genres: true, lyrics: true };
         founds.set(libraryDir, view(look({ ...all, recheck: true }), all, { restored: true }));
       }
       const here = founds.get(libraryDir)?.songs.length ? structuredClone(founds.get(libraryDir)) : null;
-      return { total: tracks.length, lacking: structuredClone(enrich.lacking), left: structuredClone(enrich.left), found: here, stopped: false };
+      return { total: tracks.length, lacking: structuredClone(enrich.lacking), genre_texts_held: enrich.textsHeld ?? 0, left: structuredClone(enrich.left), found: here, stopped: false };
     },
     enrich_look_stop: () => null,
     enrich_start,

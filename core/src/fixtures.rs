@@ -9,7 +9,7 @@
 //! leaves behind, and only ever writes into such a folder.
 
 use crate::error::{Error, Result};
-use crate::genres::split_genres;
+use crate::genres::{listed_genres, SongNames};
 use crate::ingest::tagwrite::{self, ApplyOptions};
 use crate::ingest::{undo, BatchReport, Op};
 use crate::model::{DeviceId, Library, Platform, PlaylistFile, RelPath, TagSet, Track};
@@ -31,8 +31,9 @@ use unicode_normalization::UnicodeNormalization;
 pub const MARKER: &str = ".soundhood-fixture";
 
 /// Raised whenever [`generate`] writes another library than before, so a host that keeps one can tell that
-/// it is older and make it again. 2: the leftovers of a download, and dates of their own.
-pub const VERSION: u32 = 2;
+/// it is older and make it again. 2: the leftovers of a download, and dates of their own. 3: a genre that
+/// is a list of keywords, and one of the user's own.
+pub const VERSION: u32 = 3;
 
 /// The neutral absolute root `export_json` reports track paths under.
 pub const JSON_ROOT: &str = "C:/Music";
@@ -228,12 +229,17 @@ struct Planned {
 /// The tracks of a messy library with a download's leftovers in their tags: every format is there.
 const YOUTUBE_LIKE: [usize; 7] = [3, 5, 10, 14, 16, 20, 22];
 
+/// The download of a messy library whose genre is a list of its video's keywords.
+const KEYWORDS_AT: usize = 20;
+const KEYWORDS: &str = "Mira Velloux, slow harbour live, deep house mix, dj set, house, summer mix 2015, Orrin Tal";
+
 /// The genre tag of track `i`. A messy library also holds what real ones do: no genre, a video category
-/// (the downloads), a word for "unknown", several genres in one tag, other spellings of one genre,
-/// and a genre as its ID3 code.
+/// (the downloads) or its keywords, a word for "unknown", several genres in one tag, other spellings of
+/// one genre, a genre as its ID3 code and one that is the user's own.
 fn genre_tag(i: usize, messy: bool) -> &'static str {
   match i {
     _ if !messy => GENRES[i % GENRES.len()],
+    KEYWORDS_AT => KEYWORDS,
     _ if YOUTUBE_LIKE.contains(&i) => "Music",
     8 | 18 | 29 | 38 | 46 => "",
     12 | 39 => "Hip-Hop",
@@ -245,6 +251,7 @@ fn genre_tag(i: usize, messy: bool) -> &'static str {
     42 => "Soul & R&B",
     33 => "Unknown",
     40 => "17",
+    44 => "Dungeon Swing",
     _ => GENRES[i % GENRES.len()],
   }
 }
@@ -739,6 +746,18 @@ pub fn harness_json_in(scratch_parent: &Path) -> Result<String> {
   result
 }
 
+/// What the app lists a fixture track under.
+fn listed(t: &FixtureTrack) -> Vec<String> {
+  listed_genres(
+    &t.genre,
+    &SongNames {
+      title: &t.title,
+      artist: &t.artist,
+      album: &t.album,
+    },
+  )
+}
+
 /// Each fixture track as the host's scan reports it, in generation order.
 fn scanned(report: &FixtureReport) -> Vec<Track> {
   let known: HashSet<String> = report
@@ -778,7 +797,7 @@ fn scanned(report: &FixtureReport) -> Vec<Track> {
         duration_secs: t.duration_secs,
         added_at: t.added_at,
         year: t.year,
-        genres: split_genres(&t.genre),
+        genres: listed(t),
       }
     })
     .collect()
@@ -1296,7 +1315,7 @@ mod tests {
         (j["added_at"].as_i64(), j["year"].as_i64()),
         (Some(fx.added_at), fx.year)
       );
-      assert_eq!(j["genres"], serde_json::json!(split_genres(&fx.genre)), "{rel}");
+      assert_eq!(j["genres"], serde_json::json!(listed(fx)), "{rel}");
       match j["cover"].as_str() {
         None => assert!(fx.cover.is_none(), "{rel}"),
         Some(key) => {
@@ -1365,10 +1384,17 @@ mod tests {
     assert!(songs.iter().filter(|t| t.genres.is_empty()).count() >= 10);
     assert!(songs.iter().any(|t| t.genres.len() == 2));
     assert_eq!(
-      (of("Hip-Hop"), of("hip hop"), of("Soul & R&B"), of("Rock")),
-      (3, 1, 2, 1)
+      (of("Hip-Hop"), of("Soul & R&B"), of("Rock"), of("House & Techno")),
+      (4, 2, 1, 1)
     );
-    assert_eq!((of("Music"), of("Unknown"), of("R&B/Soul")), (0, 0, 0));
+    // A tag's own words never show, except one text alone in its tag.
+    for (i, fx) in r.tracks.iter().enumerate() {
+      let own = fx.genre == "Dungeon Swing";
+      for g in &songs[i].genres {
+        assert!(own || crate::genres::BROAD_GENRES.contains(&g.as_str()), "{i} {g}");
+      }
+    }
+    assert_eq!(of("Dungeon Swing"), 1);
   }
 
   /// The screenshot suite serves `tools/screenshot/fixture-library.json`; it must be exactly what

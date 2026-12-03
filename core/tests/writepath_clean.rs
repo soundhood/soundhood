@@ -90,7 +90,12 @@ fn the_scan_counts_each_kind_and_writes_nothing() {
   let of = |k: CleanKind| s.kinds.iter().find(|c| c.kind == k).map_or(0, |c| c.files);
   assert_eq!(of(CleanKind::Comment), DIRTY);
   assert_eq!(of(CleanKind::Description), DIRTY);
-  assert_eq!(of(CleanKind::VideoGenre), DIRTY);
+  // One download's genre is a list of keywords, shown whole.
+  assert_eq!((of(CleanKind::VideoGenre), of(CleanKind::KeywordGenre)), (DIRTY - 1, 1));
+  let keywords = s.kinds.iter().find(|c| c.kind == CleanKind::KeywordGenre).unwrap();
+  assert_eq!(keywords.examples.len(), 1);
+  assert!(keywords.examples[0].text.starts_with("Mira Velloux, "));
+  assert!(keywords.examples[0].text.ends_with(", Orrin Tal"));
   // The untagged track keeps the encoder name of its template.
   assert!(of(CleanKind::Encoder) >= DIRTY);
   assert_eq!(of(CleanKind::ExtraPicture) + of(CleanKind::Purchase), 0);
@@ -100,6 +105,64 @@ fn the_scan_counts_each_kind_and_writes_nothing() {
   assert!(comment.bytes > 0);
   let in_all: usize = s.combinations.iter().map(|c| c.files).sum();
   assert_eq!(in_all, of(CleanKind::Encoder), "every file with extras is counted once");
+}
+
+/// What would go is shown whole, also when it is in several fields, and for every file.
+#[test]
+fn every_keyword_list_is_shown_whole_before_it_goes() {
+  let (_d, lib, fixture) = fixture_lib(30, false);
+  let a = audio(&lib, &fixture);
+  let texts = ["Some Band", "dj set", "Jazz", "summer mix", "Some Place"];
+  let whole = texts.join("; ");
+  let mut songs: Vec<RelPath> = Vec::new();
+  for ext in ["flac", "opus", "ogg", "m4a"] {
+    let r = rel(&format!("many.{ext}"));
+    std::fs::copy(lib.abs(&track_with_ext(&fixture, ext)), lib.abs(&r)).unwrap();
+    set_genres(&lib, &r, &texts);
+    songs.push(r);
+  }
+  for (name, frames) in [
+    ("nul", vec![text(b"TCON", &texts.join("\0"))]),
+    ("frames", texts.map(|t| text(b"TCON", t)).to_vec()),
+  ] {
+    songs.push(put(&lib, &format!("{name}.mp3"), &mp3(4, &frames, &a, b"")));
+  }
+  let list = |i: usize| format!("Band {i}, dj set {i}, summer mix {i}, Some Place {i}");
+  for i in 0..30 {
+    let r = put(
+      &lib,
+      &format!("list {i}.mp3"),
+      &mp3(4, &[text(b"TCON", &list(i))], &a, b""),
+    );
+    songs.push(r);
+  }
+  let keywords = |s: &CleanScan| s.kinds.iter().find(|k| k.kind == CleanKind::KeywordGenre).cloned();
+  let found = keywords(&scan(&lib)).unwrap();
+  assert_eq!((found.files, found.examples.len()), (songs.len(), songs.len()));
+  let shown = |r: &RelPath| &found.examples.iter().find(|e| e.path == r.as_str()).unwrap().text;
+  for r in &songs[..6] {
+    let text = shown(r).replace(" / ", "; ");
+    assert!(texts.iter().all(|t| text.contains(t)), "{r}: {text}");
+    if !r.as_str().ends_with("mp3") {
+      assert_eq!(text, whole, "{r}");
+    }
+  }
+  for i in 0..30 {
+    assert_eq!(*shown(&rel(&format!("list {i}.mp3"))), list(i));
+  }
+  let before: Vec<Vec<u8>> = songs.iter().map(|r| read_bytes(&lib, r)).collect();
+  let opts = CleanOptions {
+    kinds: vec![CleanKind::KeywordGenre],
+    ..CleanOptions::default()
+  };
+  let report = run(&lib, &opts);
+  assert_eq!(report.cleaned.len(), songs.len(), "{:?}", report.report);
+  assert!(keywords(&scan(&lib)).is_none());
+  assert!(songs.iter().all(|r| tags::read(&lib.abs(r)).unwrap().genres.is_empty()));
+  undo::undo_batch(&lib, &report.report.batch).unwrap();
+  for (r, bytes) in songs.iter().zip(before) {
+    assert!(read_bytes(&lib, r) == bytes, "{r}");
+  }
 }
 
 #[test]
@@ -143,7 +206,7 @@ fn a_run_cleans_the_library_as_one_change_and_one_undo_takes_it_all_back() {
     let now = tags::read(&lib.abs(rel)).unwrap();
     let mut want = was.clone();
     want.comment = String::new();
-    if was.genre == "Music" {
+    if was.genre == "Music" || was.genre.starts_with("Mira Velloux, ") {
       want.genre = String::new();
       want.genres.clear();
     }
@@ -808,6 +871,7 @@ fn the_scan_and_the_report_have_the_shape_the_ui_reads() {
       "encoder",
       "purchase",
       "video_genre",
+      "keyword_genre",
       "extra_picture",
       "text",
       "other"

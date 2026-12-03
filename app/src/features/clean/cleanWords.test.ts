@@ -3,7 +3,7 @@
 // @ts-expect-error vitest is installed in tools/, not in app/: tools/ runs this file.
 import { describe, expect, it } from "vitest";
 import { changeOf } from "../../coreIpc";
-import { cleanOutcome, filesToClean, filesWithExtras, isCleanUp, joinReports, keptLine, kindHelp, leftLines, sizeWords, warnings, type CleanReport, type CleanScan } from "./cleanWords";
+import { cleanOutcome, filesToClean, filesWithExtras, isCleanUp, joinReports, keptLine, keywordTexts, kindHelp, leftLines, sizeWords, warnings, type CleanReport, type CleanScan } from "./cleanWords";
 
 const scan: CleanScan = {
   total: 100,
@@ -50,6 +50,20 @@ describe("a scan in words", () => {
     expect(k(1, 10, "https://example.com")).toBe("1 file, less than 1 KB. For example: https://example.com");
     expect(k(3, 5000, "")).toBe("3 files, 5 KB. For example in Song - X");
     expect(sizeWords(3 * 1024 * 1024)).toBe("3.0 MB");
+  });
+
+  it("shows every text of the keyword lists, and says what goes with them", () => {
+    const examples = [
+      { path: "A/Song - X.m4a", name: "c", text: "some band, dj set, house" },
+      { path: "B/Other - Y.m4a", name: "c", text: "a, b, c" },
+    ];
+    const k = { kind: "keyword_genre" as const, files: 2, bytes: 5000, examples };
+    expect(kindHelp(k)).toBe("2 files, 5 KB. Search words of a video, not genres. A real genre among them goes too. What would go:");
+    expect(keywordTexts(k)).toEqual([
+      { song: "Song - X", text: "some band, dj set, house" },
+      { song: "Other - Y", text: "a, b, c" },
+    ]);
+    expect(keywordTexts({ ...k, kind: "video_genre" })).toEqual([]);
   });
 
   it("names what it leaves alone", () => {

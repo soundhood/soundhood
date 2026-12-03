@@ -34,19 +34,40 @@ untouched, `Some("")` = clear).
 ```rust
 pub const VIDEO_CATEGORIES: [&str; 14];                   // YouTube upload categories, no music genre
 pub fn is_video_category(genre: &str) -> bool;            // what the clean-up may take out, nothing more
-pub fn is_placeholder(genre: &str) -> bool;               // a video category, Unknown, <unknown>, n/a, None, ""
-pub fn split_genres(raw: &str) -> Vec<String>;            // the genres a tag's text names, each once
+pub fn is_placeholder(genre: &str) -> bool;               // a video category, "", Unknown, n/a, None, Misc, ... (NO_GENRE)
+pub fn split_genres(raw: &str) -> Vec<String>;            // the texts of a tag, each once, without placeholders
+pub const BROAD_GENRES: [&str; 25];                       // what songs are grouped under, as shown and written
+pub struct KnownGenre { pub name, pub broad: Option<&'static str>, pub official: bool /*in MusicBrainz' list*/ }
+pub fn known_genre(genre: &str) -> Option<KnownGenre>;    // the table's row, however it is spelled; None: no genre
+pub fn official_genre(name: &str) -> Option<KnownGenre>;  // MusicBrainz' own name, letter for letter
+pub struct SongNames<'a> { pub title, pub artist, pub album } // in a genre tag these are no genre
+pub fn listed_genres(raw: &str, song: &SongNames) -> Vec<String>; // what a song is listed under (Track.genres)
+pub fn is_keyword_list<S: AsRef<str>>(values: &[S], song: &SongNames) -> bool; // all genre values of one file: a video's keywords
+pub enum GenreTag { Missing, Placeholder, Keywords, Unclear, Real }   // JSON: "missing", "placeholder", "keywords", "unclear", "real"
+pub fn genre_tag<S: AsRef<str>>(values: &[S], song: &SongNames) -> GenreTag; // all genre values of one file; only Real has a genre
 pub fn genre_name(genre: &str) -> String;                 // one genre as the app writes it
 pub fn genre_key(genre: &str) -> String;                  // two spellings are one genre: equal keys
 ```
 
-The one place for genre text: the list of songs (`Track.genres`), the clean-up and whatever reads or proposes
-genres later ask here. `;` and NUL separate the values of a tag; inside one, `,` and a `/` with spaces around
-it separate genres; a tight `/` and `&` never do, and a value with a piece that starts with `&` is one genre.
-ID3 codes (`17`, `(17)`, `RX`, `CR`) become names. Keys ignore case, accents, spaces, hyphens and underscores;
+The one place for genre text: the list of songs (`Track.genres`), the clean-up and the lookups ask here. **The table** (`src/genres/table.rs`): `musicbrainz.txt` is the official list as fetched (2,228
+names), `table.tsv` gives each a broad genre or `-`, `more.tsv` adds ID3, iTunes, other shops and other spellings (433). Checked by
+hand, looked up by `genre_key`; nothing guesses at run time. **Listing**: the broad genres of the known texts; a text
+that is no known genre lists the song under nothing. Exception: exactly one text in the tag, without a broad genre, at
+most 40 characters and 4 words, with a letter, without `#`, `@`, `:`, `|`, without a word of videos (`VIDEO_WORDS`: mix,
+set, dj, official, ...) and not the song's own title, artist or album, is listed under itself. A text that is no name as
+a whole but whose parts around a tight `/` all are ("Rock/Blues") is both. **Keyword list**, over all texts of a file
+(placeholders do not count): at least three are no known genre, and either two of those are clearly a video's (one of
+`VIDEO_WORDS`, or the song's own title, artist or album), or the list is long (ten texts or more). A list that starts with a
+known genre or names two ("Classical; Piano; Chopin; Nocturnes", "Jazz; Bebop; 1957; ...") is somebody's own: it is one only
+when it is long and has the two. **`Unclear`**: neither, and the song is listed under nothing ("dj set", "Other", "Moon
+Polka; Dungeon Swing"); so every song under "No genre yet" is `Missing`, `Placeholder`, `Unclear` or has `Keywords`, and
+only `Keywords` may be listed too, by the real names among them. `;` and NUL separate the values of a tag; inside one, `,`, `|` and a `/` with spaces around
+it separate genres, never inside brackets ("Techno (Raw / Deep / Hypnotic)") and never in a name of the table; a tight `/` and `&` never do, and a value with a piece that starts with `&` is one genre.
+ID3 codes become names where they are the whole value (`17`, `RX`, `CR`) or stand in brackets at its start (`(17)`); a number beside other texts ("Adele, 21") is a text. Keys ignore case, accents, spaces, hyphens and underscores;
 a small table joins other spellings of one genre (`Hip-Hop/Rap` = `Hip-Hop`, `R&B/Soul` = `Soul & R&B`), never a
 genre with a broader one. Nothing here changes a file. The UI's `genreKey` (`app/src/lib/genres.ts`) is a port of
-the key for names this module gives, held to the same vectors (`tools/screenshot/genre-keys.json`).
+the key for names this module gives, held to the same vectors (`tools/screenshot/genre-keys.json`). The other names its
+search knows a broad genre by (`app/src/lib/genre-words.json`) are held to the table.
 
 ## fs: `src/fs/` (zone: core-foundation)
 
@@ -122,7 +143,7 @@ pub(crate) fn verify(tmp: &Path, before: &TagRead, changes: &TagSet) -> Result<T
 pub fn tagset_of(r: &TagRead) -> TagSet;                  // full pre-image for the journal
 
 // Clean-ups (`tags/lossless/clean/`): the extras a download leaves in a file.
-pub enum CleanKind { Comment, Description, Link, Encoder, Purchase, VideoGenre, ExtraPicture, Text, Other }
+pub enum CleanKind { Comment, Description, Link, Encoder, Purchase, VideoGenre, KeywordGenre, ExtraPicture, Text, Other }
 pub struct Extra { pub kind: CleanKind, pub name: String, pub text: String /*one line, cut*/, pub bytes: u64 }
 pub struct Analysis { pub extras: Vec<Extra>, pub kept: Vec<String> /*items no rule knows: kept*/ }
 pub fn extras(abs: &Path) -> Result<Analysis>;            // reads the tag only; Refused = cannot be cleaned
@@ -133,7 +154,10 @@ pub(crate) mod clean { plan(path, kinds) -> Option<Plan { recipe, back, extras, 
 What is an extra is decided by the explicit lists in `clean/rules.rs`; an item no list names is kept and
 reported, except a freeform one (an MP4 `----` atom, TXXX, a Vorbis comment), which is `Other`. A
 genre goes only when every genre in the file is a YouTube upload category (`genres::is_video_category`;
-Comedy is a real genre and stays). Always kept: title, artist, album, album artist, date, track and disc numbers, front cover, real
+Comedy is a real genre and stays), or when all of them together are a list of keywords (`genres::is_keyword_list`, a
+kind of its own; the scan shows the whole text of every one, all genre values of a file together, and the journal line
+keeps 600 characters of each item). A numeric genre, or a
+value that is empty or cannot be read, keeps them all. Always kept: title, artist, album, album artist, date, track and disc numbers, front cover, real
 genres, lyrics, ReplayGain / R128 / iTunNORM, iTunSMPB and the LAME/Xing frame, MusicBrainz / AcoustID /
 Discogs ids, compilation and gapless flags, chapters, sort names, credits, DJ programs' data, and the
 audio. The file is changed in place by a byte recipe, never re-encoded, and keeps its size (the room
@@ -337,9 +361,11 @@ pub fn year_tag(text: &str) -> YearTag;                         // Missing | Rea
 pub fn upload_date(text: &str) -> Option<i32>;                  // the year of a date of exactly eight digits
 pub struct SongLook { pub rel, pub title, pub artist, pub album, pub year /*the tag's text*/, pub duration_ms, pub has_lyrics,
                       pub year_held, pub album_held /*there, but not whole in what the app reads: left alone*/,
+                      pub genre /*all values, "; " between them*/, pub genre_tag: GenreTag, pub genre_held,
                       pub uploaded /*a date of eight digits, and a comment that is nothing but a link: a download's*/ }
 pub fn look_at_songs(lib, only: Option<&[RelPath]>, progress, stop) -> Result<SongsLook>;   // reads only
 pub struct SongChange { pub seen: SongLook, pub year: Option<YearWrite { year, replace }>, pub album: Option<String>,
+                        pub genre: Option<GenreWrite { genre /*one of BROAD_GENRES, else not written*/, replace }>,
                         pub lyrics: Option<NewLyrics /*Timed(lrc) | Plain(text)*/> }
 pub struct EnrichOptions { pub protected: Vec<RelPath>, pub batch: Option<String> }
 pub fn enrich_songs(lib, &[SongChange], &EnrichOptions, progress, stop) -> Result<EnrichReport>; // one batch
@@ -350,16 +376,22 @@ pub fn enrichments_taken_back(lib) -> Result<TakenBack>;        // .has(&rel): u
 - **Year.** 1900 or older, or a year that has not come yet (`NotReal`; a clock more than a little behind does not
   count), is a missing year. A real year, or a text that names none (`Unclear`), is replaced only with `replace`: the
   user chose it. An album goes only into an empty field.
+- **Genre.** Written where there is nothing, a stand-in ("Music", "n/a") or a list of keywords, and over an `Unclear` text
+  only with `replace`: the user chose it. One
+  text takes the place of the old one. A genre, or a text that may be the user's own (`Real`), is never written over, `replace` or not, and several
+  real genres are left alone. A numeric genre, one of another data type, several values (also of keywords), spaces around
+  it, a bracket at its start, or a genre only another tag has is `genre_held`: Undo could not bring it back to the letter,
+  so the song keeps it, with its reason. ID3v1 "Other" counts as none.
 - **Held.** What the app reads is not always all a file holds: TYER in an ID3v2.4 tag, TYER "2019-03-01", TDRC beside
   TYER, an `©day` of another data type, a year only in an ID3v1 or APE tag. Such a year or album counts as there
-  (`year_held`, `album_held`, from the raw items: `tags::read_closer`) and is left alone with its reason, `replace` or not.
-- **The net** (`tags::write`, so every tag write): title, artist, album, album artist and year are changed only when their
+  (`year_held`, `album_held`, `genre_held`, from the raw items: `tags::read_closer`) and is left alone with its reason, `replace` or not.
+- **The net** (`tags::write`, so every tag write): title, artist, album, album artist, genre and year are changed only when their
   items are the ones the writer makes of the value read from them (`Format::exact`), because that value is all the journal
   keeps. Else `Refused`: "stored in a way that Undo could not put back exactly". Items that say nothing do not count. A
-  year and an album must be it to the letter; around the others spaces may go.
+  year, an album and a genre must be it to the letter; around the others spaces may go.
 - **Since the lookup.** The decision is taken from the tags read for the write itself, whose bytes are checked again
-  right before the rename. Another title, artist or length is another song: nothing is written for it. A year or album
-  that is no longer what `seen` says is left alone with its reason; the other fields are written.
+  right before the rename. Another title, artist or length is another song: nothing is written for it. A year, album
+  or genre that is no longer what `seen` says is left alone with its reason; the other fields are written.
 - **Tags** are one tag edit per song (`Kind::Tags`), with all its guards. The year keeps the format's own field: `©day`,
   TDRC, TYER in ID3v2.3, DATE, or YEAR where a Vorbis file has that.
 - **Lyrics** (`Kind::Lyrics`) are a new file: pre-image with the bytes' hash -> hidden temp beside the song, fsynced,
@@ -420,7 +452,7 @@ appears later its creation time, else now. It stays then; `removed_dates` (`date
 version stays 1, which 0.3.2 needs) keeps it for a file that left. `year` comes from the release date tag.
 
 `tracks.genre` holds every genre value of the tag, joined with `; ` as written (NULL in a row not read yet);
-`Track.genres` is `genres::split_genres` of it.
+`Track.genres` is `genres::listed_genres` of it, with the song's title, artist and album.
 
 "Analyse library" (audio hash, fingerprint, loudness) is a separate job and is NOT part of refresh.
 
@@ -437,7 +469,8 @@ pub fn diff(a: &Manifest, b: &Manifest) -> Vec<String>; // "changed: x", "added:
 ## ytdlp: `src/ytdlp/` (zone: tools)
 
 Pure functions. `args.rs` ports the current desktop argument list exactly (tests pin it);
-`pins.rs` holds the minimum yt-dlp version, the bootstrap build hash and the deno release hashes;
+`args::NO_JUNK_GENRE` empties a video's category and keywords, which yt-dlp would write as the genre;
+`YtdlPlugin.kt` has the same (`tools/lint/download-genre.test.mjs`). `pins.rs` holds the minimum yt-dlp version, the bootstrap build hash and the deno release hashes;
 `errors.rs` starts the classifier (bot wall, 429, missing JS runtime, archive skip) from stderr
 fixtures. `files.rs` says which files a download brought: `Claim::begin(dir)` before the helper starts, `line` for each
 line it prints, `files` at its end: the audio names that were not there, and those the helper says it wrote. File times
@@ -473,7 +506,7 @@ messy names. Used by tests, by `soundhood-tools fixture-lib <dir>`, and by the a
 
 ## enrich: `src/enrich/` (zone: enrich; feature `online`)
 
-Looks up the first release year, the album and the lyrics of songs. **Proposes only**: no user file, no
+Looks up the first release year, the album, the genre and the lyrics of songs. **Proposes only**: no user file, no
 index, no library access; a proposal is applied later through `ingest`. A wrong year or wrong lyrics are
 worse than none, so a part without a certain answer carries a reason instead.
 
@@ -494,11 +527,16 @@ impl Cache {
   pub fn known(&self, song: &SongFacts, ask: &Ask) -> Proposal;
   /// What is kept about `was` is kept about `now` too (the same song with its album written).
   pub fn carry_over(&self, was: &SongFacts, now: &SongFacts);
+  /// What a lookup of this song would not have to ask for again.
+  pub fn kept(&self, song: &SongFacts) -> Kept;
 }
+pub struct Kept { pub search: bool, pub year: bool, pub genre: bool, pub lyrics: bool,
+  pub album: String /*songs with the same text share the one question for their album*/ }
 pub struct SongFacts { pub id: String, pub title: String, pub artist: String, pub album: String,
   pub duration_ms: u64, pub year: Option<i32>, pub keep_year: bool, pub keep_album: bool /*never asked about*/,
-  pub has_lyrics: bool, pub file_name: String }
-pub struct Ask { pub years: bool, pub albums: bool, pub lyrics: bool, pub recheck_years: bool } // Ask::missing()
+  pub has_genre: bool /*it has one, or one that is left alone*/, pub has_lyrics: bool, pub file_name: String }
+pub struct Ask { pub years: bool, pub albums: bool, pub lyrics: bool, pub genres: bool,
+  pub recheck_years: bool } // Ask::missing(): all but the last
 pub struct Enricher;
 impl Enricher {
   pub fn live(allowed: Allowed, app_version: &str, cache: Cache) -> Result<Enricher>;
@@ -510,7 +548,7 @@ impl Enricher {
   pub fn one(&self, song: &SongFacts, ask: &Ask, cancel: &AtomicBool) -> Result<Option<Proposal>, Stop>;
 }
 pub struct Proposal { pub id: String, pub year: Part<YearFound>, pub album: Part<String>,
-  pub lyrics: Part<Lyrics>, pub musicbrainz: Option<MbIds> }
+  pub lyrics: Part<Lyrics>, pub genre: Part<String> /*one of BROAD_GENRES*/, pub musicbrainz: Option<MbIds> }
 pub enum Part<T> { NotAsked, AlreadyRight, Found { value: T, source: Service, confidence: Confidence, why: String },
   Nothing { reason: Reason } }           // JSON: tagged by "state"
 pub struct YearFound { pub year: i32, pub differs: bool, pub had: Option<i32> } // differs: never applied silently
@@ -556,6 +594,27 @@ for off in state.lookups.lock().unwrap().iter() { off.apply(&state.switches()); 
   ("Intro") comes without its album; when several live recordings or remixes fit with different years; when an
   album behind the year first came out earlier (up to three albums are asked about).
 - **Album**: the earliest album or EP with the song, at most two years after the song, when it is the only one.
+- **Genre** (`src/enrich/genre.rs`): one of the 25 broad genres, from votes MusicBrainz' users gave. *Song votes*: the
+  tags of every recording that is the song, as for the year (the year's own doubts, such as two dates, do not matter),
+  plus the votes of one album by the artist: the song's own when it is among the answers, else the first (a single when
+  there is no album). *Artist votes*: the first artist's. Only official genre names with more than 0 votes count, spelled as
+  MusicBrainz spells them ("hip-hop" beside "hip hop" is no second vote), each under its
+  broad genre. The words "rock", "electronic" and "reggae" go to the strongest child of their family (Metal, Punk, Indie &
+  Alternative; Ambient, House & Techno, Drum & Bass and Dubstep; Dub) when it has as many votes as the family's other
+  names and half the word's, for Dub more than the word's; the reason says how many ("6 of 7 votes on MusicBrainz, 4 of them
+  for rock (heavy metal)"). The first that fits:
+  - an album that is a soundtrack by the song's own artist, and song votes for Classical, Ambient or Electronic:
+    Film & Game Music, `Medium`. No votes alone give it;
+  - 4 song votes, 60 percent for the winner, the artist's winner is the same, and where the song without its album has 4
+    votes, 60 percent of those too: `High`;
+  - 4 song votes, 50 percent, 2 more than the second, and 20 percent of the artist's votes: `Medium`;
+  - 3 song votes, 40 percent, the artist's winner is the same: `Medium`;
+  - no song votes, 4 artist votes, 70 percent, the song itself and no live or other version: `Medium` ("From the artist,
+    not this song").
+  A remix, DJ mix, cover, orchestral, slowed or sped up version rests on its own recordings' votes alone (4, 60 percent)
+  and is never `High`; nor is a song whose artist was taken from a video title, with a guest nobody named, with a comment
+  the app does not know, or by an artist MusicBrainz lists as a composer. A tie has no winner. Italian Songwriters comes
+  only from votes for it (canzone d'autore). Else `NoGenre` or `Unsure`, with a plain reason.
 - **Lyrics**: `/api/get`, then `/api/search`, with the guests the tags name first, then without; a guest only the file
   name knows is not sent. Words from `/api/get` are taken at once when everything agrees; "no words" also needs the
   search and is believed only when no fitting answer has words. Timed text is taken as received after a check. When
@@ -567,11 +626,20 @@ for off in state.lookups.lock().unwrap().iter() { off.apply(&state.switches()); 
   for; titles, artists and comments over 500 characters are refused before they are read.
 - **Trouble**: 503 and 429 wait for `Retry-After` (at least 1.5 s, doubling) and are tried 5 and 3 times; a
   wish above 60 s, or three failed requests in a row (10 min), or a refusal like 403 (1 h) takes the service out.
+  Questions for a song and those for an album or artist are counted apart, so searches that go well in between do not
+  hide the others' failures. An album or artist that failed is not asked about again in the same run.
   A wait the service asked for is stored before the next request can start, also when the song fails or the run is
   cancelled; of two waits the later one counts. Offline, a web page instead of data, a redirect or a broken secure
   connection end the run with one `Stop`.
-- **Cache**: answers 180 days, "not found" and "no words" 30 days, trouble never. A second run asks only for what is
-  new. Raise `RULES` in `cache.rs` when the matching rules change.
+- **Requests for a song**: one search (one page as a rule) for year, album and genre together, kept as it is
+  (`search`: the year before its albums are asked about, and the votes), one `release-group/<id>?inc=genres+artist-credits`
+  per album, which brings the votes of its artists too, and one `artist/<id>?inc=genres` per artist only when no album by
+  that artist was asked about. Nothing more for a remix.
+- **Cache**: answers 180 days, "not found", "no words" and an empty list of votes 30 days, trouble never. A second run
+  asks only for what is new. Votes are kept, never the genre, so a change of the table or of the genre rules needs no
+  request. Raise `RULES` in `cache.rs` when the matching rules change, and `VOTE_RULES` for what came with the genres
+  (`search`, `album`, `artist`): years and lyrics of an earlier version stay, and their songs are searched again only
+  when a genre is wanted.
 
 ## sync: `src/sync/`
 
@@ -679,19 +747,23 @@ New:
   else) are in the app data folder; no lyrics text is anywhere but in the cache, and none reaches the page.
   - `enrich_state {libraryDir}` → `{switches: {on, musicbrainz, lrclib, new_downloads}, testLibrary, running:
     LookupProgress | null, found: Found | null, last: ChangeSummary | null}`.
-  - `enrich_look {libraryDir}` → `{total, lacking: [{year, album, lyrics, songs}], left: [{name, files, path}], found,
+  - `enrich_look {libraryDir}` → `{total, lacking: [{year, album, genre, lyrics, kept_year, kept_genre, kept_lyrics,
+    kept_search, place: number | null, songs}] (`Cache::kept`; `place`: songs that share an album's question),
+    genre_texts_held /*songs without a genre whose text could not be put back exactly: not asked about*/, left: [{name, files, path}], found,
     stopped}`: reads the songs; results that wait from before a restart are read from the cache (`found`, `restored`).
     Events `enrich:look {done, total}`. `enrich_look_stop {}` ends it.
-  - `enrich_start {args: {libraryDir, years, albums, lyrics, recheck}}` → void: a lookup on a thread of its own, one at a
-    time ("a lookup is running already"). Events `enrich:progress {asking, done, total, years, albums, lyrics}` (at most one
-    per 100 ms) and, once it is over and its results are there, `enrich:ended {dir, years, albums, lyrics, stopped: {code,
+  - `enrich_start {args: {libraryDir, years, albums, genres, lyrics, recheck}}` → void: a lookup on a thread of its own, one at a
+    time ("a lookup is running already"). Events `enrich:progress {asking, done, total, years, albums, genres, lyrics}` (at most one
+    per 100 ms) and, once it is over and its results are there, `enrich:ended {dir, years, albums, genres, lyrics, stopped: {code,
     text} | null, error}`. `enrich_stop {}` ends it, and only it. One of another library is ended and waited for first.
   - `Found`: `{songs: [{path /*in the library*/, title, artist, year: {year, was: "missing"|"not_real"|"unclear"|"upload"|"differs",
-    had, sure, why} | null, album: {album, sure, why} | null, lyrics: {timed, sure, why} | null}], stopped, notes, total,
-    complete, not_reached, left, restored, years, albums, lyrics, recheck}`. One per library; it stays until applied or
-    `enrich_dismiss {libraryDir}`.
-  - `enrich_apply {args: {libraryDir, picks: [{path, year, album, lyrics}], fresh?, playing?, batch?}}` → a `BatchReport`
-    plus `enriched: [{path, year, album, lyrics}], total, stopped, found` (what is left). The page names songs and parts;
+    had, sure, why} | null, album: {album, sure, why} | null, genre: {genre, was: "missing"|"placeholder"|"keywords"|"unclear", had, sure, why} | null,
+    lyrics: {timed, sure, why} | null}], stopped, notes, total,
+    complete, not_reached, left, restored, years, albums, genres, lyrics, recheck}`. One per library; it stays until applied or
+    `enrich_dismiss {libraryDir}`. A genre in place of an `unclear` text, or of keywords that name a real genre of another
+    broad one (`why` names it), is never `sure`.
+  - `enrich_apply {args: {libraryDir, picks: [{path, year, album, genre, lyrics}], fresh?, playing?, batch?}}` → a `BatchReport`
+    plus `enriched: [{path, year, album, genre, lyrics}], total, stopped, found` (what is left). The page names songs and parts;
     the values are the host's. Emits `core:batch` like every mutating command, and `enrich:writing {done, total}`.
     `playing` and `batch` as for `clean_run`; the song's lyrics do not wait. `fresh`: from `enrich_new`; songs whose
     enrichment was undone meanwhile are left out. `enrich_stop_writing {}` ends it after the song it is at.

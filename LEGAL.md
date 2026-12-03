@@ -91,7 +91,7 @@ Only for:
   a switch of its own under it). Only when the user starts **Enrich songs**, or after a download while
   **Enrich new downloads** is on (off until the user turns it on):
   - **MusicBrainz** (`https://musicbrainz.org`): the title, artist and length of a song, for its release
-    year and album, and the public ids MusicBrainz itself answered with;
+    year, album and genre, and the public ids of albums and artists MusicBrainz itself answered with;
   - **LRCLIB** (`https://lrclib.net`): the title, artist, album and length of a song, for its lyrics.
 
   Both also see the device's internet address and the app's name and version, as every web server does.
@@ -100,10 +100,20 @@ Only for:
 - from Phases 4 and 5, behind the same switch: AcoustID, Cover Art Archive and iTunes Search.
 
 **Where the answers come from.** Years and albums: MusicBrainz, the open music encyclopedia
-(musicbrainz.org), whose core data is in the public domain (CC0). Lyrics: LRCLIB (lrclib.net), a free
+(musicbrainz.org), whose core data is in the public domain (CC0). Genres: also MusicBrainz. The names are core data (CC0).
+Which genre a song has is worked out from the votes of MusicBrainz' users. Those votes are supplementary data under
+CC BY-NC-SA 3.0, as MusicBrainz' own documentation says ("tags (including genre associations)",
+`https://musicbrainz.readthedocs.io/en/latest/musicbrainz_database/`). Soundhood asks for them only for the songs the user
+looks up, keeps them for at most 180 days in the app's own data on that device, and writes only the resulting genre name
+into the user's own file; no votes are in a file, in the library or in this repository, and none are passed on. Lyrics: LRCLIB (lrclib.net), a free
 database its users fill; lyrics belong to their authors, and Soundhood keeps them in the user's own library
 for the user's own use, with their origin in the file (`[re:lrclib.net]`). The app names both in Settings,
 About.
+
+**Genre names.** The app ships the list of genre names of MusicBrainz (`core/src/genres/musicbrainz.txt`), fetched once
+on 2 December 2026 from `https://musicbrainz.org/ws/2/genre/all?fmt=txt`. Genre names are core data of MusicBrainz, in
+the public domain (CC0). Which broad genre each belongs to (`table.tsv`, `more.tsv`) is Soundhood's own work. No votes
+or other data of MusicBrainz are shipped, and the app does not fetch the list.
 
 Nothing else: no analytics, no telemetry, no crash reports, no update pings. The interface loads
 nothing from the internet: it uses the system's fonts, and from Phase 1 the bundled Inter typeface.

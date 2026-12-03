@@ -22,6 +22,8 @@ export interface PlacementInput {
   area: Box;
   /** Line its left edge up with the anchor's ("start"), or its right edge ("end"). */
   align?: "start" | "end";
+  /** The side it opens to, when that was decided before. */
+  up?: boolean;
 }
 
 export interface Placement {
@@ -36,10 +38,10 @@ export interface Placement {
   end: boolean;
 }
 
-export function placePopover({ anchor, width, height, area, align = "start" }: PlacementInput): Placement {
+export function placePopover({ anchor, width, height, area, align = "start", up: decided }: PlacementInput): Placement {
   const below = area.bottom - POPOVER_EDGE - (anchor.bottom + POPOVER_GAP);
   const above = anchor.top - POPOVER_GAP - (area.top + POPOVER_EDGE);
-  const up = height > below && above > below;
+  const up = decided ?? (height > below && above > below);
   let room = Math.max(0, up ? above : below);
   let shown = Math.min(height, room);
   let top = up ? anchor.top - POPOVER_GAP - shown : anchor.bottom + POPOVER_GAP;

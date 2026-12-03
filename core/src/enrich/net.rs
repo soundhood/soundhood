@@ -47,8 +47,13 @@ pub enum Request {
     studio: bool,
     offset: u32,
   },
-  /// The first release date of an album or single, by the public id from the answer before.
+  /// The first release date of an album or single and what it and its artists were voted to be, by the public id
+  /// from the answer before.
   ReleaseGroup {
+    id: String,
+  },
+  /// What an artist was voted to be, by the public id from an answer before.
+  Artist {
     id: String,
   },
   LyricsGet {
@@ -71,16 +76,21 @@ const MAX_FIELD: usize = 200;
 impl Request {
   pub fn service(&self) -> Service {
     match self {
-      Request::Recordings { .. } | Request::ReleaseGroup { .. } => Service::Musicbrainz,
+      Request::Recordings { .. } | Request::ReleaseGroup { .. } | Request::Artist { .. } => Service::Musicbrainz,
       Request::LyricsGet { .. } | Request::LyricsSearch { .. } => Service::Lrclib,
     }
+  }
+
+  /// About an album or artist, by its id.
+  fn is_by_id(&self) -> bool {
+    matches!(self, Request::ReleaseGroup { .. } | Request::Artist { .. })
   }
 
   /// Largest answer read. The biggest real page is about 0.5 MB (a song on 350 releases).
   pub fn max_bytes(&self) -> usize {
     match self {
       Request::Recordings { .. } => 2 << 20,
-      Request::ReleaseGroup { .. } => 256 << 10,
+      Request::ReleaseGroup { .. } | Request::Artist { .. } => 512 << 10,
       Request::LyricsGet { .. } => 1 << 20,
       Request::LyricsSearch { .. } => 4 << 20,
     }
@@ -116,8 +126,12 @@ impl Request {
         ("/ws/2/recording", params)
       }
       Request::ReleaseGroup { id } => {
-        let id = encode(id);
-        return format!("https://{}/ws/2/release-group/{id}?fmt=json", self.service().host());
+        let path = format!("/ws/2/release-group/{}?inc=genres+artist-credits&fmt=json", encode(id));
+        return format!("https://{}{path}", self.service().host());
+      }
+      Request::Artist { id } => {
+        let path = format!("/ws/2/artist/{}?inc=genres&fmt=json", encode(id));
+        return format!("https://{}{path}", self.service().host());
       }
       Request::LyricsGet {
         title,
@@ -352,8 +366,9 @@ pub(crate) struct Gate {
 struct GateState {
   /// No request before this.
   not_before: u64,
-  /// Failures in a row.
-  failures: u32,
+  /// Failures in a row, of the questions for a song and of those for an album or artist: searches that go well
+  /// say nothing about the others.
+  failures: [u32; 2],
   /// Left alone until then, and why.
   paused: Option<(u64, String)>,
 }
@@ -506,9 +521,10 @@ impl Gate {
         state.wait_for(until);
       }
     }
+    let kind = usize::from(request.is_by_id());
     Some(match self.judge(reply, tries, asked, parse) {
       Step::Answer(answer) => {
-        state.failures = 0;
+        state.failures[kind] = 0;
         Ok(answer)
       }
       Step::Again(wait) => {
@@ -516,10 +532,10 @@ impl Gate {
         return None;
       }
       Step::Failed(code) => {
-        state.failures += 1;
-        if state.failures >= FAILURES_TO_PAUSE {
+        state.failures[kind] += 1;
+        if state.failures[kind] >= FAILURES_TO_PAUSE {
           let text = format!("{} does not answer properly right now.", self.service.name());
-          state.failures = 0;
+          state.failures = [0; 2];
           state.pause(now + PAUSE.as_millis() as u64, &text);
           Err(CallError::ServiceOut(text))
         } else {
@@ -674,7 +690,12 @@ mod tests {
     let r = Request::ReleaseGroup { id: "../../x?y".into() };
     assert_eq!(
       r.url(),
-      "https://musicbrainz.org/ws/2/release-group/..%2F..%2Fx%3Fy?fmt=json"
+      "https://musicbrainz.org/ws/2/release-group/..%2F..%2Fx%3Fy?inc=genres+artist-credits&fmt=json"
+    );
+    let r = Request::Artist { id: "a b/..".into() };
+    assert_eq!(
+      r.url(),
+      "https://musicbrainz.org/ws/2/artist/a%20b%2F..?inc=genres&fmt=json"
     );
     let long = Request::LyricsSearch {
       title: "x".repeat(5000),

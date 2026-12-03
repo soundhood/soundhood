@@ -93,7 +93,13 @@ without one goes by the year it was added. Songs with the same date follow by th
 then by title. A new order starts at its first songs.
 
 **Genre.** The genres of this list's songs, each with how many songs have it, the most songs first (then
-A to Z), and "No genre yet" last, for the songs without one. Tick one or several: the list shows the
+A to Z), and "No genre yet" last, for the songs without one. There are at most 25 broad genres (Rock, Hip-Hop, House &
+Techno, ...): a song with a finer one in its tag, such as Thrash Metal, is under Metal. With more than 8 entries a
+**search field** sits on top: type a part of a name ("hip hop" finds Hip-Hop), or how another common name begins ("rap"
+finds Hip-Hop, "dnb" Drum & Bass and Dubstep), and only the entries that match show. It
+does not take the focus by itself, so the phone's keyboard stays away until you tap it, and its **Done** puts it away without
+ticking anything; with a keyboard, just type, and Enter ticks the first match or the one the arrows came to.
+Tick one or several: the list shows the
 songs with any of them, and everything that acts on the list takes those songs only: Play, Shuffle, a
 song played from it, Next and the queue ("Next from All songs (Rock)"), Ctrl+A, Select all, and so
 Ctrl+S and Add to playlist. It goes together with the search field (the counts are then those of the
@@ -101,8 +107,9 @@ songs found) and with the sort; a playlist keeps its own order. The button reads
 genre, or "2 chosen"; **Clear**, beside it while something is ticked, shows every song again. The choice
 stays while Playing, Settings or a sheet is open and is gone once the list is left (Back, a tab, another
 list); it is never saved. A saved playlist is a fixed list of the songs shown then. Genres come from the
-songs' tags ([LIBRARY_FORMAT](LIBRARY_FORMAT.md#genres)): spellings of one genre are one entry, and a
-video category such as "Music" is no genre. A list in which no song has a genre says "No genres yet" in
+songs' tags ([LIBRARY_FORMAT](LIBRARY_FORMAT.md#genres)), and no file is changed: spellings of one genre are one
+entry; a video category such as "Music", an artist, an album or a keyword is no genre. A genre of your own, alone in its
+tag, shows under its own name. A list in which no song has a genre says "No genres yet" in
 its place. Genres read in the background appear by themselves, as years do.
 
 **Rows.** The cover, title over artist, the folder (desktop), the length and a "more" button (shown
@@ -254,7 +261,7 @@ order:
   files** and **Enrich songs** open their sheets ([below](#clean-up-song-files)); while a lookup runs the row of
   Enrich songs says how far it is.
 - **About.** "Soundhood" with the version, the typeface (Inter, SIL Open Font License 1.1), the
-  licences, and where song details and lyrics come from.
+  licences, and where song details, genres and lyrics come from.
 - **Developer**, hidden at the bottom. On the phone, tap the version row in About 7 times in a row
   (each tap within 1.5 s of the last); on the PC press Ctrl+Alt+Shift+D. The same gesture hides it
   again, a toast says which, and the app remembers. It holds **Test library** (a switch), **Run
@@ -329,8 +336,8 @@ sheet opens when the setup closes (never under it).
   a download before a music folder is chosen. A queued run that meets such a link stops there, and a
   toast says how many links still wait.
 - **Enrich new downloads** (Settings, Online lookups). Once a download's songs are filed they are looked up in the
-  background, and the year, album and lyrics they lack are added when the answer is certain: one change per download,
-  and a toast that says what ("Added to Paper Bloom: year 1998, album Sea Glass, lyrics", "Enriched 3 songs: ...") with
+  background, and the year, album, genre and lyrics they lack are added when the answer is certain: one change per download,
+  and a toast that says what ("Added to Paper Bloom: year 1998, album Sea Glass, genre Rock, lyrics", "Enriched 3 songs: ...") with
   Undo. The download never waits for it and never fails because of it; nothing is said when it is off, offline, or
   nothing certain was found. What was found is written about 11 seconds after the download, in a moment when no download,
   Proton Drive check, undo or other write goes (in a queue, between two links). A download pressed meanwhile starts right after. A song
@@ -403,7 +410,8 @@ Settings, the same on the phone and the PC.
   while its songs are here as it left them.
 - **The check** shows how far it is and has **Stop**; nothing is written.
 - **What was found.** One row per kind with a tick (ticked to begin with), the number of files, the size
-  and one example; the always-kept line; the fields the app does not know, which stay; the files it
+  and one example; under **Genre that is a list of keywords** the whole text of every list that would go, all genre fields of a song
+  together, because a real genre can be among them; the always-kept line; the fields the app does not know, which stay; the files it
   could not check, by reason (online only files among them: they are not opened); then the warning. On the
   PC: the files are rewritten and Proton Drive uploads them again; the phone does not fetch them, so run
   it there too once Proton Drive is done. On the phone: nothing sends them, so run it on the PC too;
@@ -419,7 +427,7 @@ Settings, the same on the phone and the PC.
   screen stays on meanwhile.
 - **The report** lists every cleaned song with what was taken out, what was skipped or failed and why,
   how many songs had nothing to remove, and **Undo this batch**, which puts every file of the run back
-  exactly. Files keep their size (the room is left empty), names and playlists are not touched. Three
+  exactly. A genre that went is out of the Genre list at once. Files keep their size (the room is left empty), names and playlists are not touched. Three
   songs in a row whose rewritten copy does not check out stop the run; a song whose own tags would read
   differently afterwards (a second tag behind the first) is skipped and never counts. A run that stopped
   because the record of changes could not be written says that instead.
@@ -457,11 +465,15 @@ with the phone. It copies and changes nothing: not on Proton Drive, not in the m
 Settings, Tools, **Enrich songs** (shown once a music folder is chosen) opens a sheet over Settings, the same on the
 phone and the PC. It looks up what songs lack and shows it; nothing is changed until the user says so.
 
-- **First page.** Ticks for **Release year**, **Album** and **Lyrics**, each with where it comes from and how many songs
-  have none, and **Also show years that differ from mine** (off). About how long it takes (2 seconds a song for years
-  and albums, 1 to 2 for lyrics), counted from the ticks. That a year of 1900 or older, or one that has not come yet,
+- **First page.** Ticks for **Release year**, **Album**, **Genre** and **Lyrics**, each with where it comes from and how many songs
+  have none, and **Also show years that differ from mine** (off). Genre says what it adds: "One genre per song, such as Rock
+  or Jazz, from MusicBrainz." About how long it takes, counted from the ticks: one question to MusicBrainz for each song
+  that is not known from an earlier lookup and one for each album, about 2 seconds each, and 1 to 2 seconds a song for lyrics. That a year of 1900 or older, or one that has not come yet,
   counts as missing, and that the year of a download (a date of eight digits and a link as the comment) is looked up too.
-  A year or album the app cannot read whole counts as there. **Last time** (how many songs, when) with **Undo**, as long as any of its songs can still be put
+  A genre that is only a video's category or a list of keywords counts as missing too, even when the list names a genre. A
+  text that is no genre, such as "dj set", is looked up as well, and the user chooses; a real genre always stays. So every
+  song under "No genre yet" in the lists is counted, and the songs whose text could not be put back exactly are named apart.
+  A year, album or genre the app cannot read whole counts as there. **Last time** (how many songs, when) with **Undo**, as long as any of its songs can still be put
   back, also after a restart. The **Online lookups** switch is on this page too, on or off, always in the same place, and a
   line under it says which; a service that is off disables its tick. While the test library is shown it says that nothing is looked up for its made-up songs, and **Start** is off.
 - **The lookup** shows how far it is, what it found so far, and **Stop**. Closing the sheet leaves it running: a toast
@@ -469,7 +481,13 @@ phone and the PC. It looks up what songs lack and shows it; nothing is changed u
   Stop leaves writes alone. Opening another library ends it; its results wait in the library they are of.
 - **The results** in up to three groups: **Sure** (ticked), **Please check** (a detail does not quite agree, the tag
   holds a text that is no year, or the year of a download; unticked) and **Different from yours** (both years; unticked). One row per song with
-  what would change and why; a year that cannot be is named ("Year 2004 in place of 1900, which cannot be right").
+  what would change and why; a year that cannot be is named ("Year 2004 in place of 1900, which cannot be right"), and so is
+  what a genre replaces, whole ("Genre Rock in place of Music", "Genre Dub in place of a list of keywords: ...", 'Genre Blues in
+  place of "dj set"'). A genre is sure
+  when at least 4 votes on MusicBrainz, most of them for it, and the artist's own agree, and the song's own votes do not say
+  something else; the row says how many. Any other
+  genre, above all one that only the artist has, one in place of a text such as "dj set", or one in place of keywords that
+  name another real genre (the row says which), is under Please check.
   Above them how many songs, and why the lookup ended early (offline, stopped, a service that is not available), then
   with **Go on looking up**, which asks for the same again. A long group shows 50 rows and more on request; **Tick all** takes the whole group. **Enrich N songs** counts the songs the
   ticks are about; **Discard results** forgets them and goes back to the first page. "Nothing new found" when there is
@@ -479,10 +497,10 @@ phone and the PC. It looks up what songs lack and shows it; nothing is changed u
   undo starts. It shows how far it is; **Stop**, Esc and the close button end it after the song it is at, and the rest
   of the results stays. The song that is playing is written last, in the same change, and plays on where it was; the
   phone's screen stays on.
-- **The report** lists every song with what it got, and what was left alone and why: a field or a song that changed
+- **The report** lists every song with what it got ("Added: year 1998, genre Rock"), and what was left alone and why: a field or a song that changed
   since the lookup, a lyrics file that is there already, a file in use, read-only or online only. **Undo this batch**
   puts all of it back, the lyrics files to the bin; one changed since is left as it is. A lyrics file is never written
-  over anything, and a song that has lyrics gets none.
+  over anything, and a song that has lyrics gets none. New genres are in the Genre list of every list of songs at once.
 - **The undo** of an enrichment counts on its button and makes everything that writes wait, as for a clean-up.
 
 ## Reports after a write
@@ -541,7 +559,7 @@ download helper updated has no row in Settings until the phase that uses it.
 
 - Phase 2: Tidy (proposed renames and clean-ups, possible duplicates, missing art, words to strip,
   the bin), and the app fetching and updating its own download helper.
-- Phase 4: smart playlists, play history, more to look up (genres, covers) and more search filters.
+- Phase 4: smart playlists, play history, more to look up (covers) and more search filters.
 - Phase 5: lining plain lyrics up with the song.
 - Settings groups arrive with the phase that gives them a working row: Playback, Lyrics, Car.
 

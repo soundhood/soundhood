@@ -9,6 +9,7 @@ use std::sync::atomic::{AtomicBool, AtomicU64, AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
+mod genres;
 mod review;
 
 /// A clock that only moves when somebody sleeps. Past `cancel_at` it sets the flag.
@@ -94,6 +95,9 @@ impl Bench {
   fn requests(&self) -> usize {
     self.log.lock().unwrap().len()
   }
+  fn enricher_cache(&self) -> &Cache {
+    self.enricher.cache()
+  }
 }
 
 fn allowed() -> Allowed {
@@ -109,6 +113,7 @@ const YEARS: Ask = Ask {
   years: true,
   albums: false,
   lyrics: false,
+  genres: false,
   recheck_years: false,
 };
 const YEARS_ALBUMS: Ask = Ask { albums: true, ..YEARS };
@@ -116,6 +121,7 @@ const LYRICS: Ask = Ask {
   years: false,
   albums: false,
   lyrics: true,
+  genres: false,
   recheck_years: false,
 };
 
@@ -1398,7 +1404,7 @@ fn a_second_run_asks_only_for_what_is_new() {
   let mut songs = vec![song("Known Song", "Band", 200_000), song("Lost Song", "Band", 200_000)];
   let b = bench();
   let (first, _) = b.run(&songs, &Ask::missing());
-  assert_eq!(b.requests(), 7);
+  assert_eq!(b.requests(), 8);
   drop(b);
   songs.push(song("Known Newcomer", "Band", 200_000));
   let b = bench();
@@ -1555,6 +1561,7 @@ fn proposals_travel_as_json() {
   let b = Bench::new(|r, _| match r {
     Request::Recordings { .. } => ok(BOHEMIAN),
     Request::ReleaseGroup { .. } => ok(GROUP),
+    Request::Artist { id } => ok(json!({"id": id, "genres": [{"name": "rock", "count": 5}]}).to_string()),
     Request::LyricsGet { .. } => ok(GET),
     _ => unreachable!(),
   });

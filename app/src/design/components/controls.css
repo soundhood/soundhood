@@ -496,6 +496,54 @@
     inset 0 0 0 1px var(--line);
 }
 
+/* With a search field over the options: the field stays, the options scroll under it. */
+.Popover.has-search {
+  display: flex;
+  flex-direction: column;
+  min-width: min(var(--list-w, 200px), 90cqi);
+  max-width: min(400px, calc(100cqi - 2 * var(--sp-2)));
+  max-height: 424px;
+  overflow: hidden;
+}
+
+.Popover-search {
+  flex: none;
+  height: 36px;
+  margin-bottom: var(--sp-1);
+  border-radius: var(--r-sm);
+}
+
+/* The popover's edge is close: the ring sits on the field's own. */
+.Popover-search:has(input:focus-visible) {
+  outline-offset: -2px;
+}
+
+.Popover-list {
+  position: relative;
+  flex: 0 1 auto;
+  min-height: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+  outline: none; /* it has the focus only while a touch screen's keyboard is put away */
+}
+
+/* A long name with large text takes a second line rather than losing its end. */
+.Popover-list .Option {
+  height: auto;
+  min-height: 36px;
+}
+
+.Popover-list .Option-label {
+  white-space: normal;
+}
+
+.Popover-none {
+  margin: 0;
+  padding: var(--sp-2) var(--sp-3);
+  color: var(--fg-1);
+  font: var(--t-body-sm);
+}
+
 .Option {
   display: flex;
   align-items: center;

@@ -42,6 +42,10 @@ describe("one genre, however it is spelled", () => {
     expect(genreNames([song("A", ["Post Rock"]), song("B", ["Post-Rock"])]).get("postrock")).toBe("Post Rock");
     expect(genreName(NO_GENRE, names)).toBe(NO_GENRE_LABEL);
     expect(genreName("gone", names)).toBe("gone");
+    // Ticked, and then its last song went (an undo): it keeps the name it had.
+    const key = genreKey("House & Techno");
+    expect(genreName(key, genreNames([song("A", ["House & Techno"])]))).toBe("House & Techno");
+    expect(genreName(key, new Map())).toBe("House & Techno");
   });
 
   it("a song counts under each of its genres once, and under none when it has none", () => {

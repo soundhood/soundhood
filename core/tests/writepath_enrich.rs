@@ -83,6 +83,7 @@ fn change(lib: &Library, r: &RelPath) -> SongChange {
     seen: seen(lib, r),
     year: None,
     album: None,
+    genre: None,
     lyrics: None,
   }
 }
@@ -230,6 +231,7 @@ fn a_run_is_one_change_in_every_format_and_one_undo_takes_it_all_back() {
         path: song.to_string(),
         year: Some(1998),
         album: Some("A Found Album".into()),
+        genre: None,
         lyrics: Some(file.file_name().into()),
       }
     );
@@ -549,6 +551,7 @@ fn lyrics_beside_a_name_in_another_unicode_form_count() {
     seen: s,
     year: None,
     album: None,
+    genre: None,
     lyrics: Some(NewLyrics::Plain(PLAIN.into())),
   };
   assert_eq!(reasons(&run(&lib, &[c])), [FILE_THERE]);
@@ -948,6 +951,7 @@ fn the_report_has_the_shape_the_ui_reads_and_names_and_playlists_stay() {
   assert_eq!(v["enriched"][0]["path"], song.as_str());
   assert_eq!(v["enriched"][0]["year"], 1998);
   assert_eq!(v["enriched"][0]["album"], "A Found Album");
+  assert_eq!(v["enriched"][0]["genre"], serde_json::Value::Null);
   assert_eq!(v["enriched"][0]["lyrics"], file_of(&song, "lrc").file_name());
   assert_eq!(v["applied"][0]["label"], format!("Enriched {}", song.file_name()));
   assert_eq!(v["applied"][0]["path_after"], song.as_str());

@@ -15,6 +15,7 @@ export type CleanKind =
   | "encoder"
   | "purchase"
   | "video_genre"
+  | "keyword_genre"
   | "extra_picture"
   | "text"
   | "other";
@@ -65,6 +66,7 @@ const WORDS: Record<CleanKind, { title: string; short: string }> = {
   encoder: { title: "Name of the program that made the file", short: "program name" },
   purchase: { title: "Copyright and purchase info", short: "copyright" },
   video_genre: { title: "Genre that is only a video category", short: "video category" },
+  keyword_genre: { title: "Genre that is a list of keywords", short: "keyword list" },
   extra_picture: { title: "Pictures besides the front cover", short: "extra picture" },
   text: { title: "Keywords, TV and podcast fields", short: "other text" },
   other: { title: "Fields no music app needs", short: "unknown field" },
@@ -117,7 +119,14 @@ export function kindHelp(k: KindCount): string {
   const example = k.examples.find((e) => e.text) ?? k.examples[0];
   const head = `${fileCount(k.files)}, ${sizeWords(k.bytes)}`;
   if (!example) return head;
+  if (k.kind === "keyword_genre") return `${head}. Search words of a video, not genres. A real genre among them goes too. What would go:`;
   return example.text ? `${head}. For example: ${example.text}` : `${head}. For example in ${bareName(example.path)}`;
+}
+
+/** The texts of the keyword lists that would go, each with its song: one may hold a real genre too. */
+export function keywordTexts(k: KindCount): { song: string; text: string }[] {
+  if (k.kind !== "keyword_genre") return [];
+  return k.examples.map((e) => ({ song: bareName(e.path), text: e.text }));
 }
 
 /** The last part of a library path, without its extension. */

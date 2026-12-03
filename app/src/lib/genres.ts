@@ -1,9 +1,10 @@
 // The genres of songs as the lists filter by them. Pure helpers, no React.
 //
-// What counts as a genre, and how a tag with several is split, is the core's (core/src/genres.rs): a
-// song brings the names it is listed under. Here those names are only joined: two spellings that differ
-// in case, accents, spaces or hyphens are one entry, by the core's own rule (genreKey), which both are
-// tested against (tools/screenshot/genre-keys.json).
+// What counts as a genre is the core's (core/src/genres.rs): a song brings the names it is listed under,
+// broad genres, or the one text of its tag that is the user's own. Here those names are only joined: two
+// spellings that differ in case, accents, spaces or hyphens are one entry, by the core's own rule
+// (genreKey), which both are tested against (tools/screenshot/genre-keys.json).
+import otherNames from "./genre-words.json";
 import type { Track } from "./types";
 
 /** Chosen in the filter: the songs without a genre (a genre's key is never empty). */
@@ -62,9 +63,20 @@ export function genreNames(tracks: readonly Track[]): Map<string, string> {
   return out;
 }
 
+/** The names shown so far, for a ticked genre whose last song goes. */
+const shown = new Map<string, string>();
+
 /** The name shown for a genre's key. */
 export function genreName(key: string, names: ReadonlyMap<string, string>): string {
-  return key === NO_GENRE ? NO_GENRE_LABEL : names.get(key) ?? key;
+  if (key === NO_GENRE) return NO_GENRE_LABEL;
+  const name = names.get(key);
+  if (name !== undefined) shown.set(key, name);
+  return name ?? shown.get(key) ?? key;
+}
+
+/** Other names people know a broad genre by: the search finds it by them too. Each is the core's name of it. */
+export function otherGenreNames(name: string): readonly string[] | undefined {
+  return (otherNames as Record<string, readonly string[]>)[name];
 }
 
 /** One entry of the filter: a genre and how many of the songs have it. */

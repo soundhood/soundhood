@@ -1,4 +1,4 @@
-//! Looking up what a song's file is missing: the first release year, the album and the lyrics.
+//! Looking up what a song's file is missing: the first release year, the album, the genre and the lyrics.
 //! Zone: enrich. Contract: core/CONTRACT.md. Only in builds with the feature `online`.
 //!
 //! This module only proposes. It never reads or writes a user file, the index or the library: the
@@ -6,11 +6,12 @@
 //! `ingest` like any other change. A part without a certain answer says why ([`Reason`]): a wrong
 //! year or wrong lyrics are worse than none.
 //!
-//! Years and albums come from MusicBrainz, lyrics from LRCLIB; neither needs an account. Only a
-//! title, an artist, an album and a duration leave the device, and only with an [`Allowed`], which
-//! exists only while the user's switches are on.
+//! Years, albums and genres come from MusicBrainz, lyrics from LRCLIB; neither needs an account. Only a
+//! title, an artist, an album and a duration leave the device (and public ids MusicBrainz itself answered
+//! with), and only with an [`Allowed`], which exists only while the user's switches are on.
 
 mod cache;
+mod genre;
 mod lrclib;
 mod musicbrainz;
 mod net;
@@ -22,7 +23,7 @@ mod text;
 pub use cache::{Cache, CACHE_FILE, FOUND_DAYS, NOT_FOUND_DAYS};
 pub use musicbrainz::{year_of, LENGTH_TOLERANCE_MS, VERSION_TOLERANCE_MS};
 pub use net::{Clock, NetError, Reply, Request, Service, Transport};
-pub use run::{Enricher, Progress, RunReport};
+pub use run::{Enricher, Kept, Progress, RunReport};
 
 use crate::error::{Error, Result};
 use serde::{Deserialize, Serialize};
@@ -128,6 +129,9 @@ pub struct SongFacts {
   pub keep_year: bool,
   #[serde(default)]
   pub keep_album: bool,
+  /// The song has a genre, or one the caller leaves alone.
+  #[serde(default)]
+  pub has_genre: bool,
   pub has_lyrics: bool,
   /// Read here for hints like "(Live)" that the title lacks.
   pub file_name: String,
@@ -139,6 +143,8 @@ pub struct Ask {
   pub years: bool,
   pub albums: bool,
   pub lyrics: bool,
+  #[serde(default)]
+  pub genres: bool,
   /// Also look up the year of songs that have one; another year is proposed marked `differs`.
   pub recheck_years: bool,
 }
@@ -150,6 +156,7 @@ impl Ask {
       years: true,
       albums: true,
       lyrics: true,
+      genres: true,
       recheck_years: false,
     }
   }
@@ -159,6 +166,7 @@ impl Ask {
       year: self.years && !s.keep_year && (s.year.is_none() || self.recheck_years),
       album: self.albums && !s.keep_album && s.album.trim().is_empty(),
       lyrics: self.lyrics && !s.has_lyrics,
+      genre: self.genres && !s.has_genre,
     }
   }
 }
@@ -168,18 +176,19 @@ pub(crate) struct Needs {
   pub year: bool,
   pub album: bool,
   pub lyrics: bool,
+  pub genre: bool,
 }
 
 impl Needs {
   pub fn service(&self, s: Service) -> bool {
     match s {
-      Service::Musicbrainz => self.year || self.album,
+      Service::Musicbrainz => self.year || self.album || self.genre,
       Service::Lrclib => self.lyrics,
     }
   }
 
   pub fn any(&self) -> bool {
-    self.year || self.album || self.lyrics
+    self.year || self.album || self.lyrics || self.genre
   }
 }
 
@@ -191,6 +200,8 @@ pub struct Proposal {
   pub year: Part<YearFound>,
   pub album: Part<String>,
   pub lyrics: Part<Lyrics>,
+  /// One of `genres::BROAD_GENRES`.
+  pub genre: Part<String>,
   /// MusicBrainz' ids of the recording the year rests on, for later use.
   pub musicbrainz: Option<MbIds>,
 }
@@ -199,7 +210,10 @@ impl Proposal {
   /// Whether there is anything to apply.
   pub fn has_changes(&self) -> bool {
     let lyrics = matches!(&self.lyrics, Part::Found { value, .. } if *value != Lyrics::Instrumental);
-    matches!(self.year, Part::Found { .. }) || matches!(self.album, Part::Found { .. }) || lyrics
+    matches!(self.year, Part::Found { .. })
+      || matches!(self.album, Part::Found { .. })
+      || matches!(self.genre, Part::Found { .. })
+      || lyrics
   }
 }
 
@@ -285,6 +299,8 @@ pub enum ReasonCode {
   Ambiguous,
   OnlyCompilations,
   NoDate,
+  /// It knows the song, but nobody said what genre it is, or only its artist's many.
+  NoGenre,
   /// The answers contradict each other.
   Unsure,
   SingleOnly,
