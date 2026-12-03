@@ -173,10 +173,10 @@ test.describe("desktop layout (platform windows)", { tag: "@desktop" }, () => {
     // The second meets the bot wall: nothing else is started.
     await emit(page, "ytdlp:stderr", "ERROR: [youtube] bbbbbbbbbbb: Sign in to confirm you're not a bot");
     await emit(page, "ytdlp:done", 1);
-    await expect(toast(page, "Queue stopped: [youtube] bbbbbbbbbbb: Sign in to confirm you're not a bot")).toBeVisible();
+    await expect(toast(page, "Queue stopped: YouTube refused this connection. Turn off your VPN, or wait an hour, then press Retry.")).toBeVisible();
     const error = sheet(page).locator(".ErrorRow");
     await expect(error).toContainText("Queue stopped");
-    await expect(error).toContainText("[youtube] bbbbbbbbbbb: Sign in to confirm you're not a bot");
+    await expect(error).toContainText("YouTube refused this connection. Turn off your VPN, or wait an hour, then press Retry.");
     await expect(error.getByRole("button", { name: "Copy log" })).toBeVisible();
     await page.waitForTimeout(1000);
     expect(await ipcCount(page, "downloads")).toBe(2);
@@ -681,7 +681,7 @@ test.describe("phone layout (platform android)", { tag: "@phone" }, () => {
     await app.open();
     await openPhoneSettings(app, page);
     await sheet(page).getByRole("button", { name: "Download queue (2)" }).tap();
-    await expect(toast(page, "Queue stopped: [youtube] aaaaaaaaaaa: Sign in to confirm you're not a bot")).toBeVisible();
+    await expect(toast(page, "Queue stopped: YouTube refused this connection. Turn off your VPN, or wait an hour, then press Retry.")).toBeVisible();
     await expect(sheet(page).locator(".ErrorRow")).toContainText("Queue stopped");
     await page.waitForTimeout(1000);
     expect(await ipcCount(page, "downloads")).toBe(1);

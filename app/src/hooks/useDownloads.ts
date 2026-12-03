@@ -16,7 +16,7 @@
 import { useEffect, useRef, useState } from "react";
 import type { MutableRefObject } from "react";
 import { invoke } from "@tauri-apps/api/core";
-import { CHANNEL_REFUSAL, filedStatus, isChannelLink, lastErrorLine, progressIn, queueEndStatus, queueStopStatus } from "../downloads";
+import { CHANNEL_REFUSAL, filedStatus, isChannelLink, lastErrorLine, plainReason, progressIn, queueEndStatus, queueStopStatus } from "../downloads";
 import { ENRICHING_NEW } from "../features/enrich/enrichWords";
 import type { NewSongs } from "../features/enrich/useNewSongs";
 import { checkFolderName, folderNameRefusal } from "../folderName";
@@ -394,7 +394,7 @@ export function useDownloads({
         slot.helperEnded();
         slot.release();
         setDlLogs((prev) => prev + `\n[error] ${String(err)}\n`);
-        const reason = String(err).split("\n")[0].slice(0, 120);
+        const reason = plainReason(lastErrorLine(String(err)) || String(err).split("\n")[0]).slice(0, 120);
         if (queued) { activeDlRef.current = { ...activeDlRef.current, queued: null }; queueRunRef.current = []; runTotalRef.current = 0; setRun(null); }
         failed("Download failed", `Download failed: ${reason}`, reason, { url, target: folderName, playlists, queued });
         // It started: its failure (with Retry) has said the rest.
@@ -491,7 +491,7 @@ export function useDownloads({
           failed("Queue stopped", stop, stop.replace(/^Queue stopped: /, ""), retryWith);
         }
       } else if (exitCode !== 0) {
-        const reason = lastErrorLine(dlOutputRef.current) || `the download did not finish (code ${exitCode})`;
+        const reason = plainReason(lastErrorLine(dlOutputRef.current)) || `the download did not finish (code ${exitCode})`;
         failed("Download failed", `Download failed: ${reason}`, reason, retryWith);
       }
     } catch (err) {

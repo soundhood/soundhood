@@ -131,9 +131,20 @@ export function lastErrorLine(output: string): string {
   return "";
 }
 
+// YouTube turning the connection away, in yt-dlp's words (core ytdlp::errors, BotWall and RateLimited429).
+// The apostrophe of "you're" may be any sign, or one that could not be read.
+const REFUSED = /confirm you.{0,2}re not a bot|ip is likely being blocked|http error 429|too many requests|rate.limited/i;
+
+export const REFUSED_REASON = "YouTube refused this connection. Turn off your VPN, or wait an hour, then press Retry.";
+
+/** The reason a download failed as the message says it; yt-dlp's own words stay in the log. */
+export function plainReason(reason: string): string {
+  return REFUSED.test(reason) ? REFUSED_REASON : reason;
+}
+
 /** The status line when a queued download fails and the rest of the queue is not started. */
 export function queueStopStatus(output: string, exitCode: number): string {
-  return `Queue stopped: ${lastErrorLine(output) || `the download did not finish (code ${exitCode})`}`;
+  return `Queue stopped: ${plainReason(lastErrorLine(output)) || `the download did not finish (code ${exitCode})`}`;
 }
 
 /** The newest "[download]  45.3%" figure in a chunk of yt-dlp output, or -1. */
