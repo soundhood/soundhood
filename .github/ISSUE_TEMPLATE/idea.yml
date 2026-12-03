@@ -1,0 +1,24 @@
+name: Suggest an idea
+description: Something Soundhood could do, or do better.
+labels: ["enhancement"]
+body:
+  - type: textarea
+    id: idea
+    attributes:
+      label: What would you like?
+    validations:
+      required: true
+  - type: textarea
+    id: why
+    attributes:
+      label: What would it help you with?
+      description: What you do today, and what gets in the way.
+    validations:
+      required: true
+  - type: checkboxes
+    id: where
+    attributes:
+      label: Where would you use it?
+      options:
+        - label: PC
+        - label: Phone
