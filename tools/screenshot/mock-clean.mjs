@@ -3,6 +3,10 @@
 // the fixture library. A test reads and steers it through window.__soundhoodMock.clean:
 // - `files`: the songs that hold extras, { rel, kinds } (rel as on disk); a run takes the chosen kinds
 //   out of them, its undo puts them back; a genre that goes is gone from the song's `genres` too;
+// - `titles`: the songs whose title or artist came from a video, as { path, old_title, old_artist, title, artist,
+//   certain, reason } (none to begin with); `video(list)` makes songs of the library such songs, before the app loads:
+//   [{ song, old_title, old_artist?, certain?, reason? }], `song` being its right title. A run writes the ticked ones,
+//   one row and one entry per song, its undo puts title and extras back; a title no scan proposed is refused;
 // - `left`, `kept`: what the scan says it leaves alone; `skipped`: { rel: reason } a run leaves;
 // - `runs`: every clean_run call; `stops`: how often clean_stop was called;
 // - `holdScan` / `holdRun`: the call answers only when the test calls `finish()`, or when it is
@@ -26,6 +30,7 @@ export function createCleanMock({ mock, tracks, relOf, fileName, emit, journal }
   const kinds = ["comment", "description", "encoder", "video_genre"];
   const clean = {
     files: rels.slice(3, 9).map((rel, i) => ({ rel, kinds: i === 5 ? ["encoder"] : [...kinds] })),
+    titles: [],
     left: [],
     kept: [],
     skipped: {},
@@ -39,6 +44,16 @@ export function createCleanMock({ mock, tracks, relOf, fileName, emit, journal }
     stop: () => {},
   };
   mock.clean = clean;
+  clean.video = (list) => {
+    clean.titles = list.map(({ song: right, old_title, old_artist, certain = true, reason = "The artist is in the title too." }) => {
+      const t = tracks.find((x) => x.title === right);
+      const song = { path: t.rel, old_title: old_title ?? t.title, old_artist: old_artist ?? t.artist, title: t.title, artist: t.artist, certain, reason };
+      Object.assign(t, { title: song.old_title, artist: song.old_artist });
+      return song;
+    });
+  };
+  /** What the newest scan proposed; only that can be written. */
+  let proposed = [];
 
   function scanned() {
     const found = [];
@@ -53,7 +68,10 @@ export function createCleanMock({ mock, tracks, relOf, fileName, emit, journal }
       const key = f.kinds.join();
       combinations.set(key, { kinds: [...f.kinds], files: (combinations.get(key)?.files ?? 0) + 1 });
     }
-    return { total: rels.length, kinds: found, combinations: [...combinations.values()], left: clean.left, kept: clean.kept, stopped: false };
+    const songOf = (path) => tracks.find((t) => t.rel === path);
+    const open = clean.titles.filter((t) => !songOf(t.path) || songOf(t.path).title === t.old_title && songOf(t.path).artist === t.old_artist);
+    proposed = open.map((t) => ({ ...t, kinds: [...(clean.files.find((f) => f.rel === t.path)?.kinds ?? [])] }));
+    return { total: rels.length, kinds: found, combinations: [...combinations.values()], titles: proposed, left: clean.left, kept: clean.kept, stopped: false };
   }
 
   /** Answers `make()` at once, or when the test says so; `stopped()` when it is stopped first. */
@@ -67,30 +85,41 @@ export function createCleanMock({ mock, tracks, relOf, fileName, emit, journal }
 
   /** Puts the entries of one batch back, as the core's undo of a clean-up does. */
   const undoOf = (entries) => () =>
-    entries.map(({ file, took, t, genresWere }) => {
-      if (t) t.genres = genresWere;
-      file.kinds = ORDER.filter((k) => file.kinds.includes(k) || took.includes(k));
-      return { label: `Put back what was cleaned from ${fileName(file.rel)}`, path_before: file.rel, path_after: file.rel };
+    entries.map(({ rel, file, took, t, genresWere, title }) => {
+      if (t && took.includes("keyword_genre")) t.genres = genresWere;
+      if (file) file.kinds = ORDER.filter((k) => file.kinds.includes(k) || took.includes(k));
+      if (t && title) Object.assign(t, { title: title.old_title, artist: title.old_artist });
+      // One row per song, the extras' when it has both.
+      return { label: `${took.length ? "Put back what was cleaned from" : "Restored tags of"} ${fileName(rel)}`, path_before: rel, path_after: rel };
     });
 
-  function run({ kinds: chosen, playing, only, batch }) {
+  function run({ kinds: chosen, titles = [], playing, only, batch }) {
+    if (!chosen.length && !titles.length) throw "Nothing is chosen to clean up";
+    const ticked = new Map(titles.map((p) => [p, proposed.find((t) => t.path === p)]));
+    if ([...ticked.values()].includes(undefined)) throw "The titles have to be checked again first";
     const wanted = only ? only.map(relOf) : null;
-    const todo = clean.files.filter((f) => f.kinds.some((k) => chosen.includes(k)) && (!wanted || wanted.includes(f.rel)));
+    const holds = (f) => f.kinds.some((k) => chosen.includes(k));
+    const songs = [...ticked.keys(), ...clean.files.filter(holds).map((f) => f.rel)];
+    const todo = [...new Set(songs)].filter((rel) => !wanted || wanted.includes(rel));
     const entries = [];
     const skipped = [];
-    for (const file of todo) {
-      const reason = playing && file.rel === relOf(playing) ? "playing now" : clean.skipped[file.rel];
+    for (const rel of todo) {
+      const reason = playing && rel === relOf(playing) ? "playing now" : clean.skipped[rel];
       if (reason) {
-        skipped.push({ path: file.rel, reason });
+        skipped.push({ path: rel, reason });
         continue;
       }
-      const took = file.kinds.filter((k) => chosen.includes(k));
-      file.kinds = file.kinds.filter((k) => !chosen.includes(k));
-      const t = took.includes("keyword_genre") ? tracks.find((x) => x.rel === file.rel) : null;
-      entries.push({ file, took, t, genresWere: t?.genres });
-      if (t) t.genres = [];
+      const file = clean.files.find((f) => f.rel === rel);
+      const t = tracks.find((x) => x.rel === rel);
+      const title = ticked.get(rel);
+      const took = file?.kinds.filter((k) => chosen.includes(k)) ?? [];
+      if (file) file.kinds = file.kinds.filter((k) => !chosen.includes(k));
+      entries.push({ rel, file, took, t, genresWere: t?.genres, title });
+      if (t && took.includes("keyword_genre")) t.genres = [];
+      if (t && title) Object.assign(t, { title: title.title, artist: title.artist });
     }
-    const row = ({ file }) => ({ label: `Cleaned ${fileName(file.rel)}`, path_before: file.rel, path_after: file.rel });
+    const row = ({ rel, title }) => ({ label: `Cleaned ${title ? `the title of ${title.title}` : fileName(rel)}`, path_before: rel, path_after: rel });
+    const looked = wanted ?? (chosen.length ? rels : titles);
     let id = "fixture-clean-none";
     const going = mock.history.find((h) => batch && h.summary.batch === batch);
     if (entries.length && going) {
@@ -112,10 +141,11 @@ export function createCleanMock({ mock, tracks, relOf, fileName, emit, journal }
       skipped,
       failed: [],
       aborted: false,
-      cleaned: entries.map(({ file, took }) => ({ path: file.rel, kinds: took })),
+      cleaned: entries.filter((e) => e.took.length).map(({ rel, took }) => ({ path: rel, kinds: took })),
+      titles: entries.filter((e) => e.title).map(({ title: { path, old_title, old_artist, title, artist } }) => ({ path, old_title, old_artist, title, artist })),
       bytes: entries.reduce((sum, { took }) => sum + took.reduce((n, k) => n + (BYTES[k] ?? 50), 0), 0),
-      nothing: (wanted ?? rels).length - todo.length,
-      total: (wanted ?? rels).length,
+      nothing: looked.length - todo.length,
+      total: looked.length,
       stopped: false,
     };
   }
@@ -128,7 +158,7 @@ export function createCleanMock({ mock, tracks, relOf, fileName, emit, journal }
         throw reason;
       }
       void emit("clean:progress", { done: 12, total: rels.length });
-      return held(clean.holdScan, scanned, () => ({ ...scanned(), total: 12, kinds: [], combinations: [], stopped: true }));
+      return held(clean.holdScan, scanned, () => ({ ...scanned(), total: 12, kinds: [], combinations: [], titles: [], stopped: true }));
     },
     clean_run({ args }) {
       clean.runs.push(structuredClone(args));
@@ -145,7 +175,7 @@ export function createCleanMock({ mock, tracks, relOf, fileName, emit, journal }
           // Stopped after the first song.
           const all = clean.files;
           clean.files = all.slice(0, 1);
-          const report = run(args);
+          const report = run(args.titles?.length ? { ...args, kinds: [], titles: args.titles.slice(0, 1) } : args);
           clean.files = all;
           return { ...report, nothing: 0, stopped: true };
         },

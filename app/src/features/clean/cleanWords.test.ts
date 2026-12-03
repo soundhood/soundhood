@@ -3,7 +3,8 @@
 // @ts-expect-error vitest is installed in tools/, not in app/: tools/ runs this file.
 import { describe, expect, it } from "vitest";
 import { changeOf } from "../../coreIpc";
-import { cleanOutcome, filesToClean, filesWithExtras, isCleanUp, joinReports, keptLine, keywordTexts, kindHelp, leftLines, sizeWords, warnings, type CleanReport, type CleanScan } from "./cleanWords";
+import type { TitleProposal } from "./titleWords";
+import { cleanOutcome, filesToClean, filesWithExtras, foundLine, isCleanUp, joinReports, keptLine, keywordTexts, kindHelp, leftLines, sizeWords, warnings, type CleanReport, type CleanScan } from "./cleanWords";
 
 const scan: CleanScan = {
   total: 100,
@@ -15,8 +16,20 @@ const scan: CleanScan = {
   ],
   left: [],
   kept: [],
+  titles: [],
   stopped: false,
 };
+
+const proposal = (path: string, kinds: TitleProposal["kinds"] = []): TitleProposal => ({
+  path,
+  old_title: "Glass - Salt Harbour",
+  old_artist: "Salt Harbour",
+  title: "Glass",
+  artist: "Salt Harbour",
+  certain: true,
+  reason: "The artist is in the title too.",
+  kinds,
+});
 
 const report = (over: Partial<CleanReport>): CleanReport => ({
   batch: "b1",
@@ -25,6 +38,7 @@ const report = (over: Partial<CleanReport>): CleanReport => ({
   failed: [],
   aborted: false,
   cleaned: [],
+  titles: [],
   bytes: 0,
   nothing: 0,
   total: 0,
@@ -39,9 +53,33 @@ const cleaned = (path: string) => ({
 describe("a scan in words", () => {
   it("counts each file once, whatever kinds it holds", () => {
     expect(filesWithExtras(scan)).toBe(55);
-    expect(filesToClean(scan, new Set(["comment"]))).toBe(15);
-    expect(filesToClean(scan, new Set(["description", "encoder"]))).toBe(50);
-    expect(filesToClean(scan, new Set())).toBe(0);
+    const none = new Set<string>();
+    expect(filesToClean(scan, new Set(["comment"]), none)).toBe(15);
+    expect(filesToClean(scan, new Set(["description", "encoder"]), none)).toBe(50);
+    expect(filesToClean(scan, new Set(), none)).toBe(0);
+  });
+
+  it("counts a song whose title and extras change once", () => {
+    const titles = [proposal("a", ["comment", "description"]), proposal("b", ["encoder"]), proposal("c")];
+    const both = { ...scan, titles };
+    const all = new Set(["a", "b", "c"]);
+    expect(filesToClean(both, new Set(), all)).toBe(3);
+    expect(filesToClean(both, new Set(), new Set(["b"]))).toBe(1);
+    expect(filesToClean(both, new Set(["comment"]), all)).toBe(17);
+    expect(filesToClean(both, new Set(["comment", "encoder"]), all)).toBe(56);
+    expect(filesToClean(both, new Set(["comment", "encoder"]), new Set())).toBe(55);
+  });
+
+  it("says what was found, and only that", () => {
+    const kinds = [{ kind: "comment" as const, files: 55, bytes: 1, examples: [] }];
+    expect(foundLine({ ...scan, kinds })).toBe("Checked 100 songs. 55 files hold extra data. Untick what should stay.");
+    expect(foundLine({ ...scan, kinds, titles: [proposal("a")] })).toBe(
+      "Checked 100 songs. 55 files hold extra data. 1 song has a title or artist that came from a video. Untick what should stay.",
+    );
+    expect(foundLine({ ...scan, combinations: [], titles: [proposal("a"), proposal("b")] })).toBe(
+      "Checked 100 songs. 2 songs have a title or artist that came from a video. Untick what should stay.",
+    );
+    expect(foundLine({ ...scan, kinds, combinations: [{ kinds: ["comment"], files: 1 }] })).toContain("1 file holds extra data.");
   });
 
   it("shows how many, how much and one example", () => {
@@ -87,6 +125,43 @@ describe("the report of a run", () => {
     ]);
     expect(out.reasons).toEqual(["Took out 2 KB. The files keep their size: the room is left empty.", "7 songs had nothing to remove", "1 skipped: read-only file"]);
     expect(out.changes.map((c) => c.batch)).toEqual(["b1"]);
+  });
+
+  it("a song with a new title and extras is one row, and the titles are counted apart", () => {
+    const both = { path: "A/Glass - Salt Harbour.m4a", old_title: "Glass - Salt Harbour", old_artist: "Salt Harbour", title: "Glass", artist: "Salt Harbour" };
+    const only = { ...both, path: "B/Moss.m4a", old_title: "Moss", old_artist: "SaltHarbourVEVO", title: "Moss" };
+    const r = report({
+      applied: [both, only].map((t) => ({ label: `Cleaned the title of ${t.path}`, path_before: t.path, path_after: t.path })),
+      cleaned: [
+        { path: "A/Song - X.m4a", kinds: ["encoder"] },
+        { path: both.path, kinds: ["comment"] },
+      ],
+      titles: [both, only],
+      bytes: 10,
+      // Its title was left alone for one reason, its extras for another.
+      skipped: [
+        { path: "C/Odd.m4a", reason: "the title changed since the check, so it was left alone" },
+        { path: "C/Odd.m4a", reason: "file in use" },
+      ],
+    });
+    const out = cleanOutcome(r, [r]);
+    expect(out.title).toBe("Cleaned 3 songs");
+    expect(out.rows.map((x) => [x.status, x.after, x.note ?? x.reason])).toEqual([
+      ["done", "Glass", "Title was Glass - Salt Harbour. Took out: comment"],
+      ["done", "Moss by Salt Harbour", "Artist was SaltHarbourVEVO"],
+      ["done", "Song - X", "Took out: program name"],
+      ["skipped", "Odd", "the title changed since the check, so it was left alone"],
+      ["skipped", "Odd", "file in use"],
+    ]);
+    expect(new Set(out.rows.map((x) => x.key)).size).toBe(out.rows.length);
+    expect(out.reasons.slice(0, 2)).toEqual(["Put right the title or artist of 2 songs", "Took out less than 1 KB. The files keep their size: the room is left empty."]);
+    // Titles alone: nothing is said about room in the files.
+    const alone = report({ ...r, cleaned: [], bytes: 0, skipped: [] });
+    expect(cleanOutcome(alone, [alone])).toMatchObject({ title: "Cleaned 2 songs", reasons: ["Put right the title or artist of 2 songs"] });
+    // And the one written last, because it played, is one of them.
+    const first = report({ ...alone, titles: [both], skipped: [{ path: only.path, reason: "playing now" }] });
+    const last = report({ ...alone, titles: [only] });
+    expect(cleanOutcome(joinReports(first, last), [first, last])).toMatchObject({ title: "Cleaned 2 songs", reasons: ["Put right the title or artist of 2 songs"] });
   });
 
   it("the song cleaned last joins the batch of the others: still one change", () => {

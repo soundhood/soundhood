@@ -20,6 +20,7 @@ import { isCleanUp, PUTTING_BACK } from "../features/clean/cleanWords";
 import { isEnrichment, TAKING_BACK } from "../features/enrich/enrichWords";
 import { folderLabel, songCount } from "../features/library/trackInfo";
 import { checkFolderName, folderNameRefusal } from "../folderName";
+import { arriving } from "../lib/arriving";
 import { journaled } from "../lib/journal";
 import { displayName } from "../lib/tracks";
 import type { HeldPlayback, PlaylistFile, Setter, TagDraft, Track } from "../lib/types";
@@ -307,7 +308,7 @@ export function useTrackEdits({
     try {
       const found = await invoke<Track[]>("scan_music_folder", { dir: lib });
       // Another folder chosen meanwhile keeps its songs on screen; the player still follows the undo.
-      if (folderRef.current === lib) setAllTracks(found);
+      if (folderRef.current === lib) setAllTracks((prev) => arriving.without(lib, found, prev));
       const pls = await loadPlaylists(lib);
       if (pls && plView && !pls.some((p) => p.name === plView)) setPlView("");
       await followUndo(out.merged, found, lib);

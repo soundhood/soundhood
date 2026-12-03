@@ -98,6 +98,10 @@ describe("the filter", () => {
     expect(found.map((t) => t.title)).toEqual(["Zeta", "Alfa"]);
     expect(sortTracks(found, "Title A\u2192Z").map((t) => t.title)).toEqual(["Alfa", "Zeta"]);
     expect(filterSongs(some, { text: "", genres: [] })).toEqual(some);
+    // The title counts as it is shown, and the file's name, which can be another.
+    const titled = { ...song("Quiet Bloom (feat. Ada)"), name: "Anouk Lirr feat. Ada - Quiet Bloom.m4a" };
+    for (const text of ["quiet bloom (feat. ada)", "feat. ada - quiet"]) expect(filterSongs([titled], { text, genres: [] }), text).toEqual([titled]);
+    expect(filterSongs([titled], { text: "nothing", genres: [] })).toEqual([]);
     expect(list).toEqual(before);
   });
 });

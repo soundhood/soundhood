@@ -69,6 +69,42 @@ genre with a broader one. Nothing here changes a file. The UI's `genreKey` (`app
 the key for names this module gives, held to the same vectors (`tools/screenshot/genre-keys.json`). The other names its
 search knows a broad genre by (`app/src/lib/genre-words.json`) are held to the table.
 
+## titles: `src/titles/`
+
+```rust
+pub struct Known;                                         // who the library's songs are by
+impl Known { pub fn of<'a>(artists: impl IntoIterator<Item = &'a str>) -> Known } // every song's artist tag, the asked-about one's too
+pub struct SongText<'a> { pub title, pub artist, pub album, pub file_name: &'a str, pub from_link: bool }
+pub struct TitleFix { pub title: String, pub artist: String, pub certain: bool, pub reason: String /*plain words*/ }
+pub fn suggest(song: &SongText, known: &Known) -> Option<TitleFix>; // None: right as it is, or nothing can be said
+```
+
+What a song's title and artist should be when its tags came from a video. Pure: no network, disk or index. Titles are read
+with `src/text.rs` (inside the core, shared with `enrich`): one title reader, not two. The order, first that fits:
+
+1. **Words about the video** go (brackets that hold nothing else; a part after a dash or bar, with "HD" and the like right
+   behind it; "Official Video" or "Lyric Video" at the end), but never what is left is nothing, an artist's name or only
+   words about a version. One word in brackets ("Audio") goes only where a link shows that a video is behind the song. Single
+   words after a bar or at the end ("Audio", "HD"), and brackets that start like a sentence ("In the Video"), are only to
+   check; so is a title that is another artist's name, unless the tag is an artist of other songs.
+2. **One side is the song's own artist** (`Own`: channel endings, "The", case, accents and spaces do not count; several in
+   any order): the other side is the title: certain. Its guests go to the title as written ("feat. AC/DX" is one name), unless
+   they stand there after "feat." or "with"; when the title names only some of them it is to check. Not certain when that side is a version, a part number, a
+   year or one word that can be either ("Radio"), not when the file is named after the song's details
+   ("Title - Artist") and the title starts with the artist, and not for the second artist of several or for a side that
+   names more artists. With the artist in front a wider list of version words, in several languages, makes it at most one to
+   check, and nothing without a link: "Band - Reimagined" can be a version of the song named after the band.
+3. **Neither side is** (link songs only): certain only as "Artist - Song", when the first is an artist of two other songs or
+   more and the second of none, the tag is a name only a channel has ("Nightly Lyrics", "Some Records") that is nowhere in the
+   title, the song has no details (album, file name), and the song's side says nothing about whose recording it is: no
+   bracket but guests, "Live (at ...)" and a remaster, no "by", no instrument, no year, no version. A tag that reads like a
+   singer's name can be right: it is the singer's first song here, or a cover. Else to check, or nothing.
+4. **The artist alone** ("BandVEVO"): certain when another song has that artist with its spaces.
+
+Nothing is said about classical works ("Composer - Work"), three parts and more (unless all but two are versions),
+both sides the artist, and for a song that is not from a link anything that is not certain. A song that is right gives
+`None` again, so running it twice changes nothing more.
+
 ## fs: `src/fs/` (zone: core-foundation)
 
 ```rust
@@ -269,12 +305,12 @@ pub struct JournalEntry { pub id: String, pub ts: i64 /*unix ms*/, pub device: D
   pub tags_before: Option<TagSet>, pub tags_after: Option<TagSet>,
   pub file_hash_before: Option<String>, pub file_hash_after: Option<String>,
   pub playlists_touched: Vec<PlaylistChange>, pub bin: Option<BinRecord>,
-  pub source: String /*"user" | "undo:<batch>" | "cleanup" | ...*/, pub batch: String,
+  pub source: String /*"user" | "undo:<batch>" | "cleanup" | "titles" | "download" | ...*/, pub batch: String,
   pub label: String /*plain words for the UI*/, pub committed: bool }
 #[serde(rename_all = "snake_case")]
 pub enum Kind { Tags, Rename, Move, Delete, Playlist, PlaylistCreate, PlaylistDelete, Ingest, Cleanup, Clean, Lyrics,
   PlaylistCover } // a reader that does not know a kind skips its lines
-// JournalEntry.removed: Option<Removed { items, back: Vec<BackPiece>, stored }> (Kind::Clean only; LIBRARY_FORMAT "Clean-ups")
+// JournalEntry.removed: Option<Removed { items, back: Vec<BackPiece>, stored }> (Kind::Clean and corrected titles; LIBRARY_FORMAT "Clean-ups")
 // JournalEntry.cover: Option<String> (a playlist's delete only; LIBRARY_FORMAT "Covers")
 pub struct PlaylistChange { pub name: String, pub before: Option<Vec<String>>, pub after: Option<Vec<String>>,
   pub before_hash: Option<String>, pub after_hash: Option<String> } // None = file absent
@@ -337,7 +373,7 @@ pub struct ChangeSummary { pub batch: String, pub ts: i64, pub label: String, pu
 ```rust
 // "Clean up song files" (`ingest/clean.rs`)
 pub fn scan_extras(lib, progress, stop) -> Result<CleanScan>;   // reads only, several files at once
-pub struct CleanOptions { pub kinds: Vec<CleanKind>, pub protected: Vec<RelPath>, pub only: Option<Vec<RelPath>>,
+pub struct CleanOptions { pub kinds: Vec<CleanKind>, pub titles: Vec<TitleChange>, pub protected: Vec<RelPath>, pub only: Option<Vec<RelPath>>,
                           pub batch: Option<String> /*goes on with a clean-up of this device*/ }
 pub fn clean_library(lib, &CleanOptions, progress, stop) -> Result<CleanReport>; // one batch; stop asked before each file
 pub fn last_clean(lib) -> Result<Option<ChangeSummary>>;        // newest clean-up with files that can still go back,
@@ -352,6 +388,41 @@ rename -> commit. A refusal, an unreadable tag, an online-only file (never opene
 without the items is a skip; a copy that does not check out is a failure and counts toward the three-in-a-row stop (a
 file with nothing to remove in between ends the row). Undo (`undo_batch`) restores the exact bytes or refuses; it may be
 run again for the rest of a clean-up batch, by what this device put back.
+
+```rust
+// Titles that came from a video (`ingest/titles.rs`): the writes.
+pub const TITLES_SOURCE: &str = "titles"; pub const DOWNLOAD_SOURCE: &str = "download"; // `source` of the entries
+pub struct TitleProposal { pub path, pub old_title, pub old_artist, pub title, pub artist, pub certain: bool, pub reason,
+                           pub kinds: Vec<CleanKind> /*the extras the song holds too*/ }
+impl TitleProposal { pub fn change(&self) -> Option<TitleChange> }
+pub struct TitleChange { pub rel: RelPath, pub old_title, pub old_artist, pub title, pub artist }
+pub struct TitledSong { pub path, pub old_title, pub old_artist, pub title, pub artist }  // what was changed
+pub struct NewTitles { /*flattened*/ pub report: BatchReport, pub titles: Vec<TitledSong> }
+pub fn new_titles(lib, files: &[RelPath], others: &[String]) -> Result<Vec<TitleChange>>; // a download's own songs; reads only
+pub fn correct_new_titles(lib, &[TitleChange]) -> NewTitles;    // writes them, as one batch
+```
+
+- **In the clean-up.** `CleanScan.titles` are the proposals of the whole library (none when the scan was stopped); the ticked ones go
+  into `CleanOptions.titles`. Per song: the title first, then its extras, as two entries of one batch, one row and one
+  `CleanReport.titles` / `.cleaned` entry each. Titles alone (`kinds` empty) look at no other file. A title or an artist that
+  is no longer what the scan saw is skipped ("the title changed since the check, so it was left alone").
+- **Of a download** (`Core::correct_new_titles(&[RelPath])`). Certain ones only, only songs that hold a link or an upload
+  date (yt-dlp writes both into every song it wrote, also over the tags of one that was there, whose file time it keeps), and the
+  files need not settle first. The index takes note of the new files before they are rewritten, so their date added is the
+  download's. Other songs' artists come from the index; the download's own files count among the known artists too, so an uploader of several is
+  no unknown. Nothing certain, an unreadable or a missing file is no row and no error.
+- **The way back** is the file's bytes (`ingest/back.rs`, `Recipe::between`): worked out between the checked copy and the
+  original, rehearsed, kept in `removed`; a file it cannot be kept for is skipped. Undo of such an entry is byte exact and
+  falls back to the tags when the stored bytes are gone. Undo counts by path and kind, so a song with two entries goes back
+  whole also when it was cut off in between. Recovery keeps `titles` and `download`.
+- **Undo of a download's title** goes by the two tags when the bytes changed since (an enrichment wrote into the file, and
+  its own undo gives tags back, not bytes), as long as the song still has the title and the artist the change gave it and
+  the file has settled; nothing else of the song is touched. Titles of a clean-up are refused then, like any other entry.
+- **From a link** is also a song a clean-up took the link out of (its `removed.items`, moves in the app followed), so what is
+  to check stays on offer.
+- **By hand.** A committed tag edit with source `user` or `recovery` that wrote the title the song still has: left alone; the
+  artist: that artist stays and the title is only to check. Moves and renames in the app are followed. A corrected title that was undone on this
+  device is not corrected again by a download.
 
 ```rust
 // "Enrich songs" (`ingest/enrich.rs`): the writes. What to write comes from a lookup (`enrich`); nothing here is online.
@@ -469,8 +540,10 @@ pub fn diff(a: &Manifest, b: &Manifest) -> Vec<String>; // "changed: x", "added:
 ## ytdlp: `src/ytdlp/` (zone: tools)
 
 Pure functions. `args.rs` ports the current desktop argument list exactly (tests pin it);
-`args::NO_JUNK_GENRE` empties a video's category and keywords, which yt-dlp would write as the genre;
-`YtdlPlugin.kt` has the same (`tools/lint/download-genre.test.mjs`). `pins.rs` holds the minimum yt-dlp version, the bootstrap build hash and the deno release hashes;
+`args::NO_JUNK_GENRE` empties a video's category and keywords, which yt-dlp would write as the genre, and
+`args::NO_DESCRIPTION` the description it would write twice; `args::TITLE_JUNK` takes brackets about the video out of the
+title and leaves those that name a version. `YtdlPlugin.kt` has the same (`tools/lint/download-genre.test.mjs`,
+`download-tags.test.mjs`). `pins.rs` holds the minimum yt-dlp version, the bootstrap build hash and the deno release hashes;
 `errors.rs` starts the classifier (bot wall, 429, missing JS runtime, archive skip) from stderr
 fixtures. `files.rs` says which files a download brought: `Claim::begin(dir)` before the helper starts, `line` for each
 line it prints, `files` at its end: the audio names that were not there, and those the helper says it wrote. File times
@@ -729,12 +802,27 @@ New:
     that was written is never an error.
 - `lyrics {path, libraryDir}` → `{kind: "timed"|"plain", generated, lines: [{time: number|null, text}]} | null`: the
   track's lyrics (`lyrics::find`), null when it has none; an error for a path that is no song of that library.
+- `download_titles {args:{libraryDir, paths}}` → a `BatchReport` plus `titles: [{path, old_title, old_artist, title, artist}]`:
+  the songs a download has just brought (`paths` absolute, others are ignored) get the titles and artists that are certain
+  (`Core::correct_new_titles`). On both platforms, called by the page when a download ended, also with an error, before it
+  lists, files or looks up its songs; `[]` when nothing was to do. Emits `core:batch` like every mutating command. Label "Corrected the
+  title of <new title>"; its Undo is the history's (`undo_last`, `undo_batch`). The page asks again a few times for files
+  that were skipped with "file in use".
 - `clean_scan {libraryDir}` → `CleanScan {total, kinds:[{kind, files, bytes, examples:[{path, name, text}]}],
-  combinations:[{kinds, files}], left:[{name, files, path}], kept:[{name, files, path}], stopped}`; writes nothing.
-- `clean_run {args:{libraryDir, kinds, playing?, only?, batch?}}` → `CleanReport`: a `BatchReport` plus
-  `cleaned:[{path, kinds}], bytes, nothing, total, stopped`. Emits `core:batch` like every mutating command. `playing`
-  is left alone ("playing now"); the UI then lets go of it and calls again with `only: [it]` and `batch` = the first
-  call's batch, so one `undo_batch` takes both back. One scan or run at a time ("a clean-up is running already").
+  combinations:[{kinds, files}], left:[{name, files, path}], kept:[{name, files, path}],
+  titles:[{path /*in the library*/, old_title, old_artist, title, artist, certain, reason, kinds}], stopped}`; writes nothing.
+  `titles` is sorted by path; one of title and artist can be as it was; `reason` is one or more plain sentences; `kinds`
+  are the extras the song holds too, so that a song with both is counted once. The host keeps the list of the newest whole
+  scan per library for the run.
+- `clean_run {args:{libraryDir, kinds, titles?, playing?, only?, batch?}}` → `CleanReport`: a `BatchReport` plus
+  `cleaned:[{path, kinds}], titles:[{path, old_title, old_artist, title, artist}], bytes, nothing, total, stopped`.
+  `titles` in the arguments: the `path`s of the ticked proposals, certain ones and those to check alike; what is written
+  is what the scan proposed. One the newest scan did not propose, also after a restart, is refused ("The titles have to be
+  checked again first"); no kind and no title too ("Nothing is chosen to clean up"). Emits `core:batch` like every mutating
+  command; a song with a title and extras is one row. The label of a titles-only batch is "Cleaned the title of <new title>".
+  `playing` is left alone ("playing now", one row); the UI then lets go of it and calls again with the same `kinds` and
+  `titles`, `only: [it]` and `batch` = the first call's batch, so one `undo_batch` takes both back. One scan or run at a time
+  ("a clean-up is running already"). `nothing` counts songs with neither extras nor a ticked title.
 - `clean_stop {}`: a scan ends at once, a run after the file it is at. `clean_last {libraryDir}` → `{batch, ts, label, other_device?,
   count} | null`.
 - event `clean:progress {done, total}` during both and during the `undo_batch` of a clean-up or an enrichment, at most

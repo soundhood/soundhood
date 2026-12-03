@@ -282,9 +282,10 @@ describe("the report", () => {
     expect(isEnrichment("Edited tags of Enriched.mp3")).toBe(false);
     expect(enrichOutcome(report({ skipped: r.skipped })).title).toBe("No song was enriched");
     expect(enrichOutcome({ ...r, stopped: true }).title).toBe("Enriched 2 songs, then stopped");
-    expect(newSongsText([two])).toBe("Added to Two: lyrics");
-    expect(newSongsText([one, two])).toBe("Enriched 2 songs: 1 year, 1 album, 1 genre and lyrics for 2 songs");
-    expect(newSongsText([{ ...two, genre: "Dub", lyrics: null }])).toBe("Added to Two: genre Dub");
+    expect(newSongsText([two], new Map())).toBe("Added to Two: lyrics");
+    expect(newSongsText([two], new Map([[two.path, "Second"]]))).toBe("Added to Second: lyrics");
+    expect(newSongsText([one, two], new Map())).toBe("Enriched 2 songs: 1 year, 1 album, 1 genre and lyrics for 2 songs");
+    expect(newSongsText([{ ...two, genre: "Dub", lyrics: null }], new Map())).toBe("Added to Two: genre Dub");
   });
 
   it("takes the song that was playing, written last, into the first part", () => {

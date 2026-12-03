@@ -35,6 +35,8 @@ const FIXTURE_ROOT =
  * - `downloads`: every ytdlp_download_audio call (desktop), `phoneDownload`: the next phone result;
  * - `downloadError`: a reason the next ytdlp_download_audio call is refused with, a plain string as
  *   the host's start errors arrive;
+ * - `newTitles`: { rel: { title, artist? } } a download of that file corrects (download_titles); `newTitlesError`: the
+ *   reason it is refused with; `titleCalls`: every call; `heldTitles`: how often it still finds its files in use;
  * - `history`: the journal behind last_change / undo_last / undo_batch (core/CONTRACT.md "Host IPC"),
  *   newest last; it starts empty, so the baselines have nothing to undo; `undone`: the batch ids
  *   undone so far (undo_batch refuses them again, as the core does);
@@ -67,6 +69,10 @@ const mock = {
   downloads: [],
   phoneDownload: { exitCode: 0, files: [], log: "" },
   downloadError: "",
+  newTitles: {},
+  newTitlesError: "",
+  titleCalls: [],
+  heldTitles: 0,
   sideFailure: "",
   history: [],
   undone: [],
@@ -163,6 +169,37 @@ function writeTags({ path, title: rawTitle, artist: rawArtist }) {
   }
   const { rel: _rel, ...shown } = t;
   return { ...shown, path };
+}
+
+/** The titles of a download's own songs, as one change; most need none. */
+function downloadTitles({ paths }) {
+  mock.titleCalls.push(paths);
+  if (mock.newTitlesError) throw mock.newTitlesError;
+  const songs = paths.map(relOf).flatMap((rel) => {
+    const t = tracks.find((x) => x.rel === rel);
+    return t && mock.newTitles[rel] ? [{ rel, t, was: { title: t.title, artist: t.artist }, is: { artist: t.artist, ...mock.newTitles[rel] } }] : [];
+  });
+  if (songs.length && mock.heldTitles > 0) {
+    mock.heldTitles--;
+    return { batch: "fixture-titles-none", applied: [], skipped: songs.map(({ rel }) => ({ path: rel, reason: "file in use" })), failed: [], aborted: false, titles: [] };
+  }
+  const rows = songs.map(({ rel, is }) => ({ label: `Corrected the title of ${is.title}`, path_before: rel, path_after: rel }));
+  if (songs.length) {
+    for (const { t, is } of songs) Object.assign(t, is);
+    const undo = () => {
+      for (const { t, was } of songs) Object.assign(t, was);
+      return songs.map(({ rel }) => ({ label: `Restored tags of ${fileName(rel)}`, path_before: rel, path_after: rel }));
+    };
+    journal(rows[0].label, rows[0], undo, rows.slice(1));
+  }
+  return {
+    batch: songs.length ? mock.history.at(-1).summary.batch : "fixture-titles-none",
+    applied: rows,
+    skipped: [],
+    failed: [],
+    aborted: false,
+    titles: songs.map(({ rel, was, is }) => ({ path: rel, old_title: was.title, old_artist: was.artist, title: is.title, artist: is.artist })),
+  };
 }
 
 function playlistAdd({ name, paths }) {
@@ -393,6 +430,8 @@ function answer(cmd, args) {
     case "write_tags":
       if (mock.writeTagsError) throw mock.writeTagsError;
       return writeTags(args.args);
+    case "download_titles":
+      return downloadTitles(args.args);
     case "playlist_add":
       return playlistAdd(args.args);
     case "playlist_remove":

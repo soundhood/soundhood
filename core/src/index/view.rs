@@ -129,6 +129,20 @@ pub(super) fn track(conn: &Connection, lib: &Library, rel: &RelPath) -> Result<O
   Ok(Some(to_track(lib, &r, &known)))
 }
 
+/// The artist tags of all songs but `except`, one for each song that has one.
+pub(super) fn artists(conn: &Connection, except: &HashSet<String>) -> Result<Vec<String>> {
+  let mut stmt = conn.prepare("SELECT rel_path, artist FROM tracks WHERE artist <> ''")?;
+  let rows = stmt.query_map([], |r| Ok((r.get::<_, String>(0)?, r.get::<_, String>(1)?)))?;
+  let mut out = Vec::new();
+  for row in rows {
+    let (rel, artist) = row?;
+    if !except.contains(&path_key(&rel)) {
+      out.push(artist);
+    }
+  }
+  Ok(out)
+}
+
 /// Every artist named by a tag, lower-cased, split the way the old host split them.
 fn known_artists<'a>(tags: impl Iterator<Item = &'a str>) -> HashSet<String> {
   tags.flat_map(legacy_split).map(|a| a.to_lowercase()).collect()

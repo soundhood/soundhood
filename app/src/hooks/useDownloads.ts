@@ -13,21 +13,23 @@
 // setup is up, waits until both are over (useSharedLinks).
 // One download at a time (downloadSlot.ts): startDownload takes the slot synchronously and starts nothing while a
 // download holds it, so each one's results are filed into its own playlists; a Retry then keeps its error row.
-import { useEffect, useRef, useState } from "react";
-import type { MutableRefObject } from "react";
+import { useEffect, useRef, useState, type MutableRefObject } from "react";
 import { invoke } from "@tauri-apps/api/core";
-import { CHANNEL_REFUSAL, filedStatus, isChannelLink, lastErrorLine, plainReason, progressIn, queueEndStatus, queueStopStatus } from "../downloads";
+import { capLog } from "../coreIpc";
+import { CHANNEL_REFUSAL, filedStatus, isCancel, isChannelLink, lastErrorLine, plainReason, progressIn, queueEndStatus, stopReason } from "../downloads";
 import { ENRICHING_NEW } from "../features/enrich/enrichWords";
 import type { NewSongs } from "../features/enrich/useNewSongs";
 import { checkFolderName, folderNameRefusal } from "../folderName";
 import { firstUrl, isPlaylistLink } from "../lib/links";
 import { DEFAULT_DOWNLOAD_TARGET, KEY_SHARE_QUEUE, storePromise } from "../lib/store";
 import type { PhoneDownloadResult, PlaylistFile, QueueDraft, QueuedLink, Setter, Track } from "../lib/types";
-import { journaled } from "../lib/journal";
 import type { Notices } from "./useNotices";
 import { useSharedLinks } from "./useSharedLinks";
 import { useDownloadSlot } from "./downloadSlot";
 import { useDownloadTarget } from "./downloadTarget";
+import { addToPlaylists } from "./addToPlaylists";
+import { useNewTitles } from "./newTitles";
+import { arriving } from "../lib/arriving";
 import { songCount } from "../features/library/trackInfo";
 
 // The yt-dlp listeners live in their own file; the shell imports them from here, as before.
@@ -37,6 +39,7 @@ export type Downloads = ReturnType<typeof useDownloads>;
 
 /** A download that ran and failed: what the error row says, its link, and how to try again. */
 export type DownloadFailure = { title: string; detail: string; url: string; retry: () => void };
+type RetryWith = { url: string; target: string; playlists: string[]; queued: QueuedLink | null };
 
 type DownloadsArgs = {
   isMobile: boolean;
@@ -255,6 +258,8 @@ export function useDownloads({
     },
     appendLog,
   });
+  const busyNow = () => slot.taken() || busyRef.current !== "";
+  const titles = useNewTitles({ folderRef, setAllTracks, refreshLastChange, appendLog, busyNow, setTitling: slot.setTitling });
   const [failure, setFailure] = useState<DownloadFailure | null>(null);
   // While "Download queue" runs: which link of how many (the download toast says "2 of 5").
   const [run, setRun] = useState<{ at: number; of: number } | null>(null);
@@ -264,13 +269,8 @@ export function useDownloads({
   const retriedQueuedRef = useRef(false);
 
   const lastDownloadRef = useRef<string[]>([]);
-  // Destination of the download in flight: the sheet's choices, or a queued link's own.
-  const activeDlRef = useRef<{ url: string; target: string; playlists: string[]; queued: QueuedLink | null }>({
-    url: "",
-    target: DEFAULT_DOWNLOAD_TARGET,
-    playlists: [],
-    queued: null,
-  });
+  // The download in flight: its library, and its destination, the sheet's choices or a queued link's own.
+  const activeDlRef = useRef<{ lib: string } & RetryWith>({ lib: "", url: "", target: DEFAULT_DOWNLOAD_TARGET, playlists: [], queued: null });
   const queueRunRef = useRef<QueuedLink[]>([]);
 
   // The links queue follows the library: re-read whenever the folder changes, and every minute on
@@ -306,7 +306,7 @@ export function useDownloads({
    * another download runs starts nothing and loses nothing: the error row keeps its Retry, and a
    * toast says why, with Retry again.
    */
-  function failed(title: string, text: string, detail: string, retryWith: { url: string; target: string; playlists: string[]; queued: QueuedLink | null }) {
+  function failed(title: string, text: string, detail: string, retryWith: RetryWith) {
     const retry = () => {
       if (slot.taken()) {
         notify({ text: "Not retried: a download is running", action: { label: "Retry", onClick: retry } });
@@ -321,6 +321,20 @@ export function useDownloads({
     };
     setFailure({ title, detail, url: retryWith.url, retry });
     notify({ text, action: { label: "Retry", onClick: retry } });
+  }
+
+  /**
+   * A download that ran and did not end well. A queue run ends with it: a refusal (bot wall, rate limit) would meet
+   * every remaining link too. The link stays queued, and its Retry downloads it alone. What the user cancelled is no error.
+   */
+  function endedBadly(reason: string, retryWith: RetryWith) {
+    const inRun = !!retryWith.queued && runTotalRef.current > 0;
+    queueRunRef.current = [];
+    runTotalRef.current = 0;
+    setRun(null);
+    const title = inRun ? "Queue stopped" : "Download failed";
+    if (isCancel(reason)) notify({ text: inRun ? "Queue stopped: download cancelled" : "Download cancelled" });
+    else failed(title, `${title}: ${reason}`, reason, retryWith);
   }
 
   /**
@@ -370,11 +384,14 @@ export function useDownloads({
     }
     // Before anything can wait from here on: no second start gets past the check above.
     slot.take();
-    activeDlRef.current = { url, target: folderName, playlists, queued };
+    arriving.begins(lib, folderName, allTracks);
+    activeDlRef.current = { lib, url, target: folderName, playlists, queued };
     dlOutputRef.current = "";
     // That link's own failure goes with it; another link's stays, with its Retry, until retried.
     setFailure((f) => (f && f.url !== url ? f : null));
-    setDlLogs(queued ? `[soundhood] queued link → ${folderName}${playlists.length ? " + " + playlists.join(", ") : ""}\n` : "");
+    // A queue's log goes on from link to link: it holds what was said of each one's songs.
+    const into = `${folderName}${playlists.length ? " + " + playlists.join(", ") : ""}`;
+    setDlLogs((prev) => (queued ? `${capLog(prev)}[soundhood] queued link → ${into}\n` : ""));
     const playlist = isPlaylistLink(url);
     if (isMobile) {
       // Phone: yt-dlp lives inside the app (soundhood-ytdl plugin); the result comes back directly.
@@ -394,9 +411,9 @@ export function useDownloads({
         slot.helperEnded();
         slot.release();
         setDlLogs((prev) => prev + `\n[error] ${String(err)}\n`);
-        const reason = plainReason(lastErrorLine(String(err)) || String(err).split("\n")[0]).slice(0, 120);
-        if (queued) { activeDlRef.current = { ...activeDlRef.current, queued: null }; queueRunRef.current = []; runTotalRef.current = 0; setRun(null); }
-        failed("Download failed", `Download failed: ${reason}`, reason, { url, target: folderName, playlists, queued });
+        activeDlRef.current = { ...activeDlRef.current, queued: null };
+        const said = plainReason(lastErrorLine(String(err)) || String(err).split("\n")[0]).slice(0, 120);
+        endedBadly(said, { url, target: folderName, playlists, queued });
         // It started: its failure (with Retry) has said the rest.
         return true;
       }
@@ -445,6 +462,9 @@ export function useDownloads({
     const active = activeDlRef.current;
     let next = false;
     try {
+      // Also of a download that failed: a playlist link with one video that is gone brought all the others.
+      await titles.correct(active.lib, filePaths);
+      arriving.over();
       const found = await invoke<Track[]>("scan_music_folder", { dir: lib });
       // Another folder chosen meanwhile keeps its songs on screen; the download is filed where it was for.
       if (folderRef.current === lib) setAllTracks(found);
@@ -454,18 +474,7 @@ export function useDownloads({
       if (exitCode === 0 && filePaths.length && targets.length) {
         const paths = filePaths.filter((fp) => found.some((x) => x.path === fp));
         if (paths.length) {
-          // Through the journal, like every playlist write: never between a write and its report. A
-          // playlist that refuses (a file in use) keeps the others: the toast says which was missed.
-          const added: string[] = [];
-          const missed: { name: string; reason: string }[] = [];
-          for (const name of targets) {
-            try {
-              await journaled<PlaylistFile>("playlist_add", { args: { libraryDir: lib, name, paths } });
-              added.push(name);
-            } catch (err) {
-              missed.push({ name, reason: String(err).split("\n")[0].slice(0, 120) });
-            }
-          }
+          const { added, missed } = await addToPlaylists(lib, targets, paths);
           await loadPlaylists(lib);
           const files = `${paths.length} file${paths.length === 1 ? "" : "s"}`;
           if (added.length) setDlLogs((prev) => prev + `[soundhood] ${files} added to: ${added.join(", ")}\n`);
@@ -476,23 +485,11 @@ export function useDownloads({
         notify({ text: `Downloaded ${filePaths.length} file${filePaths.length === 1 ? "" : "s"}` });
       }
       const retryWith = { url: active.url, target: active.target, playlists: active.playlists, queued: active.queued };
-      if (active.queued) {
-        activeDlRef.current = { ...active, queued: null };
-        if (exitCode === 0) {
-          saveQueue(shareQueueRef.current.filter((q) => q.url !== active.queued!.url));
-          next = true;
-        } else {
-          // A refusal (bot wall, rate limit) would meet every remaining link too: stop the run here.
-          // The failed link stays queued; the run is over, its Retry downloads that link alone.
-          queueRunRef.current = [];
-          runTotalRef.current = 0;
-          setRun(null);
-          const stop = queueStopStatus(dlOutputRef.current, exitCode);
-          failed("Queue stopped", stop, stop.replace(/^Queue stopped: /, ""), retryWith);
-        }
-      } else if (exitCode !== 0) {
-        const reason = plainReason(lastErrorLine(dlOutputRef.current)) || `the download did not finish (code ${exitCode})`;
-        failed("Download failed", `Download failed: ${reason}`, reason, retryWith);
+      if (active.queued) activeDlRef.current = { ...active, queued: null };
+      if (exitCode !== 0) endedBadly(stopReason(dlOutputRef.current, exitCode), retryWith);
+      else if (active.queued) {
+        saveQueue(shareQueueRef.current.filter((q) => q.url !== active.queued!.url));
+        next = true;
       }
     } catch (err) {
       notify({ text: `Refresh error: ${String(err)}` });
@@ -569,6 +566,7 @@ export function useDownloads({
     dlBusy: slot.busy,
     downloadTaken: slot.taken,
     dlRunning: slot.running,
+    dlTitling: slot.titling,
     failure,
     dismissFailure: () => setFailure(null),
     run,

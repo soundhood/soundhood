@@ -5,6 +5,7 @@
 //! [`tagwrite::apply`]: journal pre-image first, then the change, then a commit line. Undo replays a
 //! batch in reverse through the same mechanics.
 
+mod back;
 mod clean;
 pub(crate) mod companions;
 mod cover;
@@ -14,6 +15,7 @@ pub mod fault;
 pub mod journal;
 mod recover;
 pub mod tagwrite;
+mod titles;
 pub mod undo;
 
 use crate::error::{Error, Result};
@@ -32,6 +34,9 @@ pub use enrich::{
   LYRICS_FROM,
 };
 pub use tagwrite::ApplyOptions;
+pub use titles::{
+  correct_new_titles, new_titles, NewTitles, TitleChange, TitleProposal, TitledSong, DOWNLOAD_SOURCE, TITLES_SOURCE,
+};
 
 /// One line of the journal. A pre-image line (`committed: false`) is written before a user file is
 /// touched; a commit line with the same `id` (`committed: true`, after hashes) once it is in place.
@@ -63,7 +68,7 @@ pub struct JournalEntry {
   pub playlists_touched: Vec<PlaylistChange>,
   #[serde(default)]
   pub bin: Option<BinRecord>,
-  /// `"user"`, `"undo:<batch>"`, `"cleanup"`, `"enrich"`, ...
+  /// `"user"`, `"undo:<batch>"`, `"cleanup"`, `"enrich"`, `"titles"`, `"download"`, ...
   pub source: String,
   pub batch: String,
   /// Plain words for the UI, e.g. "Edited tags of Song - Artist.m4a".
@@ -75,8 +80,8 @@ pub struct JournalEntry {
   /// startup recovery finished it. Never an absolute path.
   #[serde(default, skip_serializing_if = "Option::is_none")]
   pub note: Option<String>,
-  /// A clean-up ([`Kind::Clean`]): what was taken out of the file and how to put it back exactly. On its
-  /// ready line only; the fold keeps it from there.
+  /// A clean-up ([`Kind::Clean`]) and a corrected title: what was taken out of the file and how to put it back exactly.
+  /// On its ready line only; the fold keeps it from there.
   #[serde(default, skip_serializing_if = "Option::is_none")]
   pub removed: Option<Removed>,
   /// A playlist's delete: the name of the cover file it had, or `"mix"` when it had none. Its undo puts that
@@ -85,12 +90,12 @@ pub struct JournalEntry {
   pub cover: Option<String>,
 }
 
-/// What a clean-up took out of a file, on its ready line.
+/// What a change took out of a file, on its ready line.
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
 pub struct Removed {
-  /// The items, in words.
+  /// The items a clean-up took, in words.
   pub items: Vec<crate::tags::Extra>,
-  /// The file as it was, built from the cleaned one: these pieces in order. The whole file's hash is
+  /// The file as it was, built from the changed one: these pieces in order. The whole file's hash is
   /// the entry's `file_hash_before`.
   pub back: Vec<BackPiece>,
   /// Where the removed bytes are when they are too many for a journal line: a file under
@@ -112,7 +117,7 @@ pub enum BackPiece {
 }
 
 /// What an entry changed.
-#[derive(Serialize, Deserialize, Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Serialize, Deserialize, Clone, Copy, Debug, PartialEq, Eq, Hash)]
 #[serde(rename_all = "snake_case")]
 pub enum Kind {
   Tags,

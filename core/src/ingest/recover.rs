@@ -17,8 +17,8 @@
 //!   playlists it
 //!   was about to rewrite get their journaled lines (only where they are still as the entry found
 //!   them) and the commit line is written, source `"recovery"` (an undo keeps its
-//!   `"undo:<batch>"` and an enrichment its `"enrich"`, which the undo bookkeeping keys on), note
-//!   [`RECOVERED`].
+//!   `"undo:<batch>"`, an enrichment its `"enrich"` and a corrected title its `"titles"` or `"download"`, which the
+//!   undo bookkeeping keys on), note [`RECOVERED`].
 //! - The disk does not: one more open line closes the entry, note [`INTERRUPTED`] when the disk
 //!   still shows the state from before the change, [`NOT_ON_DISK`] otherwise. Either way no later
 //!   start looks at it again, so a change made some other way afterwards (by hand, or the other
@@ -32,6 +32,7 @@
 //! next). Recovery is best effort and never fails the start.
 
 use super::tagwrite::{content_hash, now_ms, NOT_APPLIED};
+use super::titles::is_title_source;
 use super::{journal, JournalEntry, Kind, PlaylistChange, ENRICH_SOURCE};
 use crate::error::Error;
 use crate::fs::{self, BinRecord};
@@ -71,8 +72,8 @@ pub(crate) fn recover(lib: &Library) -> Option<String> {
       e.removed = None; // on record on the ready line
       e.ts = now_ms();
       e.note = Some(RECOVERED.to_string());
-      // The undo bookkeeping keys on both: an undo, and the songs of one enrichment.
-      if !e.source.starts_with("undo:") && e.source != ENRICH_SOURCE {
+      // The undo bookkeeping keys on these: an undo, the songs of one enrichment, corrected titles.
+      if !e.source.starts_with("undo:") && e.source != ENRICH_SOURCE && !is_title_source(&e.source) {
         e.source = "recovery".to_string();
       }
       journal::append(lib, &e).ok()?;

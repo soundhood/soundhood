@@ -1,5 +1,8 @@
 //! "Clean up song files": the extras a download left in the files are counted ([`scan_extras`]), then
-//! taken out through the one write path ([`clean_library`]), the whole run as one batch.
+//! taken out through the one write path ([`clean_library`]), the whole run as one batch. Titles and artists that came
+//! from a video are part of both (`ingest::titles`): a song's title first, then its extras, two entries of the one
+//! batch. Both keep the exact way back (`ingest::back`), and Undo goes the other way round: putting the extras back gives
+//! exactly the bytes the title's change left, which is what its own undo asks for.
 //!
 //! Each file is its own journaled change, like a tag edit: pre-image -> hidden copy built by the plan's
 //! recipe -> the undo rehearsed on the copy (it must give the original back, byte for byte) -> the
@@ -9,31 +12,27 @@
 //! after a restart or on the other device. It is refused when the file is no longer exactly as the
 //! clean-up left it.
 
+use super::back::{discard, pack, put_back};
+use super::enrich::said_once;
 use super::tagwrite::{
-  audio_guard, check_file, give_up, preimage, put_in_place, settle_guard, skip_or_fail, Batch, OpResult, Outcome, Seen,
-  CHANGED_SINCE_UNDO, NOT_CHECKED_OUT, UNREADABLE_TAGS,
+  audio_guard, check_file, give_up, not_checked_out, preimage, put_in_place, settle_guard, skip_or_fail, Batch,
+  OpResult, Outcome, Seen, UNREADABLE_TAGS,
 };
-use super::undo::{group_by_batch, summarize, undone_path};
-use super::{
-  decode, fault, journal, message, Applied, BackPiece, BatchReport, ChangeSummary, JournalEntry, Kind, Removed,
-};
-use crate::base64;
+use super::titles::{proposals, write_title, SongTags, TitleChange, TitleProposal, TitledSong, TITLES_SOURCE};
+use super::undo::{group_by_batch, summarize, undone_kind, undone_path};
+use super::{decode, fault, journal, message, Applied, BatchReport, ChangeSummary, JournalEntry, Kind, Removed};
 use crate::error::{Error, Result};
 use crate::fs;
 use crate::model::{Library, RelPath};
-use crate::tags::clean::{self, Piece, Recipe};
+use crate::tags::clean;
 use crate::tags::{self, Analysis, CleanKind};
 use rayon::prelude::*;
 use serde::Serialize;
 use std::collections::{BTreeMap, HashMap, HashSet};
-use std::io::Write;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::time::UNIX_EPOCH;
 
-/// Removed bytes up to this many stay on the journal line; more go to a file of their own. The whole
-/// journal is read at every start and after every edit, so it must stay small.
-const INLINE_MAX: usize = 1024;
 /// Examples kept per kind. Of keyword lists every one is kept: the user sees the text of each before it goes.
 const EXAMPLES: usize = 3;
 
@@ -94,28 +93,33 @@ pub struct CleanScan {
   pub left: Vec<NamedCount>,
   /// Items no rule knows, by name: they are kept.
   pub kept: Vec<NamedCount>,
+  /// Songs whose title or artist came from a video, and what they should be. None when the scan was stopped: the
+  /// artists of all songs are needed to say.
+  pub titles: Vec<TitleProposal>,
   /// The scan was stopped; the counts are not the library's.
   pub stopped: bool,
 }
 
-/// Looks through every audio file's tag for extras. Reads only; several files at once.
+/// Looks through every audio file's tag for extras, and for titles that came from a video. Reads only; several files
+/// at once.
 pub fn scan_extras(lib: &Library, progress: Progress, stop: Stop) -> Result<CleanScan> {
   let files = fs::scan(&lib.root)?;
   let done = AtomicUsize::new(0);
   progress(0, files.len());
-  let found: Vec<Option<(RelPath, Result<Analysis>)>> = files
+  type Looked = (RelPath, Result<Analysis>, Option<SongTags>);
+  let found: Vec<Option<Looked>> = files
     .par_iter()
     .map(|f| {
       if stop() {
         return None;
       }
       let abs = lib.abs(&f.rel);
-      let a = match online_only(&abs) {
-        true => Err(Error::Refused(ONLINE_ONLY.into())),
-        false => tags::extras(&abs),
+      let (a, song) = match online_only(&abs) {
+        true => (Err(Error::Refused(ONLINE_ONLY.into())), None),
+        false => (tags::extras(&abs), SongTags::read(&f.rel, &abs)),
       };
       progress(done.fetch_add(1, Ordering::Relaxed) + 1, files.len());
-      Some((f.rel.clone(), a))
+      Some((f.rel.clone(), a, song))
     })
     .collect();
   let mut out = CleanScan {
@@ -130,7 +134,10 @@ pub fn scan_extras(lib: &Library, progress: Progress, stop: Stop) -> Result<Clea
   let tally = |map: &mut BTreeMap<String, (usize, String)>, name: String, rel: &RelPath| {
     map.entry(name).or_insert_with(|| (0, rel.to_string())).0 += 1;
   };
-  for (rel, a) in found.into_iter().flatten() {
+  let mut songs = Vec::new();
+  let mut held: HashMap<String, Vec<CleanKind>> = HashMap::new();
+  for (rel, a, song) in found.into_iter().flatten() {
+    songs.extend(song);
     let a = match a {
       Ok(a) => a,
       // Gone since the folder was listed.
@@ -172,6 +179,7 @@ pub fn scan_extras(lib: &Library, progress: Progress, stop: Stop) -> Result<Clea
     }
     if !own.is_empty() {
       own.sort();
+      held.insert(rel.to_string(), own.clone());
       *combinations.entry(own).or_default() += 1;
     }
   }
@@ -190,6 +198,12 @@ pub fn scan_extras(lib: &Library, progress: Progress, stop: Stop) -> Result<Clea
     .collect();
   out.left = named(left);
   out.kept = named(kept);
+  if !out.stopped {
+    out.titles = proposals(lib, &songs);
+    for t in &mut out.titles {
+      t.kinds = held.remove(&t.path).unwrap_or_default();
+    }
+  }
   Ok(out)
 }
 
@@ -209,6 +223,8 @@ fn left_reason(e: &Error, rel: &RelPath) -> String {
 #[derive(Clone, Debug, Default)]
 pub struct CleanOptions {
   pub kinds: Vec<CleanKind>,
+  /// The titles and artists the user ticked.
+  pub titles: Vec<TitleChange>,
   /// The track playing now: skipped with "playing now".
   pub protected: Vec<RelPath>,
   /// Only these files; `None` = the whole library.
@@ -231,6 +247,8 @@ pub struct CleanReport {
   #[serde(flatten)]
   pub report: BatchReport,
   pub cleaned: Vec<CleanedFile>,
+  /// The songs whose title or artist was changed.
+  pub titles: Vec<TitledSong>,
   /// Bytes of tag items taken out (the files keep their size).
   pub bytes: u64,
   /// Files looked at that had nothing to remove.
@@ -241,20 +259,24 @@ pub struct CleanReport {
   pub stopped: bool,
 }
 
-/// Takes the extras of the chosen kinds out of every file that has any, one file at a time, as one
-/// batch. `stop` is asked before each file; a file is never left half done. A file that has nothing
+/// An entry of a clean-up: extras that went, or a title the user ticked with them.
+fn is_clean_up(e: &JournalEntry) -> bool {
+  e.kind == Kind::Clean || (e.kind == Kind::Tags && e.source == TITLES_SOURCE)
+}
+
+/// Takes the extras of the chosen kinds out of every file that has any and writes the ticked titles, one file at a
+/// time, as one batch. `stop` is asked before each file; a file is never left half done. A file that has nothing
 /// to remove is not opened for writing and not journaled, so running it again only does the rest.
 pub fn clean_library(lib: &Library, opts: &CleanOptions, progress: Progress, stop: Stop) -> Result<CleanReport> {
+  let titles: HashMap<&str, &TitleChange> = opts.titles.iter().map(|t| (t.rel.as_str(), t)).collect();
   let files: Vec<RelPath> = match &opts.only {
     Some(only) => only.clone(),
+    // Only titles are chosen: no other file is looked at.
+    None if opts.kinds.is_empty() => opts.titles.iter().map(|t| t.rel.clone()).collect(),
     None => fs::scan(&lib.root)?.into_iter().map(|f| f.rel).collect(),
   };
   let mut b = Batch::new(lib, "user", &opts.protected);
-  if let Some(id) = opts
-    .batch
-    .as_deref()
-    .filter(|id| continues(lib, id, |e| e.kind == Kind::Clean))
-  {
+  if let Some(id) = opts.batch.as_deref().filter(|id| continues(lib, id, is_clean_up)) {
     b.id = id.to_string();
     b.report.batch = id.to_string();
   }
@@ -273,12 +295,31 @@ pub fn clean_library(lib: &Library, opts: &CleanOptions, progress: Progress, sto
     if !seen.insert(rel.as_str()) {
       continue;
     }
+    let before = (b.report.skipped.len(), b.report.failed.len());
+    let titled = titles.get(rel.as_str()).map(|t| clean_title(&mut b, t));
+    let wrote = matches!(titled, Some(OpResult::Done(_)));
+    if let (true, Some(t)) = (wrote, titles.get(rel.as_str())) {
+      out.titles.push(TitledSong::of(t));
+    }
+    if b.stopped {
+      break;
+    }
+    // A copy that did not check out says something about this file, or about the writer: no second try on it.
+    if opts.kinds.is_empty() || matches!(titled, Some(OpResult::Failed(_))) {
+      continue;
+    }
     let mut taken = Taken::default();
-    let outcome = clean_file(&mut b, rel, &opts.kinds, &mut taken);
+    let mut outcome = clean_file(&mut b, rel, &opts.kinds, wrote, &mut taken);
     if matches!(outcome, Outcome::NoChange { .. }) {
-      out.nothing += 1;
+      if titled.is_none() {
+        out.nothing += 1;
+      }
       b.nothing_to_do();
       continue;
+    }
+    // One row per song.
+    if let (true, Outcome::Done { rows, .. }) = (wrote, &mut outcome) {
+      rows.clear();
     }
     if let OpResult::Done(_) = b.record(outcome) {
       out.bytes += taken.bytes;
@@ -286,6 +327,8 @@ pub fn clean_library(lib: &Library, opts: &CleanOptions, progress: Progress, sto
         path: rel.to_string(),
         kinds: taken.kinds,
       });
+    } else {
+      said_once(&mut b.report, before);
     }
     if b.stopped {
       break;
@@ -296,6 +339,18 @@ pub fn clean_library(lib: &Library, opts: &CleanOptions, progress: Progress, sto
   }
   out.report = b.report;
   Ok(out)
+}
+
+/// One song's title and artist, as part of a clean-up.
+fn clean_title(b: &mut Batch, t: &TitleChange) -> OpResult {
+  let label = format!("Cleaned the title of {}", t.title.trim());
+  let outcome = b.with_source(TITLES_SOURCE, |b| write_title(b, t, label, false));
+  if let Outcome::NoChange { .. } = outcome {
+    // The file says it already: nothing to tell.
+    b.nothing_to_do();
+    return OpResult::NoChange;
+  }
+  b.record(outcome)
 }
 
 /// `batch` is one this device made of `mine` and nothing else, and it was not undone.
@@ -328,8 +383,8 @@ fn look_refusal(path: &str, e: &Error) -> Outcome {
   }
 }
 
-/// Tier 1 clean-up of one file.
-fn clean_file(b: &mut Batch, rel: &RelPath, kinds: &[CleanKind], taken: &mut Taken) -> Outcome {
+/// Tier 1 clean-up of one file. `settled`: this run has just written it.
+fn clean_file(b: &mut Batch, rel: &RelPath, kinds: &[CleanKind], settled: bool, taken: &mut Taken) -> Outcome {
   let path = rel.as_str();
   let lib = b.lib;
   let abs = lib.abs(rel);
@@ -345,7 +400,7 @@ fn clean_file(b: &mut Batch, rel: &RelPath, kinds: &[CleanKind], taken: &mut Tak
     Err(e) => return look_refusal(path, &e),
   }
   if let Some(o) = audio_guard(b, rel)
-    .or_else(|| settle_guard(lib, rel))
+    .or_else(|| if settled { None } else { settle_guard(lib, rel) })
     .or_else(|| check_file(&abs, path, false))
   {
     return o;
@@ -449,173 +504,13 @@ enum Checked {
   ReadsDifferently(String),
 }
 
-fn not_checked_out(path: &str) -> Outcome {
-  Outcome::Failed {
-    path: path.to_string(),
-    err: Error::Verify(NOT_CHECKED_OUT.into()),
-    counts: true,
-  }
-}
-
-/// Puts back exactly the file a clean-up changed. Refused unless the file is still as the clean-up
-/// left it, and unless what it would put there is, byte for byte, the file from before.
+/// Puts back exactly the file a clean-up changed ([`put_back`]).
 pub(crate) fn undo_clean(b: &mut Batch, e: &JournalEntry) -> Outcome {
-  let (Some(rel), Some(removed), Some(before), Some(after)) =
-    (&e.path_after, &e.removed, &e.file_hash_before, &e.file_hash_after)
-  else {
-    let path = e.path_after.as_ref().map(|p| p.to_string()).unwrap_or_default();
-    return Outcome::skipped(&path, "not undone: no record of what was removed");
-  };
-  let path = rel.as_str();
-  let lib = b.lib;
-  let abs = lib.abs(rel);
-  if let Some(o) = check_file(&abs, path, true) {
-    return o;
-  }
-  let seen = match Seen::of(&abs) {
-    Ok(s) => s,
-    Err(err) => return skip_or_fail(path, err),
-  };
-  if seen.hash != *after {
-    return Outcome::skipped(path, CHANGED_SINCE_UNDO);
-  }
-  let recipe = match unpack(lib, e, removed) {
-    Ok(r) => r,
-    Err(_) => return Outcome::skipped(path, "not undone: what was removed is no longer on record"),
-  };
-  let label = format!("Put back what was cleaned from {}", rel.file_name());
-  let mut u = b.entry(Kind::Clean, label.clone());
-  u.path_before = Some(rel.clone());
-  u.path_after = Some(rel.clone());
-  u.file_hash_before = Some(seen.hash.clone());
-  if let Err(o) = preimage(lib, &u, path) {
-    return o;
-  }
-  let tmp = match fs::build_tmp(&abs, &u.id, |src, out| recipe.build(src, out)) {
-    Ok(tmp) => tmp,
-    Err(err) => return give_up(lib, &mut u, skip_or_fail(path, err), None),
-  };
-  fault::point("after_tmp_write");
-  match fs::file_hash(&tmp) {
-    Ok(h) if h == *before => {}
-    other => {
-      let _ = fs::remove_file(&tmp);
-      return match other {
-        Ok(_) => give_up(
-          lib,
-          &mut u,
-          not_checked_out(path),
-          Some("the record does not give the original file back"),
-        ),
-        Err(err) => give_up(lib, &mut u, skip_or_fail(path, err), None),
-      };
-    }
-  }
-  fault::point("after_verify");
-  if let Err(o) = put_in_place(lib, &mut u, &tmp, &abs, &seen, true, None) {
-    return o;
-  }
-  Outcome::done(
-    Applied {
-      label,
-      path_before: Some(rel.to_string()),
-      path_after: Some(rel.to_string()),
-    },
-    Some(rel.clone()),
-    Vec::new(),
-  )
-}
-
-/// `<root>/_Soundhood/removed/<device>/<entry id>.bin`.
-fn stored_file(lib: &Library, e: &JournalEntry, name: &str) -> Result<PathBuf> {
-  if name.len() != 36 || !name.ends_with(".bin") || !name[..32].bytes().all(|c| c.is_ascii_hexdigit()) {
-    return Err(Error::InvalidPath("not a name the app gives".into()));
-  }
-  let dir = journal::device_folder(&lib.root.join(fs::APP_DIR).join("removed"), &e.device)?;
-  Ok(dir.join(name))
-}
-
-/// The pieces of `back` for the journal. More removed bytes than a line should carry (a long description,
-/// pictures) go to a file of their own first: written beside its name, fsynced, renamed.
-fn pack(lib: &Library, e: &JournalEntry, back: &Recipe) -> Result<(Vec<BackPiece>, Option<String>)> {
-  let large = back
-    .0
-    .iter()
-    .map(|p| if let Piece::Data(d) = p { d.len() } else { 0 })
-    .sum::<usize>()
-    > INLINE_MAX;
-  let mut bytes = Vec::new();
-  let pieces = back
-    .0
-    .iter()
-    .map(|p| match p {
-      Piece::Keep { at, len } => BackPiece::Keep(*at, *len),
-      Piece::Data(d) if large => {
-        let at = bytes.len() as u64;
-        bytes.extend_from_slice(d);
-        BackPiece::Stored(at, d.len() as u64)
-      }
-      Piece::Data(d) => BackPiece::Add(base64::encode(d)),
-    })
-    .collect();
-  if !large {
-    return Ok((pieces, None));
-  }
-  let name = format!("{}.bin", e.id);
-  let path = stored_file(lib, e, &name)?;
-  if let Some(dir) = path.parent() {
-    std::fs::create_dir_all(dir)?;
-  }
-  let part = path.with_extension("part");
-  let written = (|| -> Result<()> {
-    let mut f = std::fs::File::create(&part)?;
-    f.write_all(&bytes)?;
-    f.sync_all()?;
-    drop(f);
-    std::fs::rename(&part, &path)?;
-    if let Some(dir) = path.parent() {
-      let _ = fs::fsync(dir);
-    }
-    Ok(())
-  })();
-  if let Err(err) = written {
-    let _ = std::fs::remove_file(&part);
-    return Err(err);
-  }
-  Ok((pieces, Some(name)))
-}
-
-/// Removes the stored bytes of a clean-up that did not happen.
-fn discard(lib: &Library, e: &JournalEntry, stored: Option<&str>) {
-  if let Some(path) = stored.and_then(|n| stored_file(lib, e, n).ok()) {
-    let _ = std::fs::remove_file(path);
-  }
-}
-
-/// The recipe a journal entry keeps. What it builds is checked against the original's hash, so
-/// nothing here needs to be trusted.
-fn unpack(lib: &Library, e: &JournalEntry, removed: &Removed) -> Result<Recipe> {
-  let stored = match &removed.stored {
-    Some(name) => std::fs::read(stored_file(lib, e, name)?)?,
-    None => Vec::new(),
-  };
-  let bad = || Error::Other("the record of what was removed cannot be read".into());
-  let mut out = Recipe::default();
-  for p in &removed.back {
-    match p {
-      BackPiece::Keep(at, len) => out.keep(*at, *len),
-      BackPiece::Add(text) => out.data(&base64::decode(text).ok_or_else(bad)?),
-      BackPiece::Stored(at, len) => {
-        let end = at.checked_add(*len).ok_or_else(bad)?;
-        let range = usize::try_from(*at)
-          .ok()
-          .zip(usize::try_from(end).ok())
-          .ok_or_else(bad)?;
-        out.data(stored.get(range.0..range.1).ok_or_else(bad)?);
-      }
-    }
-  }
-  Ok(out)
+  let path = e.path_after.as_ref().map(|p| p.to_string()).unwrap_or_default();
+  let name = path.rsplit('/').next().unwrap_or_default();
+  let label = format!("Put back what was cleaned from {name}");
+  put_back(b, e, label)
+    .unwrap_or_else(|| Outcome::skipped(&path, "not undone: what was removed is no longer on record"))
 }
 
 /// The newest clean-up with files that can still be put back, whatever other changes came after it:
@@ -627,7 +522,7 @@ pub fn last_clean(lib: &Library) -> Result<Option<ChangeSummary>> {
   let all = journal::read_all_light(&lib.root)?;
   let mut own: Option<ChangeSummary> = None;
   let mut others: Vec<(ChangeSummary, Vec<&JournalEntry>)> = Vec::new();
-  for (mut s, left) in still_undoable(lib, &all, |e| e.kind == Kind::Clean) {
+  for (mut s, left) in still_undoable(lib, &all, is_clean_up) {
     if left[0].device == lib.device {
       if own.as_ref().is_none_or(|b| s.ts >= b.ts) {
         own = Some(s);
@@ -646,21 +541,22 @@ pub fn last_clean(lib: &Library) -> Result<Option<ChangeSummary>> {
 }
 
 /// The batches of `mine` with files an undo could still put back, each with the entries of those: not put
-/// back already by an undo on this device, and as the batch left them ([`as_left`]).
+/// back already by an undo on this device, and as the batch left them ([`as_left`]). Of two entries of one file
+/// the later one says how the batch left it.
 pub(crate) fn still_undoable<'a>(
   lib: &Library,
   all: &'a [JournalEntry],
   mine: impl Fn(&JournalEntry) -> bool,
 ) -> Vec<(ChangeSummary, Vec<&'a JournalEntry>)> {
   let mut newest: HashMap<&RelPath, &JournalEntry> = HashMap::new();
-  let mut back: HashMap<&str, HashSet<&RelPath>> = HashMap::new();
+  let mut back: HashMap<&str, HashSet<(&RelPath, Kind)>> = HashMap::new();
   for e in all.iter().filter(|e| e.committed) {
     if let Some(rel) = &e.path_after {
       newest.insert(rel, e);
     }
     if e.device == lib.device {
       if let (Some(batch), Some(rel)) = (e.source.strip_prefix("undo:"), undone_path(e)) {
-        back.entry(batch).or_default().insert(rel);
+        back.entry(batch).or_default().insert((rel, e.kind));
       }
     }
   }
@@ -672,9 +568,19 @@ pub(crate) fn still_undoable<'a>(
       .filter(|e| mine(e) && e.committed && !e.source.starts_with("undo:"))
       .filter(|e| {
         let rel = e.path_after.as_ref();
-        rel.is_some_and(|r| !done.is_some_and(|d| d.contains(r)))
+        rel.is_some_and(|r| !done.is_some_and(|d| d.contains(&(r, undone_kind(e.kind)))))
       })
-      .filter(|e| as_left(lib, e, &newest))
+      .collect();
+    let last: HashMap<&RelPath, &JournalEntry> =
+      left.iter().filter_map(|e| Some((e.path_after.as_ref()?, *e))).collect();
+    let here: HashSet<&RelPath> = last
+      .iter()
+      .filter(|(_, e)| as_left(lib, e, &newest))
+      .map(|(r, _)| *r)
+      .collect();
+    let left: Vec<&JournalEntry> = left
+      .into_iter()
+      .filter(|e| e.path_after.as_ref().is_some_and(|r| here.contains(r)))
       .collect();
     if let Some(s) = summarize(batch, &left) {
       out.push((s, left));
@@ -709,8 +615,17 @@ fn as_left(lib: &Library, e: &JournalEntry, newest: &HashMap<&RelPath, &JournalE
 /// and does not carry cleaned files, so the record can be here without them. Three of them are read, the
 /// first, the one in the middle and the last; none that would have to be downloaded first.
 fn cleaned_here(lib: &Library, left: &[&JournalEntry]) -> bool {
+  let last: BTreeMap<&RelPath, &JournalEntry> =
+    left.iter().filter_map(|e| Some((e.path_after.as_ref()?, *e))).collect();
   let here: Vec<(PathBuf, &str)> = left
     .iter()
+    // The later of a file's two entries: that is what is in it.
+    .filter(|e| {
+      e.path_after
+        .as_ref()
+        .and_then(|r| last.get(r))
+        .is_some_and(|l| l.id == e.id)
+    })
     .filter_map(|e| Some((lib.abs(e.path_after.as_ref()?), e.file_hash_after.as_deref()?)))
     .filter(|(abs, _)| !online_only(abs))
     .collect();

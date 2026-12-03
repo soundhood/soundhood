@@ -154,15 +154,14 @@ mod desktop {
           CommandEvent::Terminated(payload) => {
             let code = payload.code.unwrap_or(1);
             // Tell the UI which files this download produced: the new ones in the target folder, and those
-            // yt-dlp says it wrote over. Always before `ytdlp:done`.
-            if code == 0 {
-              let files: Vec<String> = claim
-                .files()
-                .into_iter()
-                .map(|p| p.to_string_lossy().to_string())
-                .collect();
-              let _ = app.emit("ytdlp:files", files);
-            }
+            // yt-dlp says it wrote over. Always before `ytdlp:done`, also when it failed: a playlist link with one
+            // video that is gone ends with an error, and the other songs are there.
+            let files: Vec<String> = claim
+              .files()
+              .into_iter()
+              .map(|p| p.to_string_lossy().to_string())
+              .collect();
+            let _ = app.emit("ytdlp:files", files);
             let _ = app.emit("ytdlp:done", code);
           }
           _ => {}

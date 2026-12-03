@@ -216,11 +216,39 @@ class YtdlPlugin(private val activity: Activity) : Plugin(activity) {
       val before = DownloadFiles.keys(audioIn(outDir).map { it.name })
       val said = java.util.Collections.synchronizedSet(HashSet<String>())
       val lines = ArrayDeque<String>()
+      // The songs this download brought, oldest first.
+      fun brought(): JSArray {
+        val files = JSArray()
+        val now = audioIn(outDir).associate { it.name to it.lastModified() }
+        val mine = DownloadFiles.claimed(before, since, now, said.toList())
+        audioIn(outDir)
+          .filter { it.name in mine }
+          .sortedBy { it.lastModified() }
+          .forEach { files.put(it.absolutePath) }
+        return files
+      }
+      // A playlist link with one video that is gone (or a Cancel) ends with an error, and the other songs are there:
+      // the page is told of them, as on the PC. Nothing came: only the error, as before.
+      fun endedEarly(error: String, log: String) {
+        val files = brought()
+        if (files.length() == 0) {
+          invoke.reject(error)
+          return
+        }
+        val res = JSObject()
+        res.put("exitCode", 1)
+        res.put("files", files)
+        res.put("log", log)
+        invoke.resolve(res)
+      }
       try {
-        val titleJunk = "(?i)\\s*[\\(\\[][^\\)\\]]*\\b(official|lyrics?|audio|visuali[sz]er|4k|hd|hq|music video|video|clip|full album|full)\\b[^\\)\\]]*[\\)\\]]"
+        // Brackets about the video, but not those that name a version (core/src/ytdlp/args.rs TITLE_JUNK).
+        val titleJunk = "(?i)\\s*[\\(\\[](?![^\\)\\]]*\\b(live|acoustic|unplugged|sessions?|remix|mix|edit|(?<!video )(?<!audio )version|cover|demo|instrumental|karaoke|dub|bootleg|mashup|extended(?! album))\\b)[^\\)\\]]*\\b(official|lyrics?|audio|visuali[sz]er|4k|hd|hq|music video|video|clip|full album|full song)\\b[^\\)\\]]*[\\)\\]]"
         val mhNameParse = "%(track)s - %(artist)s:(?P<mh_name>(?!NA - ).+ - (?!NA\$).+)"
         // A video's category and its keywords are no genre (core/src/ytdlp/args.rs NO_JUNK_GENRE).
         val noJunkGenre = ":(?P<categories>)(?P<tags>)"
+        // Nor is a video's description written into the song (NO_DESCRIPTION there).
+        val noDescription = ":(?P<meta_description>)(?P<meta_synopsis>)"
         val req = YoutubeDLRequest(args.url)
         if (args.playlist) req.addOption("--yes-playlist") else req.addOption("--no-playlist")
         req.addOption("-f", "bestaudio[ext=m4a]/bestaudio")
@@ -229,6 +257,7 @@ class YtdlPlugin(private val activity: Activity) : Plugin(activity) {
         req.addCommands(listOf("--replace-in-metadata", "title", "\\s{2,}", " "))
         req.addOption("--parse-metadata", mhNameParse)
         req.addCommands(listOf("--parse-metadata", noJunkGenre))
+        req.addCommands(listOf("--parse-metadata", noDescription))
         req.addOption("-o", File(outDir, "%(mh_name,title)s.%(ext)s").absolutePath)
         req.addOption("--windows-filenames")
         req.addOption("--trim-filenames", "200")
@@ -255,13 +284,7 @@ class YtdlPlugin(private val activity: Activity) : Plugin(activity) {
           Log.i(TAG, "yt-dlp: $line")
           emit("progress", JSObject().apply { put("id", args.id); put("progress", progress); put("eta", eta); put("line", line) })
         }
-        val files = JSArray()
-        val now = audioIn(outDir).associate { it.name to it.lastModified() }
-        val mine = DownloadFiles.claimed(before, since, now, said.toList())
-        audioIn(outDir)
-          .filter { it.name in mine }
-          .sortedBy { it.lastModified() }
-          .forEach { files.put(it.absolutePath) }
+        val files = brought()
         val res = JSObject()
         res.put("exitCode", resp.exitCode)
         res.put("files", files)
@@ -269,11 +292,12 @@ class YtdlPlugin(private val activity: Activity) : Plugin(activity) {
         Log.i(TAG, "download done: exit ${resp.exitCode}, ${files.length()} file(s)")
         invoke.resolve(res)
       } catch (e: YoutubeDL.CanceledException) {
-        invoke.reject("cancelled")
+        endedEarly("cancelled", "ERROR: cancelled")
       } catch (e: Throwable) {
         Log.e(TAG, "download failed", e)
         val tail = lines.joinToString("\n").takeLast(3000)
-        invoke.reject(((e.message ?: e.toString()) + "\n" + tail).take(6000))
+        val why = e.message ?: e.toString()
+        endedEarly((why + "\n" + tail).take(6000), (tail + "\n" + why).takeLast(6000))
       }
     }
   }

@@ -4,7 +4,7 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, test } from "vitest";
 import { batchLogLines, copyLogText, undoStatus } from "../../app/src/coreIpc.ts";
-import { CHANNEL_REFUSAL, filedStatus, isChannelLink, lastErrorLine, plainReason, queueEndStatus, queueStopStatus, REFUSED_REASON } from "../../app/src/downloads.ts";
+import { CHANNEL_REFUSAL, filedStatus, isCancel, isChannelLink, lastErrorLine, plainReason, queueEndStatus, REFUSED_REASON, stopReason } from "../../app/src/downloads.ts";
 import { checkFolderName, folderNameRefusal } from "../../app/src/folderName.ts";
 import { genreKey } from "../../app/src/lib/genres.ts";
 import { CHECK_OFF_LINE, TEST_LIBRARY_LABEL, isTestLibrary, sameFolder, shownFolder } from "../../app/src/testLibrary.ts";
@@ -56,7 +56,10 @@ describe("queue stop reason", () => {
       "[done] exit code: 1",
     ].join("\n");
     expect(lastErrorLine(out)).toBe("[youtube] abc: Sign in to confirm you're not a bot");
-    expect(queueStopStatus(out, 1)).toBe(`Queue stopped: ${REFUSED_REASON}`);
+    expect(stopReason(out, 1)).toBe(REFUSED_REASON);
+    // What the phone says after Cancel.
+    expect(isCancel(stopReason("[download] 12%\nERROR: cancelled", 1))).toBe(true);
+    expect(isCancel(stopReason(out, 1))).toBe(false);
   });
 
   test("YouTube turning the connection away is said in plain words, whatever sign the apostrophe became", () => {
@@ -100,7 +103,7 @@ describe("queue stop reason", () => {
 
   test("no error line: the exit code, in plain words", () => {
     expect(lastErrorLine("[download] 100%\n")).toBe("");
-    expect(queueStopStatus("", 2)).toBe("Queue stopped: the download did not finish (code 2)");
+    expect(stopReason("", 2)).toBe("the download did not finish (code 2)");
   });
 
   test("a long reason is cut to 160 characters", () => {

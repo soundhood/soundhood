@@ -46,14 +46,18 @@ function downloadText(run: { at: number; of: number } | null, progress: number, 
   return `Downloading${which}${pct} (${seconds} s)`;
 }
 
-/** The running download's toast: it stays while the download runs, with the purple progress line. */
+/**
+ * The running download's toast: it stays while the download runs, with the purple progress line, and while the titles
+ * of many songs are put right after it.
+ */
 function DownloadToast() {
   const { dl } = useApp();
   const toast = useToast();
   const id = useRef<number | null>(null);
-  const text = downloadText(dl.run, dl.dlProgress, dl.dlSeconds);
-  const progress = dl.dlProgress >= 0 ? dl.dlProgress / 100 : 0;
-  const canCancel = dl.canCancel;
+  const shown = dl.dlRunning || dl.dlTitling;
+  const text = dl.dlTitling ? "Putting the titles right" : downloadText(dl.run, dl.dlProgress, dl.dlSeconds);
+  const progress = dl.dlTitling ? 1 : dl.dlProgress >= 0 ? dl.dlProgress / 100 : 0;
+  const canCancel = dl.canCancel && !dl.dlTitling;
   // The newest cancel; the toast's action calls through it, so the toast changes only with its text.
   const cancel = useRef(dl.cancelPhoneDownload);
   useLayoutEffect(() => {
@@ -62,7 +66,7 @@ function DownloadToast() {
 
   // In the commit that ends the helper, so it has left before a toast says how it ended.
   useLayoutEffect(() => {
-    if (!dl.dlRunning) {
+    if (!shown) {
       if (id.current !== null) toast.dismiss(id.current);
       id.current = null;
       return;
@@ -70,7 +74,7 @@ function DownloadToast() {
     const action = canCancel ? { label: "Cancel", onClick: () => void cancel.current() } : undefined;
     if (id.current === null) id.current = toast.show({ text, progress, persistent: true, action });
     else toast.update(id.current, { text, progress, action });
-  }, [dl.dlRunning, text, progress, canCancel, toast]);
+  }, [shown, text, progress, canCancel, toast]);
 
   // Gone with the shell.
   useEffect(

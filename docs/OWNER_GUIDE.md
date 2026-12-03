@@ -203,21 +203,41 @@ waits: the message comes back. A song you undid is not enriched by itself again.
 Sync is off for now ([below](#sync-on-the-phone-is-off-for-now)), so nothing that is added on one device reaches the
 other. Run Enrich songs on both.
 
+## Titles of downloads
+
+A YouTube video often says nothing about the song in it. Its title then holds the band too ("Band - Song"), and its artist is
+the name of the channel ("BandVEVO"). Right after a download the app puts both right when it is certain, on the PC and the
+phone, also for a playlist link and for the links of a queue. The log says what it changed ("Title: Song - Band is now Song"),
+and **Undo last change** puts it back. When it is not certain it changes nothing. A title you typed yourself is never
+changed, and file names stay as they are.
+
+While a download runs, its songs are in no list. They come when it has ended, with their titles put right. For songs you
+downloaded earlier, use **Clean up song files** (below). Use it too when the app was closed, or the phone ended it, while a
+download was running: the songs that had come by then keep the titles of their videos.
+
+If you download a link again, the video's title, artist and date are written into the song you have, also over a title you
+typed. The app then puts them right again where it is certain.
+
 ## Clean up song files
 
 Songs from YouTube and other places can carry extra data inside the file: the link they came from, a
-long description, the name of a program. This takes it out. The song sounds the same, and its title,
-artist, album, year, cover, lyrics and chapters stay.
+long description, the name of a program. This takes it out. The song sounds the same, and its
+album, year, cover, lyrics and chapters stay. It also finds songs that still have the title of their video ("Band - Song")
+or the name of a channel as their artist, and offers the real ones.
 
 1. Make a backup of your music folder first (copy the folder somewhere else).
 2. Do it on one device only, and let Proton Drive finish syncing before you do it on the other.
 3. Settings, Tools, **Clean up song files**, **Check files**. This only looks.
-4. Untick anything you want to keep. **Genre that is a list of keywords** shows every list that would go: the search
+4. Open **Titles and artists**, if it is there. Each song shows its title now, with what goes struck through, and the new
+   one under it. The songs under **Sure** are ticked. The ones under **Please check** are not: tick those where the new title
+   is right. Nothing is changed that you did not leave ticked. Esc or a tap beside the sheet keeps your ticks for when you
+   open it again; **Cancel** does not.
+5. Untick anything you want to keep. **Genre that is a list of keywords** shows every list that would go: the search
    words of a video, which an older download wrote as the genre. A list that looks like your own (it starts with a real
    genre, or names several) is not there. If a list holds a genre you want, untick it. Read the warning, tick **I understand these files will be
    rewritten**, and press **Clean N files**. Keep the app open, and the phone's screen on, until the
    report shows. **Stop** is safe at any time.
-5. The report says what was done. **Undo this batch** puts every file back exactly as it was. Later you
+6. The report says what was done. **Undo this batch** puts every file back exactly as it was, titles too. Later you
    find the same undo on the first page of **Clean up song files**, under **Last clean-up**. It is still
    there after you install the app again. While a whole clean-up is put back, the button counts the songs;
    downloads, the check of Proton Drive and other changes wait until it is done.
@@ -226,8 +246,8 @@ Songs that are online only on your PC (you freed up their space) are left alone,
 To clean them, make them available on the PC first.
 
 Sync on the phone is off for now, so the phone does not fetch the files you cleaned on the PC, and it does
-not send the ones you cleaned on the phone. Run the clean-up on the phone too: both give exactly the same
-files. An undo works the same way: it puts back the files of the device you press it on. A new title or
+not send the ones you cleaned on the phone. Run the clean-up on the phone too, with the same ticks: both give exactly
+the same files. An undo works the same way: it puts back the files of the device you press it on. A new title or
 artist stays on the device you made it on as well: make the same change on the other one.
 
 A song you change afterwards (new title, new artist) cannot be put back by that undo; all others still

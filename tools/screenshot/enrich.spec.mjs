@@ -37,7 +37,7 @@ async function openEnrich(app, page) {
 
 async function lookUp(app, page) {
   await button(page, "Start").click();
-  await expect(sheet(page).locator(".EnrichGroup").first()).toBeVisible();
+  await expect(sheet(page).locator(".TickGroup").first()).toBeVisible();
   await app.settled();
 }
 
@@ -67,7 +67,7 @@ test.describe("both layouts", { tag: ["@desktop", "@phone"] }, () => {
     await lookUp(app, page);
     expect(await state(page, "starts")).toEqual([{ libraryDir: app.data.root, years: true, albums: true, genres: true, lyrics: true, recheck: true }]);
     await expect(sheet(page).getByRole("status").first()).toHaveText("Found something for 5 songs. Nothing is changed yet.");
-    await expect(sheet(page).locator(".EnrichGroup h3")).toHaveText(["Sure", "Please check", "Different from yours"]);
+    await expect(sheet(page).locator(".TickGroup h3")).toHaveText(["Sure", "Please check", "Different from yours"]);
     const [a, b, c, d, e] = await titles(page);
     await expect(group(page, "Sure").locator(".TickRow .SettingRow-label")).toHaveText([a, b, c, d]);
     await expect(group(page, "Sure").locator(".TickRow").first()).toContainText("Year 1998");
@@ -271,7 +271,7 @@ test.describe("both layouts", { tag: ["@desktop", "@phone"] }, () => {
     await expect(done).toBeVisible();
     await page.waitForTimeout(500); // a toast's action waits out a press that was meant for something else
     await done.getByRole("button", { name: "Show" }).click();
-    await expect(sheet(page).locator(".EnrichGroup h3")).toHaveText(["Sure", "Please check"]);
+    await expect(sheet(page).locator(".TickGroup h3")).toHaveText(["Sure", "Please check"]);
     await expect(button(page, "Enrich 4 songs")).toBeEnabled();
   });
 
@@ -289,7 +289,7 @@ test.describe("both layouts", { tag: ["@desktop", "@phone"] }, () => {
     await app.open();
     await openEnrich(app, page);
     await expect(sheet(page)).toContainText("From the lookup before the app was closed.");
-    await expect(sheet(page).locator(".EnrichGroup h3")).toHaveText(["Sure", "Please check", "Different from yours"]);
+    await expect(sheet(page).locator(".TickGroup h3")).toHaveText(["Sure", "Please check", "Different from yours"]);
     expect(await state(page, "starts")).toEqual([]);
     await button(page, "Discard results").click();
     await expect(button(page, "Start")).toBeEnabled();
@@ -479,7 +479,7 @@ test.describe("both layouts", { tag: ["@desktop", "@phone"] }, () => {
     await tick(page, "Genre").click();
     await lookUp(app, page);
     expect(await state(page, "starts")).toEqual([{ libraryDir: app.data.root, years: false, albums: false, genres: true, lyrics: false, recheck: false }]);
-    await expect(sheet(page).locator(".EnrichGroup h3")).toHaveText(["Sure", "Please check"]);
+    await expect(sheet(page).locator(".TickGroup h3")).toHaveText(["Sure", "Please check"]);
     await expect(group(page, "Sure").locator(".EnrichRow-change")).toHaveText([
       "Genre Rock",
       "Genre Rock in place of Music",
@@ -535,7 +535,7 @@ test.describe("both layouts", { tag: ["@desktop", "@phone"] }, () => {
     await openEnrich(app, page);
     await expect(sheet(page)).toContainText("The year of a download is often the year it was put online");
     await lookUp(app, page);
-    await expect(sheet(page).locator(".EnrichGroup h3")).toHaveText(["Please check"]);
+    await expect(sheet(page).locator(".TickGroup h3")).toHaveText(["Please check"]);
     await expect(group(page, "Please check").locator(".TickRow")).toContainText(["Year 1998 in place of 2019, the year it was put online"]);
     await expect(group(page, "Please check").getByRole("checkbox").first()).not.toBeChecked();
     await expect(button(page, "Enrich 0 songs")).toBeDisabled();
@@ -592,13 +592,14 @@ test.describe("desktop layout (platform windows)", { tag: "@desktop" }, () => {
     await page.clock.install();
     await open(app, page, ON);
     const rel = await newFind(page, 9);
+    // The download puts its title right first; the message has that one, not the file's name.
+    await mock(page, (r) => (window.__soundhoodMock.newTitles[r] = { title: "A Corrected Title" }), rel);
     await openSettings(app, page);
     await pasteLink(page, LINK);
     await expect.poll(() => downloadsStarted(page)).toBe(1);
     expect(await state(page, "news")).toEqual([]);
     const path = await downloadEnds(page, rel, app.data.root);
-    const name = rel.slice(rel.lastIndexOf("/") + 1).replace(/\.[^.]+$/, "");
-    const t = toast(page, `Added to ${name}: year 1998, album A Found Album, lyrics`);
+    const t = toast(page, "Added to A Corrected Title: year 1998, album A Found Album, lyrics");
     // Not before its file counts as arrived: the core would leave it alone, and the one change would be two.
     await expect.poll(async () => (await state(page, "news")).length).toBe(1);
     await page.clock.runFor(5000);
@@ -995,7 +996,7 @@ test.describe("desktop layout (platform windows)", { tag: "@desktop" }, () => {
     await page.keyboard.press("Space");
     await button(page, "Start").focus();
     await page.keyboard.press("Enter");
-    await expect(sheet(page).locator(".EnrichGroup").first()).toBeVisible();
+    await expect(sheet(page).locator(".TickGroup").first()).toBeVisible();
     // The pressed button went with its page: the focus is still in the sheet.
     await expect.poll(() => focusInside(page)).toBe(true);
     const first = group(page, "Sure").getByRole("checkbox").first();

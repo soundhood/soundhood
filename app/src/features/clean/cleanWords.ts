@@ -6,6 +6,7 @@ import type { BatchRow } from "../../design";
 import { displayName } from "../../lib/tracks";
 import { reasonLines } from "../../lib/undoOutcome";
 import { songCount } from "../library/trackInfo";
+import { titledName, titledNote, type TitledSong, type TitleProposal } from "./titleWords";
 
 /** What a clean-up can take out of a song file, in the core's order. */
 export type CleanKind =
@@ -34,12 +35,15 @@ export type CleanScan = {
   left: NamedCount[];
   /** Items the app does not know, which stay, by name. */
   kept: NamedCount[];
+  /** Songs whose title or artist came from a video, and what they should be (titleWords.ts). */
+  titles: TitleProposal[];
   stopped: boolean;
 };
 
-/** `clean_run`: the batch's report and what it took out. */
+/** `clean_run`: the batch's report, what it took out and the titles it put right. */
 export type CleanReport = BatchReport & {
   cleaned: { path: string; kinds: CleanKind[] }[];
+  titles: TitledSong[];
   bytes: number;
   /** Files that had nothing to remove. */
   nothing: number;
@@ -75,9 +79,9 @@ const WORDS: Record<CleanKind, { title: string; short: string }> = {
 export const kindTitle = (kind: CleanKind): string => WORDS[kind]?.title ?? kind;
 const kindShort = (kind: CleanKind): string => WORDS[kind]?.short ?? kind;
 
-/** What every clean-up leaves in a song, in one line. */
-export const ALWAYS_KEPT =
-  "Always kept: the sound itself, title, artist, album, album artist, date, track and disc number, front cover, real genres, lyrics, chapters, loudness and gapless info, music database ids.";
+/** What no clean-up takes out of a song, in one line. */
+export const NEVER_TAKEN =
+  "Never taken out: the sound itself, title, artist, album, album artist, date, track and disc number, front cover, real genres, lyrics, chapters, loudness and gapless info, music database ids.";
 
 /** What to know before a run. The phone's sync, which is being rebuilt, carries no cleaned files. */
 export function warnings(isMobile: boolean): string[] {
@@ -99,13 +103,29 @@ export function warnings(isMobile: boolean): string[] {
 /** "12 files", "1 file". */
 export const fileCount = (n: number): string => `${n} ${n === 1 ? "file" : "files"}`;
 
-/** How many files hold at least one of the chosen kinds. */
-export function filesToClean(scan: CleanScan, chosen: ReadonlySet<CleanKind>): number {
-  return scan.combinations.filter((c) => c.kinds.some((k) => chosen.has(k))).reduce((sum, c) => sum + c.files, 0);
+/** How many files a run would change: those that hold a chosen kind, and the ticked titles of the others. */
+export function filesToClean(scan: CleanScan, chosen: ReadonlySet<CleanKind>, ticked: ReadonlySet<string>): number {
+  const holds = (kinds: readonly CleanKind[]) => kinds.some((k) => chosen.has(k));
+  const files = scan.combinations.filter((c) => holds(c.kinds)).reduce((sum, c) => sum + c.files, 0);
+  return files + scan.titles.filter((t) => ticked.has(t.path) && !holds(t.kinds)).length;
 }
 
 /** How many files hold any extra at all. */
 export const filesWithExtras = (scan: CleanScan): number => scan.combinations.reduce((sum, c) => sum + c.files, 0);
+
+/** What a check found, as the line over the choice. */
+export function foundLine(scan: CleanScan): string {
+  const files = filesWithExtras(scan);
+  const titles = scan.titles.length;
+  return [
+    `Checked ${songCount(scan.total)}.`,
+    scan.kinds.length ? `${fileCount(files)} ${files === 1 ? "holds" : "hold"} extra data.` : "",
+    titles ? `${songCount(titles)} ${titles === 1 ? "has" : "have"} a title or artist that came from a video.` : "",
+    "Untick what should stay.",
+  ]
+    .filter(Boolean)
+    .join(" ");
+}
 
 /** "3 KB", "1.2 MB"; under 1 KB, "less than 1 KB". */
 export function sizeWords(bytes: number): string {
@@ -160,6 +180,7 @@ export function joinReports(first: CleanReport, second: CleanReport): CleanRepor
     failed: [...first.failed, ...second.failed],
     aborted: first.aborted || second.aborted,
     cleaned: [...first.cleaned, ...second.cleaned],
+    titles: [...first.titles, ...second.titles],
     bytes: first.bytes + second.bytes,
     stopped: first.stopped || second.stopped,
   };
@@ -170,20 +191,28 @@ export type CleanOutcome = { title: string; rows: BatchRow[]; reasons: string[];
 
 /** The report of a run; `parts` are the host's reports it was made of (one change each, or one for both). */
 export function cleanOutcome(report: CleanReport, parts: readonly CleanReport[]): CleanOutcome {
+  const tookOut = new Map(report.cleaned.map((c) => [c.path, `Took out: ${c.kinds.map(kindShort).join(", ")}`]));
+  const titled = new Set(report.titles.map((t) => t.path));
+  // One row per song, the new titles first.
   const rows: BatchRow[] = [
-    ...report.cleaned.map((c) => ({
-      key: `done-${c.path}`,
+    ...report.titles.map((t) => ({
+      key: `done-${t.path}`,
       before: "",
-      after: bareName(c.path),
+      after: titledName(t),
       status: "done" as const,
-      note: `Took out: ${c.kinds.map(kindShort).join(", ")}`,
+      note: [titledNote(t), tookOut.get(t.path)].filter(Boolean).join(". "),
     })),
-    ...report.skipped.map((s) => ({ key: `skipped-${s.path}`, before: bareName(s.path), after: bareName(s.path), status: "skipped" as const, reason: s.reason })),
-    ...report.failed.map((f) => ({ key: `failed-${f.path}`, before: bareName(f.path), after: bareName(f.path), status: "failed" as const, reason: f.error })),
+    ...report.cleaned
+      .filter((c) => !titled.has(c.path))
+      .map((c) => ({ key: `done-${c.path}`, before: "", after: bareName(c.path), status: "done" as const, note: tookOut.get(c.path) })),
+    // A song can be skipped twice: its title for one reason, its extras for another.
+    ...report.skipped.map((s, i) => ({ key: `skipped-${i}-${s.path}`, before: bareName(s.path), after: bareName(s.path), status: "skipped" as const, reason: s.reason })),
+    ...report.failed.map((f, i) => ({ key: `failed-${i}-${f.path}`, before: bareName(f.path), after: bareName(f.path), status: "failed" as const, reason: f.error })),
   ];
-  const n = report.cleaned.length;
+  const n = new Set([...titled, ...tookOut.keys()]).size;
   const reasons: string[] = [];
-  if (n) reasons.push(`Took out ${sizeWords(report.bytes)}. The files keep their size: the room is left empty.`);
+  if (titled.size) reasons.push(`Put right the title or artist of ${songCount(titled.size)}`);
+  if (tookOut.size) reasons.push(`Took out ${sizeWords(report.bytes)}. The files keep their size: the room is left empty.`);
   if (report.nothing) reasons.push(`${songCount(report.nothing)} had nothing to remove`);
   if (report.stopped) reasons.push("Stopped: the songs it did not reach are as they were. Run it again to go on.");
   if (report.aborted) {

@@ -4,6 +4,7 @@ import { useCallback, useMemo, useRef, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import type { ChangeSummary } from "../coreIpc";
 import { isTestLibrary, sameFolder } from "../testLibrary";
+import { arriving } from "../lib/arriving";
 import { askForFolder, type Asked } from "../lib/folderPicker";
 import { genreChoicesOf, genreName, genreNames, hasGenre } from "../lib/genres";
 import { retryPlaylistCovers } from "../lib/playlistCovers";
@@ -211,7 +212,7 @@ export function useLibrary({ isMobile, setStatus, notify }: LibraryArgs) {
       setStatus("Scanning…");
       const found = await invoke<Track[]>("scan_music_folder", { dir: lib });
       if (folderRef.current !== lib) return; // another folder was chosen meanwhile
-      setAllTracks(found);
+      setAllTracks((prev) => arriving.without(lib, found, prev));
       setStatus(`Found ${songCount(found.length)}`);
       await loadPlaylists(lib);
     } catch (err) {
@@ -255,7 +256,7 @@ export function useLibrary({ isMobile, setStatus, notify }: LibraryArgs) {
     if (!last()) return false;
     setOpening("");
     setFolder(dir);
-    setAllTracks(found);
+    setAllTracks(arriving.without(dir, found, []));
     setPlaylist("(all)");
     setPlView("");
     setArtistView("");

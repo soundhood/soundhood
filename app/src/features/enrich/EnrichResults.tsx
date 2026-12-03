@@ -1,15 +1,11 @@
 // The results of a lookup, in groups: Sure (ticked), Please check, Different from yours. One row per song with
-// its tick, what would change and why. A long group shows its first rows and a button for more, so a library
-// of thousands opens at once; "Tick all" takes the whole group, shown or not.
-import { useState } from "react";
+// its tick, what would change and why (TickGroup).
 import { Button, EmptyState, ErrorRow } from "../../design";
 import { useApp } from "../../app/context";
+import { TickGroup } from "../clean/TickGroup";
 import { TickRow } from "../clean/TickRow";
 import { songCount } from "../library/trackInfo";
 import { resultNotes, type FoundGroup, type FoundRow } from "./enrichWords";
-
-/** Rows shown at first, and with every "Show more". */
-const PAGE = 50;
 
 function RowHelp({ row }: { row: FoundRow }) {
   return (
@@ -26,33 +22,16 @@ function RowHelp({ row }: { row: FoundRow }) {
 
 function Group({ group }: { group: FoundGroup }) {
   const { enrich } = useApp();
-  const [shown, setShown] = useState(PAGE);
   const keys = group.rows.map((r) => r.key);
-  const n = keys.filter((k) => enrich.ticked.has(k)).length;
-  const all = n === keys.length;
-  const more = group.rows.length - shown;
   return (
-    <section className="EnrichGroup" role="group" aria-label={group.title}>
-      <div className="EnrichGroup-head">
-        <div>
-          <h3>{group.title}</h3>
-          <p>{`${group.help} ${n} of ${group.rows.length} ticked.`}</p>
-        </div>
-        <Button small variant="text" onClick={() => enrich.tick(keys, !all)} aria-label={`${all ? "Untick" : "Tick"} all in ${group.title}`}>
-          {all ? "Untick all" : "Tick all"}
-        </Button>
-      </div>
-      {group.rows.slice(0, shown).map((r) => (
-        <TickRow key={r.key} label={r.song} help={<RowHelp row={r} />} checked={enrich.ticked.has(r.key)} onChange={(on) => enrich.tick([r.key], on)} />
-      ))}
-      {more > 0 && (
-        <div className="EnrichGroup-more">
-          <Button small onClick={() => setShown((s) => s + PAGE)} aria-label={`Show more of ${group.title}`}>
-            {`Show ${Math.min(more, PAGE)} more of ${songCount(group.rows.length)}`}
-          </Button>
-        </div>
-      )}
-    </section>
+    <TickGroup
+      title={group.title}
+      help={group.help}
+      items={group.rows}
+      ticked={keys.filter((k) => enrich.ticked.has(k)).length}
+      onAll={(on) => enrich.tick(keys, on)}
+      row={(r) => <TickRow key={r.key} label={r.song} help={<RowHelp row={r} />} checked={enrich.ticked.has(r.key)} onChange={(on) => enrich.tick([r.key], on)} />}
+    />
   );
 }
 
@@ -78,7 +57,7 @@ export function EnrichResults() {
         </p>
       ))}
       {found.not_reached > 0 && (
-        <div className="EnrichGroup-more">
+        <div className="TickGroup-more">
           <Button small onClick={() => void enrich.goOn()} disabled={!enrich.mayGoOn}>
             Go on looking up
           </Button>

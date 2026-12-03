@@ -86,3 +86,79 @@
 .CleanTexts-song {
   color: var(--fg-0);
 }
+
+/* A group of rows with a tick: its name, its help and the button for all of them. */
+.TickGroup {
+  padding-top: var(--sp-4);
+}
+
+.TickGroup-head {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: start;
+  column-gap: var(--sp-2);
+  padding: 0 var(--sp-2) var(--sp-1) var(--gutter);
+}
+
+.TickGroup-head h3 {
+  margin: 0;
+  font: var(--t-body-strong);
+}
+
+.TickGroup-head p {
+  margin: 0;
+  font: var(--t-body-sm);
+  color: var(--fg-1);
+}
+
+.TickGroup .SettingRow-label {
+  overflow-wrap: anywhere;
+}
+
+.TickGroup-more {
+  padding: var(--sp-2) var(--gutter);
+}
+
+/* Titles and artists: the row that opens it, then per song the title now over the new one. */
+.CleanTitles {
+  padding-top: var(--sp-2);
+}
+
+.CleanTitles + .CleanKinds {
+  box-shadow: inset 0 1px 0 var(--line);
+}
+
+.CleanTitles .TickRow .SettingRow-label {
+  color: var(--fg-1);
+}
+
+.TitleRow-gone {
+  text-decoration: line-through;
+}
+
+.TitleRow-new,
+.TitleRow-artist,
+.TitleRow-why {
+  display: block;
+}
+
+.TitleRow-new {
+  font: var(--t-body-strong);
+  color: var(--fg-0);
+}
+
+.TitleRow-newArtist {
+  color: var(--fg-0);
+}
+
+.TitleRow-new .Icon,
+.TitleRow-artist .Icon {
+  display: inline-block;
+  margin-right: var(--sp-1);
+  vertical-align: -3px;
+  color: var(--fg-1);
+}
+
+.TitleRow-why {
+  padding-top: var(--sp-1);
+}

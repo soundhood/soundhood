@@ -13,6 +13,7 @@
 import { useEffect, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import { addPluginListener, invoke } from "@tauri-apps/api/core";
+import { arriving } from "../lib/arriving";
 import type { Notices } from "./useNotices";
 
 export type DownloadSlot = ReturnType<typeof useDownloadSlot>;
@@ -30,6 +31,7 @@ export function useDownloadSlot({ isMobile, notify, onPhoneLine, appendLog }: Sl
   const helper = useRef(false);
   const [busy, setBusy] = useState(false);
   const [running, setRunning] = useState(false);
+  const [titling, setTitlingState] = useState(false);
   const [progress, setProgress] = useState(-1);
   const [seconds, setSeconds] = useState(0);
   // Seconds since the helper started, so a silent yt-dlp is distinguishable from a dead one.
@@ -83,6 +85,13 @@ export function useDownloadSlot({ isMobile, notify, onPhoneLine, appendLog }: Sl
     busy,
     /** The helper runs (its toast shows). */
     running,
+    /** The helper ended, and putting its songs' titles right takes a while (the toast says so). */
+    titling,
+    /** Off at once, as the helper's end: the toast goes before one that says how the download ended. */
+    setTitling(on: boolean) {
+      if (on) setTitlingState(true);
+      else flushSync(() => setTitlingState(false));
+    },
     progress,
     setProgress,
     seconds,
@@ -120,9 +129,11 @@ export function useDownloadSlot({ isMobile, notify, onPhoneLine, appendLog }: Sl
     },
     /** The download is over (filed, failed or refused by the host): another one may start. */
     release() {
+      arriving.over();
       held.current = false;
       helper.current = false;
       setRunning(false);
+      setTitlingState(false);
       setBusy(false);
     },
   };

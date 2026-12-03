@@ -1,14 +1,16 @@
 // "Clean up song files", a sheet over Settings: what it is for and Check files; the check with Stop;
-// what was found, one row with a tick per kind, what always stays, the warnings and "I understand",
-// which enables "Clean N files"; the run with Stop. A run ends in the report every tier-1 write ends
+// what was found, the titles and artists that came from a video (CleanTitles) and one row with a tick per kind, what
+// never goes, the warnings and "I understand", which enables "Clean N files"; the run with Stop. A run ends in the report every tier-1 write ends
 // in (WriteReport), with Undo this batch. Closing the sheet during a run stops it after the song it is
-// at. The state lives in useClean, so a run never depends on what is on screen.
+// at. Ticks set by hand outlive an Esc or a tap beside the sheet. The state lives in useClean, so a run never depends on
+// what is on screen.
 import { Fragment, type ReactNode } from "react";
 import { Button, EmptyState, ErrorRow, Icon, SettingRow, Sheet } from "../../design";
 import { useApp } from "../../app/context";
 import { songCount } from "../library/trackInfo";
 import { useCleanProgress } from "./cleanProgress";
-import { ALWAYS_KEPT, fileCount, filesToClean, filesWithExtras, keptLine, keywordTexts, kindHelp, kindTitle, leftLines, warnings, type CleanScan, type KindCount } from "./cleanWords";
+import { fileCount, filesToClean, foundLine, keptLine, keywordTexts, kindHelp, kindTitle, leftLines, NEVER_TAKEN, warnings, type CleanScan, type KindCount } from "./cleanWords";
+import { CleanTitles } from "./CleanTitles";
 import { ProgressBlock } from "./ProgressBlock";
 import { TickRow } from "./TickRow";
 import { UndoingLabel } from "./UndoingLabel";
@@ -31,8 +33,12 @@ function StartPage() {
         Songs you download can carry extra data inside the file: the link they came from, a long description, the name of the program that made them. This
         takes it out. The song plays and sounds the same.
       </p>
-      <p className="SheetNote">{ALWAYS_KEPT}</p>
-      <p className="SheetNote">Check files only looks. You choose what goes, and see a warning, before anything is changed.</p>
+      <p className="SheetNote">
+        It also finds songs that still have the title of their video, such as &quot;Artist - Song (Official Video)&quot;, and offers the real title and artist.
+        File names stay as they are.
+      </p>
+      <p className="SheetNote">{NEVER_TAKEN}</p>
+      <p className="SheetNote">Check files only looks. You choose what changes, and see a warning, before anything is changed.</p>
       {lib.fixtureOn && <p className="SheetNote">The test library is shown: only its files are checked and cleaned.</p>}
       {clean.error && <ErrorRow title={clean.error.title} detail={clean.error.detail} />}
       {last && (
@@ -73,24 +79,30 @@ function KeywordTexts({ kind }: { kind: KindCount }) {
 
 function ChoosePage({ scan }: { scan: CleanScan }) {
   const { clean, isMobile } = useApp();
-  const n = filesToClean(scan, clean.chosen);
+  const n = filesToClean(scan, clean.chosen, clean.ticked);
+  const extras = scan.kinds.length > 0;
   const kept = keptLine(scan.kept);
   const left = leftLines(scan.left);
   return (
     <>
       {clean.error && <ErrorRow title={clean.error.title} detail={clean.error.detail} />}
       <p className="SheetNote" role="status">
-        {`Checked ${songCount(scan.total)}. ${fileCount(filesWithExtras(scan))} hold extra data. Untick what should stay.`}
+        {foundLine(scan)}
       </p>
-      <div className="CleanKinds" role="group" aria-label="What to take out">
-        {scan.kinds.map((k) => (
-          <Fragment key={k.kind}>
-            <TickRow label={kindTitle(k.kind)} help={kindHelp(k)} checked={clean.chosen.has(k.kind)} onChange={(on) => clean.toggle(k.kind, on)} />
-            <KeywordTexts kind={k} />
-          </Fragment>
-        ))}
-      </div>
-      <p className="SheetNote">{ALWAYS_KEPT}</p>
+      {scan.titles.length > 0 && <CleanTitles scan={scan} alone={!extras} />}
+      {extras && (
+        <>
+          <div className="CleanKinds" role="group" aria-label="What to take out">
+            {scan.kinds.map((k) => (
+              <Fragment key={k.kind}>
+                <TickRow label={kindTitle(k.kind)} help={kindHelp(k)} checked={clean.chosen.has(k.kind)} onChange={(on) => clean.toggle(k.kind, on)} />
+                <KeywordTexts kind={k} />
+              </Fragment>
+            ))}
+          </div>
+          <p className="SheetNote">{NEVER_TAKEN}</p>
+        </>
+      )}
       {kept && <p className="SheetNote">{kept}</p>}
       {left.length > 0 && <p className="SheetNote">{`Left as they are. ${left.join(". ")}.`}</p>}
       <div className="CleanWarning" role="group" aria-label="Before you clean">
@@ -114,7 +126,7 @@ function NothingPage({ scan }: { scan: CleanScan }) {
   const left = leftLines(scan.left);
   return (
     <>
-      <EmptyState icon="done" title="Nothing to clean up" text={`Checked ${songCount(scan.total)}. None of them holds extra data.`} />
+      <EmptyState icon="done" title="Nothing to clean up" text={`Checked ${songCount(scan.total)}. None of them holds extra data or the title of a video.`} />
       {left.length > 0 && <p className="SheetNote">{`Not checked. ${left.join(". ")}.`}</p>}
     </>
   );
@@ -125,13 +137,13 @@ export function CleanSheet() {
   if (!clean.open) return null;
   const { step, scan } = clean;
   const found = step === "choose" && scan ? scan : null;
-  const n = found ? filesToClean(found, clean.chosen) : 0;
+  const n = found ? filesToClean(found, clean.chosen, clean.ticked) : 0;
   const working = step === "scanning" || step === "cleaning";
 
   let body: ReactNode = <StartPage />;
   let footer: ReactNode = (
     <>
-      <Button variant="text" onClick={clean.close}>
+      <Button variant="text" onClick={clean.cancel}>
         Cancel
       </Button>
       <Button variant="primary" onClick={() => void clean.check()} disabled={edits.undoBusy}>
@@ -154,10 +166,10 @@ export function CleanSheet() {
         {clean.stopping ? "Stopping" : "Stop"}
       </Button>
     );
-  } else if (found && found.kinds.length === 0) {
+  } else if (found && found.kinds.length === 0 && found.titles.length === 0) {
     body = <NothingPage scan={found} />;
     footer = (
-      <Button variant="primary" onClick={clean.close}>
+      <Button variant="primary" onClick={clean.cancel}>
         Done
       </Button>
     );
@@ -165,7 +177,7 @@ export function CleanSheet() {
     body = <ChoosePage scan={found} />;
     footer = (
       <>
-        <Button variant="text" onClick={clean.close}>
+        <Button variant="text" onClick={clean.cancel}>
           Cancel
         </Button>
         <Button variant="danger" onClick={() => void clean.run()} disabled={n === 0 || !clean.agreed || clean.blocked !== ""}>

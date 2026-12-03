@@ -337,8 +337,8 @@ export function enrichOutcome(report: EnrichReport): EnrichOutcome {
   return { title, rows, reasons, changes: change ? [change] : [] };
 }
 
-/** The toast after new downloads got something. */
-export function newSongsText(list: readonly Enriched[]): string {
-  if (list.length === 1) return `Added to ${bareName(list[0].path)}: ${gotWords(list[0])}`;
+/** The toast after new downloads got something; `titles`: the songs' titles, by path (a file keeps its video's name). */
+export function newSongsText(list: readonly Enriched[], titles: ReadonlyMap<string, string>): string {
+  if (list.length === 1) return `Added to ${titles.get(list[0].path) || bareName(list[0].path)}: ${gotWords(list[0])}`;
   return `Enriched ${songCount(list.length)}: ${countsLine(gotCounts(list))}`;
 }

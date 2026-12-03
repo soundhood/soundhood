@@ -17,7 +17,7 @@
 //! by startup recovery (`recover`), which [`cleanup_orphans`] runs first.
 
 use super::{
-  companions, cover, decode, fault, folder_label, journal, message, plain, recover, report_text, scrub, scrubbed,
+  back, companions, cover, decode, fault, folder_label, journal, message, plain, recover, report_text, scrub, scrubbed,
   tracks, validate_folder_name, validate_segment, Applied, BatchReport, Failed, JournalEntry, Kind, Op, PlaylistChange,
   Skipped,
 };
@@ -65,6 +65,8 @@ pub(crate) const JUST_CHANGED: &str = "changed a few seconds ago, not changed; t
 const NOT_ATTEMPTED: &str = "not attempted: the batch stopped";
 pub(crate) const UNREADABLE_TAGS: &str = "the tags could not be read, so nothing was changed";
 pub(crate) const NOT_CHECKED_OUT: &str = "not changed: the rewritten copy did not check out";
+/// See [`WayBack::Bytes`].
+const NO_WAY_BACK: &str = "it is stored in a way that Undo could not put back exactly, so nothing was changed";
 /// Start of the note on the line that closes a pre-image the write path gave up on before
 /// changing anything, or that startup recovery found not done; recovery never looks at such an
 /// entry again.
@@ -298,6 +300,14 @@ impl<'a> Batch<'a> {
       removed: None,
       cover: None,
     }
+  }
+
+  /// Runs `f` with another `source` on the entries it makes.
+  pub fn with_source<T>(&mut self, source: &str, f: impl FnOnce(&mut Self) -> T) -> T {
+    let own = std::mem::replace(&mut self.source, source.to_string());
+    let out = f(self);
+    self.source = own;
+    out
   }
 
   /// This batch undoes another one.
@@ -762,6 +772,15 @@ pub(crate) fn write_tags(
   write_tags_by(b, rel, label, expect_hash, |_| Ok(changes.clone()))
 }
 
+/// The rewritten copy did not check out: it counts toward the abort rule.
+pub(crate) fn not_checked_out(path: &str) -> Outcome {
+  Outcome::Failed {
+    path: path.to_string(),
+    err: Error::Verify(NOT_CHECKED_OUT.into()),
+    counts: true,
+  }
+}
+
 /// [`write_tags`] with the change decided from what the file says right now (`choose`), whose bytes it is
 /// written over or not at all. `Err` is the reason the file is left alone: a skip.
 pub(crate) fn write_tags_by(
@@ -769,6 +788,27 @@ pub(crate) fn write_tags_by(
   rel: &RelPath,
   label: String,
   expect_hash: Option<&str>,
+  choose: impl FnOnce(&TagRead) -> std::result::Result<TagSet, String>,
+) -> Outcome {
+  write_tags_back(b, rel, label, expect_hash, WayBack::Tags, choose)
+}
+
+/// What Undo of a tag edit goes by.
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub(crate) enum WayBack {
+  /// The journaled tags, written again.
+  Tags,
+  /// The bytes of the file from before (`ingest::back`), and the tags where those are no longer on record.
+  Bytes,
+}
+
+/// [`write_tags_by`] with the way back chosen.
+pub(crate) fn write_tags_back(
+  b: &mut Batch,
+  rel: &RelPath,
+  label: String,
+  expect_hash: Option<&str>,
+  way_back: WayBack,
   choose: impl FnOnce(&TagRead) -> std::result::Result<TagSet, String>,
 ) -> Outcome {
   let path = rel.as_str();
@@ -832,15 +872,27 @@ pub(crate) fn write_tags_by(
     }
     Err(err) => {
       let _ = fs::remove_file(&tmp);
-      let failed = Outcome::Failed {
-        path: path.to_string(),
-        err: Error::Verify(NOT_CHECKED_OUT.into()),
-        counts: true,
-      };
-      return give_up(lib, &mut e, failed, Some(&message(&err)));
+      return give_up(lib, &mut e, not_checked_out(path), Some(&message(&err)));
     }
   };
+  if way_back == WayBack::Bytes {
+    match back::way_back(lib, &e, &tmp, &abs, &seen.hash) {
+      Ok(removed) => e.removed = Some(removed),
+      Err(err) => {
+        let _ = fs::remove_file(&tmp);
+        let outcome = match err {
+          Error::Io(_) => skip_or_fail(path, err),
+          _ => Outcome::skipped(path, NO_WAY_BACK),
+        };
+        return give_up(lib, &mut e, outcome, None);
+      }
+    }
+  }
+  let stored = e.removed.as_ref().and_then(|r| r.stored.clone());
   if let Err(o) = put_in_place(lib, &mut e, &tmp, &abs, &seen, undoing, note) {
+    if !matches!(o, Outcome::Stop { .. }) {
+      back::discard(lib, &e, stored.as_deref());
+    }
     return o;
   }
   Outcome::done(

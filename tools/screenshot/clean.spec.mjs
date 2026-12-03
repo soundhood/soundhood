@@ -46,7 +46,7 @@ test.describe("both layouts", { tag: ["@desktop", "@phone"] }, () => {
     await app.open();
     await openClean(app, page);
     await expect(sheet(page).getByRole("heading", { name: "Clean up song files" })).toBeVisible();
-    await expect(sheet(page)).toContainText("Always kept: the sound itself, title, artist");
+    await expect(sheet(page)).toContainText("Never taken out: the sound itself, title, artist");
     await expect(sheet(page)).toContainText("Check files only looks");
 
     await check(app, page);
@@ -91,7 +91,7 @@ test.describe("both layouts", { tag: ["@desktop", "@phone"] }, () => {
     await expect(r.locator(".BatchReport-reasons")).toContainText("The files keep their size");
     await expect(r.locator(".BatchReport-reasons")).toContainText("45 songs had nothing to remove");
     const [call] = await runs(page);
-    expect(call).toEqual({ libraryDir: app.data.root, kinds: ["comment", "description", "video_genre"], playing: null });
+    expect(call).toEqual({ libraryDir: app.data.root, kinds: ["comment", "description", "video_genre"], titles: [], playing: null });
     expect(await dirty(page)).toBe(6); // the encoder names stayed
 
     await r.getByRole("button", { name: "Undo this batch" }).click();
@@ -217,7 +217,7 @@ test.describe("both layouts", { tag: ["@desktop", "@phone"] }, () => {
     await openClean(app, page);
     await check(app, page);
     await expect(sheet(page)).toContainText("Nothing to clean up");
-    await expect(sheet(page)).toContainText("Checked 50 songs. None of them holds extra data.");
+    await expect(sheet(page)).toContainText("Checked 50 songs. None of them holds extra data or the title of a video.");
     await expect(sheet(page)).toContainText("2 files: the app cannot clean wav files yet");
     await expect(sheet(page).getByRole("checkbox")).toHaveCount(0);
     await button(page, "Done").click();
@@ -434,7 +434,7 @@ test.describe("desktop layout (platform windows)", { tag: "@desktop" }, () => {
     await expect(r.locator(".BatchRow.is-skipped")).toHaveCount(0);
     const [first, second] = await runs(page);
     expect(first.playing).toBe(`${app.data.root}/${rel}`);
-    expect(second).toEqual({ libraryDir: app.data.root, kinds: first.kinds, only: [first.playing], batch: "fixture-batch-1" });
+    expect(second).toEqual({ libraryDir: app.data.root, kinds: first.kinds, titles: [], only: [first.playing], batch: "fixture-batch-1" });
     // The player has its song again.
     await expect.poll(() => page.evaluate(() => decodeURIComponent(document.querySelector("audio").src))).toContain("Quiet Bloom");
     // One press takes all seven back.
