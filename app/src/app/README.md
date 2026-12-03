@@ -65,8 +65,9 @@ layout despite the name).
   "Where should this go?" and the download's toast. The downloader switch (`prefs.downloader`)
   gates all of it. A link shared to the phone comes in through `hooks/useSharedLinks.ts`
   (`window.__soundhoodShare`), which holds it until startup has read the settings and the
-  first-launch setup has closed. The links waiting: `hooks/linkQueue.ts`. A download YouTube refused:
-  `hooks/refused.ts` over `lib/refusedWait.ts`; its notice, error row and help are `features/ingest/Refused.tsx`.
+  first-launch setup has closed. The sheet's link and choices: `hooks/linkDraft.ts`. The links waiting:
+  `hooks/linkQueue.ts`. What came joins its playlists in `hooks/fileSongs.ts`. A download YouTube refused:
+  `hooks/refused.ts` over `lib/refusedWait.ts` and `lib/broughtSoFar.ts`; its notice, error row and help are `features/ingest/Refused.tsx`.
 - **First-launch setup**: `features/onboarding/Onboarding.tsx`. `useStartup` reads the store and
   decides the steps with `decideOnboarding` (`hooks/usePrefs.ts`, the migration rule).
 - **Queue**: the model is `features/queue/queueModel.ts` (pure, unit-tested); the player hook owns

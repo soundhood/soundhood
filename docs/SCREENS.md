@@ -353,24 +353,40 @@ network, a private or removed video), nor a title that holds such words.
 
 - **The notice.** A bar above the player stays, on the PC and the phone, on every screen: **YouTube refused the download**.
   With a VPN on: "Your VPN is on, and YouTube often refuses VPN addresses. Turn it off and the download goes on by itself, or
-  wait: next try in 15 minutes." With it off, or when the app cannot tell: "YouTube is refusing this connection for now. Next
-  try in 15 minutes." The minutes count down. **Try now**, **Stop** and **Why?**. It covers no song and no button, and sheets
-  lie over it. Settings shows the same as an error row with Copy log, and so does Links waiting, where the link says it too.
-  yt-dlp's own lines are in the log.
-- **When it goes on.** When a VPN that was on is off (seen within about 8 seconds; off for a moment, as when it connects
-  again, is not enough), after 15, then 30, then 60 minutes, or with Try now. At most three tries by itself; Try now does not
+  wait: next try in 15 minutes." (On the phone "A VPN or an app like one is on": Android counts some ad blockers and
+  firewalls too.) With it off, or when the app cannot tell: "YouTube is refusing this connection for now. Next
+  try in 15 minutes." When a VPN was on and the app can no longer tell, also "VPN off? Press Try now." The minutes count
+  down. **Try now**, **Stop** and **Why?**. It covers no song and no button, and sheets lie over it; refused while one is open,
+  a toast over the sheet says that the download waits, with **Why?**. Settings shows the same as an error row with Copy log,
+  and so does Links waiting, where the link says it too. On the phone its text is one line in the full player and while the
+  search field has the focus. yt-dlp's own lines are in the log.
+- **When it goes on.** When a VPN that was on has been off for 9 to 13 seconds (off for some seconds, as when it connects
+  again or goes to another country, is not enough; after about 4 the notice says "The VPN is off. The download goes on in a few
+  seconds."), after 15, then 30, then 60 minutes, or with Try now. At most three tries by itself; Try now does not
   count and leaves the wait as long as it was. Then **YouTube still refuses**, "Try again later.", with **Retry** and **Close**.
+  A try by itself that meets no internet, as right after the PC woke up, waits on: "No internet just now. Next try in 2
+  minutes." It counts as one of the three. After Try now, no internet is an error as always.
 - **The link** is in the download queue meanwhile, with its folder and playlists, also one that Download on the PC started
-  without it. The rest of a queue that ran waits behind it and goes on after it. **Stop** leaves all of them in the queue.
+  without it. A try goes into the folder and the playlists the queue has for the link at that moment, so one queued again for
+  another folder goes there; queued again while a try runs that then works, the newer entry stays. The rest of a queue that ran
+  waits behind it and goes on after it. **Stop** leaves all of them in the queue.
   Closing the app too: at the next start nothing waits and nothing starts by itself.
+- **A playlist link that was half done.** The songs that came are in their folder and join the chosen playlists at once, and
+  the next tries leave them alone: what you change on them while it waits stays, and one you move does not come a second time. A
+  playlist chosen later gets them too. Into another folder, or asked for anew, all of it comes. A half done link of another
+  site is not tried again by itself. After the app was closed, nothing is known of what had come.
 - **What is pressed while a link waits.** Download for another link, Download queue and the Retry of another link all mean
   Try now: the link that waits is tried first, what was pressed comes after it. Queue only keeps the link. Removing the link
-  that waits ends the wait, and so do switching the downloader off and opening another music folder.
+  that waits ends the wait (a toast says how many links behind it are left in the queue), and so do switching the downloader
+  off and opening another music folder, which also ends "YouTube still refuses". A download that is refused and cannot wait is
+  an error row with Retry and Why?, and its link is in the queue unless you took it out.
 - **Nothing is locked.** Undo, edits, the clean-up, Enrich songs and the check of Proton Drive work as always. A try that meets
-  work that has to be alone starts when that is over ("next try when other work is done").
+  work that has to be alone, or the phone's downloader being updated, starts when that is over ("next try when other work is
+  done").
 - **Why?** opens a small help: what happens, and what helps: turn the VPN off for the download; choose another country; let
   the VPN leave out only the downloader (on the PC with its full path and **Copy**, on the phone the Soundhood app), with
-  what that means; or wait. An old downloader can be refused too: on the phone **Update** is there.
+  what that means; or wait. With the VPN off, waiting comes first. An old downloader can be refused too: on the phone
+  **Update** is there.
 
 ## Dialogs
 

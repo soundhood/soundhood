@@ -475,7 +475,10 @@ Pure functions. `args.rs` ports the current desktop argument list exactly (tests
 fixtures. `refusal.rs`: `refused_by_youtube(link, output)`, whether YouTube turned a download away: an `ERROR:` line of
 yt-dlp's own with a bot wall or a 429, about YouTube, and never a word of a path in it. The page decides in the app with the
 same rule (`app/src/refusal.ts`); `tools/screenshot/refusals.json` holds both. The apostrophe of "you're" may be any sign or
-missing. `args.rs` asks for `--encoding utf-8`, so that the PC's lines, names in other letters among them, come whole. `files.rs` says which files a download brought: `Claim::begin(dir)` before the helper starts, `line` for each
+missing. `args.rs` asks for `--encoding utf-8`, so that the PC's lines, names in other letters among them, come whole. `record.rs`: the songs a link has brought, in the
+form of yt-dlp's download archive (`--download-archive`, only when the page asks for it, `DownloadArgs::record`): the next
+try of a link YouTube refused half way leaves them alone. The file lives only while yt-dlp runs. The phone's
+`DownloadRecord.kt` is the same (`tools/lint/download-record.test.mjs`). `files.rs` says which files a download brought: `Claim::begin(dir)` before the helper starts, `line` for each
 line it prints, `files` at its end: the audio names that were not there, and those the helper says it wrote. File times
 only order them. The phone's `DownloadFiles.kt` is the same rule; `tools/lint/download-lines.test.mjs` compares the lists.
 
@@ -686,7 +689,7 @@ Unchanged names and shapes (the UI keeps calling them exactly as today):
 `delete_track {args:{path, libraryDir}}` → void · `write_tags {args:{path, libraryDir, title, artist}}` → `Track` ·
 `read_file_bytes {path}` → raw bytes · `cover_art {path}` → raw bytes · `queue_read {libraryDir}` → string ·
 `queue_write {libraryDir, json}` → void · `platform` → string ·
-`ytdlp_download_audio {args:{url, libraryDir, targetFolder, playlist}}` + events `ytdlp:stdout|stderr|files|done` ·
+`ytdlp_download_audio {args:{url, libraryDir, targetFolder, playlist, done}}` + events `ytdlp:stdout|stderr|files|record|done` ·
 `vpn_state` → `"on" | "off" | "unknown"` · `downloader_path` → string (the PC's yt-dlp in use, shown and never logged).
 
 Behaviour behind the same shapes:
@@ -708,9 +711,14 @@ Behaviour behind the same shapes:
 - channel links are refused by `ytdlp::args::is_channel_link` (core), called by the desktop host before it creates
   the target folder and by the plugin's `check_download`, with `args::CHANNEL_REFUSED` as the one sentence; the UI's
   `isChannelLink` is a port held to the same vectors (`tools/screenshot/channel-links.json`). Kotlin has no copy.
+- `done` of a download: the songs its link brought already, as lines of yt-dlp's record ("youtube <id>"), or null (no record
+  is kept: every link that is not YouTube's, where one id may name two songs). `ytdlp:files` comes at every end, also a failed
+  one, and `ytdlp:record` (the lines after it) when `done` was a list; both before `ytdlp:done`. The phone's `download` takes
+  the same `done` and answers with `done`; an end with an error of yt-dlp's own is an answer with `error`, its words, and what
+  came before it.
 - `vpn_state` sends nothing. On Windows it asks for the adapter the best route to a public address goes through: of kind 53
-  (WireGuard, Wintun) or 131 (tunnel), or with the driver of a known VPN, it is `on`; of kind 23 (PPP) only when a real card
-  is online under it; a real card, and the software cards of Hyper-V, WSL, Docker, VirtualBox and VMware, are `off`; the rest
+  (WireGuard, Wintun) or 131 (tunnel), or with the driver of a known VPN, it is `on`; of kind 23 (PPP) only when another
+  card of the PC's is online under it; a real card, and the software cards of Hyper-V, WSL, Docker, VirtualBox and VMware, are `off`; the rest
   is `unknown`. On Android: whether the app's active network has `TRANSPORT_VPN`. Elsewhere `unknown`. No name is kept. The
   page asks only after a refusal, and every 3 seconds while a link waits.
 

@@ -541,7 +541,8 @@ new, so its action ignores presses for 400 ms then too. `role="status"`.
 
 **NoticeBar.** For something that goes on for a while and needs to be seen (a download that waits): docked in the shell between
 the main area and the player, on `--bg-1` with a 3 px `--warn` bar on its left, an icon, a title (body-strong), a line or two
-(body-sm, `--fg-1`) and small buttons, on the phone in a row of their own. It takes room of its own, so it covers nothing;
+(body-sm, `--fg-1`) and small buttons, in a row of their own when it is narrower than 640 px. On the phone its text is one line
+in the full player and while a text field of the main area has the focus. It takes room of its own, so it covers nothing;
 sheets, lists and menus lie over it, toasts float above it. At most half the shell's height, then it scrolls. No aqua fill:
 its one link ("Why?") is aqua text. A named region; a hidden `role="status"` beside it speaks it once, and again only when it
 says something new, never for a countdown. Its buttons follow the toasts' press guard. When it goes with the focus in it, the

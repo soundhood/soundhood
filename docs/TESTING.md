@@ -145,7 +145,8 @@ It has three parts, all in `tools/screenshot/` (the spec table is in
   said) and `core/src/sync/` (which files count, odd lists, the comparing, a changed file, the states) have their
   tests beside them. `check.spec.mjs` runs the screen. rclone itself is not run by a test.
 - **A download YouTube refused.** What counts as one: one list, `tools/screenshot/refusals.json`, over both rules. The waiting
-  with a fake clock: `app/src/lib/refusedWait.test.ts`. The VPN rule over made-up adapters: `app/src-tauri/src/vpn.rs`, and
+  with a fake clock: `app/src/lib/refusedWait.test.ts`. What a half done link brought: `app/src/lib/broughtSoFar.test.ts`, and
+  both hosts' side of it in `tools/lint/download-record.test.mjs`. The VPN rule over made-up adapters: `app/src-tauri/src/vpn.rs`, and
   the phone's answer in `tools/lint/vpn.test.mjs`. The screens: `refused.spec.mjs`. No test contacts YouTube or changes a VPN.
 - **Choosing the music folder.** `folder.spec.mjs` runs both screens on every size over a mocked picker (picked,
   closed, refused, missing, the path typed, keyboard and focus, a folder that cannot be read, a read that

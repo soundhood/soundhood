@@ -208,13 +208,16 @@ other. Run Enrich songs on both.
 YouTube sometimes thinks your connection is a robot and says no. This happens often with a VPN, because many people share its
 address. It comes and goes. The app shows a bar above the player that stays, and tries again by itself.
 
-- **VPN on:** turn it off. The download goes on by itself after a few seconds. Turn the VPN on again when it is done.
+- **VPN on:** turn it off and leave it off. After about 10 seconds the download goes on by itself. Turn the VPN on again when
+  it is done.
 - **VPN off:** wait. The app tries again after 15, 30 and 60 minutes. **Try now** tries at once, **Stop** ends the waiting.
 - **Keep the VPN on:** choose another country in it, then press **Try now**. Or tell the VPN to leave out only the downloader.
   Many VPNs call this split tunneling. Press **Why?**: on the PC it shows the program to choose, with **Copy**. On the phone
   choose the Soundhood app. YouTube and your internet provider then see your home address for downloads.
 
 The link stays in the download queue the whole time, also when you close the app. You can play, edit and undo as always.
+If a playlist link was half done, its first songs are already there. Change or move them as you like: the next try brings only
+the rest, as long as you do not close the app.
 
 ## Clean up song files
 
