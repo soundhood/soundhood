@@ -103,6 +103,8 @@ Owner tests are described in [OWNER_TESTS](OWNER_TESTS.md).
 | Delete, skipped rows and undo reports show the file's name | not the title | no | 2026-12-03 |
 | A video that has only the 4:3 picture gives a cover with black bars | left for the cover lookups | no | 2026-12-03 |
 | One screen test (a new download is enriched after it was filed) failed once in eleven runs at 1920x1080 | looks like timing | no | 2026-12-03 |
+| Very loud songs with a strong equalizer setting may crackle a little | no tone gets louder, but a song's peaks can still go 1 to 5 dB over full scale with harsh test signals; nobody has listened. If it is heard: turn everything down 2 to 3 dB more, or add a limiter (owner test 44) | yes | 2026-12-03 |
+| The equalizer's sound was measured in the real WebView2 before its last fixes | the fixes are tested in Playwright's Chromium; the PC's media keys with it on were not pressed (owner test 43) | yes | 2026-12-03 |
 | A real refusal, a VPN turned off on both devices, split tunneling with the shown path (owner test 40) | tried with made-up answers only | yes | 2026-12-03 |
 | The record of a half done playlist on a phone | its Kotlin compiles; tried with real yt-dlp on the PC only | yes | 2026-12-03 |
 | The record of a half done playlist is forgotten when the app is closed | Download queue then writes the tags of the first songs again, as a download always did | no | 2026-12-03 |

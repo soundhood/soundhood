@@ -248,3 +248,10 @@ re-litigated; later entries may refine them. Newest phase at the bottom of each 
 | 2026-12-03 | The message is a docked bar, not a toast. | it can stay an hour and must cover nothing | `refused.spec.mjs` |
 | 2026-12-03 | PC: yt-dlp gets `--encoding utf-8`. | it printed names in the local code page and lost letters | real yt-dlp offline |
 | 2026-12-03 | Settings: chips that go to a group, a card per group, Tools split into Song tools and Log. | owner: hard to find a setting | `settings.spec.mjs` |
+| 2026-12-03 | The equalizer's Web Audio exists only once it is on and a song plays; a song goes in only once the context runs. | music must never play silently | `sound.test.ts`, `equalizer.spec.mjs` |
+| 2026-12-03 | A context that stops for good is left behind with its audio element; a fresh element takes over, without the equalizer. | an element cannot be taken back out of a context | real WebView2, `equalizer.spec.mjs` |
+| 2026-12-03 | PC: the element asks with CORS only from the first time the equalizer is on. A file refused that way plays from its bytes; if those cannot be read either, as before and without it. | with the equalizer off nothing changes; the music must go on | real WebView2, `equalizer.spec.mjs` |
+| 2026-12-03 | Turned down by the real response of all bands together, rounded up to 0.1 dB. No extra margin and no limiter. | neighbouring bands add up; a margin or a limiter changes the sound of every song | `sound.test.ts` |
+| 2026-12-03 | A change that turns the sound down moves the gain first and the bands after it; the other way round when it gets louder; up to 180 ms. | review: a jump between settings was 4 dB too loud on its way | `sound.test.ts` |
+| 2026-12-03 | Own presets come first in the list. Custom stays in the list once a slider was moved. Replacing one needs its button, never Enter; deleting the one in use goes to Flat, with Undo. | nothing made by hand is lost by a quick press | `settings.test.ts`, `equalizer.spec.mjs` |
+| 2026-12-03 | On tablet and PC the equalizer's button is in the player bar only. | one button is enough | `equalizer.spec.mjs` |

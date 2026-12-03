@@ -9,6 +9,7 @@ phase's number, and only Phase 7 sets 1.0.0 ([DEV](docs/DEV.md#versions-and-rele
 
 | Version | Phase | Tagged |
 |---|---|---|
+| 0.3.9 | an equalizer | not tagged yet |
 | 0.3.8 | downloads that YouTube refuses wait and go on by themselves, a clearer Settings | not tagged yet |
 | 0.3.7 | real genres with lookups, titles and artists of songs from videos | not tagged yet |
 | 0.3.6 | playlist covers, folder picker on the phone, Check Proton Drive | not tagged yet |
@@ -23,6 +24,12 @@ phase's number, and only Phase 7 sets 1.0.0 ([DEV](docs/DEV.md#versions-and-rele
 | 0.1.0 | the app before the rebuild | never tagged |
 
 ## [Unreleased]
+
+## [0.3.9]
+
+### Added
+
+- Equalizer: ten bands, thirteen presets, and your own presets. On the phone it is in Playing, on the PC in the bar at the bottom, and on both in Settings, Sound. When bands are raised the sound is turned down so that it does not crackle (a very loud song may still a little, with strong settings). Off means the music sounds as it is recorded.
 
 ## [0.3.8]
 

@@ -262,4 +262,25 @@ For the first try, copy a few songs to a folder of their own and open that folde
 42. **Settings.** Press each chip on top, then scroll by hand. Phone: the same, with large text.
     *Expected:* each chip goes to its group, and the chip of the group in view is the bright one.
 
+## 0.3.9: the equalizer
+
+43. **The equalizer on the PC.** Play a song, press the button with three sliders in the bar at the bottom, turn on
+    Use the equalizer, choose Bass boost, then Night. Click a slider and at once drag it; double click it. Press your
+    keyboard's play, pause and next keys. Close the app and open it again. Then turn it off, close the app, open it,
+    turn it on before anything plays and play a song.
+    *Expected:* the song goes on (a very short gap is normal); you hear each preset almost at once, without clicks; the
+    slider stays where you let go, a double click puts it to zero; the keys work; everything is as you left it.
+
+44. **Loud.** PC and phone: your loudest song at high volume, the 31 slider all the way up, then Night, then Small
+    speakers.
+    *Expected:* no crackle. Say so if you hear one, and with which song and preset.
+
+45. **The equalizer on the phone.** Open Playing, press the same button, turn it on, choose Rock, drag a slider. Lock the
+    phone for 15 minutes. Pause for 10 minutes, then Play from the lock screen. Take a call while music plays. Connect
+    Bluetooth headphones in the middle of a song. Edit the tags of the song that plays.
+    *Expected:* only that slider moves and the sheet stays; the songs go on one after another, always with sound.
+
+46. **Own presets.** Save as "Mine", move a slider, Save as "Mine" again, then delete it and press Undo.
+    *Expected:* it asks before it replaces; Undo brings it back.
+
 When a test fails, open Settings, Log, **Copy log** on that device and send the log with the test number.
