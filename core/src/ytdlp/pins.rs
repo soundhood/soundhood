@@ -5,9 +5,9 @@
 //! yt-dlp release as long as that release's own `SHA2-256SUMS` verifies. Deno is pinned to one
 //! release (its hash rarely changes) and verified against both the pin and its `.sha256sum` file.
 //!
-//! Sources (read 2026-10-27):
-//! - https://api.github.com/repos/yt-dlp/yt-dlp/releases/latest (tag 2026.10.26)
-//! - https://github.com/yt-dlp/yt-dlp/releases/download/2026.10.26/SHA2-256SUMS
+//! Sources (read 2026-10-27 where no other day is named):
+//! - https://api.github.com/repos/yt-dlp/yt-dlp/releases/latest (tag 2026.11.23, read 2026-12-03)
+//! - https://github.com/yt-dlp/yt-dlp/releases/download/2026.11.23/SHA2-256SUMS (read 2026-12-03)
 //! - https://api.github.com/repos/denoland/deno/releases/latest (tag v2.9.8)
 //! - https://github.com/denoland/deno/releases/download/v2.9.8/deno-<triple>.zip.sha256sum
 
@@ -16,7 +16,7 @@
 pub const MIN_YTDLP_VERSION: &str = "2026.10.26";
 
 /// The yt-dlp release fetched on first enable.
-pub const YTDLP_BOOTSTRAP_VERSION: &str = "2026.10.26";
+pub const YTDLP_BOOTSTRAP_VERSION: &str = "2026.11.23";
 
 /// The deno release used as yt-dlp's JavaScript runtime on desktop.
 pub const DENO_VERSION: &str = "2.9.8";
@@ -49,37 +49,37 @@ pub const YTDLP_BOOTSTRAP: &[PinnedAsset] = &[
   PinnedAsset {
     triple: "x86_64-pc-windows-msvc",
     name: "yt-dlp.exe",
-    sha256: "f5389d3698ecde4ef06f4e6b1ce0294fe9ac1396228c8990b8d3416d6d177a7d",
+    sha256: "622ed48023cac1daa52a3bf3a6ac38f03514de214b5f0fa069389fd0f6d17e5c",
     exe_sha256: None,
   },
   PinnedAsset {
     triple: "aarch64-pc-windows-msvc",
     name: "yt-dlp_arm64.exe",
-    sha256: "0066dbac3c124028e2dcae2a197fccee33cd91f456313d24f7af89fd54590e98",
+    sha256: "9bb324203d02970b70dab6c9f6a48bd5ff185db7859d562cdacd1dc655ccb72a",
     exe_sha256: None,
   },
   PinnedAsset {
     triple: "x86_64-unknown-linux-gnu",
     name: "yt-dlp_linux",
-    sha256: "767ba9dce7052aa196f8b12652f433d76de128ba168966fa84b6394d5e6c6795",
+    sha256: "249ddb058234276bc449b9cd9492aad9f133bda5923c61a9e39983ae114ef17d",
     exe_sha256: None,
   },
   PinnedAsset {
     triple: "aarch64-unknown-linux-gnu",
     name: "yt-dlp_linux_aarch64",
-    sha256: "e87e9533e89fe5889abaa21f5114dfe7756d6aa6219b83551add04d48b18e483",
+    sha256: "fb847a2e4a9ddc8cf5fcfb4bb7f42ba8969ecf72068def0278074f9d300bd13c",
     exe_sha256: None,
   },
   PinnedAsset {
     triple: "x86_64-apple-darwin",
     name: "yt-dlp_macos",
-    sha256: "0f922c15ccc0b83eefa1c8bc9104e434318c4bf16e408e1ee93b7745a6efe0aa",
+    sha256: "57654854886d0398a798895aadf5173e2749fbb5e249b9f3728022ab376e11fb",
     exe_sha256: None,
   },
   PinnedAsset {
     triple: "aarch64-apple-darwin",
     name: "yt-dlp_macos",
-    sha256: "0f922c15ccc0b83eefa1c8bc9104e434318c4bf16e408e1ee93b7745a6efe0aa",
+    sha256: "57654854886d0398a798895aadf5173e2749fbb5e249b9f3728022ab376e11fb",
     exe_sha256: None,
   },
 ];
