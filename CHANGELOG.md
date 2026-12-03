@@ -9,7 +9,7 @@ phase's number, and only Phase 7 sets 1.0.0 ([DEV](docs/DEV.md#versions-and-rele
 
 | Version | Phase | Tagged |
 |---|---|---|
-| 0.3.10 | the equalizer in the playing song's menu | not tagged yet |
+| 0.3.10 | the equalizer in the playing song's menu, longer lock screen controls on the phone | not tagged yet |
 | 0.3.9 | an equalizer | not tagged yet |
 | 0.3.8 | downloads that YouTube refuses wait and go on by themselves, a clearer Settings | not tagged yet |
 | 0.3.7 | real genres with lookups, titles and artists of songs from videos | not tagged yet |
@@ -31,6 +31,10 @@ phase's number, and only Phase 7 sets 1.0.0 ([DEV](docs/DEV.md#versions-and-rele
 ### Added
 
 - The equalizer is also in the three dots menu of the Playing screen, on the phone, the tablet and the PC.
+
+### Changed
+
+- Phone: the controls on the lock screen and in the notifications stay for 2 hours after a pause (they stayed 10 minutes).
 
 ## [0.3.9]
 

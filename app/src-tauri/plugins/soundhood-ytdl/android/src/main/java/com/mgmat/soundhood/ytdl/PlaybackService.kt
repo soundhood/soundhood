@@ -202,13 +202,19 @@ class PlaybackService : Service() {
   }
 
   private fun goForeground(now: NowPlaying) {
+    if (!toForeground(now)) stopSelf()
+  }
+
+  /** False when Android does not allow it now. */
+  private fun toForeground(now: NowPlaying): Boolean {
     val type = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK else 0
     try {
       ServiceCompat.startForeground(this, NOTIFICATION_ID, notification(now), type)
       inForeground = true
+      return true
     } catch (e: Exception) {
       Log.e(TAG, "not allowed to run in the foreground", e)
-      stopSelf()
+      return false
     }
   }
 
@@ -265,6 +271,9 @@ class PlaybackService : Service() {
   /** Hands a press to the page. The phone may be about to sleep: awake long enough for it to act. */
   private fun ask(what: String, positionMs: Long? = null) {
     wake?.let { if (!it.isHeld) it.acquire(AWAKE_BETWEEN_MS) }
+    // Android 16 counts a session paused for 10 minutes as left and may take the service out of the foreground. A press
+    // on its controls allows it back for some seconds; the page needs it there before it starts the song (audio focus).
+    if (what != PAUSE) shown?.let { toForeground(it) }
     onAsk?.invoke(what, positionMs)
   }
 
@@ -300,7 +309,8 @@ class PlaybackService : Service() {
     private const val WHAT = "what"
     private const val AWAKE_PLAYING_MS = 15 * 60 * 1000L
     private const val AWAKE_BETWEEN_MS = 30 * 1000L
-    private const val STAY_AFTER_PAUSE_MS = 10 * 60 * 1000L
+    /** The clock stands still while the phone sleeps: at least this long. */
+    private const val STAY_AFTER_PAUSE_MS = 2 * 60 * 60 * 1000L
 
     // What a press asks for (app/src/features/player/mediaActions.ts has the same words).
     private const val PLAY = "play"

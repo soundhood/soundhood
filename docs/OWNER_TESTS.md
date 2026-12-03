@@ -276,17 +276,21 @@ For the first try, copy a few songs to a folder of their own and open that folde
     *Expected:* no crackle. Say so if you hear one, and with which song and preset.
 
 45. **The equalizer on the phone.** Open Playing, press the same button, turn it on, choose Rock, drag a slider. Lock the
-    phone for 15 minutes. Pause for 10 minutes, then Play from the lock screen. Take a call while music plays. Connect
+    phone for 15 minutes. Pause for 8 minutes, then Play from the lock screen. Take a call while music plays. Connect
     Bluetooth headphones in the middle of a song. Edit the tags of the song that plays.
     *Expected:* only that slider moves and the sheet stays; the songs go on one after another, always with sound.
 
 46. **Own presets.** Save as "Mine", move a slider, Save as "Mine" again, then delete it and press Undo.
     *Expected:* it asks before it replaces; Undo brings it back.
 
-## 0.3.10: the equalizer in the menu
+## 0.3.10: the equalizer in the menu, longer pauses
 
 47. **The equalizer in the menu.** Phone and PC: open Playing, press the three dots, press Equalizer, change the preset,
     close it.
     *Expected:* the equalizer opens over the song's page and closing it leaves you there.
+
+48. **A long pause on the phone.** Play a song, lock the phone, pause from the lock screen, wait 20 minutes, press Play on the
+    lock screen. Another time wait an hour, and press your headphones' button.
+    *Expected:* the controls are still there, and the song goes on with sound.
 
 When a test fails, open Settings, Log, **Copy log** on that device and send the log with the test number.
