@@ -18,6 +18,9 @@ pub struct YtDlpArgs {
   /// A playlist link downloads every entry (the UI sets this for pure playlist URLs).
   #[serde(default)]
   playlist: bool,
+  /// The songs this link brought already (core `ytdlp::record`): they are left alone. None: no record is kept.
+  #[serde(default)]
+  done: Option<Vec<String>>,
 }
 
 /// The phone's download is the soundhood-ytdl plugin's `download`; this command is desktop-only.
@@ -33,6 +36,23 @@ pub async fn ytdlp_download_audio(_app: AppHandle, _args: YtDlpArgs) -> Result<(
 #[tauri::command]
 pub async fn ytdlp_download_audio(app: AppHandle, args: YtDlpArgs) -> Result<(), String> {
   desktop::start(app, args)
+}
+
+/// The full path of the downloader in use, for a VPN that is told to leave it out ("Why?" at a refusal). Shown only.
+#[cfg(desktop)]
+#[tauri::command]
+pub async fn downloader_path(app: AppHandle) -> Result<String, String> {
+  use tauri::Manager;
+  let home = crate::state::home_dir(&app);
+  let sidecars = crate::sidecar::resolve(app.path().app_data_dir().ok().as_deref(), home.as_deref())?;
+  Ok(sidecars.ytdlp.path.to_string_lossy().into_owned())
+}
+
+/// On the phone it is the app itself that the VPN leaves out.
+#[cfg(mobile)]
+#[tauri::command]
+pub async fn downloader_path(_app: AppHandle) -> Result<String, String> {
+  Err("The phone's downloader is inside the app.".into())
 }
 
 /// A target folder is a single folder NAME under the library root, never a path.
@@ -74,6 +94,7 @@ mod desktop {
   use crate::state::{home_dir, reason};
   use soundhood_core::ytdlp::args::{build, DownloadArgs};
   use soundhood_core::ytdlp::files::Claim;
+  use soundhood_core::ytdlp::record;
   use std::path::PathBuf;
   use tauri::{AppHandle, Emitter, Manager};
   use tauri_plugin_shell::process::CommandEvent;
@@ -113,12 +134,14 @@ mod desktop {
       let _ = app.emit("ytdlp:stdout", "[soundhood] using cookies: <app config>/cookies.txt");
     }
 
+    let record = args.done.as_deref().and_then(|done| begin_record(&app, done));
     let argv = build(&DownloadArgs {
       url,
       playlist: args.playlist,
       deno: sidecars.deno.path.clone(),
       ffmpeg: sidecars.ffmpeg.as_ref().map(|f| f.path.clone()),
       cookies,
+      record: record.clone(),
       out_dir: out_dir.clone(),
     })
     .map_err(reason)?;
@@ -154,7 +177,7 @@ mod desktop {
           CommandEvent::Terminated(payload) => {
             let code = payload.code.unwrap_or(1);
             // Tell the UI which files this download produced: the new ones in the target folder, and those
-            // yt-dlp says it wrote over. Always before `ytdlp:done`, also when it failed: a playlist link with one
+            // yt-dlp says it wrote over. Always before `ytdlp:done`, as is its record, also when it failed: a playlist link with one
             // video that is gone ends with an error, and the other songs are there.
             let files: Vec<String> = claim
               .files()
@@ -162,6 +185,11 @@ mod desktop {
               .map(|p| p.to_string_lossy().to_string())
               .collect();
             let _ = app.emit("ytdlp:files", files);
+            if let Some(record) = &record {
+              let text = std::fs::read_to_string(record).unwrap_or_default();
+              let _ = std::fs::remove_file(record);
+              let _ = app.emit("ytdlp:record", record::lines(&text));
+            }
             let _ = app.emit("ytdlp:done", code);
           }
           _ => {}
@@ -170,6 +198,15 @@ mod desktop {
     });
 
     Ok(())
+  }
+
+  /// The record's file, written for one download. Without it the download goes on as one with no record.
+  fn begin_record(app: &AppHandle, done: &[String]) -> Option<PathBuf> {
+    let dir = app.path().app_cache_dir().ok()?;
+    std::fs::create_dir_all(&dir).ok()?;
+    let file = dir.join(format!("download-record-{}.txt", std::process::id()));
+    std::fs::write(&file, record::text(done)).ok()?;
+    Some(file)
   }
 }
 

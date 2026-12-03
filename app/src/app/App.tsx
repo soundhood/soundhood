@@ -52,6 +52,8 @@ function AppRoot() {
   // Why downloads, sync and edits may not start now: song files are being cleaned up or enriched, or put
   // back by the undo of either. "" when they may.
   const busyRef = useRef("");
+  // The phone's downloader is being updated or checked (useProton says it).
+  const helperBusyRef = useRef(false);
   // "Enrich new downloads", for the downloads (useNewSongs fills it in).
   const newSongsRef = useRef(NO_NEW_SONGS);
   // The download or the sync an undo of many files waits for, "" when none runs.
@@ -93,6 +95,7 @@ function AppRoot() {
     setDlLogs: log.setDlLogs,
     appendLog: log.appendLog,
     busyRef,
+    helperBusyRef,
     newSongsRef,
   });
   const playlists = usePlaylists({
@@ -139,6 +142,7 @@ function AppRoot() {
     setDlLogs: log.setDlLogs,
     appendLog: log.appendLog,
     busyRef,
+    helperBusyRef,
   });
   const { downloadTaken } = dl;
   const { checkingNow } = proton;

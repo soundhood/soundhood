@@ -1,10 +1,11 @@
-// Settings, YouTube: the downloader switch, and while it is on: the last failed download (an error
-// row with Copy log and Retry), a link field with Add and Paste (both open "Where should this go?"),
+// Settings, YouTube: the downloader switch, and while it is on: the last failed download, or the one that
+// waits after YouTube refused it (an error row with Copy log and what can be pressed), a link field with Add and Paste (both open "Where should this go?"),
 // the download queue and the links waiting, and on the phone the in-app helper's version with
 // Update and the network check (the PC's helper ships with the installer), shown only once startup
 // has read the stored switch.
 import { Button, ErrorRow, SettingGroup, SettingRow, SwitchRow, TextField, ValueRow } from "../../design";
 import { useApp } from "../../app/context";
+import { HelperRow, RefusedRow } from "./Refused";
 
 export function YouTubeGroup({ onShowLinks }: { onShowLinks: () => void }) {
   const { isMobile, dl, proton, log, prefs } = useApp();
@@ -27,7 +28,16 @@ export function YouTubeGroup({ onShowLinks }: { onShowLinks: () => void }) {
       />
       {prefs.downloader && (
         <>
-          {dl.failure && <ErrorRow title={dl.failure.title} detail={dl.failure.detail} onCopyLog={() => void log.copyLog()} onRetry={dl.failure.retry} />}
+          <RefusedRow />
+          {dl.failure && dl.failure.url !== dl.refused.view?.url && (
+            <ErrorRow title={dl.failure.title} detail={dl.failure.detail} onCopyLog={() => void log.copyLog()} onRetry={dl.failure.retry}>
+              {dl.failure.refused && (
+                <Button small variant="link" onClick={dl.refused.openHelp}>
+                  Why?
+                </Button>
+              )}
+            </ErrorRow>
+          )}
           <SettingRow label="Download a link" help="Then choose its folder and playlists" stacked>
             <div className="SettingRow-inline">
               <TextField
@@ -62,11 +72,7 @@ export function YouTubeGroup({ onShowLinks }: { onShowLinks: () => void }) {
               then `downloader` is its default, not a choice), so nothing here can be tapped before. */}
           {isMobile && prefs.loaded && (
             <>
-              <SettingRow label="Download helper" help={proton.ytdlpVersion ? `yt-dlp ${proton.ytdlpVersion}` : "Reading its version"}>
-                <Button small onClick={() => void proton.updateYtdlp()} disabled={helperBusy}>
-                  {proton.ytdlpBusy ? "Updating" : "Update"}
-                </Button>
-              </SettingRow>
+              <HelperRow help={proton.ytdlpVersion ? `yt-dlp ${proton.ytdlpVersion}` : "Reading its version"} />
               <SettingRow label="Network check" help="Can the helper reach YouTube? The result goes to the log.">
                 <Button small onClick={() => void proton.netcheck()} disabled={helperBusy}>
                   Check

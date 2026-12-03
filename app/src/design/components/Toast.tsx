@@ -46,11 +46,11 @@ import {
   type RefObject,
 } from "react";
 import { cssVars } from "../lib/cx";
-import { focusMainArea } from "../lib/dom";
+import { dockHeight } from "../lib/dock";
+import { useFocusWhenGone } from "../lib/focusWhenGone";
 import { controlsAtToasts } from "../lib/layers";
 import { addToast, type ToastEntry } from "../lib/toastList";
 import { Button } from "./Button";
-import { refocusTopLayer } from "./Sheet";
 
 export interface ToastOptions {
   text: string;
@@ -126,12 +126,13 @@ export function useToast(): ToastApi {
 export function ToastViewport() {
   const ctx = useContext(ToastContext);
   const inTheWay = useSyncExternalStore(controlsAtToasts.subscribe, controlsAtToasts.now);
+  const dock = useSyncExternalStore(dockHeight.subscribe, dockHeight.now);
   if (!ctx) return null;
   const toasts = inTheWay ? ctx.toasts.filter((t) => !t.persistent) : ctx.toasts;
-  // What places a toast: the toasts in the stack, in order, and their words (their height).
-  const stack = toasts.map((t) => `${t.id} ${t.text}`).join(" | ");
+  // What places a toast: the docked notice under them, and the toasts in the stack, in order, and their words (their height).
+  const stack = [dock, ...toasts.map((t) => `${t.id} ${t.text}`)].join(" | ");
   return (
-    <div className="Toasts" role="status" aria-live="polite">
+    <div className="Toasts" role="status" aria-live="polite" style={dock ? cssVars({ "--dock-h": `${dock}px` }) : undefined}>
       {toasts.map((t) => (
         <ToastItem key={t.id} toast={t} stack={stack} dismiss={() => ctx.api.dismiss(t.id)} />
       ))}
@@ -247,7 +248,7 @@ function swallow(e: Event) {
  * another toast or behind; and for SETTLE_MS any press where it was reaches nothing behind it, such
  * as the song row it covered.
  */
-function shield(box: DOMRect) {
+export function shield(box: DOMRect) {
   const now = performance.now();
   shields.push({ box, until: now + SETTLE_MS });
   sequenceUntil = now + SEQUENCE_MAX_MS;
@@ -276,22 +277,8 @@ function ToastItem({ toast, stack, dismiss }: ToastItemProps) {
   const expire = useEffectEvent(dismiss);
   const held = hovered || focused || !!toast.persistent;
 
-  // Gone with the focus in it (its action pressed): the focus goes to the sheet or setup on top,
-  // else to where the screen starts, never to the page. The clean-up runs before its element
-  // leaves the page, so the focus is still inside then.
-  useLayoutEffect(() => {
-    const el = box.current;
-    return () => {
-      if (!el?.contains(document.activeElement)) return;
-      queueMicrotask(() => {
-        // Still in the page: not gone (React's StrictMode runs an effect's cleanup once at mount).
-        if (el.isConnected) return;
-        const now = document.activeElement;
-        if (now && now !== document.body) return;
-        if (!refocusTopLayer()) focusMainArea();
-      });
-    };
-  }, []);
+  // Gone with the focus in it (its action pressed): the focus is handed on.
+  useFocusWhenGone(box);
 
   // Its 4 s start again when its words change or a notice of its key is shown again (toast.at).
   useEffect(() => {

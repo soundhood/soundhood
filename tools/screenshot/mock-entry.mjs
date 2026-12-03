@@ -34,9 +34,11 @@ const FIXTURE_ROOT =
  * - `proton`: what proton_status answers; `protonLoginError`: the reason the next proton_login is refused with;
  * - `downloads`: every ytdlp_download_audio call (desktop), `phoneDownload`: the next phone result;
  * - `downloadError`: a reason the next ytdlp_download_audio call is refused with, a plain string as
- *   the host's start errors arrive;
+ *   the host's start errors arrive; `phoneDownloadError`: what the phone's downloads fail with while it is set;
  * - `newTitles`: { rel: { title, artist? } } a download of that file corrects (download_titles); `newTitlesError`: the
  *   reason it is refused with; `titleCalls`: every call; `heldTitles`: how often it still finds its files in use;
+ * - `vpn`: what vpn_state answers, `vpnLooks` how often it was asked; `downloaderPath`: the downloader's full path;
+ * - `updates`: how often the phone's Update ran; with `holdUpdate` it runs until the test calls finishUpdate();
  * - `history`: the journal behind last_change / undo_last / undo_batch (core/CONTRACT.md "Host IPC"),
  *   newest last; it starts empty, so the baselines have nothing to undo; `undone`: the batch ids
  *   undone so far (undo_batch refuses them again, as the core does);
@@ -73,6 +75,11 @@ const mock = {
   newTitlesError: "",
   titleCalls: [],
   heldTitles: 0,
+  phoneDownloadError: "",
+  vpn: "unknown",
+  vpnLooks: 0,
+  updates: 0,
+  downloaderPath: "C:\\Users\\user\\AppData\\Local\\Soundhood\\yt-dlp.exe",
   sideFailure: "",
   history: [],
   undone: [],
@@ -455,14 +462,20 @@ function answer(cmd, args) {
         throw reason;
       }
       return null;
+    case "vpn_state":
+      mock.vpnLooks++;
+      return mock.vpn;
+    case "downloader_path":
+      return mock.downloaderPath;
     case "plugin:soundhood-ytdl|download":
       mock.downloads.push(structuredClone(args.args));
       // Held: the download runs until the test calls __soundhoodMock.finishPhoneDownload().
       if (mock.holdPhoneDownload) {
-        return new Promise((resolve) => {
-          mock.finishPhoneDownload = () => resolve(structuredClone(mock.phoneDownload));
+        return new Promise((resolve, refuse) => {
+          mock.finishPhoneDownload = () => (mock.phoneDownloadError ? refuse(mock.phoneDownloadError) : resolve(structuredClone(mock.phoneDownload)));
         });
       }
+      if (mock.phoneDownloadError) throw mock.phoneDownloadError;
       return structuredClone(mock.phoneDownload);
     case "plugin:soundhood-ytdl|cancel":
       mock.cancels.push(structuredClone(args.args));
@@ -497,6 +510,11 @@ function answer(cmd, args) {
       return check.proton_check(args.args);
     case "plugin:soundhood-ytdl|proton_check_stop":
       return check.proton_check_stop();
+    case "plugin:soundhood-ytdl|ytdlp_update": {
+      mock.updates++;
+      const answer = { status: "DONE", version: fx.ytdlpVersion };
+      return mock.holdUpdate ? new Promise((resolve) => (mock.finishUpdate = () => resolve(answer))) : answer;
+    }
     case "plugin:soundhood-ytdl|ytdlp_version":
       return { version: fx.ytdlpVersion };
     case "last_change":

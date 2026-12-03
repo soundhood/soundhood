@@ -112,6 +112,14 @@ was there already it writes its own again (title, artist, date and link) while t
 program holds is tried again by the page, a few times, while nothing else works on song files.
 Nothing more is asked of yt-dlp for it: the title, the channel and the library's own artists are enough to be certain.
 
+**A download YouTube refused** waits in the page (`app/src/lib/refusedWait.ts`: the clock, the VPN that goes off, at most three
+tries by itself; `app/src/hooks/refused.ts`: the queue and what the user presses). The host only says whether a VPN is on
+(`app/src-tauri/src/vpn.rs`, the plugin's `Vpn.kt`). The download slot is free while a link waits, so nothing else waits, and
+a try is one ordinary download start, into the folder and playlists the queue has for the link then. What a half done
+playlist link brought is kept in memory (`app/src/lib/broughtSoFar.ts`) and given to the downloader as its record, so that the
+next try leaves those songs alone. Nothing of it is stored but the link, in the queue. Nothing tries to get round the
+refusal: no other identity, no token, no proxy, no way past the VPN.
+
 **Which files a download brought** is decided by names, not by times: the folder is listed before the helper starts, and
 only new names and those the helper says it wrote over are its files (`core/src/ytdlp/files.rs`; `DownloadFiles.kt` on
 the phone). A song the app rewrites just before or during a download is not taken for one of them. An undo that rewrites

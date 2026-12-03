@@ -24,6 +24,8 @@ export interface ShellProps {
   main: ReactNode;
   /** Sidebar (rail on a tablet). */
   sidebar?: ReactNode;
+  /** Docked between the main area and the player (NoticeBar). */
+  notice?: ReactNode;
   /** Right pane content (desktop only; hidden under 600 px tall). */
   right?: ReactNode;
   /** Player bar (tablet and desktop). */
@@ -46,6 +48,7 @@ export interface ShellProps {
 export function Shell({
   main,
   sidebar,
+  notice,
   right,
   bar,
   bottom,
@@ -74,6 +77,7 @@ export function Shell({
           <main className="Shell-main">
             <div className="Shell-content">{main}</div>
           </main>
+          {notice != null && <div className="Shell-notice">{notice}</div>}
           {right != null && <div className="Shell-right">{right}</div>}
           {bar != null && <div className="Shell-bar">{bar}</div>}
           {bottom != null && <div className="Shell-bottom">{bottom}</div>}

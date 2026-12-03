@@ -45,6 +45,7 @@ describe("the phone's folder picker", () => {
     for (const source of [plugin, picker]) expect(source).not.toMatch(/takePersistableUriPermission|FLAG_GRANT_/);
     const manifest = read(`${PLUGIN}/android/src/main/AndroidManifest.xml`);
     expect([...manifest.matchAll(/uses-permission android:name="android\.permission\.(\w+)"/g)].map((m) => m[1]).sort()).toEqual([
+      "ACCESS_NETWORK_STATE", // vpn.test.mjs
       "FOREGROUND_SERVICE",
       "FOREGROUND_SERVICE_MEDIA_PLAYBACK",
       "INTERNET",

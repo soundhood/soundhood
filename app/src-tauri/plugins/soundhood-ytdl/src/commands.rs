@@ -256,6 +256,7 @@ mod tests {
       out_dir: out_dir.into(),
       playlist: false,
       id: "dl".into(),
+      done: None,
     }
   }
 

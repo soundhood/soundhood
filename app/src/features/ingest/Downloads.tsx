@@ -1,13 +1,14 @@
 // Downloads on every screen: "Where should this go?" for a link that arrives (shared to the phone,
 // pasted with Ctrl+V anywhere outside a text field, typed in Settings, or the PC sidebar's Download
-// item with an empty link), and the running download's own toast (progress line, Cancel on the
-// phone). Mounted once in the shell's overlays.
+// item with an empty link), the running download's own toast (progress line, Cancel on the
+// phone), and the help after YouTube refused one. Mounted once in the shell's overlays.
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Button, Dropdown, ErrorRow, MultiSelect, SettingRow, Sheet, TextField, sheetMayOpen, useToast } from "../../design";
 import { useApp } from "../../app/context";
 import { firstUrl } from "../../lib/links";
 import { NEW_FOLDER_SENTINEL } from "../../lib/store";
 import type { QueueDraft } from "../../lib/types";
+import { RefusedHelp } from "./Refused";
 import "../settings/settings.css";
 
 /** A text field, a text area or anything editable: Ctrl+V there pastes into it, not a download. */
@@ -182,6 +183,7 @@ export function Downloads() {
     <>
       <DownloadToast />
       {dl.queueDraft && <WhereSheet draft={dl.queueDraft} />}
+      {dl.refused.help && <RefusedHelp />}
     </>
   );
 }

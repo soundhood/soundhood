@@ -4,6 +4,7 @@
 // user returns to it.
 import { useCallback, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { BottomTabs, RightPane, Shell, useArtworkTint, type Tab } from "../design";
+import { RefusedNotice } from "../features/ingest/Refused";
 import { NowBar, NowMini } from "../features/player/PlayerSurfaces";
 import { QueueUiProvider, useQueueUi } from "../features/queue/QueueUi";
 import { QueueOverlays, QueuePane } from "../features/queue/QueueView";
@@ -106,6 +107,7 @@ function ShellView({ picker, closePicker, rightPane }: AppShellProps) {
       sidebarCollapsed={prefs.sidebarCollapsed}
       sidebar={<AppSidebar prefs={prefs} />}
       main={<MainSlot />}
+      notice={<RefusedNotice />}
       right={right ? <RightPane label="Queue">{right}</RightPane> : undefined}
       bar={<NowBar />}
       bottom={

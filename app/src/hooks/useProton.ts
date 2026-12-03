@@ -24,6 +24,8 @@ type ProtonArgs = {
   appendLog: (lines: string[]) => void;
   /** Why no check may start now, "" when it may (song files are being cleaned up, or put back). */
   busyRef: MutableRefObject<string>;
+  /** Filled in here: the downloader is being updated or checked. */
+  helperBusyRef: MutableRefObject<boolean>;
 };
 
 export function useProton({
@@ -35,8 +37,14 @@ export function useProton({
   setDlLogs,
   appendLog,
   busyRef,
+  helperBusyRef,
 }: ProtonArgs) {
-  const [ytdlpBusy, setYtdlpBusy] = useState<boolean>(false);
+  const [ytdlpBusy, setBusy] = useState<boolean>(false);
+  // Also as of this moment: a refused download that is tried by itself waits for it.
+  function setYtdlpBusy(on: boolean) {
+    helperBusyRef.current = on;
+    setBusy(on);
+  }
   const [proton, setProton] = useState<ProtonStatus | null>(null);
   const [protonForm, setProtonForm] = useState<ProtonForm>({ username: "", password: "", twofa: "" });
   const [protonBusy, setProtonBusy] = useState<ProtonBusy>("");

@@ -19,6 +19,7 @@ import app.tauri.plugin.JSObject
 import app.tauri.plugin.Plugin
 import com.yausername.ffmpeg.FFmpeg
 import com.yausername.youtubedl_android.YoutubeDL
+import com.yausername.youtubedl_android.YoutubeDLException
 import com.yausername.youtubedl_android.YoutubeDLRequest
 import java.io.File
 import kotlin.concurrent.thread
@@ -29,6 +30,8 @@ class DownloadArgs {
   lateinit var outDir: String
   var playlist: Boolean = false
   var id: String = "dl"
+  /** The songs this link brought already, as yt-dlp's record names them: left alone. null = no record is kept. */
+  var done: List<String>? = null
 }
 
 @InvokeArg
@@ -216,8 +219,9 @@ class YtdlPlugin(private val activity: Activity) : Plugin(activity) {
       val before = DownloadFiles.keys(audioIn(outDir).map { it.name })
       val said = java.util.Collections.synchronizedSet(HashSet<String>())
       val lines = ArrayDeque<String>()
-      // The songs this download brought, oldest first.
-      fun brought(): JSArray {
+      val record = args.done?.let { DownloadRecord.begin(activity.cacheDir, it) }
+      // What it brought, also when it failed: a playlist link may have brought some.
+      fun result(exitCode: Int, log: String): JSObject {
         val files = JSArray()
         val now = audioIn(outDir).associate { it.name to it.lastModified() }
         val mine = DownloadFiles.claimed(before, since, now, said.toList())
@@ -225,21 +229,19 @@ class YtdlPlugin(private val activity: Activity) : Plugin(activity) {
           .filter { it.name in mine }
           .sortedBy { it.lastModified() }
           .forEach { files.put(it.absolutePath) }
-        return files
+        Log.i(TAG, "download done: exit $exitCode, ${files.length()} file(s)")
+        return JSObject().apply {
+          put("exitCode", exitCode)
+          put("files", files)
+          put("log", log)
+          put("done", JSArray().apply { record?.let(DownloadRecord::read)?.forEach { put(it) } })
+        }
       }
       // A playlist link with one video that is gone (or a Cancel) ends with an error, and the other songs are there:
       // the page is told of them, as on the PC. Nothing came: only the error, as before.
       fun endedEarly(error: String, log: String) {
-        val files = brought()
-        if (files.length() == 0) {
-          invoke.reject(error)
-          return
-        }
-        val res = JSObject()
-        res.put("exitCode", 1)
-        res.put("files", files)
-        res.put("log", log)
-        invoke.resolve(res)
+        val res = result(1, log)
+        if (res.getJSONArray("files").length() == 0) invoke.reject(error) else invoke.resolve(res)
       }
       try {
         // Brackets about the video, but not those that name a version (core/src/ytdlp/args.rs TITLE_JUNK).
@@ -251,6 +253,7 @@ class YtdlPlugin(private val activity: Activity) : Plugin(activity) {
         val noDescription = ":(?P<meta_description>)(?P<meta_synopsis>)"
         val req = YoutubeDLRequest(args.url)
         if (args.playlist) req.addOption("--yes-playlist") else req.addOption("--no-playlist")
+        record?.let { req.addOption("--download-archive", it.absolutePath) }
         req.addOption("-f", "bestaudio[ext=m4a]/bestaudio")
         // three-argument options go in as raw command words
         req.addCommands(listOf("--replace-in-metadata", "title", titleJunk, ""))
@@ -284,20 +287,22 @@ class YtdlPlugin(private val activity: Activity) : Plugin(activity) {
           Log.i(TAG, "yt-dlp: $line")
           emit("progress", JSObject().apply { put("id", args.id); put("progress", progress); put("eta", eta); put("line", line) })
         }
-        val files = brought()
-        val res = JSObject()
-        res.put("exitCode", resp.exitCode)
-        res.put("files", files)
-        res.put("log", (lines.joinToString("\n") + "\n" + resp.err).takeLast(6000))
-        Log.i(TAG, "download done: exit ${resp.exitCode}, ${files.length()} file(s)")
-        invoke.resolve(res)
+        invoke.resolve(result(resp.exitCode, (lines.joinToString("\n") + "\n" + resp.err).takeLast(6000)))
       } catch (e: YoutubeDL.CanceledException) {
         endedEarly("cancelled", "ERROR: cancelled")
+      } catch (e: YoutubeDLException) {
+        // yt-dlp's own end with an error.
+        Log.e(TAG, "download failed", e)
+        val tail = lines.joinToString("\n").takeLast(3000)
+        val words = ((e.message ?: e.toString()) + "\n" + tail).take(6000)
+        invoke.resolve(result(1, "").apply { put("error", words) })
       } catch (e: Throwable) {
         Log.e(TAG, "download failed", e)
         val tail = lines.joinToString("\n").takeLast(3000)
         val why = e.message ?: e.toString()
         endedEarly((why + "\n" + tail).take(6000), (tail + "\n" + why).takeLast(6000))
+      } finally {
+        record?.delete()
       }
     }
   }
@@ -404,6 +409,12 @@ step("https youtube robots", lambda: urllib.request.urlopen("https://www.youtube
         invoke.reject(e.message ?: e.toString())
       }
     }
+  }
+
+  /** Called by the Rust side only (src/mobile.rs). */
+  @Command
+  fun vpnState(invoke: Invoke) {
+    invoke.resolve(JSObject().apply { put("vpn", Vpn.state(activity.applicationContext)) })
   }
 
   // ---------- Proton Drive via rclone ----------

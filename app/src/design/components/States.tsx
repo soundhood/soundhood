@@ -37,11 +37,13 @@ export interface ErrorRowProps {
   detail: string;
   onCopyLog?: () => void;
   onRetry?: () => void;
+  /** More actions, in a row under the text. */
+  children?: ReactNode;
   className?: string;
 }
 
 /** A faint danger wash with a 3 px danger bar, an error icon, the text and Copy log and Retry. */
-export function ErrorRow({ title, detail, onCopyLog, onRetry, className }: ErrorRowProps) {
+export function ErrorRow({ title, detail, onCopyLog, onRetry, children, className }: ErrorRowProps) {
   return (
     <div className={cx("ErrorRow", className)} role="group" aria-label={title}>
       <Icon name="error" size={24} />
@@ -53,6 +55,7 @@ export function ErrorRow({ title, detail, onCopyLog, onRetry, className }: Error
         {onCopyLog && <IconButton icon="copy" size={20} label="Copy log" onClick={onCopyLog} />}
         {onRetry && <IconButton icon="sync" size={20} label="Retry" onClick={onRetry} />}
       </div>
+      {children && <div className="ErrorRow-more">{children}</div>}
     </div>
   );
 }

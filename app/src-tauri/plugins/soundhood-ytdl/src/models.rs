@@ -11,6 +11,9 @@ pub struct DownloadArgs {
   pub playlist: bool,
   #[serde(default = "default_id")]
   pub id: String,
+  /// The songs this link brought already (core `ytdlp::record`): they are left alone. None: no record is kept.
+  #[serde(default)]
+  pub done: Option<Vec<String>>,
 }
 
 fn default_id() -> String {
@@ -25,6 +28,12 @@ pub struct DownloadResult {
   pub files: Vec<String>,
   /// Tail of yt-dlp's output.
   pub log: String,
+  /// The record after it: the songs the link has brought so far.
+  #[serde(default)]
+  pub done: Vec<String>,
+  /// It ended with an error (its words); what it brought before stays.
+  #[serde(default, skip_serializing_if = "Option::is_none")]
+  pub error: Option<String>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -82,6 +91,13 @@ pub struct ProtonCheckArgs {
 pub(crate) struct LookArgs {
   pub run: u64,
   pub words: Vec<String>,
+}
+
+/// What Kotlin's `vpnState` resolves.
+#[cfg(mobile)]
+#[derive(Debug, Clone, Deserialize)]
+pub(crate) struct VpnState {
+  pub vpn: String,
 }
 
 /// Kotlin's `keepScreenOn`.

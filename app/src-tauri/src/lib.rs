@@ -16,6 +16,7 @@ mod paths;
 mod sidecar;
 mod state;
 mod titles;
+mod vpn;
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
@@ -36,6 +37,8 @@ pub fn run() {
       library::scan_music_folder,
       details::list_tracks,
       download::ytdlp_download_audio,
+      download::downloader_path,
+      vpn::vpn_state,
       library::move_track,
       library::delete_track,
       library::write_tags,

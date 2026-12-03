@@ -1,5 +1,5 @@
 // Getting music in: links shared, pasted or typed into the app and the "Where should this go?"
-// draft, the queue of links waiting (stored and written into the library), running a download on
+// draft, the queue of links waiting (linkQueue.ts), running a download on
 // either engine (yt-dlp on the PC, the in-app plugin on the phone) and filing what it produced into
 // the chosen playlists. What happens is said by toasts (the running download's own toast is
 // DownloadToast, which reads dlRunning, dlProgress, dlSeconds and run) and the log; a download that
@@ -13,23 +13,29 @@
 // setup is up, waits until both are over (useSharedLinks).
 // One download at a time (downloadSlot.ts): startDownload takes the slot synchronously and starts nothing while a
 // download holds it, so each one's results are filed into its own playlists; a Retry then keeps its error row.
+// A download YouTube turned away is no failure: its link waits and is tried again (refused.ts).
 import { useEffect, useRef, useState, type MutableRefObject } from "react";
 import { invoke } from "@tauri-apps/api/core";
+import { CHANNEL_REFUSAL, isCancel, isChannelLink, lastErrorLine, progressIn, queueEndStatus, stopReason } from "../downloads";
 import { capLog } from "../coreIpc";
-import { CHANNEL_REFUSAL, filedStatus, isCancel, isChannelLink, lastErrorLine, plainReason, progressIn, queueEndStatus, stopReason } from "../downloads";
 import { ENRICHING_NEW } from "../features/enrich/enrichWords";
 import type { NewSongs } from "../features/enrich/useNewSongs";
 import { checkFolderName, folderNameRefusal } from "../folderName";
 import { firstUrl, isPlaylistLink } from "../lib/links";
-import { DEFAULT_DOWNLOAD_TARGET, KEY_SHARE_QUEUE, storePromise } from "../lib/store";
-import type { PhoneDownloadResult, PlaylistFile, QueueDraft, QueuedLink, Setter, Track } from "../lib/types";
+import { DEFAULT_DOWNLOAD_TARGET } from "../lib/store";
+import type { PhoneDownloadResult, PlaylistFile, QueuedLink, Setter, Track } from "../lib/types";
+import type { End } from "../lib/refusedWait";
+import { noInternet, refusedByYouTube } from "../refusal";
+import { asQueued, since, useRefused, type DownloadStart } from "./refused";
 import type { Notices } from "./useNotices";
 import { useSharedLinks } from "./useSharedLinks";
 import { useDownloadSlot } from "./downloadSlot";
 import { useDownloadTarget } from "./downloadTarget";
-import { addToPlaylists } from "./addToPlaylists";
 import { useNewTitles } from "./newTitles";
 import { arriving } from "../lib/arriving";
+import { fileSongs } from "./fileSongs";
+import { useLinkDraft } from "./linkDraft";
+import { useLinkQueue } from "./linkQueue";
 import { songCount } from "../features/library/trackInfo";
 
 // The yt-dlp listeners live in their own file; the shell imports them from here, as before.
@@ -38,8 +44,7 @@ export { useYtdlpEvents } from "./useYtdlpEvents";
 export type Downloads = ReturnType<typeof useDownloads>;
 
 /** A download that ran and failed: what the error row says, its link, and how to try again. */
-export type DownloadFailure = { title: string; detail: string; url: string; retry: () => void };
-type RetryWith = { url: string; target: string; playlists: string[]; queued: QueuedLink | null };
+export type DownloadFailure = { title: string; detail: string; url: string; retry: () => void; /** YouTube refused it: "Why?". */ refused: boolean };
 
 type DownloadsArgs = {
   isMobile: boolean;
@@ -61,6 +66,8 @@ type DownloadsArgs = {
   appendLog: (lines: string[]) => void;
   /** Why no download may start now, "" when it may (song files are being cleaned up, or put back). */
   busyRef: MutableRefObject<string>;
+  /** The phone's downloader is being updated or checked. */
+  helperBusyRef: MutableRefObject<boolean>;
   /** "Enrich new downloads": told of every filed download; its short write is waited for. */
   newSongsRef: MutableRefObject<NewSongs>;
 };
@@ -81,6 +88,7 @@ export function useDownloads({
   setDlLogs,
   appendLog,
   busyRef,
+  helperBusyRef,
   newSongsRef,
 }: DownloadsArgs) {
   const notify = notices.notify;
@@ -90,42 +98,9 @@ export function useDownloads({
     allTracks,
     notify,
   });
-  const [shareQueue, setShareQueue] = useState<QueuedLink[]>([]);
+  // The links waiting, stored and written into the library (linkQueue.ts).
+  const { shareQueue, setShareQueue, shareQueueRef, saveQueue, newerOf, keepLink, linkDone, copyQueuedLink, removeQueuedLink } = useLinkQueue({ isMobile, folder, folderRef, notify });
   const [sharedLink, setSharedLink] = useState<string>("");
-  async function saveQueue(next: QueuedLink[]) {
-    setShareQueue(next);
-    try {
-      const store = await storePromise;
-      await store.set(KEY_SHARE_QUEUE, next);
-      await store.save();
-    } catch { /* non-fatal */ }
-    // Also as a file inside the library, so it travels with the Music folder (phone ⇄ PC).
-    const lib = folderRef.current;
-    if (lib) {
-      try { await invoke("queue_write", { libraryDir: lib, json: JSON.stringify({ version: 1, links: next }, null, 2) }); } catch { /* non-fatal */ }
-    }
-  }
-  async function loadQueueFromLibrary(lib: string) {
-    try {
-      const text = await invoke<string>("queue_read", { libraryDir: lib });
-      if (!text) return;
-      const parsed = JSON.parse(text);
-      const links: QueuedLink[] = Array.isArray(parsed?.links) ? parsed.links.filter((q: any) => q && typeof q.url === "string") : [];
-      // Union with what this device already knows (a stale copy must not drop links added elsewhere).
-      const known = new Set(links.map((q) => q.url));
-      const merged = [...links, ...shareQueueRef.current.filter((q) => !known.has(q.url))].sort((a, b) => (b.added || 0) - (a.added || 0));
-      setShareQueue(merged);
-    } catch { /* no queue file yet */ }
-  }
-  const shareQueueRef = useRef<QueuedLink[]>([]);
-  shareQueueRef.current = shareQueue;
-  const [queueInput, setQueueInput] = useState<string>("");
-
-  // A link arrives (share sheet, paste, the Download item): ask where it should land ("Where should
-  // this go?"), then queue it or download it with that choice. `draftError` is the sheet's own
-  // error row (a refused link or folder name); the sheet stays open so it can be fixed.
-  const [queueDraft, setQueueDraft] = useState<QueueDraft | null>(null);
-  const [draftError, setDraftError] = useState<string>("");
 
   // The switch as it is now, for code that runs later than the render that saw it (a queue run's next link, a Retry).
   const downloaderRef = useRef(downloader);
@@ -146,25 +121,9 @@ export function useDownloads({
     notify({ text: "The downloader is off. Turn it on in Settings, under YouTube.", action: { label: "Settings", onClick: openSettings } });
     return false;
   }
-  function queueLink(text: string): boolean {
-    if (!downloaderReady()) return false;
-    const url = firstUrl(String(text || ""));
-    if (!url) { notify({ text: "No link found in that text" }); return false; }
-    if (isChannelLink(url)) { refuseChannelLink(); return false; }
-    setDraftError("");
-    setQueueDraft({ url, target: dlTarget || DEFAULT_DOWNLOAD_TARGET, playlists: dlPlaylistsRef.current });
-    return true;
-  }
-  /** The sheet with an empty link field (the PC's Download item). */
-  function openDraft() {
-    if (!downloaderReady()) return;
-    setDraftError("");
-    setQueueDraft({ url: "", target: dlTarget || DEFAULT_DOWNLOAD_TARGET, playlists: dlPlaylistsRef.current });
-  }
-  function closeDraft() {
-    setQueueDraft(null);
-    setDraftError("");
-  }
+  // "Where should this go?" for a link that arrives (linkDraft.ts).
+  const { queueInput, setQueueInput, queueDraft, setQueueDraft, draftError, setDraftError, queueLink, openDraft, closeDraft, checkDraftFolder, pasteLink, addQueueInput } =
+    useLinkDraft({ notify, downloaderReady, refuseChannelLink, dlTarget, dlPlaylistsRef });
   /**
    * "Queue" or "Download" in the sheet. The link may have been typed or changed there, so it is
    * checked again. On the PC, Download works as the old download box did: the folder and playlists
@@ -187,12 +146,18 @@ export function useDownloads({
       setDraftError(folderNameRefusal(raw, check.reason));
       return;
     }
+    // Asked for anew: all of it comes, also what an earlier, refused download of it brought.
+    if (downloadNow && refused.waiting()?.url !== url && !slot.taken()) refused.anew(url);
     // The slot as it is now: a render's copy of it may be older than a download that just started.
     const busy = slot.taken() ? "a download is running" : busyWith();
+    // While a link waits (YouTube refused it), Download means: try that one now, then this one.
+    const first = downloadNow && !busy ? refused.waiting() : null;
     if (downloadNow && !isMobile && !busy) {
-      closeDraft();
       void chooseTarget(check.name);
       void chooseDlPlaylists(d.playlists);
+    }
+    if (downloadNow && !isMobile && !busy && !first) {
+      closeDraft();
       queueRunRef.current = [];
       setRun(null);
       void startDownload(url, check.name, d.playlists, null);
@@ -203,7 +168,10 @@ export function useDownloads({
     saveQueue([item, ...cur]);
     setSharedLink(url);
     closeDraft();
-    if (downloadNow && !busy) {
+    if (first) {
+      if (first.url !== url) notify({ text: "Link queued. The one that waits is tried first." });
+      refused.tryThen([item]);
+    } else if (downloadNow && !busy) {
       queueRunRef.current = [];
       setRun(null);
       startDownload(item.url, item.target || DEFAULT_DOWNLOAD_TARGET, item.playlists || [], item);
@@ -211,43 +179,10 @@ export function useDownloads({
       notify({ text: busy ? `Link queued: ${busy}` : "Link queued" });
     }
   }
-  /** "Enter" in the sheet's New folder field: checks the name (the error row says why not); no download. */
-  function checkDraftFolder(name: string): boolean {
-    const check = checkFolderName(name || DEFAULT_DOWNLOAD_TARGET);
-    setDraftError(check.ok ? "" : folderNameRefusal(name, check.reason));
-    return check.ok;
-  }
   // A link shared into the phone: at once, or once startup has read the stored switch and the
   // first-launch setup has closed; then it goes the way the stored switch says (off, or a store that
   // could not be read: the toast saying where to turn it on).
   useSharedLinks({ prefsLoaded, setupOpen, take: queueLink });
-  async function pasteLink() {
-    try {
-      const t = await navigator.clipboard.readText();
-      if (t) {
-        queueLink(t);
-        return;
-      }
-    } catch { /* clipboard not readable here */ }
-    notify({ text: "Could not read the clipboard: paste the link into the field" });
-  }
-  /** "Add" (button or Enter) beside the link field in Settings: the sheet for the typed link. */
-  function addQueueInput() {
-    if (queueLink(queueInput)) setQueueInput("");
-  }
-  /** "Copy" on a waiting link: says it copied only when the clipboard took it. */
-  async function copyQueuedLink(url: string) {
-    try {
-      await navigator.clipboard.writeText(url);
-      notify({ text: "Link copied" });
-    } catch {
-      notify({ text: isMobile ? "Copy failed: long-press the link to select it" : "Copy failed: select the link and copy it by hand" });
-    }
-  }
-  /** Remove on a waiting link. */
-  function removeQueuedLink(url: string) {
-    saveQueue(shareQueue.filter((x) => x.url !== url));
-  }
 
   const slot = useDownloadSlot({
     isMobile,
@@ -270,29 +205,41 @@ export function useDownloads({
 
   const lastDownloadRef = useRef<string[]>([]);
   // The download in flight: its library, and its destination, the sheet's choices or a queued link's own.
-  const activeDlRef = useRef<{ lib: string } & RetryWith>({ lib: "", url: "", target: DEFAULT_DOWNLOAD_TARGET, playlists: [], queued: null });
+  const activeDlRef = useRef<{ lib: string } & DownloadStart>({ lib: "", url: "", target: DEFAULT_DOWNLOAD_TARGET, playlists: [], queued: null, at: 0 });
   const queueRunRef = useRef<QueuedLink[]>([]);
-
-  // The links queue follows the library: re-read whenever the folder changes, and every minute on
-  // the desktop (the phone may have added links to the synced file).
-  useEffect(() => {
-    if (folder) loadQueueFromLibrary(folder);
-    if (!folder || isMobile) return;
-    const t = setInterval(() => loadQueueFromLibrary(folder), 60_000);
-    return () => clearInterval(t);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [folder]);
+  /** The queue's run is over; the links left wait for the user. */
+  function endRun() {
+    queueRunRef.current = [];
+    runTotalRef.current = 0;
+    setRun(null);
+  }
+  const refused = useRefused({
+    folder, folderRef, downloaderRef, notify, appendLog, shareQueueRef, newerOf, keepLink,
+    queueRunRef, runTotalRef, setRun, endRun, failed, clearFailure,
+    start: startQueued,
+    busy: () => slot.taken() || !!busyWith() || helperBusyRef.current,
+  });
 
   // Output of the download in flight (its tail), for the reason a queued download stopped, and the
   // progress the PC's yt-dlp prints ("[download]  45.3%"; the phone's plugin sends its own figure).
   const dlOutputRef = useRef<string>("");
+  // YouTube turned the download in flight away, as one of its lines said.
+  const refusedRef = useRef(false);
+  const noInternetRef = useRef(false);
+  const endOf = (exitCode: number): End => (exitCode === 0 ? "other" : refusedRef.current ? "refused" : noInternetRef.current ? "noInternet" : "other");
   function noteDlOutput(text: string) {
     if (!text) return;
+    if (noInternet(text)) noInternetRef.current = true;
+    if (refusedByYouTube(activeDlRef.current.url, text)) refusedRef.current = true;
     dlOutputRef.current = (dlOutputRef.current + text).slice(-4000);
     if (!isMobile) {
       const p = progressIn(text);
       if (p >= 0) slot.setProgress(p);
     }
+  }
+
+  function clearFailure(url: string) {
+    setFailure((f) => (f && (url ? f.url === url : f.refused) ? null : f));
   }
 
   /** A channel link is refused where it enters (paste, share, queue, download), in one plain line. */
@@ -302,36 +249,35 @@ export function useDownloads({
   }
 
   /**
-   * The error row and a toast with Retry, for a download that ran and failed. A Retry pressed while
-   * another download runs starts nothing and loses nothing: the error row keeps its Retry, and a
-   * toast says why, with Retry again.
+   * The error row and a toast with Retry ("" = no toast), for a download that ran and failed. A Retry
+   * pressed while another download runs starts nothing and loses nothing: the error row keeps its
+   * Retry, and a toast says why, with Retry again.
    */
-  function failed(title: string, text: string, detail: string, retryWith: RetryWith) {
+  function failed(title: string, text: string, detail: string, retryWith: DownloadStart): () => void {
     const retry = () => {
       if (slot.taken()) {
         notify({ text: "Not retried: a download is running", action: { label: "Retry", onClick: retry } });
         return;
       }
       setFailure(null);
-      queueRunRef.current = [];
-      runTotalRef.current = 0;
+      if (refused.waiting()) return refused.tryThen([keepLink(asQueued(retryWith), since(retryWith))]);
+      endRun();
       retriedQueuedRef.current = !!retryWith.queued;
-      setRun(null);
-      void startDownload(retryWith.url, retryWith.target, retryWith.playlists, retryWith.queued);
+      if (retryWith.queued) void startQueued(retryWith.queued);
+      else void startDownload(retryWith.url, retryWith.target, retryWith.playlists, null);
     };
-    setFailure({ title, detail, url: retryWith.url, retry });
-    notify({ text, action: { label: "Retry", onClick: retry } });
+    setFailure({ title, detail, url: retryWith.url, retry, refused: refusedRef.current });
+    if (text) notify({ text, action: { label: "Retry", onClick: retry } });
+    return retry;
   }
 
   /**
-   * A download that ran and did not end well. A queue run ends with it: a refusal (bot wall, rate limit) would meet
-   * every remaining link too. The link stays queued, and its Retry downloads it alone. What the user cancelled is no error.
+   * A download that ran and did not end well. A queue run ends with it. The link stays queued, and its Retry downloads
+   * it alone. What the user cancelled is no error.
    */
-  function endedBadly(reason: string, retryWith: RetryWith) {
+  function endedBadly(reason: string, retryWith: DownloadStart) {
     const inRun = !!retryWith.queued && runTotalRef.current > 0;
-    queueRunRef.current = [];
-    runTotalRef.current = 0;
-    setRun(null);
+    endRun();
     const title = inRun ? "Queue stopped" : "Download failed";
     if (isCancel(reason)) notify({ text: inRun ? "Queue stopped: download cancelled" : "Download cancelled" });
     else failed(title, `${title}: ${reason}`, reason, retryWith);
@@ -385,13 +331,17 @@ export function useDownloads({
     // Before anything can wait from here on: no second start gets past the check above.
     slot.take();
     arriving.begins(lib, folderName, allTracks);
-    activeDlRef.current = { lib, url, target: folderName, playlists, queued };
+    activeDlRef.current = { lib, url, target: folderName, playlists, queued, at: Date.now() };
     dlOutputRef.current = "";
+    refusedRef.current = noInternetRef.current = false;
+    const again = refused.started(lib);
+    const done = refused.done(url, lib, folderName);
     // That link's own failure goes with it; another link's stays, with its Retry, until retried.
     setFailure((f) => (f && f.url !== url ? f : null));
-    // A queue's log goes on from link to link: it holds what was said of each one's songs.
+    // A queue's log goes on from link to link: it holds what was said of each one's songs. The lines of a refused try
+    // stay above those of the next one.
     const into = `${folderName}${playlists.length ? " + " + playlists.join(", ") : ""}`;
-    setDlLogs((prev) => (queued ? `${capLog(prev)}[soundhood] queued link → ${into}\n` : ""));
+    setDlLogs((prev) => (again || queued ? capLog(prev) : "") + (queued ? `[soundhood] queued link → ${into}\n` : ""));
     const playlist = isPlaylistLink(url);
     if (isMobile) {
       // Phone: yt-dlp lives inside the app (soundhood-ytdl plugin); the result comes back directly.
@@ -401,26 +351,36 @@ export function useDownloads({
       slot.phoneId.current = id;
       try {
         const res = await invoke<PhoneDownloadResult>("plugin:soundhood-ytdl|download", {
-          args: { url, outDir, playlist, id },
+          args: { url, outDir, playlist, id, done },
         });
+        noteDlOutput(res.error || res.log || "");
+        // Cancelled: what its lines said before is no reason to try again.
+        if (isCancel(stopReason(res.log || "", 1))) refusedRef.current = noInternetRef.current = false;
+        // An end with an error and nothing to file from it is the same as one that was only said.
+        if (typeof res.error === "string" && !res.files?.length && !refusedRef.current && !refused.broughtBefore(activeDlRef.current)) throw res.error;
         setDlLogs((prev) => prev + `\n[done] exit code: ${res.exitCode}\n`);
-        noteDlOutput(res.log || "");
-        await finishDownload(res.exitCode, res.files || []);
+        await finishDownload(res.exitCode, res.files || [], res.done || []);
         return true;
       } catch (err) {
         slot.helperEnded();
         slot.release();
         setDlLogs((prev) => prev + `\n[error] ${String(err)}\n`);
+        noteDlOutput(String(err));
+        // Cancelled by the user: what its lines said before is no reason to try again.
+        if (isCancel(String(err))) refusedRef.current = noInternetRef.current = false;
+        if (refused.ended(activeDlRef.current, endOf(1), [])) return true;
+        const own = { ...activeDlRef.current, queued };
+        const retryWith = refusedRef.current ? refused.kept(own) : own;
+        const reason = refusedRef.current ? refused.said(url) : (lastErrorLine(String(err)) || String(err).split("\n")[0]).slice(0, 120);
         activeDlRef.current = { ...activeDlRef.current, queued: null };
-        const said = plainReason(lastErrorLine(String(err)) || String(err).split("\n")[0]).slice(0, 120);
-        endedBadly(said, { url, target: folderName, playlists, queued });
+        endedBadly(reason, retryWith);
         // It started: its failure (with Retry) has said the rest.
         return true;
       }
     }
     try {
       await invoke("ytdlp_download_audio", {
-        args: { url, libraryDir: lib, targetFolder: folderName, playlist },
+        args: { url, libraryDir: lib, targetFolder: folderName, playlist, done },
       });
       return true;
     } catch (err) {
@@ -437,7 +397,8 @@ export function useDownloads({
   // After a download ended (either engine): rescan, file the new tracks into its own playlists,
   // drop a finished queued link. The slot stays taken until that is done (Undo last change waits
   // for it); then the next queued link starts.
-  async function finishDownload(exitCode: number, filePaths: string[]) {
+  // `done`: the downloader's record of the songs this link has brought so far.
+  async function finishDownload(exitCode: number, filePaths: string[], done: string[] = []) {
     // An end while no helper runs (none started, or its end came already, its files maybe still
     // being filed) is no download's: nothing is filed for it, into the last one's playlists or anywhere.
     if (!slot.helperRunning()) {
@@ -445,22 +406,29 @@ export function useDownloads({
       return;
     }
     slot.helperEnded();
+    const waits = refused.ended(activeDlRef.current, endOf(exitCode), filePaths);
+    // What a refused try brought stays, so it is filed like any other song.
+    const tried = waits || refused.broughtBefore(activeDlRef.current);
     const lib = folderRef.current;
     let next = false;
     try {
-      next = await fileDownload(exitCode, filePaths);
+      next = await fileDownload(exitCode, filePaths, done, waits, tried);
     } finally {
       slot.release();
     }
-    if (exitCode === 0) newSongsRef.current.filed(lib, filePaths);
+    if (exitCode === 0 || tried) newSongsRef.current.filed(lib, filePaths);
     if (next) setTimeout(() => nextQueuedRef.current(), 300);
   }
-  /** Files what the download in flight produced; true when the queue's next link should start. */
-  async function fileDownload(exitCode: number, filePaths: string[]): Promise<boolean> {
+  /**
+   * Files what the download in flight produced (`waits`: its link is tried again; `tried`: it was refused, now or
+   * before); true when the queue's next link should start.
+   */
+  async function fileDownload(exitCode: number, filePaths: string[], done: string[], waits: boolean, tried: boolean): Promise<boolean> {
     const lib = folderRef.current;
     if (!lib) return false;
     const active = activeDlRef.current;
     let next = false;
+    let added: string[] = [];
     try {
       // Also of a download that failed: a playlist link with one video that is gone brought all the others.
       await titles.correct(active.lib, filePaths);
@@ -470,50 +438,51 @@ export function useDownloads({
       if (folderRef.current === lib) setAllTracks(found);
       appendLog([`Found ${songCount(found.length)}`]);
       await loadPlaylists(lib);
-      const targets = active.playlists;
-      if (exitCode === 0 && filePaths.length && targets.length) {
-        const paths = filePaths.filter((fp) => found.some((x) => x.path === fp));
-        if (paths.length) {
-          const { added, missed } = await addToPlaylists(lib, targets, paths);
-          await loadPlaylists(lib);
-          const files = `${paths.length} file${paths.length === 1 ? "" : "s"}`;
-          if (added.length) setDlLogs((prev) => prev + `[soundhood] ${files} added to: ${added.join(", ")}\n`);
-          if (missed.length) appendLog(missed.map((m) => `[error] ${files} not added to ${m.name}: ${m.reason}`));
-          notify({ text: filedStatus(paths.length, added.length, missed) });
-        }
-      } else if (exitCode === 0) {
+      const there = new Set(found.map((t) => t.path));
+      const adds = refused.filing(active, filePaths).map((a) => ({ ...a, paths: a.paths.filter((p) => there.has(p)) }));
+      if ((exitCode === 0 || tried) && adds.some((a) => a.paths.length)) {
+        added = await fileSongs({ lib, adds, notify, loadPlaylists, setDlLogs, appendLog });
+      } else if ((exitCode === 0 || (tried && filePaths.length)) && !(filePaths.length && adds.length)) {
         notify({ text: `Downloaded ${filePaths.length} file${filePaths.length === 1 ? "" : "s"}` });
       }
-      const retryWith = { url: active.url, target: active.target, playlists: active.playlists, queued: active.queued };
-      if (active.queued) activeDlRef.current = { ...active, queued: null };
-      if (exitCode !== 0) endedBadly(stopReason(dlOutputRef.current, exitCode), retryWith);
-      else if (active.queued) {
-        saveQueue(shareQueueRef.current.filter((q) => q.url !== active.queued!.url));
-        next = true;
+      // Refused, and not tried again (its link was taken out of the queue): plain words all the same.
+      const retryWith = refusedRef.current && exitCode !== 0 && !waits ? refused.kept(active) : { ...active };
+      const output = refusedRef.current ? `ERROR: ${refused.said(active.url)}` : dlOutputRef.current;
+      if (!waits) {
+        // (While its link waits nothing failed, the notice says so, and the rest of the run waits behind it.)
+        if (active.queued) activeDlRef.current = { ...active, queued: null };
+        if (exitCode !== 0) endedBadly(stopReason(output, exitCode), retryWith);
+        else if (active.queued) {
+          linkDone(active.queued);
+          next = true;
+        }
       }
     } catch (err) {
       notify({ text: `Refresh error: ${String(err)}` });
     }
+    if (exitCode === 0) refused.anew(active.url);
+    else if (tried && done.length + filePaths.length + added.length) refused.brought(active, done, filePaths, added);
     await refreshLastChange(lib);
     return next;
   }
 
+  /** A link of the queue, into the folder and the playlists the queue has for it now. */
+  function startQueued(item: QueuedLink): Promise<boolean> {
+    const now = shareQueueRef.current.find((q) => q.url === item.url) ?? item;
+    return startDownload(now.url, now.target || DEFAULT_DOWNLOAD_TARGET, now.playlists || [], now);
+  }
   // Works through the queued links, each with its own destination.
   function runQueue() {
     if (slot.taken() || !shareQueue.length) return;
     if (!downloaderReady()) return;
+    if (refused.waiting()) return refused.tryThen(shareQueue);
     queueRunRef.current = [...shareQueue];
     runTotalRef.current = shareQueue.length;
     nextQueued();
   }
   function nextQueued() {
     // Switched off while the last one ran: the run ends here, quietly (the switch said so already).
-    if (!downloaderRef.current) {
-      queueRunRef.current = [];
-      runTotalRef.current = 0;
-      setRun(null);
-      return;
-    }
+    if (!downloaderRef.current) return endRun();
     const item = queueRunRef.current.shift();
     if (!item) {
       // The links left in the queue file are still waiting: after a Retry, the rest of a stopped run.
@@ -526,12 +495,10 @@ export function useDownloads({
       return;
     }
     setRun({ at: runTotalRef.current - queueRunRef.current.length, of: runTotalRef.current });
-    startDownload(item.url, item.target || DEFAULT_DOWNLOAD_TARGET, item.playlists || [], item).then((started) => {
+    startQueued(item).then((started) => {
       if (started) return;
       // Refused before it started (a channel link, the host): the run ends, a toast says what still waits.
-      queueRunRef.current = [];
-      runTotalRef.current = 0;
-      setRun(null);
+      endRun();
       const text = queueEndStatus(false, shareQueueRef.current.length);
       if (text) notify({ text });
     });
@@ -541,10 +508,9 @@ export function useDownloads({
   // Switched off: a queue run stops after the download in flight, and a failed one's Retry goes.
   useEffect(() => {
     if (downloader) return;
-    const running = queueRunRef.current.length > 0 || runTotalRef.current > 0;
-    queueRunRef.current = [];
-    runTotalRef.current = 0;
-    setRun(null);
+    const running = !refused.waiting() && (queueRunRef.current.length > 0 || runTotalRef.current > 0);
+    endRun();
+    refused.forget("");
     setFailure(null);
     if (running) notify({ text: "Downloader off: the queue stops after this download" });
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -568,6 +534,7 @@ export function useDownloads({
     dlRunning: slot.running,
     dlTitling: slot.titling,
     failure,
+    refused,
     dismissFailure: () => setFailure(null),
     run,
     dlTarget,
@@ -587,7 +554,10 @@ export function useDownloads({
     pasteLink,
     addQueueInput,
     copyQueuedLink,
-    removeQueuedLink,
+    removeQueuedLink: (url: string) => {
+      refused.forget(url);
+      removeQueuedLink(url);
+    },
     chooseDlPlaylists,
     chooseTarget,
     runQueue,

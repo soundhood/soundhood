@@ -351,7 +351,8 @@ never animates rows in.
 opacity pulse, still under reduced motion.
 
 **ErrorRow.** A row on a faint danger wash with a 3 px danger bar on the left, an error icon, a plain
-title and one line saying what to do, and two icon buttons: Copy log and Retry. Used for a failed
+title and one line saying what to do, and two icon buttons: Copy log and Retry. More actions, when there are any, are small
+buttons in a row under the text (a download YouTube refused). Used for a failed
 download, a failed sync, an unreadable folder.
 
 **EmptyState.** A 48 px line icon in `--fg-1`, an h2, one body-sm line, and at most one aqua text
@@ -537,6 +538,15 @@ its 4 s started again (the unreadable settings at startup). A download toast sta
 runs, with a purple progress line, and is not pushed out while another can go. It is not drawn while a sheet
 with a footer, a list or a menu is open (it would lie over their controls for minutes), and comes back as
 new, so its action ignores presses for 400 ms then too. `role="status"`.
+
+**NoticeBar.** For something that goes on for a while and needs to be seen (a download that waits): docked in the shell between
+the main area and the player, on `--bg-1` with a 3 px `--warn` bar on its left, an icon, a title (body-strong), a line or two
+(body-sm, `--fg-1`) and small buttons, in a row of their own when it is narrower than 640 px. On the phone its text is one line
+in the full player and while a text field of the main area has the focus. It takes room of its own, so it covers nothing;
+sheets, lists and menus lie over it, toasts float above it. At most half the shell's height, then it scrolls. No aqua fill:
+its one link ("Why?") is aqua text. A named region; a hidden `role="status"` beside it speaks it once, and again only when it
+says something new, never for a countdown. Its buttons follow the toasts' press guard. When it goes with the focus in it, the
+focus goes to the sheet on top, else the heading.
 
 **SettingsSheet.** One component on every device: the phone's settings sheet and the desktop's
 Ctrl+comma dialog. Groups in this order, each an overline heading over rows: Library, Playback, YouTube,
