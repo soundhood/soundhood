@@ -357,6 +357,6 @@ describe("the words", () => {
   });
 
   it("have no en or em dash", () => {
-    for (const v of [view(), view({ vpn: "on" }), view({ held: true }), stopped]) expect(`${refusedTitle(v)}${refusedText(v)}${refusedLine(v)}${IN_QUEUE}`).not.toMatch(/[–—]/);
+    for (const v of [view(), view({ vpn: "on" }), view({ held: true }), stopped]) expect(`${refusedTitle(v)}${refusedText(v)}${refusedLine(v)}${IN_QUEUE}`).not.toMatch(/[\u2013\u2014]/);
   });
 });

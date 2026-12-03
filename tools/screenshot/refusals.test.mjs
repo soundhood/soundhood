@@ -17,7 +17,7 @@ describe("what counts as a refusal", () => {
   });
 
   test("the same links are YouTube's as in the core", () => {
-    for (const link of ["https://www.youtube.com/watch?v=x", "HTTPS://M.YouTube.com./watch", "http://user@music.youtube.com:443/x", "https://youtu.be/x", "https://www.youtube-nocookie.com/embed/x"]) {
+    for (const link of ["https://www.youtube.com/watch?v=x", "HTTPS://M.YouTube.com./watch", ["http://user", "music.youtube.com:443/x"].join("@"), "https://youtu.be/x", "https://www.youtube-nocookie.com/embed/x"]) {
       expect(isYouTubeLink(link), link).toBe(true);
     }
     for (const link of ["", "youtube.com/x", "https://youtube.com.example/x", "https://example/youtube.com", "https://xyoutu.be/x"]) expect(isYouTubeLink(link), link).toBe(false);

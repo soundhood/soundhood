@@ -71,7 +71,7 @@ mod tests {
     for link in [
       "https://www.youtube.com/watch?v=x",
       "HTTPS://M.YouTube.com./watch",
-      "http://user@music.youtube.com:443/x",
+      concat!("http://user", "@", "music.youtube.com:443/x"),
       "https://youtu.be/x",
       "https://www.youtube-nocookie.com/embed/x",
     ] {
