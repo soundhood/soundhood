@@ -9,6 +9,7 @@ phase's number, and only Phase 7 sets 1.0.0 ([DEV](docs/DEV.md#versions-and-rele
 
 | Version | Phase | Tagged |
 |---|---|---|
+| 0.3.7 | real genres with lookups, titles and artists of songs from videos | not tagged yet |
 | 0.3.6 | playlist covers, folder picker on the phone, Check Proton Drive | not tagged yet |
 | 0.3.5 | fix in Enrich songs | not tagged yet |
 | 0.3.4 | Enrich songs, after Phase 1 | not tagged yet |
@@ -21,6 +22,34 @@ phase's number, and only Phase 7 sets 1.0.0 ([DEV](docs/DEV.md#versions-and-rele
 | 0.1.0 | the app before the rebuild | never tagged |
 
 ## [Unreleased]
+
+## [0.3.7]
+
+### Added
+
+- Clean up song files has a new part, Titles and artists. It finds songs that still have the title of their video, or a channel as their artist, and shows the old title next to the new one. Those it is sure about are ticked; the others wait for you. Titles and extra data are one run with one report and one Undo, and Undo gives back exactly the same files.
+- Downloads: a song from a YouTube video gets its own title and artist right away, when that is certain. "Band - Song (Official Video)" by "BandVEVO" becomes "Song" by "Band", and a guest moves into the title. It works for one link, a queue, a playlist link and a shared link. The video's title never shows in the lists, the log says what changed, and Undo last change puts it back.
+- Enrich songs looks up genres: one genre per song, from the votes of MusicBrainz's users. Certain answers are ticked, the rest waits under Please check. Enrich new downloads adds the genre too, when it is certain.
+- A search field at the top of the Genre list when it is long: type a part of a name, or another common name such as rap, dnb or soundtrack.
+- Clean up song files finds genres that are only a list of a video's keywords, and shows the whole text of every one before anything is changed.
+
+### Changed
+
+- The Genre list shows real genres only: at most 25 broad ones, such as Rock, Hip-Hop, or House & Techno. A song tagged Thrash Metal is under Metal. A genre of your own, alone in a song's tag, shows under its own name. Files are not changed by this.
+- A real genre you have is never replaced, nor is a list you made yourself. A video's category or list of keywords is replaced, and the row shows all of what goes.
+- Downloads no longer write the video's category, keywords or description into the song. The link stays.
+- A bracket that names a version, such as "(Official Live Video)" or "(Cover Video)", or that belongs to the title, such as "(Half Full)", stays in the title of a download.
+- PC: yt-dlp 2026.11.23.
+- The search finds songs by the title shown in the list, not only by file name and artist.
+- When MusicBrainz is busy, an album is asked about once in a lookup, and after three that fail the lookup pauses.
+
+### Fixed
+
+- A download that YouTube refuses says so in plain words, with what helps, instead of yt-dlp's own line.
+- A tag edit that could not put an old genre back exactly (a number, several values) is refused with a plain reason.
+- The open page of an artist goes along when its songs get another artist.
+- Phone: one link that fails says "Download failed", and one you cancel says "Download cancelled" and leaves no error.
+- The message about enriched downloads, Windows' media overlay and the "Can't play" message show the song's title, not its file name.
 
 ## [0.3.6]
 

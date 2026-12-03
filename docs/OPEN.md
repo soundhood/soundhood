@@ -87,12 +87,30 @@ Owner tests are described in [OWNER_TESTS](OWNER_TESTS.md).
 | HEIC pictures and photos over 80 million pixels cannot be used as a cover | the web view cannot read the first, and the second need too much memory; the app says so | no | 2026-12-03 |
 | Android's Back leaves the app instead of closing a sheet | handled nowhere in the app; nothing is lost | no | 2026-12-03 |
 | The short messages with Undo (4 s) still lie over sheets and menus | as before | no | 2026-12-03 |
+| About 3 to 4 in 10 songs got no genre in the tests | too few votes on MusicBrainz; Italian songwriters are the weak spot | no | 2026-12-03 |
+| A song in another style than its album can get a wrong genre as certain | when it has no votes of its own (2 of 67 on a hard list) | no | 2026-12-03 |
+| The table of genres needs a second pair of eyes on the rare names | only its builders checked it | no | 2026-12-03 |
+| The licence page of MusicBrainz's votes has to be opened by hand | the licence is taken from a copy of their documentation; if Soundhood ever earns money, ask first | no | 2026-12-03 |
+| Many real mp3 files may refuse a genre or title | another of their tags cannot be kept exactly; they are skipped with a reason | yes | 2026-12-03 |
+| An old keyword list that starts with a real genre stays | it looks like somebody's own | no | 2026-12-03 |
+| The app cannot set a genre by hand | Edit tags has title and artist only | no | 2026-12-03 |
+| A link downloaded again: yt-dlp writes the video's title, artist and date over the song that is there | as before; the app puts the title right again when that is certain. Leaving such a song untouched would be a change of its own | yes | 2026-12-03 |
+| A playlist link that ends with an error: its songs join no playlist and are not enriched | as before; their titles are put right now | no | 2026-12-03 |
+| The app closed in the middle of a download leaves raw titles | Clean up song files finds them; a fix needs a record on disk | no | 2026-12-03 |
+| A version's name no list has, for a song named after its band | it can still be taken for the title | no | 2026-12-03 |
+| Some old links, downloaded again, get another file name | the bracket rule keeps version names now | no | 2026-12-03 |
+| How long Check files takes on the phone now | it reads each song's tags once more and the whole record of changes | yes | 2026-12-03 |
+| Delete, skipped rows and undo reports show the file's name | not the title | no | 2026-12-03 |
+| A video that has only the 4:3 picture gives a cover with black bars | left for the cover lookups | no | 2026-12-03 |
+| On the PC yt-dlp prints names in the local code page | letters such as Cyrillic are lost in its lines; being changed with the waiting for YouTube | no | 2026-12-03 |
+| Waiting and trying again when YouTube refuses a download, and saying whether a VPN is on | being built for the next version | no | 2026-12-03 |
+| One screen test (a new download is enriched after it was filed) failed once in eleven runs at 1920x1080 | looks like timing | no | 2026-12-03 |
 | Enrich songs with the real services (owner tests 27 to 31) | the lookups ran on recorded answers only; the time per song (about 2 s for years, 1.5 s for lyrics) is an estimate | yes | 2026-12-02 |
 | A year or album of the same file size does not reach the other device | the same sync rule; lyrics files do. Run Enrich songs on both devices | no | 2026-12-02 |
 | MP3s with an 8 digit date in ID3v2.4 get no year from Enrich songs | the app reads 20190301 as 2019-03-01, so Undo could not put it back; their year is left alone. Reading the raw text would change what every scan reads | no | 2026-12-02 |
 | A real download on the phone, also over a song that is already there | the new rule for a download's files ran in Kotlin on the PC, and with real yt-dlp only on the PC | yes | 2026-12-02 |
 | A lookup on the phone pauses when Android puts the app to sleep | nothing is lost: Go on looking up continues | yes | 2026-12-02 |
 | Songs downloaded earlier are looked up under Please check by default | it makes the first lookup longer; the owner may prefer it off | yes | 2026-12-02 |
-| The exact-undo check does not cover genre and comment edits | genres have number forms that would make ordinary files refuse | no | 2026-12-02 |
+| The exact-undo check does not cover comment edits | the app never edits a comment by itself | no | 2026-12-02 |
 | In a queue the Undo in a new-songs message is nearly always refused | the message shows just as the next link starts and is gone before it ends; Settings, Undo last change works after the queue | no | 2026-12-02 |
 | An album with a space at its end cannot be edited | it counts as not exactly undoable; Enrich never replaces an album anyway | no | 2026-12-02 |

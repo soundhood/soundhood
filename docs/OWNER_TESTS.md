@@ -230,4 +230,22 @@ For the first try, copy a few songs to a folder of their own and open that folde
 35. **The player bar (PC).** Click the cover, then the title, in the bottom left corner.
     *Expected:* Playing opens, and closes with the next click. A double click only opens it.
 
+## 0.3.7: genres, titles of songs from videos
+
+36. **Titles and artists.** Back up your music. Settings, Tools, Clean up song files, Check files, Titles and artists.
+    Are the ticked ones right? Tick those under Please check that are right. Press Esc and open it again. Run it,
+    look at the songs in a list, in Search and in Playing, then Undo this batch. Run it again to keep it.
+    *Expected:* old and new title stand together, ticks stay after Esc, new titles show at once, Undo brings all back.
+
+37. **A music video.** PC and phone: download one whose title is "Band - Song (Official Video)". Then Undo last change.
+    *Expected:* the list shows only the song, never the long title; the log has a "[titles]" line; Undo names the new
+    title. A song from YouTube Music and one put online by somebody else stay as they are.
+
+38. **The Genre list.** All songs, All genres. Type "rap" in the field. Phone: the keyboard opens only when you tap it.
+    *Expected:* real genres only, then "No genre yet"; "rap" finds Hip-Hop; Done on the keyboard ticks nothing.
+
+39. **Genres.** Settings, Tools, Enrich songs: only Genre ticked, Start, Stop after some minutes, Go on. Look at 30 rows
+    under Sure. Enrich a few, look at the Genre list, then Last time, Undo.
+    *Expected:* nothing is asked twice; new genres show at once; Undo brings the old text back. Note each wrong genre.
+
 When a test fails, open Settings, Tools, **Copy log** on that device and send the log with the test number.
