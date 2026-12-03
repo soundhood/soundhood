@@ -1027,9 +1027,11 @@ test.describe("on the phone", { tag: "@phone" }, () => {
     await start(app, page, { vpn: "off", phoneDownload: refusal });
     await shareRefused(page);
     await setMock(page, { holdPhoneDownload: true });
-    await press(page, "Try now").tap();
+    await later(page, 15 * MINUTE);
     await started(page, 2);
-    await page.evaluate((line) => window.__soundhoodMock.pluginEvent("progress", { id: "x", progress: -1, line }), LINE);
+    for (const line of [LINE, NO_INTERNET]) {
+      await page.evaluate((l) => window.__soundhoodMock.pluginEvent("progress", { id: "x", progress: -1, line: l }), line);
+    }
     await page.waitForTimeout(450);
     await toast(page, "Downloading").getByRole("button", { name: "Cancel" }).tap();
     await expect.poll(() => page.evaluate(() => window.__soundhoodMock.cancels.length)).toBe(1);

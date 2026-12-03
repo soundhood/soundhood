@@ -361,7 +361,7 @@ network, a private or removed video), nor a title that holds such words.
   and so does Links waiting, where the link says it too. On the phone its text is one line in the full player and while the
   search field has the focus. yt-dlp's own lines are in the log.
 - **When it goes on.** When a VPN that was on has been off for 9 to 13 seconds (off for some seconds, as when it connects
-  again or goes to another country, is not enough; after about 4 the notice says "The VPN is off. The download goes on in a few
+  again or goes to another country, is not enough; meanwhile the notice says "The VPN is off. The download goes on in a few
   seconds."), after 15, then 30, then 60 minutes, or with Try now. At most three tries by itself; Try now does not
   count and leaves the wait as long as it was. Then **YouTube still refuses**, "Try again later.", with **Retry** and **Close**.
   A try by itself that meets no internet, as right after the PC woke up, waits on: "No internet just now. Next try in 2
@@ -373,7 +373,7 @@ network, a private or removed video), nor a title that holds such words.
   Closing the app too: at the next start nothing waits and nothing starts by itself.
 - **A playlist link that was half done.** The songs that came are in their folder and join the chosen playlists at once, and
   the next tries leave them alone: what you change on them while it waits stays, and one you move does not come a second time. A
-  playlist chosen later gets them too. Into another folder, or asked for anew, all of it comes. A half done link of another
+  playlist chosen later gets them too. Into another folder, or asked for anew with Download, all of it comes. A half done link of another
   site is not tried again by itself. After the app was closed, nothing is known of what had come.
 - **What is pressed while a link waits.** Download for another link, Download queue and the Retry of another link all mean
   Try now: the link that waits is tried first, what was pressed comes after it. Queue only keeps the link. Removing the link

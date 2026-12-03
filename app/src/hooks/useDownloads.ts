@@ -146,7 +146,7 @@ export function useDownloads({
       return;
     }
     // Asked for anew: all of it comes, also what an earlier, refused download of it brought.
-    if (refused.waiting()?.url !== url && !slot.taken()) refused.anew(url);
+    if (downloadNow && refused.waiting()?.url !== url && !slot.taken()) refused.anew(url);
     // The slot as it is now: a render's copy of it may be older than a download that just started.
     const busy = slot.taken() ? "a download is running" : busyWith();
     // While a link waits (YouTube refused it), Download means: try that one now, then this one.
@@ -350,7 +350,7 @@ export function useDownloads({
         setDlLogs((prev) => prev + `\n[error] ${String(err)}\n`);
         noteDlOutput(String(err));
         // Cancelled by the user: what its lines said before is no reason to try again.
-        if (/^\W*cancelled\W*$/i.test(String(err))) refusedRef.current = false;
+        if (/^\W*cancelled\W*$/i.test(String(err))) refusedRef.current = noInternetRef.current = false;
         if (refused.ended(activeDlRef.current, endOf(1), [])) return true;
         const own = { ...activeDlRef.current, queued };
         const retryWith = refusedRef.current ? refused.kept(own) : own;
@@ -402,7 +402,10 @@ export function useDownloads({
     if (exitCode === 0 || tried) newSongsRef.current.filed(lib, filePaths);
     if (next) setTimeout(() => nextQueuedRef.current(), 300);
   }
-  /** Files what the download in flight produced (`waits`: its link is tried again; `tried`: it was refused, now or before); true when the queue's next link should start. */
+  /**
+   * Files what the download in flight produced (`waits`: its link is tried again; `tried`: it was refused, now or
+   * before); true when the queue's next link should start.
+   */
   async function fileDownload(exitCode: number, filePaths: string[], done: string[], waits: boolean, tried: boolean): Promise<boolean> {
     const lib = folderRef.current;
     if (!lib) return false;
