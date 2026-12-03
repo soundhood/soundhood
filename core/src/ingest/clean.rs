@@ -343,7 +343,7 @@ pub fn clean_library(lib: &Library, opts: &CleanOptions, progress: Progress, sto
 
 /// One song's title and artist, as part of a clean-up.
 fn clean_title(b: &mut Batch, t: &TitleChange) -> OpResult {
-  let label = format!("Cleaned the title of {}", t.rel.file_name());
+  let label = format!("Cleaned the title of {}", t.title.trim());
   let outcome = b.with_source(TITLES_SOURCE, |b| write_title(b, t, label, false));
   if let Outcome::NoChange { .. } = outcome {
     // The file says it already: nothing to tell.

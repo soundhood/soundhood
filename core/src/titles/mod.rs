@@ -16,7 +16,10 @@ pub use known::Known;
 use crate::text::{self, fold, is_stand_in, key, name_key, parse_title, too_long, Artists, Kind};
 use serde::Serialize;
 use std::collections::BTreeSet;
-use words::{is_composer, is_no_song, is_part, is_version, is_work, is_year, pieces, span, Piece, Sep, Video};
+use words::{
+  is_composer, is_no_song, is_part, is_plain_song, is_uploader, is_version, is_work, is_year, may_be_version, pieces,
+  span, Cut, Piece, Sep, Video,
+};
 
 /// One song as its file says. All texts as read, without spaces around.
 #[derive(Clone, Copy, Debug, Default)]
@@ -214,6 +217,10 @@ impl Own {
       out.keys.extend(keys_of(artist));
       out.keys.extend(keys_of(&parsed.main_text));
       out.keys.extend(keys_of(&parsed.whole));
+      // "TheBandVEVO" is "Band" too.
+      if ending == Ending::Sure {
+        out.keys.extend(keys_of(&split_words(&out.plain)));
+      }
       let set = if ending == Ending::Maybe {
         &mut out.maybe
       } else {
@@ -224,26 +231,29 @@ impl Own {
     out
   }
 
-  /// Who `side` is, and the guests it names whom the tag does not.
-  fn reads(&self, side: &str) -> (Is, Vec<String>) {
+  /// Who `side` is, and the guests it names when the tag does not name them all.
+  fn reads(&self, side: &str) -> (Is, Guests) {
     let parsed = Artists::parse(side);
     if self.keys.is_empty() || parsed.is_empty() || words::folded(side).iter().any(|w| w == "vs" || w == "versus") {
-      return (Is::Other, Vec::new());
+      return (Is::Other, Guests::default());
     }
-    let new = |names: &[String]| -> Vec<String> {
-      let mine = |n: &&String| [&self.names, &self.loose].iter().any(|all| all.contains(&name_key(n)));
-      names.iter().filter(|n| !mine(n)).cloned().collect()
+    let guests = || {
+      let mine = |n: &String| [&self.names, &self.loose].iter().any(|all| all.contains(&name_key(n)));
+      match parsed.feats.iter().all(mine) {
+        true => Guests::default(),
+        false => Guests::of(side, &parsed),
+      }
     };
     let main = keys_of(&parsed.main_text);
     if main.iter().chain(&keys_of(side)).any(|k| self.keys.contains(k)) {
-      return (Is::Own, new(&parsed.feats));
+      return (Is::Own, guests());
     }
     // "Guest feat. Other Remix" names a version, whoever is in it.
     if is_version(side) {
-      return (Is::Other, Vec::new());
+      return (Is::Other, Guests::default());
     }
     if main.iter().any(|k| self.maybe.contains(k)) {
-      return (Is::Part, new(&parsed.feats));
+      return (Is::Part, guests());
     }
     let sides: BTreeSet<String> = parsed.split.iter().map(|n| name_key(n)).collect();
     let all: BTreeSet<String> = parsed.split.iter().chain(&parsed.feats).map(|n| name_key(n)).collect();
@@ -256,7 +266,36 @@ impl Own {
       false if sides.is_subset(&self.names) || sides.is_subset(&self.loose) => Is::Part,
       false => Is::Other,
     };
-    (is, if is == Is::Own { new(&parsed.feats) } else { Vec::new() })
+    (is, if is == Is::Own { guests() } else { Guests::default() })
+  }
+}
+
+/// The guests an artist's side names.
+#[derive(Clone, Debug, Default)]
+struct Guests {
+  /// As written there: "AC/DX", "Harlow & Pine" and "Orrin, The Maker" are one name each.
+  text: String,
+  /// Every name that can be read out of it, to compare by.
+  keys: BTreeSet<String>,
+}
+
+impl Guests {
+  fn of(side: &str, parsed: &Artists) -> Guests {
+    Guests {
+      text: text::feat_text(side),
+      keys: parsed.feats.iter().map(|n| name_key(n)).collect(),
+    }
+  }
+
+  /// `title` with the guests it does not name yet, and whether that is sure: not when it names only some of them.
+  fn into_title(self, title: &str) -> (String, bool) {
+    let title = title.trim();
+    // Only what stands after "feat." or "with" names a guest: "Love Me" does not name Love.
+    let said: BTreeSet<String> = parse_title(title).feats.iter().map(|n| name_key(n)).collect();
+    match self.text.is_empty() || self.keys.is_subset(&said) {
+      true => (title.to_string(), true),
+      false => (format!("{title} (feat. {})", self.text), said.is_empty()),
+    }
   }
 }
 
@@ -326,11 +365,24 @@ struct Song<'a> {
 }
 
 impl Song<'_> {
-  /// Never down to nothing, to an artist's name or to words about a version.
+  /// Never down to nothing, to an artist's name or to words about a version. A title that is another artist's name
+  /// is one where the tag is a real artist; behind a channel's name it is who sings.
   fn without_video_words(&self, title: &str, doubtful: bool) -> String {
     let artist = |left: &str| pieces(left).len() == 1 && self.own.reads(left).0 == Is::Own;
-    let keeps = |left: &str| says(left) && !words::only_version_words(left) && !artist(left) && !self.is_known(left);
-    words::without_video_words(title, doubtful, &keeps)
+    let real = self.known.songs(self.artist, self.artist) >= KNOWN_FROM;
+    let channel = self.own.ending != Ending::None || self.by_uploader();
+    let other = |left: &str| self.is_known(left) && !real && (channel || !doubtful);
+    let keeps = |left: &str| says(left) && !words::only_version_words(left) && !artist(left) && !other(left);
+    let cut = Cut {
+      link: self.from_link,
+      doubtful,
+    };
+    words::without_video_words(title, cut, &keeps)
+  }
+
+  /// The tag is a name only a channel has, also without its spaces ("NightlyLyrics").
+  fn by_uploader(&self) -> bool {
+    is_uploader(&split_words(self.artist))
   }
 
   /// The tags hold the song's own details, not a video's.
@@ -372,17 +424,23 @@ impl Song<'_> {
   }
 
   /// `name` is the artist's side (as `read` says), `title` the other one.
-  fn part_own(&self, read: (Is, Vec<String>), name: &str, title: &str, name_first: bool) -> Option<Parted> {
+  fn part_own(&self, read: (Is, Guests), name: &str, title: &str, name_first: bool) -> Option<Parted> {
     let (is, guests) = read;
     let fit = fits(title);
     if fit == Fits::No {
       return None;
     }
-    // "Song - Live" by a band called Live is a song of theirs or a live version.
-    let version = !name_first && is_version(name);
+    // "Song - Live" by a band called Live is a song of theirs or a live version; "Band - Reimagined" can be a version of
+    // the song named after the band.
+    let version = if name_first {
+      may_be_version(title)
+    } else {
+      is_version(name)
+    };
+    let (title, told) = guests.into_title(title);
     // A title from the song's details that starts with the artist is the song's own ("Band - Some Cut" by Band, in
     // the file "Band - Some Cut - Band").
-    let certain = is == Is::Own && fit == Fits::Yes && !version && !(self.named && name_first);
+    let certain = is == Is::Own && fit == Fits::Yes && !version && told && !(self.named && name_first);
     if !certain && !self.from_link {
       return None;
     }
@@ -393,10 +451,24 @@ impl Song<'_> {
       _ => None,
     };
     Some(Parted {
-      title: with_guests(title, &guests),
+      title,
       artist,
       certain,
       why: if is == Is::More { MORE_ARTISTS } else { ARTIST_TWICE },
+    })
+  }
+
+  /// The tag's own name, or one of its names, is somewhere in the title: the song can be theirs.
+  fn names_tag(&self) -> bool {
+    let (title, glued) = (format!(" {} ", fold(self.title)), key(self.title));
+    let apart = split_words(self.artist);
+    let channel = apart.rsplit_once(' ').map_or("", |(head, _)| head);
+    let parsed = Artists::parse(self.artist);
+    let all = [self.artist, self.own.plain.as_str(), channel].into_iter();
+    let mut names = all.chain(parsed.split.iter().map(String::as_str));
+    names.any(|n| {
+      let (words, k) = (fold(n), key(n));
+      !words.is_empty() && (title.contains(&format!(" {words} ")) || (k.len() > 3 && glued.contains(&k)))
     })
   }
 
@@ -417,24 +489,24 @@ impl Song<'_> {
     };
     let (left, right) = (count(a), count(b));
     let by = self.known.songs(self.artist, self.artist);
-    let channel = !self.detailed() && by == 0;
-    let plain = read
-      .kinds
-      .iter()
-      .all(|k| matches!(k, Kind::Live | Kind::Acoustic | Kind::Demo | Kind::Rerecorded));
-    let fix = |name: &str, title: &str, certain: bool, why| {
-      let fit = fits(title);
-      let guests = Artists::parse(name).feats;
+    let fix = |name: &str, song: &str, certain: bool, why| {
+      let fit = fits(song);
+      let (title, told) = Guests::of(name, &Artists::parse(name)).into_title(song);
       (fit != Fits::No).then(|| Parted {
-        title: with_guests(title, &guests),
+        title,
         artist: Some(self.written(name)),
-        certain: certain && fit == Fits::Yes,
+        certain: certain && told && fit == Fits::Yes,
         why,
       })
     };
     match (left >= KNOWN_FROM, right >= KNOWN_FROM) {
-      (true, false) if right == 0 => return fix(a, b, channel && plain, KNOWN_ARTIST),
-      (false, true) if left == 0 => return fix(b, a, channel && plain, KNOWN_ARTIST),
+      (true, false) if right == 0 => {
+        // A tag that reads like a singer's name can be right: this may be their first song here, or their cover.
+        let channel = by == 0 && !self.detailed() && self.by_uploader() && !self.names_tag();
+        return fix(a, b, channel && is_plain_song(b), KNOWN_ARTIST);
+      }
+      // The usual order is "Artist - Song", and a name can be a song's title too.
+      (false, true) if left == 0 => return fix(b, a, false, KNOWN_ARTIST),
       _ => {}
     }
     // The artist is a real one, or the details say whose song it is: the dash is something else's.
@@ -463,15 +535,18 @@ impl Song<'_> {
       return None;
     }
     let guests = self.own.reads(texts[at]).1;
-    let parted = |title: &str, certain: bool| Parted {
-      title: with_guests(title, &guests),
-      artist: Some(self.own_artist(texts[at])),
-      certain,
-      why: ARTIST_TWICE,
+    let parted = |title: &str, certain: bool| {
+      let (title, told) = guests.clone().into_title(title);
+      Parted {
+        title,
+        artist: Some(self.own_artist(texts[at])),
+        certain: certain && told,
+        why: ARTIST_TWICE,
+      }
     };
     if tails.iter().all(|t| is_version(t.text)) {
-      let certain = !(self.named && at == 0);
-      return (certain || self.from_link).then(|| parted(span(title, rest), certain));
+      let certain = !(at == 0 && (self.named || may_be_version(song)));
+      return Some(parted(span(title, rest), certain)).filter(|p| p.certain || self.from_link);
     }
     let label = at == 0 && tails.iter().all(|t| t.sep == Sep::Bar) && !is_no_song(&parse_title(self.title).base);
     (label && self.from_link).then(|| parted(song, false))
@@ -623,20 +698,6 @@ fn main_name(side: &str) -> String {
   match parsed.main_text.is_empty() {
     true => side.trim().to_string(),
     false => parsed.main_text,
-  }
-}
-
-/// The title with the guests it does not name yet.
-fn with_guests(title: &str, guests: &[String]) -> String {
-  let said = format!(" {} ", fold(title));
-  let new: Vec<&str> = guests
-    .iter()
-    .map(String::as_str)
-    .filter(|g| !said.contains(&format!(" {} ", fold(g))))
-    .collect();
-  match new.is_empty() {
-    true => title.trim().to_string(),
-    false => format!("{} (feat. {})", title.trim(), new.join(", ")),
   }
 }
 

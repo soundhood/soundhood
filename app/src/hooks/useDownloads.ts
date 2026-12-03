@@ -16,7 +16,7 @@
 import { useEffect, useRef, useState, type MutableRefObject } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { capLog } from "../coreIpc";
-import { CHANNEL_REFUSAL, filedStatus, isChannelLink, lastErrorLine, progressIn, queueEndStatus, queueStopStatus } from "../downloads";
+import { CHANNEL_REFUSAL, filedStatus, isCancel, isChannelLink, progressIn, queueEndStatus, stopReason } from "../downloads";
 import { ENRICHING_NEW } from "../features/enrich/enrichWords";
 import type { NewSongs } from "../features/enrich/useNewSongs";
 import { checkFolderName, folderNameRefusal } from "../folderName";
@@ -28,7 +28,7 @@ import { useSharedLinks } from "./useSharedLinks";
 import { useDownloadSlot } from "./downloadSlot";
 import { useDownloadTarget } from "./downloadTarget";
 import { addToPlaylists } from "./addToPlaylists";
-import { correctNewTitles } from "./newTitles";
+import { useNewTitles } from "./newTitles";
 import { arriving } from "../lib/arriving";
 import { songCount } from "../features/library/trackInfo";
 
@@ -39,6 +39,7 @@ export type Downloads = ReturnType<typeof useDownloads>;
 
 /** A download that ran and failed: what the error row says, its link, and how to try again. */
 export type DownloadFailure = { title: string; detail: string; url: string; retry: () => void };
+type RetryWith = { url: string; target: string; playlists: string[]; queued: QueuedLink | null };
 
 type DownloadsArgs = {
   isMobile: boolean;
@@ -257,6 +258,8 @@ export function useDownloads({
     },
     appendLog,
   });
+  const busyNow = () => slot.taken() || busyRef.current !== "";
+  const titles = useNewTitles({ folderRef, setAllTracks, refreshLastChange, appendLog, busyNow, setTitling: slot.setTitling });
   const [failure, setFailure] = useState<DownloadFailure | null>(null);
   // While "Download queue" runs: which link of how many (the download toast says "2 of 5").
   const [run, setRun] = useState<{ at: number; of: number } | null>(null);
@@ -267,13 +270,7 @@ export function useDownloads({
 
   const lastDownloadRef = useRef<string[]>([]);
   // The download in flight: its library, and its destination, the sheet's choices or a queued link's own.
-  const activeDlRef = useRef<{ lib: string; url: string; target: string; playlists: string[]; queued: QueuedLink | null }>({
-    lib: "",
-    url: "",
-    target: DEFAULT_DOWNLOAD_TARGET,
-    playlists: [],
-    queued: null,
-  });
+  const activeDlRef = useRef<{ lib: string } & RetryWith>({ lib: "", url: "", target: DEFAULT_DOWNLOAD_TARGET, playlists: [], queued: null });
   const queueRunRef = useRef<QueuedLink[]>([]);
 
   // The links queue follows the library: re-read whenever the folder changes, and every minute on
@@ -309,7 +306,7 @@ export function useDownloads({
    * another download runs starts nothing and loses nothing: the error row keeps its Retry, and a
    * toast says why, with Retry again.
    */
-  function failed(title: string, text: string, detail: string, retryWith: { url: string; target: string; playlists: string[]; queued: QueuedLink | null }) {
+  function failed(title: string, text: string, detail: string, retryWith: RetryWith) {
     const retry = () => {
       if (slot.taken()) {
         notify({ text: "Not retried: a download is running", action: { label: "Retry", onClick: retry } });
@@ -324,6 +321,20 @@ export function useDownloads({
     };
     setFailure({ title, detail, url: retryWith.url, retry });
     notify({ text, action: { label: "Retry", onClick: retry } });
+  }
+
+  /**
+   * A download that ran and did not end well. A queue run ends with it: a refusal (bot wall, rate limit) would meet
+   * every remaining link too. The link stays queued, and its Retry downloads it alone. What the user cancelled is no error.
+   */
+  function endedBadly(reason: string, retryWith: RetryWith) {
+    const inRun = !!retryWith.queued && runTotalRef.current > 0;
+    queueRunRef.current = [];
+    runTotalRef.current = 0;
+    setRun(null);
+    const title = inRun ? "Queue stopped" : "Download failed";
+    if (isCancel(reason)) notify({ text: inRun ? "Queue stopped: download cancelled" : "Download cancelled" });
+    else failed(title, `${title}: ${reason}`, reason, retryWith);
   }
 
   /**
@@ -400,9 +411,8 @@ export function useDownloads({
         slot.helperEnded();
         slot.release();
         setDlLogs((prev) => prev + `\n[error] ${String(err)}\n`);
-        const reason = String(err).split("\n")[0].slice(0, 120);
-        if (queued) { activeDlRef.current = { ...activeDlRef.current, queued: null }; queueRunRef.current = []; runTotalRef.current = 0; setRun(null); }
-        failed("Download failed", `Download failed: ${reason}`, reason, { url, target: folderName, playlists, queued });
+        activeDlRef.current = { ...activeDlRef.current, queued: null };
+        endedBadly(String(err).split("\n")[0].slice(0, 120), { url, target: folderName, playlists, queued });
         // It started: its failure (with Retry) has said the rest.
         return true;
       }
@@ -452,7 +462,7 @@ export function useDownloads({
     let next = false;
     try {
       // Also of a download that failed: a playlist link with one video that is gone brought all the others.
-      await correctNewTitles(active.lib, filePaths, appendLog);
+      await titles.correct(active.lib, filePaths);
       arriving.over();
       const found = await invoke<Track[]>("scan_music_folder", { dir: lib });
       // Another folder chosen meanwhile keeps its songs on screen; the download is filed where it was for.
@@ -474,23 +484,11 @@ export function useDownloads({
         notify({ text: `Downloaded ${filePaths.length} file${filePaths.length === 1 ? "" : "s"}` });
       }
       const retryWith = { url: active.url, target: active.target, playlists: active.playlists, queued: active.queued };
-      if (active.queued) {
-        activeDlRef.current = { ...active, queued: null };
-        if (exitCode === 0) {
-          saveQueue(shareQueueRef.current.filter((q) => q.url !== active.queued!.url));
-          next = true;
-        } else {
-          // A refusal (bot wall, rate limit) would meet every remaining link too: stop the run here.
-          // The failed link stays queued; the run is over, its Retry downloads that link alone.
-          queueRunRef.current = [];
-          runTotalRef.current = 0;
-          setRun(null);
-          const stop = queueStopStatus(dlOutputRef.current, exitCode);
-          failed("Queue stopped", stop, stop.replace(/^Queue stopped: /, ""), retryWith);
-        }
-      } else if (exitCode !== 0) {
-        const reason = lastErrorLine(dlOutputRef.current) || `the download did not finish (code ${exitCode})`;
-        failed("Download failed", `Download failed: ${reason}`, reason, retryWith);
+      if (active.queued) activeDlRef.current = { ...active, queued: null };
+      if (exitCode !== 0) endedBadly(stopReason(dlOutputRef.current, exitCode), retryWith);
+      else if (active.queued) {
+        saveQueue(shareQueueRef.current.filter((q) => q.url !== active.queued!.url));
+        next = true;
       }
     } catch (err) {
       notify({ text: `Refresh error: ${String(err)}` });
@@ -567,6 +565,7 @@ export function useDownloads({
     dlBusy: slot.busy,
     downloadTaken: slot.taken,
     dlRunning: slot.running,
+    dlTitling: slot.titling,
     failure,
     dismissFailure: () => setFailure(null),
     run,

@@ -10,8 +10,9 @@ use std::path::PathBuf;
 
 /// Drops bracketed junk groups ("(Official Video)", "[Lyrics]", "(4K)", ...) from the title before
 /// the file name is assembled. A group that names a version ("(Official Live Video)", "(Cover Video)") is
-/// part of the title and stays: without it a live recording or a cover would pass for the song itself.
-pub const TITLE_JUNK: &str = r"(?i)\s*[\(\[](?![^\)\]]*\b(live|acoustic|unplugged|sessions?|remix|mix|edit|version|cover|demo|instrumental|karaoke|dub|bootleg|mashup|extended)\b)[^\)\]]*\b(official|lyrics?|audio|visuali[sz]er|4k|hd|hq|music video|video|clip|full album|full song)\b[^\)\]]*[\)\]]";
+/// part of the title and stays: without it a live recording or a cover would pass for the song itself. "Official Video
+/// Version" and an "Extended Album" name none.
+pub const TITLE_JUNK: &str = r"(?i)\s*[\(\[](?![^\)\]]*\b(live|acoustic|unplugged|sessions?|remix|mix|edit|(?<!video )(?<!audio )version|cover|demo|instrumental|karaoke|dub|bootleg|mashup|extended(?! album))\b)[^\)\]]*\b(official|lyrics?|audio|visuali[sz]er|4k|hd|hq|music video|video|clip|full album|full song)\b[^\)\]]*[\)\]]";
 
 /// Sets `mh_name` to "Track - Artist" only when YouTube knows both fields: a missing field renders
 /// as "NA", which the lookaheads reject, so the output template falls back to the cleaned title.
@@ -284,7 +285,7 @@ mod tests {
       "bestaudio[ext=m4a]/bestaudio",
       "--replace-in-metadata",
       "title",
-      r"(?i)\s*[\(\[](?![^\)\]]*\b(live|acoustic|unplugged|sessions?|remix|mix|edit|version|cover|demo|instrumental|karaoke|dub|bootleg|mashup|extended)\b)[^\)\]]*\b(official|lyrics?|audio|visuali[sz]er|4k|hd|hq|music video|video|clip|full album|full song)\b[^\)\]]*[\)\]]",
+      r"(?i)\s*[\(\[](?![^\)\]]*\b(live|acoustic|unplugged|sessions?|remix|mix|edit|(?<!video )(?<!audio )version|cover|demo|instrumental|karaoke|dub|bootleg|mashup|extended(?! album))\b)[^\)\]]*\b(official|lyrics?|audio|visuali[sz]er|4k|hd|hq|music video|video|clip|full album|full song)\b[^\)\]]*[\)\]]",
       "",
       "--replace-in-metadata",
       "title",

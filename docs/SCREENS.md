@@ -332,13 +332,18 @@ sheet opens when the setup closes (never under it).
   ones. That holds for one link, each link of a queue, a playlist link and a link shared to the phone, and for the songs
   that came with a download that ended with an error (a playlist link with one video that is gone). While a download runs
   its songs are in no list, also when the folder is read again (an undo, another folder and back); they come with its end.
+  When the titles of many songs take a while, a toast says "Putting the titles right". A file another program holds (a sync
+  client) is tried again a few times in the next seconds. If the app is closed, or ended by the phone, while a download runs,
+  the songs that had come are in the lists at the next start with their raw titles, and the clean-up offers the right ones.
   It is part of downloading: no setting, no network, no question. The log has one line per song ("Title: Glass - Salt
   Harbour is now Glass"); the log of a queue goes on from link to link. Undo last change has it, and what was undone is not
   changed by itself again. What is not certain waits for [Clean up song files](#clean-up-song-files). Trouble with it never
-  fails the download. File names keep the video's title, so no message and no player shows a file name where the song has a
-  title. The video's description is not written into the song; its link is.
-- **Failures.** A download that fails gives a toast with Retry and the error row in Settings,
-  YouTube. A queue stops at the first failure ("Queue stopped: ...") and that link stays queued. Its
+  fails the download. File names keep the video's title; the lists, the player, what it plays and the messages of downloads show
+  the song's title. Where a file itself is meant (Delete, Move, the rows of a report that was skipped or undone) its name is
+  shown. The video's description is not written into the song; its link is. A link that is downloaded again writes the
+  video's title, artist and date into the song that is there, and they are put right again.
+- **Failures.** A download that fails gives a toast with Retry ("Download failed: ...") and the error row in Settings,
+  YouTube. One that was cancelled says "Download cancelled" and leaves no error. A queue stops at the first failure ("Queue stopped: ...") and that link stays queued. Its
   Retry downloads that link alone; then a toast says how many links still wait ("2 links still
   waiting in the queue") until Download queue runs them. A Retry pressed while another download runs
   starts nothing: its error row stays, and a toast says "Not retried: a download is running", with
@@ -420,7 +425,10 @@ Settings, the same on the phone and the PC.
   whatever changes came after it (a second clean-up that was undone too) and also after a restart. When
   this device has none, one made on another device or before a reinstall is offered and said to be so,
   while its songs are here as it left them.
-- **The check** shows how far it is and has **Stop**; nothing is written.
+- **The check** shows how far it is and has **Stop**; nothing is written. Songs of a download that still runs are not
+  among the titles it finds: they get theirs with its end.
+- **Closing the sheet.** Ticks set by hand outlive a tap beside the sheet, Esc and its X: opened again it is where it was, and
+  asks for "I understand" again. **Cancel** lets go of them, and so does any change to the library in between.
 - **What was found.** How many files hold extra data and how many songs have a title or an artist that came from a video,
   each said only when there are any. Then **Titles and artists** ([below](#titles-and-artists)), when there are any. Then one
   row per kind of extra data with a tick (ticked to begin with), the number of files, the size
@@ -442,7 +450,8 @@ Settings, the same on the phone and the PC.
 - **The report** says how many titles were put right and lists every song of the run, the new titles first ("Glass", "Title
   was Glass - Salt Harbour. Took out: comment"; with a new artist "Glass by Salt Harbour"), one row per song, what was skipped or failed and why,
   how many songs had nothing to remove, and **Undo this batch**, which puts every file of the run back
-  exactly, titles and extra data together. New titles are in every list, in the search, in the queue and in Playing at once, and a genre
+  exactly, titles and extra data together. New titles are in every list, in the search (it looks at titles, artists and file names), in the queue and in Playing at once; the open page of an
+  artist whose songs all got another artist goes along with them; and a genre
   that went is out of the Genre list. A file that only lost extra data keeps its size (the room is left empty); file names and playlists are not touched. Three
   songs in a row whose rewritten copy does not check out stop the run; a song whose own tags would read
   differently afterwards (a second tag behind the first) is skipped and never counts. A run that stopped

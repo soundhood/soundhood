@@ -22,6 +22,17 @@ describe("the songs of a running download", () => {
     expect(a.without(LIB, found, [old])).toBe(found);
   });
 
+  it("are known by their place, so that a check leaves them out", () => {
+    const a = createArriving();
+    expect(a.has(LIB, "Downloads/New.m4a")).toBe(false);
+    a.begins(LIB, "Downloads", [old]);
+    expect(["Downloads/New.m4a", "downloads/New.m4a"].map((p) => a.has(LIB, p))).toEqual([true, true]);
+    expect(["Downloads/Old.m4a", "Downloads/Deeper/New.m4a", "Other/New.m4a", "New.m4a"].filter((p) => a.has(LIB, p))).toEqual([]);
+    expect(a.has("C:/Elsewhere", "Downloads/New.m4a")).toBe(false);
+    a.over();
+    expect(a.has(LIB, "Downloads/New.m4a")).toBe(false);
+  });
+
   it("a song that was there, or that the list shows by now, stays", () => {
     const a = createArriving();
     // Deleted during the download and put back, and moved into the folder by the user.

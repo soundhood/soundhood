@@ -118,7 +118,7 @@ export function createCleanMock({ mock, tracks, relOf, fileName, emit, journal }
       if (t && took.includes("keyword_genre")) t.genres = [];
       if (t && title) Object.assign(t, { title: title.title, artist: title.artist });
     }
-    const row = ({ rel, title }) => ({ label: `Cleaned ${title ? "the title of " : ""}${fileName(rel)}`, path_before: rel, path_after: rel });
+    const row = ({ rel, title }) => ({ label: `Cleaned ${title ? `the title of ${title.title}` : fileName(rel)}`, path_before: rel, path_after: rel });
     const looked = wanted ?? (chosen.length ? rels : titles);
     let id = "fixture-clean-none";
     const going = mock.history.find((h) => batch && h.summary.batch === batch);

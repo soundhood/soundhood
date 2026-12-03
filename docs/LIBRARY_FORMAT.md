@@ -308,20 +308,23 @@ its artist. The app puts the two tags right, offline, from what the file says an
 - **Certain**, and only then changed by itself: the title names the song's own artist on one side of a dash or a bar (or in
   front of a quoted song); words about the video stand in brackets, after a bar or at the end ("Official Video", "Lyrics",
   "4K"), never words about a version and never in a title like "Audio"; the artist is a channel of the name in the title
-  ("BandVEVO", "Band Official"); or neither side is the artist tag, that one is no artist of other songs, and exactly one
-  side is an artist of at least two other songs. A guest of the artist goes to the title as "(feat. Guest)" when it is
-  not there yet.
-- **To check**: anything that can be read two ways. Nothing at all is said about versions ("2015 Remaster"), classical
-  works, mixes, concerts, several dashes, a song named after its band, and a song from elsewhere whose artist is not in
-  its title.
+  ("BandVEVO", "Band Official"); or the title is "Artist - Song", the artist is one of at least two other songs, the artist
+  tag is a name only a channel has ("Nightly Lyrics"), and nothing in the title says that somebody else made this recording.
+  A guest of the artist goes to the title as "(feat. Guest)", written as the video's title has it, when it is not there yet.
+- **To check**: anything that can be read two ways, such as a known artist behind the dash, a tag that can be a singer's
+  name, and "Band - Intro" or "Band - Reimagined" (the song may be named after the band; without a link nothing is said).
+  Nothing at all is said about versions ("2015 Remaster"), classical works, mixes, concerts, several dashes, a song named
+  after its band, and a song from elsewhere whose artist is not in its title. A song counts as downloaded by its link or
+  its upload date, or by a clean-up on record that took the link out.
 - **What the user typed is theirs.** A song whose title was edited in the app and still says so is left alone; one whose
   artist was keeps that artist and is only shown.
 
 Each change is one `tags` entry with title and artist, `source` `titles` (ticked in "Clean up song files", label "Cleaned
-the title of <file name>") or `download` (a download's own songs, right when they are there, label "Corrected the title
-of <file name>"). File names are not changed, so playlists, lyrics beside the song and "already downloaded" go on working.
+the title of <new title>") or `download` (a download's own songs, right when they are there, label "Corrected the title
+of <new title>"). File names are not changed, so playlists, lyrics beside the song and "already downloaded" go on working.
 Unlike a tag edit it keeps the exact way back on its ready line, in `removed` (above, without `items`): Undo builds the file from before, byte
-for byte, and goes by the tags only when that record is gone. An app version that does not know it undoes the tags.
+for byte, and goes by the tags only when that record is gone, or, for a `download`, when the file has changed since but still
+says that title and that artist. An app version that does not know it undoes the tags.
 
 In a clean-up a song's title comes first and its extras after it, two entries of one batch. Undo goes the other way
 round: putting the extras back gives exactly the bytes the title's change left. A file that could not be put back exactly is

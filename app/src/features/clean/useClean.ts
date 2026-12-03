@@ -11,6 +11,7 @@ import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 import { libraryKey, type ChangeSummary } from "../../coreIpc";
 import type { TrackEdits } from "../../hooks/useTrackEdits";
+import { arriving } from "../../lib/arriving";
 import { journaled } from "../../lib/journal";
 import { takeWritten } from "../../lib/takeWritten";
 import type { HeldPlayback, Setter, Track } from "../../lib/types";
@@ -31,6 +32,8 @@ type CleanArgs = {
   dlBusy: boolean;
   syncBusy: boolean;
   devBusy: boolean;
+  /** The newest change on record: a choice kept while the sheet is closed holds only until the next one. */
+  lastChange: ChangeSummary | null;
   setAllTracks: Setter<Track[]>;
   currentPathRef: MutableRefObject<string>;
   releasePlayingTrack: (path: string) => HeldPlayback | null;
@@ -49,6 +52,7 @@ export function useClean({
   dlBusy,
   syncBusy,
   devBusy,
+  lastChange,
   setAllTracks,
   currentPathRef,
   releasePlayingTrack,
@@ -71,6 +75,10 @@ export function useClean({
   const turn = useRef(0);
   const stepRef = useRef<CleanStep>("start");
   const stopRef = useRef(false);
+  // Ticks set by hand are work: closed by a tap beside the sheet, Esc or its X, the choice is there when it opens again.
+  const touched = useRef(false);
+  const kept = useRef<{ lib: string; change: string } | null>(null);
+  const change = lastChange?.batch ?? "";
   function goTo(next: CleanStep) {
     stepRef.current = next;
     setStep(next);
@@ -114,7 +122,14 @@ export function useClean({
         : "";
 
   function openSheet() {
-    if (!folderRef.current || stepRef.current === "cleaning") return;
+    const lib = folderRef.current;
+    if (!lib || stepRef.current === "cleaning") return;
+    const same = kept.current?.lib === lib && kept.current.change === change;
+    kept.current = null;
+    if (same && stepRef.current === "choose") {
+      setOpen(true);
+      return;
+    }
     turn.current++;
     goTo("start");
     setScan(null);
@@ -140,9 +155,12 @@ export function useClean({
         goTo("start");
         return;
       }
-      setScan(found);
+      // A song that is still arriving gets its title when its download has ended.
+      const titles = found.titles.filter((t) => !arriving.has(lib, t.path));
+      setScan({ ...found, titles });
       setChosen(new Set(found.kinds.map((k) => k.kind)));
-      setTicked(sureTitles(found.titles));
+      setTicked(sureTitles(titles));
+      touched.current = false;
       goTo("choose");
     } catch (err) {
       if (turn.current !== mine) return;
@@ -152,6 +170,7 @@ export function useClean({
   }
 
   function toggle(kind: CleanKind, on: boolean) {
+    touched.current = true;
     setChosen((prev) => {
       const next = new Set(prev);
       if (on) next.add(kind);
@@ -162,6 +181,7 @@ export function useClean({
 
   // The same function every time, so that a row of a long list is drawn again only when its own tick changes.
   const tickTitles = useCallback((paths: readonly string[], on: boolean) => {
+    touched.current = true;
     setTicked((prev) => {
       const next = new Set(prev);
       for (const p of paths) {
@@ -178,8 +198,8 @@ export function useClean({
     invoke("clean_stop").catch(() => {});
   }
 
-  /** Close, Esc: a check stops with the sheet; a run stops first and ends in its report. */
-  function close() {
+  /** Cancel: a check stops with the sheet; a run stops first and ends in its report. */
+  function cancel() {
     if (stepRef.current === "cleaning") {
       stop();
       return;
@@ -187,6 +207,17 @@ export function useClean({
     if (stepRef.current === "scanning") invoke("clean_stop").catch(() => {});
     turn.current++;
     goTo("start");
+    setOpen(false);
+  }
+
+  /** The X, Esc, a tap beside the sheet: like Cancel, but ticks set by hand stay. */
+  function close() {
+    if (stepRef.current !== "choose" || !touched.current) {
+      cancel();
+      return;
+    }
+    kept.current = { lib: folderRef.current, change };
+    setAgreed(false);
     setOpen(false);
   }
 
@@ -262,6 +293,7 @@ export function useClean({
     blocked,
     openSheet,
     close,
+    cancel,
     check,
     toggle,
     tickTitles,

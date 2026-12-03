@@ -122,8 +122,9 @@ It has three parts, all in `tools/screenshot/` (the spec table is in
   (every format back byte for byte, one run with the extras, a download's own songs) and `kill_titles.rs`. What the user
   sees of them: `clean-titles.spec.mjs` (the part of the clean-up: the groups, the difference, one run with the extras or
   with titles only, the lists at once, Undo, the song that plays, 2,400 rows, 360 px at 130 % text, the keyboard and what is
-  read out) and `new-titles.spec.mjs` (downloads on the PC and the phone: one link, a queue, a playlist link, also one that
-  ended with an error; it watches the page and fails when a raw title is on screen even for a moment). What both platforms
+  read out, ticks that outlive the closed sheet, the open artist's page) and `new-titles.spec.mjs` (downloads on the PC and the phone: one link, a queue, a playlist link, also one that
+  ended with an error or a Cancel, a slow one, a file in use; it watches the page and fails when a raw title is on screen even
+  for a moment). What both platforms
   tell of a download that failed is held by `tools/lint/download-lines.test.mjs`.
 - **Enrich songs.** `enrich.spec.mjs` runs the whole flow over the host mocked in `mock-enrich.mjs`: the switches, off,
   offline, Stop and going on, closing the sheet, results after a restart, the ticks, the writes and what they leave

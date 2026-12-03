@@ -126,7 +126,8 @@ impl SongTags {
       artist: &self.artist,
       album: &self.album,
       file_name: self.rel.file_name(),
-      from_link: self.from_link,
+      // Its link may be gone since a clean-up.
+      from_link: self.from_link || by_hand.linked.contains(&self.rel.key()),
     };
     let fix = suggest(&song, known)?;
     match by_hand.wrote(self) {
@@ -144,8 +145,8 @@ impl SongTags {
 
 /// What the songs' titles and artists should be, by path. `songs`: the whole library's, so that they know each other.
 pub(crate) fn proposals(lib: &Library, songs: &[SongTags]) -> Vec<TitleProposal> {
-  // Without the record of what the user typed nothing is proposed.
-  let Ok(all) = journal::read_all_light(&lib.root) else {
+  // Without the record of what the user typed nothing is proposed. The whole record: what clean-ups took out, too.
+  let Ok(all) = journal::read_all(&lib.root) else {
     return Vec::new();
   };
   let by_hand = ByHand::of(&all);
@@ -179,11 +180,12 @@ enum Wrote {
 }
 
 /// The titles and artists the user typed, by the place of the song now (its moves in the app are followed) and by its
-/// file name (for a move made elsewhere).
+/// file name (for a move made elsewhere); and the songs a clean-up took the link out of, by their place.
 #[derive(Default)]
 struct ByHand {
   places: HashMap<String, Vec<TagSet>>,
   names: HashMap<String, Vec<TagSet>>,
+  linked: HashSet<String>,
 }
 
 fn name_key(rel: &RelPath) -> String {
@@ -202,6 +204,15 @@ impl ByHand {
           }
           if let Some(edits) = out.names.get(&name_key(from)).cloned() {
             out.names.entry(name_key(rel)).or_default().extend(edits);
+          }
+          if out.linked.remove(&from.key()) {
+            out.linked.insert(rel.key());
+          }
+        }
+        (Kind::Clean, _) => {
+          let items = e.removed.iter().flat_map(|r| &r.items);
+          if items.into_iter().any(|x| is_link(&x.text)) {
+            out.linked.insert(rel.key());
           }
         }
         // A recovered one is an edit a crash cut off.
@@ -275,11 +286,13 @@ pub struct NewTitles {
 /// brought. `others`: the artist tag of every other song of the library. Reads only.
 pub fn new_titles(lib: &Library, files: &[RelPath], others: &[String]) -> Result<Vec<TitleChange>> {
   let mut seen = HashSet::new();
+  // A download writes its link into every song, also over the tags of one that was there already (and keeps that
+  // file's time). Without a link the song is not one it wrote, whatever it was named for.
   let songs: Vec<SongTags> = files
     .iter()
     .filter(|rel| seen.insert(rel.key()) && !online_only(&lib.abs(rel)))
     .filter_map(|rel| SongTags::read(rel, &lib.abs(rel)))
-    .map(|s| SongTags { from_link: true, ..s })
+    .filter(|s| s.from_link)
     .collect();
   if songs.is_empty() {
     return Ok(Vec::new());
@@ -308,7 +321,7 @@ pub fn correct_new_titles(lib: &Library, changes: &[TitleChange]) -> NewTitles {
   let mut out = NewTitles::default();
   let mut b = Batch::new(lib, DOWNLOAD_SOURCE, &[]);
   for change in changes {
-    let label = format!("Corrected the title of {}", change.rel.file_name());
+    let label = format!("Corrected the title of {}", change.title.trim());
     let outcome = write_title(&mut b, change, label, true);
     if let OpResult::Done(_) = b.record(outcome) {
       out.titles.push(TitledSong::of(change));

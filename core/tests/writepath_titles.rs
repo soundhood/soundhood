@@ -199,7 +199,9 @@ fn titles_alone_are_one_change_in_every_format_and_undo_is_exact() {
 
   let last = last_clean(&lib).unwrap().expect("the clean-up page offers it");
   assert_eq!((last.batch.as_str(), last.count), (r.report.batch.as_str(), 5));
-  assert!(last.label.starts_with("Cleaned the title of ") && last.label.ends_with(" and 4 more"));
+  // In the words of the list, not of the file.
+  let first = songs.iter().min_by_key(|s| s.0.as_str()).unwrap();
+  assert_eq!(last.label, format!("Cleaned the title of {} and 4 more", first.1));
   assert_eq!(undo::last_change(&lib).unwrap().unwrap().batch, r.report.batch);
   let u = undo::undo_batch(&lib, &r.report.batch).unwrap();
   assert_eq!(u.applied.len(), 5, "{}", show(&u));
@@ -603,7 +605,7 @@ fn a_downloads_own_songs_are_corrected_at_once() {
   assert!(others.iter().all(|f| now.contains(f)), "no other file was touched");
   let own = mine(&lib, DOWNLOAD_SOURCE);
   assert!(own.len() == 5 && own.iter().all(|e| e.kind == Kind::Tags && e.committed));
-  assert!(own[0].label.starts_with("Corrected the title of "));
+  assert_eq!(own[0].label, format!("Corrected the title of {}", songs[0].1));
   // Again: nothing to do, nothing journaled.
   let again = correct(&lib, &files);
   assert!(again.titles.is_empty() && again.report.applied.is_empty() && again.report.skipped.is_empty());
@@ -638,13 +640,26 @@ fn a_download_changes_only_what_is_certain() {
   // Nobody in the library: only to check, so nothing is written.
   set(&lib, &song, says("Nell Ode - Glass", uploader));
   assert!(correct(&lib, std::slice::from_ref(&song)).titles.is_empty());
-  // One side is an artist of other songs.
+  // An artist of other songs, and somebody whose first song this can be, in any order: the same.
+  let others = [known.clone(), known.clone()];
+  for (title, tag) in [
+    (format!("Glass - {known}"), "Nightly Lyrics"),
+    (format!("{known} - Glass"), "Nell Ode"),
+    (format!("{known} - Glass (Nell Ode Version)"), "Nell Ode"),
+    (format!("{known} - Glass by Nell Ode"), "Nightly Lyrics"),
+  ] {
+    set(&lib, &song, says(&title, tag));
+    let got = correct_with(&lib, std::slice::from_ref(&song), &others);
+    assert!(got.titles.is_empty(), "{title}");
+  }
+  // The tag is a channel's name, and the artist stands where it usually does.
+  let uploader = "Nightly Lyrics";
   set(
     &lib,
     &song,
-    says(&format!("Glass - {}", known.to_uppercase()), uploader),
+    says(&format!("{} - Glass", known.to_uppercase()), uploader),
   );
-  let got = correct_with(&lib, std::slice::from_ref(&song), &[known.clone(), known.clone()]);
+  let got = correct_with(&lib, std::slice::from_ref(&song), &others);
   assert_eq!(got.titles.len(), 1, "{}", show(&got.report));
   let t = read(&lib, &song);
   assert_eq!(
@@ -661,6 +676,122 @@ fn a_download_changes_only_what_is_certain() {
   let odd = correct(&lib, &[rel("broken.m4a"), rel("gone.m4a")]);
   assert!(odd.titles.is_empty() && odd.report.failed.is_empty() && odd.report.skipped.is_empty());
   assert!(correct(&lib, &[]).titles.is_empty());
+}
+
+/// A link shared again names a song that was there. yt-dlp writes its link and the video's title over the tags and keeps
+/// the file's time; one without the link it did not write, and that one is no song of this download.
+#[test]
+fn a_song_the_download_did_not_write_is_left_alone() {
+  let (_d, lib, fixture) = fixture_lib(30, false);
+  let bought = track_with_ext(&fixture, "m4a");
+  let written = track_with_ext(&fixture, "opus");
+  let (title, _) = video(&lib, &written);
+  let of = read(&lib, &bought);
+  let raw = TagSet {
+    title: Some(format!("{} - {}", of.artist, of.title)),
+    comment: Some(String::new()),
+    year: Some("1998".into()),
+    ..TagSet::default()
+  };
+  set(&lib, &bought, raw);
+  let before = read_bytes(&lib, &bought);
+  let got = correct(&lib, &[bought.clone(), written.clone()]);
+  let paths: Vec<&str> = got.titles.iter().map(|t| t.path.as_str()).collect();
+  assert_eq!(paths, [written.as_str()]);
+  assert_eq!(read(&lib, &written).title, title);
+  assert!(read_bytes(&lib, &bought) == before);
+}
+
+/// "Enrich new downloads" writes into the same file seconds later. Undone newest first, all goes back.
+#[test]
+fn a_downloads_title_goes_back_also_after_an_enrichment_was_undone() {
+  let (_d, lib, fixture) = fixture_lib(30, false);
+  let songs = videos(&lib, &fixture);
+  for (song, title, artist) in &songs {
+    let was = read(&lib, song);
+    let got = correct(&lib, std::slice::from_ref(song));
+    assert_eq!(got.titles.len(), 1, "{song}");
+    let year = |y: &str| TagSet {
+      year: Some(y.into()),
+      ..TagSet::default()
+    };
+    set(&lib, song, year("1998"));
+    set(&lib, song, year(&was.year));
+    let u = undo::undo_batch(&lib, &got.report.batch).unwrap();
+    assert_eq!(u.applied.len(), 1, "{song}: {}", show(&u));
+    assert_eq!(read(&lib, song), was, "{song}");
+    // What came after it stays.
+    let again = correct_titles_of(&lib, song, &format!("{artist} - {title}"));
+    set(&lib, song, year("1997"));
+    let u = undo::undo_batch(&lib, &again).unwrap();
+    assert_eq!(u.applied.len(), 1, "{song}: {}", show(&u));
+    let now = read(&lib, song);
+    assert_eq!((now.title, now.year.as_str()), (was.title.clone(), "1997"), "{song}");
+    // The title was changed again: nothing is forced.
+    let third = correct_titles_of(&lib, song, &was.title);
+    set(
+      &lib,
+      song,
+      TagSet {
+        title: Some("Something Else".into()),
+        ..TagSet::default()
+      },
+    );
+    let u = undo::undo_batch(&lib, &third).unwrap();
+    assert_eq!(
+      (u.applied.len(), u.skipped[0].reason.as_str()),
+      (0, "changed since, not undone")
+    );
+    assert_eq!(read(&lib, song).title, "Something Else");
+  }
+}
+
+/// Writes "Song" over the title the way a download's own title is written.
+fn correct_titles_of(lib: &Library, song: &RelPath, old: &str) -> String {
+  let change = TitleChange {
+    rel: song.clone(),
+    old_title: old.to_string(),
+    old_artist: read(lib, song).artist,
+    title: "Song".into(),
+    artist: read(lib, song).artist,
+  };
+  let got = correct_new_titles(lib, &[change]);
+  assert_eq!(got.titles.len(), 1, "{song}: {}", show(&got.report));
+  age(&lib.abs(song));
+  got.report.batch
+}
+
+/// The clean-up takes the link out, and with it the only sign that the title can be a video's.
+#[test]
+fn titles_to_check_are_still_found_when_the_link_is_gone() {
+  let (_d, lib, fixture) = fixture_lib(30, false);
+  let song = track_with_ext(&fixture, "m4a");
+  set(
+    &lib,
+    &song,
+    TagSet {
+      title: Some("Nell Ode - Glass".into()),
+      artist: Some("Nightly Tunes".into()),
+      album: Some(String::new()),
+      comment: Some(LINK.into()),
+      year: Some("2011".into()),
+      ..TagSet::default()
+    },
+  );
+  let before = proposals(&lib);
+  assert_eq!((before.len(), before[0].certain), (1, false), "{before:?}");
+  run(&lib, &CleanKind::ALL, Vec::new());
+  assert_eq!(read(&lib, &song).comment, "");
+  let after = proposals(&lib);
+  assert_eq!((after.len(), &after[0].title), (1, &before[0].title), "{after:?}");
+  // Also when it was moved since.
+  let op = Op::Move {
+    rel: song.clone(),
+    to_folder: "Elsewhere".into(),
+  };
+  let report = apply(&lib, vec![op], &ApplyOptions::default());
+  assert_eq!(report.applied.len(), 1, "{}", show(&report));
+  assert_eq!(proposals(&lib).len(), 1);
 }
 
 /// The list shows the new title at once, and nothing else about the song moves.

@@ -6,7 +6,8 @@
 // The open list is the library's view (useLibrary: plView, artistView, playlist), so the songs shown
 // are the songs the player steps through, as before the rebuild. Opening a list sets that view;
 // going back keeps it (the music keeps playing from it). When the library stops showing the open list
-// (its playlist was deleted, another library was loaded) the list closes.
+// (its playlist was deleted, another library was loaded) the list closes. When an artist's songs get another artist (a
+// clean-up that takes a channel's name out, its undo), the list goes along with them.
 //
 // Playing from: the list a song was started from (a playlist, an artist, a folder or every song),
 // kept until another song is started; it names the source on the Playing screen and marks the
@@ -15,7 +16,8 @@
 // Search: with no list open, text in the field shows the Search screen. With a list open, the same
 // field filters that list (the library's query), and so do the genres chosen in its Genre list; leaving
 // the list clears both. Opening a result remembers the search, and Back returns to it.
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { splitArtists } from "../lib/tracks";
 import type { Library } from "./useLibrary";
 
 export type TopTab = "playlists" | "artists" | "folders";
@@ -141,6 +143,27 @@ export function useNavigation({ lib, hasTrack, onListChange }: NavigationArgs) {
     onListChange();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [shown]);
+
+  // The songs last seen on the open artist's page.
+  const ofArtist = useRef<{ name: string; paths: Set<string> } | null>(null);
+  const artist = detail?.kind === "artist" ? detail.name : "";
+  useEffect(() => {
+    const here = artist ? lib.allTracks.filter((t) => splitArtists(t.artist).includes(artist)) : [];
+    if (here.length) {
+      ofArtist.current = { name: artist, paths: new Set(here.map((t) => t.path)) };
+      return;
+    }
+    const was = ofArtist.current;
+    ofArtist.current = null;
+    if (!artist || was?.name !== artist) return;
+    const song = lib.allTracks.find((t) => was.paths.has(t.path));
+    if (!song) return; // its songs are gone, not renamed
+    const now: Detail = { kind: "artist", name: splitArtists(song.artist)[0] };
+    showInLibrary(now);
+    setDetail(now);
+    onListChange();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [artist, lib.allTracks]);
 
   // Nothing to show on the Playing screen once the player is emptied.
   useEffect(() => {

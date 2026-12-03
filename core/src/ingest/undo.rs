@@ -1,24 +1,25 @@
 //! "Undo last change": replays a journaled batch in reverse, as a new batch whose source is
 //! `undo:<batch>`, through the same mechanics as any other write. An entry whose file or playlist
 //! is no longer exactly as the batch left it is refused and reported ("changed since, not
-//! undone"); nothing is forced.
+//! undone"); nothing is forced. The one exception is the title of a download ([`undo_new_title`]).
 
 use super::back::put_back;
 use super::clean::{undo_clean, Progress};
 use super::companions::stem_key;
 use super::cover;
 use super::tagwrite::{
-  commit, content_hash, delete, expect_of, give_up, playlist_state, preimage, relocate, side_failure,
-  write_after_cover, write_playlist, write_tags, Batch, Outcome, PlaylistState, CHANGED_SINCE_UNDO, FILE_IN_USE,
+  commit, content_hash, delete, expect_of, give_up, playlist_state, preimage, relocate, settle_guard, side_failure,
+  write_after_cover, write_playlist, write_tags, write_tags_by, Batch, Outcome, PlaylistState, CHANGED_SINCE_UNDO,
+  FILE_IN_USE,
 };
-use super::titles::is_title_source;
+use super::titles::{is_title_source, DOWNLOAD_SOURCE};
 use super::{
   fault, folder_label, journal, message, Applied, BatchReport, ChangeSummary, Failed, JournalEntry, Kind,
   PlaylistChange, ENRICH_SOURCE,
 };
 use crate::error::{Error, Result};
 use crate::fs;
-use crate::model::{Library, RelPath};
+use crate::model::{Library, RelPath, TagSet};
 use crate::playlist;
 use std::collections::{HashMap, HashSet};
 
@@ -291,6 +292,30 @@ fn is_playlist_kind(kind: Kind) -> bool {
   )
 }
 
+/// The title and the artist a download's song had, written again although the file has changed since: "Enrich new
+/// downloads" writes into it seconds later, and its undo gives the tags back, not the bytes. Only while the song still
+/// has the title and the artist the change gave it; nothing else of it is touched.
+fn undo_new_title(b: &mut Batch, e: &JournalEntry, rel: &RelPath, label: String) -> Outcome {
+  let refused = || Outcome::skipped(rel.as_str(), CHANGED_SINCE_UNDO);
+  let (Some(was), Some(wrote)) = (&e.tags_before, &e.tags_after) else {
+    return refused();
+  };
+  if let Some(o) = settle_guard(b.lib, rel) {
+    return o;
+  }
+  write_tags_by(b, rel, label, None, |now| {
+    let same = |wrote: &Option<String>, now: &str| wrote.as_ref().is_none_or(|w| w.trim() == now);
+    if !same(&wrote.title, &now.title) || !same(&wrote.artist, &now.artist) {
+      return Err(CHANGED_SINCE_UNDO.to_string());
+    }
+    Ok(TagSet {
+      title: was.title.clone().filter(|_| wrote.title.is_some()),
+      artist: was.artist.clone().filter(|_| wrote.artist.is_some()),
+      ..TagSet::default()
+    })
+  })
+}
+
 /// The reverse of one entry. `all`: the journals, as they were when the undo began.
 fn undo_entry(b: &mut Batch, all: &[JournalEntry], e: &JournalEntry) -> Outcome {
   let not_undoable = |why: &str| Outcome::Skipped {
@@ -305,6 +330,9 @@ fn undo_entry(b: &mut Batch, all: &[JournalEntry], e: &JournalEntry) -> Outcome 
       let label = format!("Restored tags of {}", rel.file_name());
       // The bytes where they are on record, else the tags.
       match put_back(b, e, label.clone()) {
+        Some(Outcome::Skipped { reason, .. }) if reason == CHANGED_SINCE_UNDO && e.source == DOWNLOAD_SOURCE => {
+          undo_new_title(b, e, rel, label)
+        }
         Some(outcome) => outcome,
         None => write_tags(b, rel, before, label, Some(hash)),
       }

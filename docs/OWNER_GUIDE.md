@@ -212,7 +212,11 @@ and **Undo last change** puts it back. When it is not certain it changes nothing
 changed, and file names stay as they are.
 
 While a download runs, its songs are in no list. They come when it has ended, with their titles put right. For songs you
-downloaded earlier, use **Clean up song files** (below).
+downloaded earlier, use **Clean up song files** (below). Use it too when the app was closed, or the phone ended it, while a
+download was running: the songs that had come by then keep the titles of their videos.
+
+If you download a link again, the video's title, artist and date are written into the song you have, also over a title you
+typed. The app then puts them right again where it is certain.
 
 ## Clean up song files
 
@@ -226,7 +230,8 @@ or the name of a channel as their artist, and offers the real ones.
 3. Settings, Tools, **Clean up song files**, **Check files**. This only looks.
 4. Open **Titles and artists**, if it is there. Each song shows its title now, with what goes struck through, and the new
    one under it. The songs under **Sure** are ticked. The ones under **Please check** are not: tick those where the new title
-   is right. Nothing is changed that you did not leave ticked.
+   is right. Nothing is changed that you did not leave ticked. Esc or a tap beside the sheet keeps your ticks for when you
+   open it again; **Cancel** does not.
 5. Untick anything you want to keep. **Genre that is a list of keywords** shows every list that would go: the search
    words of a video, which an older download wrote as the genre. A list that looks like your own (it starts with a real
    genre, or names several) is not there. If a list holds a genre you want, untick it. Read the warning, tick **I understand these files will be

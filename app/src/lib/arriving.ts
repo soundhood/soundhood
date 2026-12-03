@@ -15,6 +15,14 @@ export function createArriving() {
     over() {
       now = null;
     },
+    /** The song at `path` (in the library) is one that is still arriving. */
+    has(lib: string, path: string): boolean {
+      const d = now;
+      if (!d || d.lib !== lib) return false;
+      const key = libraryKey(lib, path);
+      const known = [...d.known].some((p) => libraryKey(lib, p) === key);
+      return !known && key.slice(0, Math.max(0, key.lastIndexOf("/"))) === d.folder;
+    },
     /** `found`, just read, without the songs that are still arriving; what the list `shown` has stays. */
     without(lib: string, found: Track[], shown: readonly Track[]): Track[] {
       const d = now;

@@ -3,7 +3,7 @@
 // the lists at once, Undo; the song that plays; a list of 2,400; 360 px with large text; the keyboard. The rules
 // and the writes are the core's own tests (core/src/titles/tests.rs, core/tests/writepath_titles.rs).
 import { expect, test } from "./harness.mjs";
-import { openPlaylist, openSettings, playSong, report, row, searchField, settingRow } from "./ui.mjs";
+import { goTo, openPlaylist, openSettings, playSong, report, row, searchField, settingRow } from "./ui.mjs";
 
 const sheet = (page) => page.locator(".CleanSheet");
 const button = (page, name) => sheet(page).getByRole("button", { name, exact: true });
@@ -116,7 +116,7 @@ test.describe("both layouts", { tag: ["@desktop", "@phone"] }, () => {
     expect(await named(page, "Glass Comets")).toEqual(["Glass Comets", "Orrin Tal Official"]);
 
     await r.getByRole("button", { name: "Undo this batch" }).click();
-    await expect(report(page).getByRole("heading").first()).toHaveText(/^Undone: Cleaned the title of .* and 3 more$/);
+    await expect(report(page).getByRole("heading").first()).toHaveText(/^Undone: Cleaned the title of (Quiet Bloom|Silver Bloom|Static Garden) and 3 more$/);
     await expect(report(page).locator(".BatchRow.is-done")).toHaveCount(4);
     expect(await named(page, "Quiet Bloom")).toEqual(["Anouk Lirr - Quiet Bloom (Official Video)", "Anouk Lirr"]);
     expect(await named(page, "Silver Bloom")).toEqual(["Silver Bloom | Mira Velloux", "MiraVellouxVEVO"]);
@@ -160,6 +160,58 @@ test.describe("both layouts", { tag: ["@desktop", "@phone"] }, () => {
     await expect(row(page, "Quiet Bloom")).toHaveCount(0);
     await searchField(page).fill("quiet bloom");
     await expect(row(page, "Quiet Bloom").first()).toBeVisible();
+  });
+
+  test("the artist's page that is open goes along with its songs, and comes back with Undo", async ({ app, page }) => {
+    await prepare(page, SONGS.slice(1, 2));
+    // Nobody else in the library has the new name.
+    await page.addInitScript(() => (window.__soundhoodMock.clean.titles[0].artist = "Nell Ode"));
+    await app.open();
+    await extras(page, []);
+    await goTo(page, "Artists");
+    await page.locator(".ListRow", { hasText: "MiraVellouxVEVO" }).filter({ visible: true }).first().click();
+    const heading = page.locator(".ScreenHeader h1").filter({ visible: true });
+    await expect(heading).toHaveText("MiraVellouxVEVO");
+    await openClean(app, page);
+    await check(app, page);
+    await tick(page, AGREE).click();
+    await button(page, "Clean 1 file").click();
+    await expect(report(page).getByRole("heading").first()).toHaveText("Cleaned 1 song");
+    await expect(heading).toHaveText("Nell Ode");
+    await expect(row(page, "Silver Bloom")).toHaveCount(1);
+    await report(page).getByRole("button", { name: "Undo this batch" }).click();
+    await expect(heading).toHaveText("MiraVellouxVEVO");
+    await expect(page.getByText("No songs here")).toHaveCount(0);
+  });
+
+  test("ticks set by hand outlive Esc and a tap beside the sheet; Cancel lets go of them", async ({ app, page }) => {
+    await prepare(page);
+    await app.open();
+    await extras(page, []);
+    await openClean(app, page);
+    await check(app, page);
+    // Nothing ticked by hand: closed is closed.
+    await page.keyboard.press("Escape");
+    await expect(sheet(page)).toHaveCount(0);
+    const reopen = () => settingRow(page, "Clean up song files").getByRole("button", { name: "Open" }).click();
+    await reopen();
+    await expect(button(page, "Check files")).toBeVisible();
+    await check(app, page);
+    await group(page, "Please check").getByRole("checkbox").click();
+    await tick(page, AGREE).click();
+    for (const leave of [() => page.keyboard.press("Escape"), () => page.locator(".Backdrop").last().click({ position: { x: 5, y: 5 } })]) {
+      await leave();
+      await expect(sheet(page)).toHaveCount(0);
+      await reopen();
+      await expect(part(page)).toContainText("4 songs, 4 ticked.");
+      // Agreed to again each time.
+      await expect(tick(page, AGREE)).not.toBeChecked();
+    }
+    await button(page, "Cancel").click();
+    await reopen();
+    await expect(button(page, "Check files")).toBeVisible();
+    await check(app, page);
+    await expect(part(page)).toContainText("4 songs, 3 ticked.");
   });
 
   test("nothing to put right: no such part; unticked all, nothing to agree to", async ({ app, page }) => {
@@ -364,6 +416,26 @@ test.describe("desktop layout (platform windows)", { tag: "@desktop" }, () => {
     await r.getByRole("button", { name: "Undo this batch" }).click();
     await expect(report(page).locator(".BatchRow.is-done")).toHaveCount(3);
     await expect.poll(overlay).toBe("Anouk Lirr - Quiet Bloom (Official Video)");
+  });
+
+  test("ticks that were kept go when the library changed meanwhile", async ({ app, page }) => {
+    await prepare(page);
+    await app.open();
+    await extras(page, []);
+    await openClean(app, page);
+    await check(app, page);
+    await group(page, "Please check").getByRole("checkbox").click();
+    await page.keyboard.press("Escape");
+    await expect(sheet(page)).toHaveCount(0);
+    await page.locator(".SettingsSheet").getByRole("button", { name: "Close", exact: true }).click();
+    await goTo(page, "Folders");
+    await page.locator(".ListRow", { hasText: "Downloads" }).filter({ visible: true }).first().click();
+    await page.locator(".TrackRow").filter({ visible: true }).first().click({ button: "right" });
+    await page.getByRole("menuitem", { name: "Delete" }).click();
+    await page.getByRole("dialog").getByRole("button", { name: /^Delete/ }).click();
+    await page.getByRole("button", { name: "Done" }).last().click();
+    await openClean(app, page);
+    await expect(button(page, "Check files")).toBeVisible();
   });
 
   test("keyboard and screen reader: the part, the groups and the rows are read out and worked without a pointer", async ({ app, page }) => {

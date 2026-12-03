@@ -173,6 +173,7 @@ function AppRoot() {
     dlBusy: dl.dlBusy,
     syncBusy: proton.protonBusy !== "",
     devBusy: dev.devBusy !== "",
+    lastChange: lib.lastChange,
     setAllTracks: lib.setAllTracks,
     currentPathRef: player.currentPathRef,
     releasePlayingTrack: player.releasePlayingTrack,

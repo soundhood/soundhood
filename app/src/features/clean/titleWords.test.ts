@@ -48,6 +48,15 @@ describe("what goes of a title", () => {
     expect(shown("Salt Harbour \uff5c Glass", "Glass")).toBe("[Salt Harbour \uff5c ]Glass");
   });
 
+  it("is the whole side, when the artist's name holds the title", () => {
+    expect(shown("The Glass Comets - Glass Comets", "Glass Comets")).toBe("[The Glass Comets - ]Glass Comets");
+    expect(shown("Quiet Bloom Trio - Quiet Bloom", "Quiet Bloom")).toBe("[Quiet Bloom Trio - ]Quiet Bloom");
+    expect(shown("Quiet Bloom - Quiet Bloom Trio", "Quiet Bloom")).toBe("Quiet Bloom[ - Quiet Bloom Trio]");
+    expect(shown("The Glass \u2013 Glass (Official Video)", "Glass")).toBe("[The Glass \u2013 ]Glass[ (Official Video)]");
+    // No whole side: the first place, as before.
+    expect(shown("Glass Official Video", "Glass")).toBe("Glass[ Official Video]");
+  });
+
   it("goes by whole words", () => {
     expect(shown("Glassmen - Glass", "Glass")).toBe("[Glassmen - ]Glass");
     expect(shown("Unglass - Glasses", "Glass")).toBe("[Unglass - Glasses]");

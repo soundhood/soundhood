@@ -243,7 +243,7 @@ class YtdlPlugin(private val activity: Activity) : Plugin(activity) {
       }
       try {
         // Brackets about the video, but not those that name a version (core/src/ytdlp/args.rs TITLE_JUNK).
-        val titleJunk = "(?i)\\s*[\\(\\[](?![^\\)\\]]*\\b(live|acoustic|unplugged|sessions?|remix|mix|edit|version|cover|demo|instrumental|karaoke|dub|bootleg|mashup|extended)\\b)[^\\)\\]]*\\b(official|lyrics?|audio|visuali[sz]er|4k|hd|hq|music video|video|clip|full album|full song)\\b[^\\)\\]]*[\\)\\]]"
+        val titleJunk = "(?i)\\s*[\\(\\[](?![^\\)\\]]*\\b(live|acoustic|unplugged|sessions?|remix|mix|edit|(?<!video )(?<!audio )version|cover|demo|instrumental|karaoke|dub|bootleg|mashup|extended(?! album))\\b)[^\\)\\]]*\\b(official|lyrics?|audio|visuali[sz]er|4k|hd|hq|music video|video|clip|full album|full song)\\b[^\\)\\]]*[\\)\\]]"
         val mhNameParse = "%(track)s - %(artist)s:(?P<mh_name>(?!NA - ).+ - (?!NA\$).+)"
         // A video's category and its keywords are no genre (core/src/ytdlp/args.rs NO_JUNK_GENRE).
         val noJunkGenre = ":(?P<categories>)(?P<tags>)"

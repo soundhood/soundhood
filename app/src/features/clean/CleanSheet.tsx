@@ -2,7 +2,8 @@
 // what was found, the titles and artists that came from a video (CleanTitles) and one row with a tick per kind, what
 // never goes, the warnings and "I understand", which enables "Clean N files"; the run with Stop. A run ends in the report every tier-1 write ends
 // in (WriteReport), with Undo this batch. Closing the sheet during a run stops it after the song it is
-// at. The state lives in useClean, so a run never depends on what is on screen.
+// at. Ticks set by hand outlive an Esc or a tap beside the sheet. The state lives in useClean, so a run never depends on
+// what is on screen.
 import { Fragment, type ReactNode } from "react";
 import { Button, EmptyState, ErrorRow, Icon, SettingRow, Sheet } from "../../design";
 import { useApp } from "../../app/context";
@@ -142,7 +143,7 @@ export function CleanSheet() {
   let body: ReactNode = <StartPage />;
   let footer: ReactNode = (
     <>
-      <Button variant="text" onClick={clean.close}>
+      <Button variant="text" onClick={clean.cancel}>
         Cancel
       </Button>
       <Button variant="primary" onClick={() => void clean.check()} disabled={edits.undoBusy}>
@@ -168,7 +169,7 @@ export function CleanSheet() {
   } else if (found && found.kinds.length === 0 && found.titles.length === 0) {
     body = <NothingPage scan={found} />;
     footer = (
-      <Button variant="primary" onClick={clean.close}>
+      <Button variant="primary" onClick={clean.cancel}>
         Done
       </Button>
     );
@@ -176,7 +177,7 @@ export function CleanSheet() {
     body = <ChoosePage scan={found} />;
     footer = (
       <>
-        <Button variant="text" onClick={clean.close}>
+        <Button variant="text" onClick={clean.cancel}>
           Cancel
         </Button>
         <Button variant="danger" onClick={() => void clean.run()} disabled={n === 0 || !clean.agreed || clean.blocked !== ""}>

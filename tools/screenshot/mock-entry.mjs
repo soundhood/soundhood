@@ -36,7 +36,7 @@ const FIXTURE_ROOT =
  * - `downloadError`: a reason the next ytdlp_download_audio call is refused with, a plain string as
  *   the host's start errors arrive;
  * - `newTitles`: { rel: { title, artist? } } a download of that file corrects (download_titles); `newTitlesError`: the
- *   reason it is refused with; `titleCalls`: every call;
+ *   reason it is refused with; `titleCalls`: every call; `heldTitles`: how often it still finds its files in use;
  * - `history`: the journal behind last_change / undo_last / undo_batch (core/CONTRACT.md "Host IPC"),
  *   newest last; it starts empty, so the baselines have nothing to undo; `undone`: the batch ids
  *   undone so far (undo_batch refuses them again, as the core does);
@@ -72,6 +72,7 @@ const mock = {
   newTitles: {},
   newTitlesError: "",
   titleCalls: [],
+  heldTitles: 0,
   sideFailure: "",
   history: [],
   undone: [],
@@ -178,13 +179,16 @@ function downloadTitles({ paths }) {
     const t = tracks.find((x) => x.rel === rel);
     return t && mock.newTitles[rel] ? [{ rel, t, was: { title: t.title, artist: t.artist }, is: { artist: t.artist, ...mock.newTitles[rel] } }] : [];
   });
-  const row = (label) => ({ rel }) => ({ label: `${label} ${fileName(rel)}`, path_before: rel, path_after: rel });
-  const rows = songs.map(row("Corrected the title of"));
+  if (songs.length && mock.heldTitles > 0) {
+    mock.heldTitles--;
+    return { batch: "fixture-titles-none", applied: [], skipped: songs.map(({ rel }) => ({ path: rel, reason: "file in use" })), failed: [], aborted: false, titles: [] };
+  }
+  const rows = songs.map(({ rel, is }) => ({ label: `Corrected the title of ${is.title}`, path_before: rel, path_after: rel }));
   if (songs.length) {
     for (const { t, is } of songs) Object.assign(t, is);
     const undo = () => {
       for (const { t, was } of songs) Object.assign(t, was);
-      return songs.map(row("Restored tags of"));
+      return songs.map(({ rel }) => ({ label: `Restored tags of ${fileName(rel)}`, path_before: rel, path_after: rel }));
     };
     journal(rows[0].label, rows[0], undo, rows.slice(1));
   }

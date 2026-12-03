@@ -131,10 +131,13 @@ export function lastErrorLine(output: string): string {
   return "";
 }
 
-/** The status line when a queued download fails and the rest of the queue is not started. */
-export function queueStopStatus(output: string, exitCode: number): string {
-  return `Queue stopped: ${lastErrorLine(output) || `the download did not finish (code ${exitCode})`}`;
+/** Why a download that ran did not end well. */
+export function stopReason(output: string, exitCode: number): string {
+  return lastErrorLine(output) || `the download did not finish (code ${exitCode})`;
 }
+
+/** The user cancelled it, as the phone's plugin says it. */
+export const isCancel = (reason: string): boolean => reason === "cancelled";
 
 /** The newest "[download]  45.3%" figure in a chunk of yt-dlp output, or -1. */
 export function progressIn(text: string): number {

@@ -48,22 +48,30 @@ export type TitlePart = { text: string; gone: boolean };
 
 const isLetter = (ch: string | undefined): boolean => !!ch && /[\p{L}\p{N}]/u.test(ch);
 
+/** A dash, a bar, a quote or a bracket, or the end of the title: where one side of it starts and ends. */
+const SIDE_STARTS = /(^|[-\u2010-\u2015\u2212|\uff5c:/\u2022\u00b7"\u201c\u201e\u00ab\u300c\u300e'\u2018)\]])\s*$/;
+const SIDE_ENDS = /^\s*($|[-\u2010-\u2015\u2212|\uff5c/\u2022\u00b7"\u201d\u00bb\u300d\u300f'\u2019([])/;
+
 /** The title as it is now in pieces, so that what goes can be seen. Words stay or go whole. */
 export function titleParts(old: string, now: string): TitlePart[] {
   if (!old) return [];
   if (old === now || !now) return [{ text: old, gone: false }];
+  const places: number[] = [];
   for (let at = old.indexOf(now); at >= 0; at = old.indexOf(now, at + 1)) {
     const end = at + now.length;
     // "Glass" of "Glassmen - Glass" is the second one.
     if ((isLetter(old[at - 1]) && isLetter(now[0])) || (isLetter(old[end]) && isLetter(old[end - 1]))) continue;
-    const parts = [
-      { text: old.slice(0, at), gone: true },
-      { text: now, gone: false },
-      { text: old.slice(end), gone: true },
-    ];
-    return parts.filter((p) => p.text);
+    places.push(at);
   }
-  return keptWords(old.match(/\s*\S+\s*/g) ?? [old], now.split(/\s+/));
+  // Of "The Glass Comets - Glass Comets" it is the whole side, not the end of the band's name.
+  const at = places.find((i) => SIDE_STARTS.test(old.slice(0, i)) && SIDE_ENDS.test(old.slice(i + now.length))) ?? places[0];
+  if (at === undefined) return keptWords(old.match(/\s*\S+\s*/g) ?? [old], now.split(/\s+/));
+  const parts = [
+    { text: old.slice(0, at), gone: true },
+    { text: now, gone: false },
+    { text: old.slice(at + now.length), gone: true },
+  ];
+  return parts.filter((p) => p.text);
 }
 
 /** The most words, in their order, that both have stay. */

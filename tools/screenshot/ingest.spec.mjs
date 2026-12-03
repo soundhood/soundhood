@@ -566,7 +566,7 @@ test.describe("phone layout (platform android)", { tag: "@phone" }, () => {
       m.phoneDownload = { exitCode: 1, files: [], log: "ERROR: [youtube] AAAAAAAAAAA: HTTP Error 503\n" };
       m.finishPhoneDownload();
     });
-    const retry = toast(page, "Queue stopped").getByRole("button", { name: "Retry" });
+    const retry = toast(page, "Download failed").getByRole("button", { name: "Retry" });
     await expect(retry).toBeVisible();
     // B, into no playlist, runs.
     expect(await page.evaluate((u) => window.__soundhoodShare(u), B_LINK)).toBe(true);
@@ -579,7 +579,7 @@ test.describe("phone layout (platform android)", { tag: "@phone" }, () => {
     expect(await ipcCount(page, "downloads"), "no second download").toBe(2);
     await expect(toast(page, "Not retried: a download is running")).toBeVisible();
     await openPhoneSettings(app, page);
-    await expect(sheet(page).locator(".ErrorRow")).toContainText("Queue stopped");
+    await expect(sheet(page).locator(".ErrorRow")).toContainText("Download failed");
     const undo = settingRow(page, "Undo last change").getByRole("button", { name: "Undo" });
     await expect(undo).toBeDisabled();
     // B ends with its file, filed into no playlist; then Undo is free again.
@@ -590,7 +590,7 @@ test.describe("phone layout (platform android)", { tag: "@phone" }, () => {
     }, app.data.tracks[1].path);
     await expect(undo).toBeEnabled({ timeout: 5000 });
     expect(await journalLabels(page), "B's song never lands in A's playlist").toEqual(["Added 1 track to Empty"]);
-    await expect(sheet(page).locator(".ErrorRow")).toContainText("Queue stopped");
+    await expect(sheet(page).locator(".ErrorRow")).toContainText("Download failed");
   });
 
   test("a settings store that cannot be read: the downloader is off, the toast says so, a shared link opens nothing", async ({ app, page }) => {

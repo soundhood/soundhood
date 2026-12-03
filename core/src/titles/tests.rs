@@ -202,6 +202,50 @@ fn several_artists_the_and_guests() {
     "Glass (feat. Orrin Tal)",
     "Salt Harbour",
   );
+  // As it stands there: one name can be two, or have a sign in it.
+  for guest in [
+    "AC/DX",
+    "Harlow & Pine",
+    "Flora + the Engine",
+    "50/50",
+    "Earth and Moon",
+    "Sons With Wings",
+    "Mira x Lo",
+    "Orrin, The Maker",
+    "Mira (of Pine)",
+    "Anna\u{2013}Lena",
+  ] {
+    let want = format!("Glass (feat. {guest})");
+    for side in [
+      format!("Salt Harbour feat. {guest}"),
+      format!("Salt Harbour (ft. {guest})"),
+    ] {
+      certain(link(&format!("{side} - Glass"), "Salt Harbour"), &want, "Salt Harbour");
+      certain(link(&format!("Glass - {side}"), "Salt Harbour"), &want, "Salt Harbour");
+    }
+  }
+  certain(
+    link("Salt Harbour feat. AC/DX - Glass", "Salt Harbour, AC/DX"),
+    "Glass",
+    "Salt Harbour, AC/DX",
+  );
+  // Named only where a title names its guests.
+  certain(
+    link("Salt Harbour feat. Love - Love Me", "Salt Harbour"),
+    "Love Me (feat. Love)",
+    "Salt Harbour",
+  );
+  certain(
+    link("Salt Harbour feat. AC/DX - Glass [ft. AC/DX]", "Salt Harbour"),
+    "Glass [ft. AC/DX]",
+    "Salt Harbour",
+  );
+  // The two places do not say the same.
+  check(
+    link("Salt Harbour feat. Mira & Lo - Glass (feat. Mira)", "Salt Harbour"),
+    "Glass (feat. Mira) (feat. Mira & Lo)",
+    "Salt Harbour",
+  );
   certain(
     link("Salt Harbour feat. Orrin Tal - Glass (with Orrin Tal)", "Salt Harbour"),
     "Glass (with Orrin Tal)",
@@ -270,6 +314,9 @@ fn words_about_the_video_go() {
     "Glass Morning (Visualizer)",
     "Glass Morning (Audio)",
     "Glass Morning [HD]",
+    "Glass Morning (Official Video Version)",
+    "Glass Morning - Official Video - HD",
+    "Glass Morning | Official Video | HD",
     "Glass Morning (Video Oficial)",
     "Glass Morning (Clip Officiel)",
     "Glass Morning (Offizielles Musikvideo)",
@@ -286,8 +333,14 @@ fn words_about_the_video_go() {
     "(Official Video) Glass Morning",
   ] {
     certain(link(title, "Salt Harbour"), "Glass Morning", "Salt Harbour");
-    certain(other(title, "Salt Harbour"), "Glass Morning", "Salt Harbour");
+    // One word in brackets can be the title's own where no video is behind it.
+    let one = ["(Lyrics)", "(Visualizer)", "(Audio)", "[HD]"];
+    match one.iter().any(|o| title.ends_with(o)) {
+      true => assert_eq!(other(title, "Salt Harbour"), None, "{title}"),
+      false => certain(other(title, "Salt Harbour"), "Glass Morning", "Salt Harbour"),
+    }
   }
+  certain(link("Nell - Glass - Official Video - HD", "Nell"), "Glass", "Nell");
   certain(
     link("Glass (Official Video) ft. Orrin Tal", "Salt Harbour"),
     "Glass ft. Orrin Tal",
@@ -309,6 +362,10 @@ fn words_about_the_video_go() {
     "Glass Morning | Lyrics",
     "Glass Morning HD",
     "Glass Morning with Lyrics",
+    "Glass Morning (In the Video)",
+    "Glass Morning (In HD)",
+    "Glass Morning (The Audio)",
+    "Glass Morning - The Music Video",
   ] {
     check(link(title, "Salt Harbour"), "Glass Morning", "Salt Harbour");
     assert_eq!(other(title, "Salt Harbour"), None, "{title}");
@@ -329,6 +386,10 @@ fn titles_with_such_words_of_their_own_stay() {
     "Not an Official Video",
     "This Is Not a Music Video",
     "Love in HD",
+    "Her Official Video",
+    "First Lyric Video",
+    "Our First Official Video",
+    "My Best Official Video",
     "Glass (Live)",
     "Glass (Official Live Video)",
     "Glass (Acoustic Video)",
@@ -365,11 +426,18 @@ fn titles_with_such_words_of_their_own_stay() {
     "Official Girl",
     "Salt Harbour",
   );
-  assert_eq!(
-    link("Velvet Motorway | Official Video", "Some Uploader"),
-    None,
-    "an artist of other songs"
-  );
+  // What is left is an artist of other songs.
+  for channel in [CHANNEL_NAME, "NightlyLyrics", "NellOdeVEVO"] {
+    assert_eq!(
+      link("Velvet Motorway | Official Video", channel).filter(|f| f.title != "Velvet Motorway | Official Video"),
+      None
+    );
+  }
+  for title in ["Velvet Motorway (Official Video)", "Velvet Motorway | Official Video"] {
+    check(link(title, "Nell Ode"), "Velvet Motorway", "Nell Ode");
+    assert_eq!(other(title, "Nell Ode"), None);
+    certain(link(title, "Mira Velloux"), "Velvet Motorway", "Mira Velloux");
+  }
 }
 
 #[test]
@@ -407,6 +475,104 @@ fn versions_are_never_titles() {
     ("Salt Harbour - Some Cut", "Salt Harbour"),
   ] {
     assert_eq!(other(title, artist), None, "{title}");
+  }
+  // The band's name in front can be the song's: nothing without a link, at most a look with one.
+  for version in [
+    "Remix 2020",
+    "Remixed by Orrin Tal",
+    "Remixed 2018",
+    "Mix by Orrin",
+    "Mix 1",
+    "Reimagined",
+    "Re-Recorded",
+    "Rerecorded",
+    "Alternate Take",
+    "Early Take",
+    "Take Two",
+    "Film Version",
+    "Official Live Video",
+    "Music Video Version",
+    "Japan Bonus Track",
+    "Tour Edition",
+    "2020 Edition",
+    "Club Version",
+    "Christmas Version",
+    "Duet Version",
+    "Orrin's Version",
+    "Reprise (Live)",
+    "In Concert",
+    "Directo",
+    "Directo 2019",
+    "Akustik",
+    "Akustik Version",
+    "Version Originale",
+    "Version Fran\u{e7}aise",
+    "Langversion",
+    "en public",
+    "en concert",
+    "Backing Track",
+    "Slowed Down",
+    "Vocals Only",
+    "Produced by Orrin",
+    "Recorded at Nowhere Hall",
+    "From \"A Made Up Film\"",
+    "From the Vault",
+    "Music from the Film",
+    "with Orrin Tal",
+    "Duet with Orrin",
+    "Solo Piano",
+    "8D Audio",
+    "Dolby Atmos",
+    "Unreleased",
+    "(Reimagined)",
+    "\u{30e9}\u{30a4}\u{30d6}",
+    "(\u{30e9}\u{30a4}\u{30d6})",
+    "\u{30ea}\u{30df}\u{30c3}\u{30af}\u{30b9}",
+    "\u{30ab}\u{30e9}\u{30aa}\u{30b1}",
+    "\u{30a2}\u{30b3}\u{30fc}\u{30b9}\u{30c6}\u{30a3}\u{30c3}\u{30af}",
+    "\u{420}\u{435}\u{43c}\u{438}\u{43a}\u{441}",
+    "\u{41b}\u{430}\u{439}\u{432}",
+    "\u{410}\u{43a}\u{443}\u{441}\u{442}\u{438}\u{43a}\u{430}",
+    "\u{b77c}\u{c774}\u{be0c}",
+    "Intro",
+    "B-Side",
+  ] {
+    let title = format!("Salt Harbour - {version}");
+    let file = format!("01 {title}.mp3");
+    let song = SongText {
+      title: &title,
+      artist: "Salt Harbour",
+      album: "Salt Harbour",
+      file_name: &file,
+      from_link: false,
+    };
+    assert_eq!(suggest(&song, &library()), None, "{title}");
+    let got = link(&title, "Salt Harbour").filter(|f| f.certain);
+    assert_eq!(got, None, "{title}");
+    let got = link(&format!("Mira Velloux - {version}"), CHANNEL_NAME).filter(|f| f.certain);
+    assert_eq!(got, None, "{title}");
+  }
+  // Real titles with such a word in them.
+  for song in [
+    "Take the Ferry Along",
+    "Any Road We Both Take",
+    "Off the Side Track",
+    "From the Orchard",
+    "Live Like Rivers",
+    "With a Lantern",
+    "Mixed Weather",
+    "Conversion Day",
+    "Glass Morning (Club Mix)",
+    "Glass Morning (Reimagined)",
+    "Glass Morning (\u{30e9}\u{30a4}\u{30d6})",
+    "Remarkable Nell",
+    "Edit Me Out",
+  ] {
+    certain(
+      link(&format!("Salt Harbour - {song}"), "Salt Harbour"),
+      song,
+      "Salt Harbour",
+    );
   }
   // A word that is a version or a song, and a year: only to check.
   check(link("Salt Harbour - Radio", "Salt Harbour"), "Radio", "Salt Harbour");
@@ -502,28 +668,72 @@ fn channels_lose_their_ending_where_the_name_is_written_down() {
   check(link("Morning", "Velvet Motorway TV"), "Morning", "Velvet Motorway");
 }
 
+/// A name only a channel has.
+const CHANNEL_NAME: &str = "Nightly Lyrics";
+
 #[test]
 fn an_uploader_is_not_the_artist() {
-  // Exactly one side is an artist of other songs.
-  certain(link("Mira Velloux - Glass", "Some Uploader"), "Glass", "Mira Velloux");
-  certain(link("Glass - Mira Velloux", "Some Uploader"), "Glass", "Mira Velloux");
+  // "Artist - Song", exactly the first is an artist of other songs, and the tag is a channel's name.
+  for channel in [
+    CHANNEL_NAME,
+    "NightlyLyrics",
+    "Harbour Records",
+    "Nightly TV",
+    "Night Videos",
+  ] {
+    certain(link("Mira Velloux - Glass", channel), "Glass", "Mira Velloux");
+  }
   certain(
-    link("MIRA VELLOUX \u{2013} Glass (Live)", "Some Uploader"),
+    link("MIRA VELLOUX \u{2013} Glass (Live)", CHANNEL_NAME),
     "Glass (Live)",
     "Mira Velloux",
   );
-  certain(link("Paper Kites Club - Glass", ""), "Glass", "The Paper Kites Club");
+  for extra in [
+    "(Live at Nowhere)",
+    "(2011 Remaster)",
+    "[Remastered]",
+    "(feat. Nell Ode)",
+    "(Official Video)",
+  ] {
+    let want = format!("Glass {extra}").replace(" (Official Video)", "");
+    certain(
+      link(&format!("Mira Velloux - Glass {extra}"), CHANNEL_NAME),
+      &want,
+      "Mira Velloux",
+    );
+  }
   certain(
-    link("Harlow and Pine - Glass", "Some Uploader"),
+    link("Paper Kites Club - Glass", CHANNEL_NAME),
     "Glass",
-    "Harlow & Pine",
+    "The Paper Kites Club",
   );
+  certain(link("Harlow and Pine - Glass", CHANNEL_NAME), "Glass", "Harlow & Pine");
   certain(
-    link("Mira Velloux feat. Nell Ode - Glass", "Some Uploader"),
+    link("Mira Velloux feat. Nell Ode - Glass", CHANNEL_NAME),
     "Glass (feat. Nell Ode)",
     "Mira Velloux",
   );
-  certain(link("Mira Velloux \"Glass\"", "Some Uploader"), "Glass", "Mira Velloux");
+  certain(link("Mira Velloux \"Glass\"", CHANNEL_NAME), "Glass", "Mira Velloux");
+  // The name can be a word of the song's title, and the tag an artist whose first song this is.
+  for title in ["Glass - Mira Velloux", "Glass | Mira Velloux"] {
+    for tag in [CHANNEL_NAME, "Nell Ode"] {
+      check(link(title, tag), "Glass", "Mira Velloux");
+    }
+  }
+  for tag in [
+    "Nell Ode",
+    "Some Uploader",
+    "Nell Music",
+    "The Nell Band",
+    "NellOdeVEVO",
+    "Nell Ode - Topic",
+    "Nell Ode Official",
+    "LyricVault",
+    "Lyrics",
+    "",
+  ] {
+    check(link("Mira Velloux - Glass", tag), "Glass", "Mira Velloux");
+  }
   // Known from one song, from none, or both sides known: only the usual order, to check.
   check(link("Once Heard - Glass", "Some Uploader"), "Glass", "Once Heard");
   check(link("Glass - Once Heard", "Some Uploader"), "Glass", "Once Heard");
@@ -563,9 +773,64 @@ fn an_uploader_is_not_the_artist() {
   }
 }
 
+/// Somebody else's song of the same name: never the known artist's without a look.
+#[test]
+fn a_cover_is_not_the_known_artists_song() {
+  for extra in [
+    "(Nell Ode Version)",
+    "(Nell Ode)",
+    "by Nell Ode",
+    "(by Nell Ode)",
+    "(performed by Nell Ode)",
+    "(arr. Nell Ode)",
+    "(Live by Nell Ode)",
+    "(Acoustic Nell Ode)",
+    "(Piano)",
+    "(Piano Version)",
+    "(Acoustic)",
+    "(Metal Version)",
+    "(Reggae Version)",
+    "(Violin)",
+    "(Female Version)",
+    "(Drumless)",
+    "(Guitar Playthrough)",
+    "(Live Drum Cam)",
+    "(Live Piano)",
+    "(Live by Orrin)",
+    "(Extended)",
+    "(Demo)",
+    "en espa\u{f1}ol",
+    "by Orrin",
+    "~ Nell Ode",
+    "x Morning",
+    "Fabric 2019",
+  ] {
+    for tag in ["Nell Ode", "Nell Ode Lyrics", CHANNEL_NAME] {
+      let got = link(&format!("Mira Velloux - Glass {extra}"), tag).filter(|f| f.certain);
+      assert_eq!(got, None, "{extra}, {tag}");
+    }
+    let got = link(&format!("Glass {extra} - Mira Velloux"), CHANNEL_NAME).filter(|f| f.certain);
+    assert_eq!(got, None, "{extra}");
+  }
+  // The tag's own name in the title, also glued.
+  for (title, tag) in [
+    ("Mira Velloux - Nell Ode", "Nell Ode Lyrics"),
+    ("Mira Velloux - Nell's Ode", "NellsOdeRecords"),
+  ] {
+    assert_eq!(link(title, tag).filter(|f| f.certain), None, "{title}");
+  }
+}
+
 #[test]
 fn what_is_no_single_song_is_left_alone() {
   for title in [
+    "Mira Velloux - Type Beat",
+    "Mira Velloux - Glass (Type Beat)",
+    "Mira Velloux - Glass Review",
+    "Mira Velloux - Press Conference",
+    "Mira Velloux - Full Show",
+    "Mira Velloux - Glass Guitar Playthrough",
+    "Mira Velloux - Live Stream",
     "Mira Velloux - Deep Summer Mix 2024",
     "Mira Velloux - Live at Nowhere Festival (DJ Set)",
     "Mira Velloux - Boiler Room Nowhere",
@@ -584,11 +849,13 @@ fn what_is_no_single_song_is_left_alone() {
     "Glass - Nell Ode Remix",
     "Official Video - Glass",
   ] {
-    let got = link(title, "Some Uploader").filter(|f| f.artist != "Some Uploader" || f.certain);
-    assert!(
-      got.is_none_or(|f| f.title == "Glass" && f.artist == "Some Uploader"),
-      "{title}"
-    );
+    for uploader in ["Some Uploader", CHANNEL_NAME] {
+      let got = link(title, uploader).filter(|f| f.artist != uploader || f.certain);
+      assert!(
+        got.is_none_or(|f| f.title == "Glass" && f.artist == uploader),
+        "{title}"
+      );
+    }
   }
   assert_eq!(link("Glass - Various Artists", "Various Artists"), None);
 }
@@ -641,7 +908,7 @@ fn what_was_put_right_stays_so() {
       "Salt Harbour",
     ),
     ("Salt Harbour - Morning", "SaltHarbourVEVO"),
-    ("Mira Velloux - Glass (Live)", "Some Uploader"),
+    ("Mira Velloux - Glass (Live)", CHANNEL_NAME),
     ("Glass Morning (Official Video) [4K]", "Salt Harbour"),
     ("Salt Harbour - Glass - 2011 Remaster", "Salt Harbour"),
   ] {

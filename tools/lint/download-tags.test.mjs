@@ -39,6 +39,9 @@ describe("the title of a download", () => {
       "Glass (Visualizer)",
       "Glass (Full Album)",
       "Glass (Official Video Remastered)",
+      "Glass (Official Video Version)",
+      "Glass (Official Audio Version)",
+      "Glass (Official Audio from the Extended Album)",
       "Glass (OFFICIAL VIDEO)",
     ]) {
       expect(cleaned(title), title).toBe("Glass");
@@ -54,6 +57,9 @@ describe("the title of a download", () => {
       "Glass (Acoustic Video)",
       "Glass (Official Cover Video)",
       "Glass [Lyrics, Extended Mix]",
+      "Glass (Extended Video Version)",
+      "Glass (Official Cover Video Version)",
+      "Glass (Orrin's Version, Official Video)",
       "Glass (Radio Edit Audio)",
       "Glass (Instrumental Audio)",
       "Glass (Half Full)",

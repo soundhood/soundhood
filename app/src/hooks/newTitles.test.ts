@@ -1,7 +1,7 @@
 // The log lines of a download whose titles were corrected (newTitles.ts).
 // @ts-expect-error vitest is installed in tools/, not in app/: tools/ runs this file.
 import { describe, expect, it } from "vitest";
-import { newTitleLines, type NewTitles } from "./newTitles";
+import { heldPaths, newTitleLines, type NewTitles } from "./newTitles";
 
 const report = (more: Partial<NewTitles>): NewTitles => ({ batch: "b", applied: [], skipped: [], failed: [], aborted: false, titles: [], ...more });
 
@@ -17,6 +17,16 @@ describe("the log of a download's titles", () => {
       "[titles] Artist of Glass: SaltHarbourVEVO is now Salt Harbour",
       "[titles] Title: (none) is now Glass. Artist: (none) is now Salt Harbour",
     ]);
+  });
+
+  it("knows the files another program held, so that they are tried again", () => {
+    const skipped = [
+      { path: "Downloads/a.m4a", reason: "file in use" },
+      { path: "Downloads/b.m4a", reason: "read-only file" },
+    ];
+    const paths = ["C:\\Music\\Downloads\\a.m4a", "C:\\Music\\Downloads\\b.m4a", "C:\\Music\\Downloads\\aa.m4a"];
+    expect(heldPaths(report({ skipped }), paths)).toEqual([paths[0]]);
+    expect(heldPaths(report({}), paths)).toEqual([]);
   });
 
   it("says what was left alone, and nothing when there was nothing to do", () => {

@@ -667,6 +667,26 @@ fn split_feat(s: &str) -> (String, String) {
   }
 }
 
+/// What stands after "feat." in an artist's name, as written and whole; empty when nothing does.
+pub(crate) fn feat_text(raw: &str) -> String {
+  let s = squeeze(&raw.nfc().collect::<String>());
+  // An opening bracket before the marker becomes a space, so the places stay the same.
+  let opened = s.replace("(feat", " feat").replace("[feat", " feat");
+  let opened = opened.replace("(ft", " ft").replace("[ft", " ft");
+  let Some((at, len)) = feat_at(&opened) else {
+    return String::new();
+  };
+  let mut rest = opened[at + len..].trim();
+  // Only the bracket that was opened before the marker closes it: "feat. Mira (of Pine)" is whole.
+  for (open, close) in [('(', ')'), ('[', ']')] {
+    let count = |c: char| rest.matches(c).count();
+    if rest.ends_with(close) && count(close) > count(open) {
+      rest = rest[..rest.len() - 1].trim_end();
+    }
+  }
+  rest.to_string()
+}
+
 /// Splits at separators, ASCII case ignored; empty pieces are dropped.
 fn pieces(s: &str, seps: &[&str]) -> Vec<String> {
   let b = s.as_bytes();

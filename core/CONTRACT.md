@@ -82,17 +82,23 @@ pub fn suggest(song: &SongText, known: &Known) -> Option<TitleFix>; // None: rig
 What a song's title and artist should be when its tags came from a video. Pure: no network, disk or index. Titles are read
 with `src/text.rs` (inside the core, shared with `enrich`): one title reader, not two. The order, first that fits:
 
-1. **Words about the video** go (brackets that hold nothing else; a part after a dash or bar; "Official Video" or "Lyric
-   Video" at the end), but never what is left is nothing, an artist's name or only words about a version. Single words
-   after a bar or at the end ("Audio", "HD") are only to check.
+1. **Words about the video** go (brackets that hold nothing else; a part after a dash or bar, with "HD" and the like right
+   behind it; "Official Video" or "Lyric Video" at the end), but never what is left is nothing, an artist's name or only
+   words about a version. One word in brackets ("Audio") goes only where a link shows that a video is behind the song. Single
+   words after a bar or at the end ("Audio", "HD"), and brackets that start like a sentence ("In the Video"), are only to
+   check; so is a title that is another artist's name, unless the tag is an artist of other songs.
 2. **One side is the song's own artist** (`Own`: channel endings, "The", case, accents and spaces do not count; several in
-   any order; its guests move to the title): the other side is the title: certain. Not when that side is a version, a part number, a
+   any order): the other side is the title: certain. Its guests go to the title as written ("feat. AC/DX" is one name), unless
+   they stand there after "feat." or "with"; when the title names only some of them it is to check. Not certain when that side is a version, a part number, a
    year or one word that can be either ("Radio"), not when the file is named after the song's details
    ("Title - Artist") and the title starts with the artist, and not for the second artist of several or for a side that
-   names more artists.
-3. **Neither side is** (link songs only): certain when the artist tag is no artist of another song, the song has no
-   details (album, file name), exactly one side is an artist of two other songs or more and the other of none, and it is
-   no remix, cover, karaoke, mix or the like. Else "Artist - Title" to check, or nothing.
+   names more artists. With the artist in front a wider list of version words, in several languages, makes it at most one to
+   check, and nothing without a link: "Band - Reimagined" can be a version of the song named after the band.
+3. **Neither side is** (link songs only): certain only as "Artist - Song", when the first is an artist of two other songs or
+   more and the second of none, the tag is a name only a channel has ("Nightly Lyrics", "Some Records") that is nowhere in the
+   title, the song has no details (album, file name), and the song's side says nothing about whose recording it is: no
+   bracket but guests, "Live (at ...)" and a remaster, no "by", no instrument, no year, no version. A tag that reads like a
+   singer's name can be right: it is the singer's first song here, or a cover. Else to check, or nothing.
 4. **The artist alone** ("BandVEVO"): certain when another song has that artist with its spaces.
 
 Nothing is said about classical works ("Composer - Work"), three parts and more (unless all but two are versions),
@@ -400,7 +406,8 @@ pub fn correct_new_titles(lib, &[TitleChange]) -> NewTitles;    // writes them, 
   into `CleanOptions.titles`. Per song: the title first, then its extras, as two entries of one batch, one row and one
   `CleanReport.titles` / `.cleaned` entry each. Titles alone (`kinds` empty) look at no other file. A title or an artist that
   is no longer what the scan saw is skipped ("the title changed since the check, so it was left alone").
-- **Of a download** (`Core::correct_new_titles(&[RelPath])`). Certain ones only, `from_link` is taken for granted, and the
+- **Of a download** (`Core::correct_new_titles(&[RelPath])`). Certain ones only, only songs that hold a link or an upload
+  date (yt-dlp writes both into every song it wrote, also over the tags of one that was there, whose file time it keeps), and the
   files need not settle first. The index takes note of the new files before they are rewritten, so their date added is the
   download's. Other songs' artists come from the index; the download's own files count among the known artists too, so an uploader of several is
   no unknown. Nothing certain, an unreadable or a missing file is no row and no error.
@@ -408,6 +415,11 @@ pub fn correct_new_titles(lib, &[TitleChange]) -> NewTitles;    // writes them, 
   original, rehearsed, kept in `removed`; a file it cannot be kept for is skipped. Undo of such an entry is byte exact and
   falls back to the tags when the stored bytes are gone. Undo counts by path and kind, so a song with two entries goes back
   whole also when it was cut off in between. Recovery keeps `titles` and `download`.
+- **Undo of a download's title** goes by the two tags when the bytes changed since (an enrichment wrote into the file, and
+  its own undo gives tags back, not bytes), as long as the song still has the title and the artist the change gave it and
+  the file has settled; nothing else of the song is touched. Titles of a clean-up are refused then, like any other entry.
+- **From a link** is also a song a clean-up took the link out of (its `removed.items`, moves in the app followed), so what is
+  to check stays on offer.
 - **By hand.** A committed tag edit with source `user` or `recovery` that wrote the title the song still has: left alone; the
   artist: that artist stays and the title is only to check. Moves and renames in the app are followed. A corrected title that was undone on this
   device is not corrected again by a download.
@@ -794,7 +806,8 @@ New:
   the songs a download has just brought (`paths` absolute, others are ignored) get the titles and artists that are certain
   (`Core::correct_new_titles`). On both platforms, called by the page when a download ended, also with an error, before it
   lists, files or looks up its songs; `[]` when nothing was to do. Emits `core:batch` like every mutating command. Label "Corrected the
-  title of <file name>"; its Undo is the history's (`undo_last`, `undo_batch`).
+  title of <new title>"; its Undo is the history's (`undo_last`, `undo_batch`). The page asks again a few times for files
+  that were skipped with "file in use".
 - `clean_scan {libraryDir}` → `CleanScan {total, kinds:[{kind, files, bytes, examples:[{path, name, text}]}],
   combinations:[{kinds, files}], left:[{name, files, path}], kept:[{name, files, path}],
   titles:[{path /*in the library*/, old_title, old_artist, title, artist, certain, reason, kinds}], stopped}`; writes nothing.
@@ -806,7 +819,7 @@ New:
   `titles` in the arguments: the `path`s of the ticked proposals, certain ones and those to check alike; what is written
   is what the scan proposed. One the newest scan did not propose, also after a restart, is refused ("The titles have to be
   checked again first"); no kind and no title too ("Nothing is chosen to clean up"). Emits `core:batch` like every mutating
-  command; a song with a title and extras is one row. The label of a titles-only batch is "Cleaned the title of <file name>".
+  command; a song with a title and extras is one row. The label of a titles-only batch is "Cleaned the title of <new title>".
   `playing` is left alone ("playing now", one row); the UI then lets go of it and calls again with the same `kinds` and
   `titles`, `only: [it]` and `batch` = the first call's batch, so one `undo_batch` takes both back. One scan or run at a time
   ("a clean-up is running already"). `nothing` counts songs with neither extras nor a ticked title.

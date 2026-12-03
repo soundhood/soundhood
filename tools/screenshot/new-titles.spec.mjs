@@ -99,7 +99,7 @@ test.describe("desktop layout (platform windows)", { tag: "@desktop" }, () => {
     expect(calls.indexOf("scan_music_folder", at)).toBeGreaterThan(at);
     expect(calls.indexOf("playlist_add", at)).toBeGreaterThan(at);
     expect(await ipcCount(page, "scans")).toBe(scans + 1);
-    expect((await journalLabels(page)).slice(-2)).toEqual([`Corrected the title of ${GLASS.raw}.m4a`, "Added 1 track to Focus"]);
+    expect((await journalLabels(page)).slice(-2)).toEqual(["Corrected the title of Glass", "Added 1 track to Focus"]);
     await expect(row(page, "Glass").locator(".TrackRow-title", { hasText: /^Glass$/ })).toBeVisible();
     await page.keyboard.press("1");
     await openPlaylist(page, "Focus");
@@ -255,6 +255,79 @@ test.describe("desktop layout (platform windows)", { tag: "@desktop" }, () => {
     await expect(page.getByText("[titles] not checked: the journal could not be read")).toBeVisible();
   });
 
+  test("a long playlist link says what goes on after the download, and then how it ended", async ({ app, page }) => {
+    const songs = [GLASS, MOSS];
+    await bring(page, songs);
+    await page.addInitScript(() => (window.__soundhoodMock.delay.download_titles = 3000));
+    await app.open();
+    await openDownloads(page);
+    await paste(page, PLAYLIST);
+    await startDownload(page);
+    await expect.poll(() => ipcCount(page, "downloads")).toBe(1);
+    await arrive(page);
+    await emit(page, "ytdlp:files", pathsOf(app, songs));
+    await emit(page, "ytdlp:done", 0);
+    await expect(toast(page, "Downloading")).toHaveCount(0);
+    await expect(toast(page, "Putting the titles right")).toBeVisible();
+    await expect(toast(page, "Downloaded 2 files")).toBeVisible();
+    await expect(toast(page, "Putting the titles right")).toHaveCount(0);
+  });
+
+  test("one quick song: nothing is said about its title", async ({ app, page }) => {
+    await bring(page, [GLASS]);
+    await app.open();
+    await watch(page, "Putting the titles right");
+    await paste(page, VIDEO);
+    await startDownload(page);
+    await expect.poll(() => ipcCount(page, "downloads")).toBe(1);
+    await arrive(page);
+    await emit(page, "ytdlp:files", pathsOf(app, [GLASS]));
+    await emit(page, "ytdlp:done", 0);
+    await expect(toast(page, "Downloaded 1 file")).toBeVisible();
+    expect(await seen(page)).toBe("");
+  });
+
+  test("a file another program holds gets its title a few seconds later, in the list too", async ({ app, page }) => {
+    await bring(page, [GLASS]);
+    await page.addInitScript(() => (window.__soundhoodMock.heldTitles = 2));
+    await app.open();
+    await openDownloads(page);
+    await paste(page, VIDEO);
+    await startDownload(page);
+    await expect.poll(() => ipcCount(page, "downloads")).toBe(1);
+    await arrive(page);
+    await emit(page, "ytdlp:files", pathsOf(app, [GLASS]));
+    await emit(page, "ytdlp:done", 0);
+    await expect(toast(page, "Downloaded 1 file")).toBeVisible();
+    await expect(page.locator(".TrackRow-title", { hasText: /^Glass$/ }).filter({ visible: true })).toBeVisible({ timeout: 12_000 });
+    expect(await titleCalls(page)).toEqual([pathsOf(app, [GLASS]), pathsOf(app, [GLASS]), pathsOf(app, [GLASS])]);
+    await page.waitForTimeout(5000);
+    expect(await ipcCount(page, "titleCalls"), "done: not asked again").toBe(3);
+    await openSettings(app, page);
+    await expect(settingRow(page, "Undo last change")).toContainText("Corrected the title of Glass");
+  });
+
+  test("a check of the files while a download runs leaves the arriving song out", async ({ app, page }) => {
+    await bring(page, [GLASS, MOSS]);
+    await app.open();
+    await paste(page, PLAYLIST);
+    await startDownload(page);
+    await expect.poll(() => ipcCount(page, "downloads")).toBe(1);
+    await arrive(page, 1);
+    await page.evaluate((raw) => {
+      const { clean, tracks } = window.__soundhoodMock;
+      const old = tracks.find((t) => t.playlist !== "Downloads");
+      const song = (t, title) => ({ path: t.rel, old_title: t.title, old_artist: t.artist, title, artist: t.artist, certain: true, reason: "" });
+      clean.files = [];
+      clean.titles = [song(tracks.find((t) => t.title === raw), "Glass"), song(old, "Another Title")];
+    }, GLASS.raw);
+    await openSettings(app, page);
+    await settingRow(page, "Clean up song files").getByRole("button", { name: "Open" }).click();
+    await page.locator(".CleanSheet").getByRole("button", { name: "Check files" }).click();
+    await expect(page.locator(".CleanSheet").getByRole("button", { name: /^Titles and artists/ })).toContainText("1 song, 1 ticked.");
+    await expect(page.locator(".CleanSheet")).not.toContainText(GLASS.raw);
+  });
+
   test("a download that brought nothing is not asked about", async ({ app, page }) => {
     await app.open();
     await paste(page, VIDEO);
@@ -310,12 +383,32 @@ test.describe("phone layout (platform android)", { tag: "@phone" }, () => {
     await expect.poll(() => ipcCount(page, "downloads")).toBe(1);
     await arrive(page);
     await page.evaluate(() => window.__soundhoodMock.finishPhoneDownload());
-    await expect(toast(page, "Queue stopped: [youtube] CCCCCCCCCCC: Video unavailable")).toBeVisible();
+    // One link, no queue.
+    await expect(toast(page, "Download failed: [youtube] CCCCCCCCCCC: Video unavailable")).toBeVisible();
     expect(await titleCalls(page)).toEqual([pathsOf(app, songs)]);
     for (const s of songs) await expect(page.locator(".TrackRow-title", { hasText: new RegExp(`^${s.title}$`) }).filter({ visible: true })).toBeVisible();
     expect(await seen(page), "a raw title was on screen").toBe("");
     await openSettings(app, page);
-    await expect(sheet(page).locator(".ErrorRow")).toContainText("Queue stopped");
+    await expect(sheet(page).locator(".ErrorRow")).toContainText("Download failed");
     await expect(status(page)).not.toContainText("Glass - Salt Harbour.m4a");
+  });
+
+  test("cancelled: the songs that came have their titles, and it is no error", async ({ app, page }) => {
+    const songs = [GLASS];
+    await bring(page, songs);
+    await answers(page, 1, pathsOf(app, songs), "ERROR: cancelled");
+    await page.addInitScript(() => (window.__soundhoodMock.holdPhoneDownload = true));
+    await app.open();
+    await openDownloads(page);
+    expect(await page.evaluate((u) => window.__soundhoodShare(u), PLAYLIST)).toBe(true);
+    await startDownload(page);
+    await expect.poll(() => ipcCount(page, "downloads")).toBe(1);
+    await arrive(page);
+    await toast(page, "Downloading").getByRole("button", { name: "Cancel" }).tap();
+    await page.evaluate(() => window.__soundhoodMock.finishPhoneDownload());
+    await expect(toast(page, "Download cancelled")).toBeVisible();
+    await expect(page.locator(".TrackRow-title", { hasText: /^Glass$/ }).filter({ visible: true })).toBeVisible();
+    await openSettings(app, page);
+    await expect(sheet(page).locator(".ErrorRow")).toHaveCount(0);
   });
 });
