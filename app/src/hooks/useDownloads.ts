@@ -21,6 +21,7 @@ import { CHANNEL_REFUSAL, filedStatus, isChannelLink, lastErrorLine, progressIn,
 import { capLog } from "../coreIpc";
 import { ENRICHING_NEW } from "../features/enrich/enrichWords";
 import type { NewSongs } from "../features/enrich/useNewSongs";
+import { REFUSED_TITLE } from "../features/ingest/refusedWords";
 import { checkFolderName, folderNameRefusal } from "../folderName";
 import { firstUrl, isPlaylistLink } from "../lib/links";
 import { DEFAULT_DOWNLOAD_TARGET } from "../lib/store";
@@ -248,20 +249,9 @@ export function useDownloads({
     setRun(null);
   }
   const refused = useRefused({
-    folder,
-    folderRef,
-    downloaderRef,
-    notify,
-    appendLog,
-    shareQueueRef,
-    saveQueue,
-    queueRunRef,
-    runTotalRef,
-    setRun,
-    endRun,
+    ...{ folder, folderRef, downloaderRef, notify, appendLog, shareQueueRef, saveQueue, queueRunRef, runTotalRef, setRun, endRun, failed },
     start: startQueued,
     busy: () => slot.taken() || !!busyWith(),
-    failed,
   });
 
   // Output of the download in flight (its tail), for the reason a queued download stopped, and the
@@ -303,10 +293,8 @@ export function useDownloads({
         refused.tryThen([item]);
         return;
       }
-      queueRunRef.current = [];
-      runTotalRef.current = 0;
+      endRun();
       retriedQueuedRef.current = !!retryWith.queued;
-      setRun(null);
       void startDownload(retryWith.url, retryWith.target, retryWith.playlists, retryWith.queued);
     };
     setFailure({ title, detail, url: retryWith.url, retry });
@@ -390,8 +378,9 @@ export function useDownloads({
         setDlLogs((prev) => prev + `\n[error] ${String(err)}\n`);
         noteDlOutput(String(err));
         // Cancelled by the user: what its lines said before is no reason to try again.
-        if (!/^\W*cancelled\W*$/i.test(String(err)) && refused.ended(activeDlRef.current, refusedRef.current)) return true;
-        const reason = (lastErrorLine(String(err)) || String(err).split("\n")[0]).slice(0, 120);
+        if (/^\W*cancelled\W*$/i.test(String(err))) refusedRef.current = false;
+        if (refused.ended(activeDlRef.current, refusedRef.current)) return true;
+        const reason = refusedRef.current ? REFUSED_TITLE : (lastErrorLine(String(err)) || String(err).split("\n")[0]).slice(0, 120);
         if (queued) { activeDlRef.current = { ...activeDlRef.current, queued: null }; endRun(); }
         failed("Download failed", `Download failed: ${reason}`, reason, { url, target: folderName, playlists, queued });
         // It started: its failure (with Retry) has said the rest.
@@ -474,6 +463,8 @@ export function useDownloads({
         notify({ text: `Downloaded ${filePaths.length} file${filePaths.length === 1 ? "" : "s"}` });
       }
       const retryWith = { ...active };
+      // Refused, and not tried again (its link was taken out of the queue): plain words all the same.
+      const output = refusedRef.current ? `ERROR: ${REFUSED_TITLE}` : dlOutputRef.current;
       if (waits) {
         // Said by the notice; nothing failed, the rest of the run waits behind it.
       } else if (active.queued) {
@@ -484,11 +475,11 @@ export function useDownloads({
         } else {
           // The run stops here. The failed link stays queued; its Retry downloads that link alone.
           endRun();
-          const stop = queueStopStatus(dlOutputRef.current, exitCode);
+          const stop = queueStopStatus(output, exitCode);
           failed("Queue stopped", stop, stop.replace(/^Queue stopped: /, ""), retryWith);
         }
       } else if (exitCode !== 0) {
-        const reason = lastErrorLine(dlOutputRef.current) || `the download did not finish (code ${exitCode})`;
+        const reason = lastErrorLine(output) || `the download did not finish (code ${exitCode})`;
         failed("Download failed", `Download failed: ${reason}`, reason, retryWith);
       }
     } catch (err) {

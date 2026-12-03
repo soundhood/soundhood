@@ -357,7 +357,7 @@ network, a private or removed video), nor a title that holds such words.
   try in 15 minutes." The minutes count down. **Try now**, **Stop** and **Why?**. It covers no song and no button, and sheets
   lie over it. Settings shows the same as an error row with Copy log, and so does Links waiting, where the link says it too.
   yt-dlp's own lines are in the log.
-- **When it goes on.** When a VPN that was on is off (seen within about 6 seconds; off for a moment, as when it connects
+- **When it goes on.** When a VPN that was on is off (seen within about 8 seconds; off for a moment, as when it connects
   again, is not enough), after 15, then 30, then 60 minutes, or with Try now. At most three tries by itself; Try now does not
   count and leaves the wait as long as it was. Then **YouTube still refuses**, "Try again later.", with **Retry** and **Close**.
 - **The link** is in the download queue meanwhile, with its folder and playlists, also one that Download on the PC started

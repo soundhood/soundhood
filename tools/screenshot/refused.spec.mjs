@@ -435,8 +435,24 @@ test.describe("on the PC", { tag: "@desktop" }, () => {
     await openSettings(app, page);
     await sheet(page).getByRole("switch", { name: "Downloader" }).click();
     await refuse(page);
+    await expect(toast(page, "Queue stopped: YouTube refused the download")).toBeVisible();
     await page.waitForTimeout(1500);
     await expect(notice(page)).toHaveCount(0);
+  });
+
+  test("taken out of the queue while its try runs: refused again, it does not wait and says so plainly", async ({ app, page }) => {
+    await start(app, page, { vpn: "off" });
+    await refusedDownload(page);
+    await press(page, "Try now").click();
+    await started(page, 2);
+    await openSettings(app, page);
+    await sheet(page).getByRole("button", { name: /^Links waiting/ }).click();
+    await page.getByRole("dialog", { name: "Links waiting" }).getByRole("button", { name: "Remove from the list" }).click();
+    await refuse(page);
+    await expect(toast(page, "Queue stopped: YouTube refused the download")).toBeVisible();
+    await page.waitForTimeout(1500);
+    await expect(notice(page)).toHaveCount(0);
+    expect(await queueOf(page)).toEqual([]);
   });
 
   test("another music folder is opened: the link stays in the queue and is not downloaded there", async ({ app, page }) => {
