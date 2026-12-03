@@ -25,7 +25,7 @@ import { REFUSED_TITLE } from "../features/ingest/refusedWords";
 import { checkFolderName, folderNameRefusal } from "../folderName";
 import { firstUrl, isPlaylistLink } from "../lib/links";
 import { DEFAULT_DOWNLOAD_TARGET } from "../lib/store";
-import type { PhoneDownloadResult, PlaylistFile, QueueDraft, QueuedLink, Setter, Track } from "../lib/types";
+import type { PhoneDownloadResult, PlaylistFile, QueuedLink, Setter, Track } from "../lib/types";
 import { refusedByYouTube } from "../refusal";
 import { useRefused, type DownloadStart } from "./refused";
 import type { Notices } from "./useNotices";
@@ -33,6 +33,7 @@ import { useSharedLinks } from "./useSharedLinks";
 import { useDownloadSlot } from "./downloadSlot";
 import { useDownloadTarget } from "./downloadTarget";
 import { fileSongs } from "./fileSongs";
+import { useLinkDraft } from "./linkDraft";
 import { useLinkQueue } from "./linkQueue";
 import { songCount } from "../features/library/trackInfo";
 
@@ -96,13 +97,6 @@ export function useDownloads({
   // The links waiting, stored and written into the library (linkQueue.ts).
   const { shareQueue, setShareQueue, shareQueueRef, saveQueue, copyQueuedLink, removeQueuedLink } = useLinkQueue({ isMobile, folder, folderRef, notify });
   const [sharedLink, setSharedLink] = useState<string>("");
-  const [queueInput, setQueueInput] = useState<string>("");
-
-  // A link arrives (share sheet, paste, the Download item): ask where it should land ("Where should
-  // this go?"), then queue it or download it with that choice. `draftError` is the sheet's own
-  // error row (a refused link or folder name); the sheet stays open so it can be fixed.
-  const [queueDraft, setQueueDraft] = useState<QueueDraft | null>(null);
-  const [draftError, setDraftError] = useState<string>("");
 
   // The switch as it is now, for code that runs later than the render that saw it (a queue run's next link, a Retry).
   const downloaderRef = useRef(downloader);
@@ -123,25 +117,9 @@ export function useDownloads({
     notify({ text: "The downloader is off. Turn it on in Settings, under YouTube.", action: { label: "Settings", onClick: openSettings } });
     return false;
   }
-  function queueLink(text: string): boolean {
-    if (!downloaderReady()) return false;
-    const url = firstUrl(String(text || ""));
-    if (!url) { notify({ text: "No link found in that text" }); return false; }
-    if (isChannelLink(url)) { refuseChannelLink(); return false; }
-    setDraftError("");
-    setQueueDraft({ url, target: dlTarget || DEFAULT_DOWNLOAD_TARGET, playlists: dlPlaylistsRef.current });
-    return true;
-  }
-  /** The sheet with an empty link field (the PC's Download item). */
-  function openDraft() {
-    if (!downloaderReady()) return;
-    setDraftError("");
-    setQueueDraft({ url: "", target: dlTarget || DEFAULT_DOWNLOAD_TARGET, playlists: dlPlaylistsRef.current });
-  }
-  function closeDraft() {
-    setQueueDraft(null);
-    setDraftError("");
-  }
+  // "Where should this go?" for a link that arrives (linkDraft.ts).
+  const { queueInput, setQueueInput, queueDraft, setQueueDraft, draftError, setDraftError, queueLink, openDraft, closeDraft, checkDraftFolder, pasteLink, addQueueInput } =
+    useLinkDraft({ notify, downloaderReady, refuseChannelLink, dlTarget, dlPlaylistsRef });
   /**
    * "Queue" or "Download" in the sheet. The link may have been typed or changed there, so it is
    * checked again. On the PC, Download works as the old download box did: the folder and playlists
@@ -196,30 +174,10 @@ export function useDownloads({
       notify({ text: busy ? `Link queued: ${busy}` : "Link queued" });
     }
   }
-  /** "Enter" in the sheet's New folder field: checks the name (the error row says why not); no download. */
-  function checkDraftFolder(name: string): boolean {
-    const check = checkFolderName(name || DEFAULT_DOWNLOAD_TARGET);
-    setDraftError(check.ok ? "" : folderNameRefusal(name, check.reason));
-    return check.ok;
-  }
   // A link shared into the phone: at once, or once startup has read the stored switch and the
   // first-launch setup has closed; then it goes the way the stored switch says (off, or a store that
   // could not be read: the toast saying where to turn it on).
   useSharedLinks({ prefsLoaded, setupOpen, take: queueLink });
-  async function pasteLink() {
-    try {
-      const t = await navigator.clipboard.readText();
-      if (t) {
-        queueLink(t);
-        return;
-      }
-    } catch { /* clipboard not readable here */ }
-    notify({ text: "Could not read the clipboard: paste the link into the field" });
-  }
-  /** "Add" (button or Enter) beside the link field in Settings: the sheet for the typed link. */
-  function addQueueInput() {
-    if (queueLink(queueInput)) setQueueInput("");
-  }
 
   const slot = useDownloadSlot({
     isMobile,
