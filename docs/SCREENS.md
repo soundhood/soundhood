@@ -475,7 +475,8 @@ button is aqua while the equalizer is on. One sheet, the same on every device:
   preset only) goes to Flat and ends in a toast with Undo.
 
 Every change is heard at once and stored on this device a moment later. When bands are raised the whole sound is turned down
-just enough that no part of it gets louder than before, so it does not crackle. If the equalizer cannot run, the music plays
+just enough that no tone gets louder than before, so it does not crackle (a very loud song may still a little, with strong
+settings). If the equalizer cannot run, the music plays
 without it, and a toast says so; switching it off and on tries again. What is stored and cannot be read counts as Flat and off.
 
 ## Clean up song files

@@ -6,7 +6,7 @@
 // React state (features/player/playbackClock.ts): a tick re-renders only what shows them.
 import { useEffect, useMemo, useRef, useState, type SetStateAction } from "react";
 import { convertFileSrc, invoke } from "@tauri-apps/api/core";
-import { createLoader, createUrlSlot, mimeFor } from "../features/player/audioLoader";
+import { createLoader, createUrlSlot, type Reloaded } from "../features/player/audioLoader";
 import { trackArtist, trackTitle } from "../features/library/trackInfo";
 import { createClock } from "../features/player/playbackClock";
 import * as Q from "../features/queue/queueModel";
@@ -227,35 +227,16 @@ export function usePlayer({ isMobile, setStatus, allTracks, filteredTracks, open
   }
 
   /** Loads `path` into the released player the same way it was playing, at the saved position. */
-  async function reloadHeldTrack(held: HeldPlayback, path: string) {
+  async function reloadHeldTrack(held: HeldPlayback, path: string, end: (how: Reloaded) => void = () => {}): Promise<void> {
     const audio = audioRef.current;
     // Another song was chosen while the file was written (Next on the headphones): it stays.
-    if (!audio || !loader.isNewest(held.ticket)) return;
-    const t = loader.begin(); // a newer song chosen meanwhile wins over this reload
-    try {
-      let src: string;
-      if (held.viaBytes) {
-        const buf = await invoke<ArrayBuffer>("read_file_bytes", { path });
-        if (!t.live()) return;
-        src = URL.createObjectURL(new Blob([buf], { type: mimeFor(path) }));
-        loader.holdBytes(src);
-      } else {
-        src = convertFileSrc(path);
-      }
-      const resume = () => {
-        if (!t.live()) return;
-        audio.currentTime = held.pos;
-        clock.set({ position: held.pos });
-        if (held.wasPlaying) audio.play().then(() => t.live() && setIsPlaying(true)).catch(() => t.live() && setIsPlaying(false));
-      };
-      audio.addEventListener("loadedmetadata", resume, { once: true, signal: t.signal });
-      audio.src = src;
-      audio.load();
-    } catch (e) {
-      if (!t.live()) return;
-      setIsPlaying(false);
-      setStatus(`Can't reload the playing track: ${String(e).slice(0, 120)}`);
-    }
+    if (!audio || !loader.isNewest(held.ticket)) return end("overtaken");
+    const put = (live: () => boolean) => {
+      audio.currentTime = held.pos;
+      clock.set({ position: held.pos });
+      if (held.wasPlaying) audio.play().then(() => live() && setIsPlaying(true)).catch(() => live() && setIsPlaying(false));
+    };
+    await loader.reload(path, held.viaBytes, put, end);
   }
 
   /** A fresh audio element; the song goes on in it where it was. */

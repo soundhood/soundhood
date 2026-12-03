@@ -142,7 +142,9 @@ It has three parts, all in `tools/screenshot/` (the spec table is in
   not run). `equalizer.spec.mjs` runs the sheet, the row and the player's buttons over the mocked host, and then listens: songs of three tones
   really play in Chromium (`realSound` in `mock-entry.mjs`), the PC's from another origin with ranges, and every tone is measured at the speakers
   (Goertzel, within 0.6 dB) for a band up and down, off and on, a seek, the volume, the mute, the next song, an edit while it
-  plays, a context that never starts, one that stops for good, and files that may not be heard.
+  plays, a context that never starts, one that stops for good, files that may not be heard, whose address is refused (before and
+  while the first song loads), whose bytes cannot be read either, or that take long to come. A jump between settings is rendered
+  at full scale and must not get louder on its way.
 - **Playlist covers.** `covers.spec.mjs` runs the sheet over the host mocked in `mock-covers.mjs` (real pictures made in
   the test: wide, tall, turned by EXIF, see-through, huge, unreadable; the drag, the keys, the camera button, the songs,
   Save and Undo, what arrives with a sync), and `covers-edge.spec.mjs` its edges (a download running behind it, low

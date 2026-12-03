@@ -3,11 +3,12 @@
 // the player's audio element: on the PC the songs come from another origin (Tauri's asset protocol,
 // which sends the CORS header with every answer but 416), and the sound of such a file is kept from
 // a page that did not ask for it with CORS. The element asks (crossOrigin) from the moment the
-// equalizer is first on, never before; a song that plays then is loaded once more at its place. A
+// equalizer is first on, never before; a song that is loaded then is loaded once more at its place. A
 // song that cannot be loaded this way plays from its bytes, as any refused file does.
 import { useEffect, useRef, useState } from "react";
 import { createEqualizer, type SoundState } from "../features/equalizer/sound";
 import * as S from "../features/equalizer/settings";
+import type { Reloaded } from "../features/player/audioLoader";
 import { storePromise } from "../lib/store";
 import type { Notices } from "./useNotices";
 import type { Player } from "./usePlayer";
@@ -16,7 +17,7 @@ export type Equalizer = ReturnType<typeof useEqualizer>;
 
 /** A change is stored once the sliders have been still for this long. */
 const SAVE_MS = 400;
-/** How long a song may take to load again with CORS. */
+/** A song that takes longer than this to load again is not waited for. */
 const RELOAD_MS = 8000;
 
 /** Said once each time it happens; the sheet says it for as long as it lasts. */
@@ -32,21 +33,6 @@ async function save(s: S.EqSettings) {
   }
 }
 
-/** The song in the element is there, or is refused. */
-function loaded(audio: HTMLAudioElement): Promise<boolean> {
-  return new Promise((resolve) => {
-    const over = new AbortController();
-    const end = (ok: boolean) => {
-      over.abort();
-      clearTimeout(limit);
-      resolve(ok);
-    };
-    const limit = setTimeout(() => end(false), RELOAD_MS);
-    audio.addEventListener("loadedmetadata", () => end(true), { signal: over.signal });
-    audio.addEventListener("error", () => end(false), { signal: over.signal });
-  });
-}
-
 /** The PC: the song that is loaded now again, at its place, in a way the equalizer may hear it. */
 async function askWithCors(player: Player): Promise<"yes" | "later" | "no"> {
   const audio = player.audioRef.current;
@@ -57,11 +43,15 @@ async function askWithCors(player: Player): Promise<"yes" | "later" | "no"> {
   const held = player.releasePlayingTrack(path);
   audio.crossOrigin = "anonymous";
   if (!held) return "yes";
-  const there = loaded(audio);
-  void player.reloadHeldTrack(held, path);
-  if (await there) return "yes";
+  const how = await new Promise<Reloaded | "slow">((end) => {
+    setTimeout(() => end("slow"), RELOAD_MS);
+    void player.reloadHeldTrack(held, path, end);
+  });
+  if (how === "there") return "yes";
+  // A slow song (a sleeping disk) or a newer one is still on its way, and its start asks again.
+  if (how !== "refused") return "later";
+  // Not even from its bytes: as it was before.
   audio.removeAttribute("crossorigin");
-  // As it was before, unless another song was chosen meanwhile.
   const again = player.releasePlayingTrack(path);
   if (again) void player.reloadHeldTrack({ ...held, ticket: again.ticket }, path);
   return "no";
@@ -114,10 +104,6 @@ export function useEqualizer({ isMobile, player, notices }: EqualizerArgs) {
       newest.current.settings = stored;
       setSettings(stored);
       setLoadedOnce(true);
-      // On since the last time: the first song need not be loaded twice for it.
-      const { isMobile: phone, player: p } = newest.current;
-      const audio = p.audioRef.current;
-      if (stored.on && !phone && audio && !audio.src) audio.crossOrigin = "anonymous";
     })();
     return () => {
       live = false;
@@ -127,6 +113,11 @@ export function useEqualizer({ isMobile, player, notices }: EqualizerArgs) {
   const { on } = settings;
   const gains = S.gainsOf(settings);
   useEffect(() => engine.apply(on, gains), [engine, on, gains]);
+  // On before anything is loaded: the first song need not be loaded twice for it.
+  useEffect(() => {
+    const audio = newest.current.player.audioRef.current;
+    if (on && !isMobile && audio && !audio.src) audio.crossOrigin = "anonymous";
+  }, [on, isMobile]);
 
   // The last change, until it is stored; at once when the app goes out of sight.
   const unsaved = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
@@ -176,11 +167,9 @@ export function useEqualizer({ isMobile, player, notices }: EqualizerArgs) {
     /** Deletes an own preset, with Undo. */
     remove(preset: S.OwnPreset) {
       const s = newest.current.settings;
-      const at = s.own.indexOf(preset);
-      if (at < 0) return;
-      const chosen = s.preset === S.ownId(preset.name);
+      if (!s.own.includes(preset)) return;
       change((now) => S.removeOwn(now, preset.name));
-      notices.notify({ text: `Deleted ${preset.name}`, action: { label: "Undo", onClick: () => change((now) => S.restoreOwn(now, preset, at, chosen)) } });
+      notices.notify({ text: `Deleted ${preset.name}`, action: { label: "Undo", onClick: () => change((now) => S.restoreOwn(now, preset, s)) } });
     },
   };
 }

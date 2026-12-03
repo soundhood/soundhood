@@ -138,10 +138,13 @@ once it is on and a song plays:
     element -> source -+-> dry gain ----------------------------------------> speakers
                        +-> turn-down gain -> 10 peaking filters (Q 1.41) -> wet gain -> speakers
 
-- **Off** is the dry way at a gain of exactly 1, with the filters cut off; **on** is the wet way alone. Every change glides (about
-  45 ms), so nothing clicks.
+- **Off** is the dry way at a gain of exactly 1, with the filters cut off; **on** is the wet way alone. Every change glides (45 to
+  180 ms), so nothing clicks. When it gets quieter the gain glides ahead of the filters, when it gets louder behind them: a jump from
+  one setting to another is never louder on its way.
 - **The turning down** is the highest point of the ten filters' response together, read with `getFrequencyResponse` at 1024
-  frequencies and the bands' own, rounded up to a tenth of a decibel.
+  frequencies and the bands' own, rounded up to a tenth of a decibel. So no frequency gets louder than in the file. The peaks of a
+  song may still get a little higher: filters shift the parts of the sound against each other. With harsh test signals at full scale
+  that was 1 to 5 dB. There is no limiter and no extra room for it, which would make everything quieter.
 - **Never silent.** A context that does not run makes its element silent, and an element cannot be taken back out of a context. So
   the element goes in only once the context runs (until then, and if it never does, the song plays straight). The context is
   asked to run at every play, at visibilitychange and when it stops while a song plays. If it then does not run, or its clock
@@ -150,9 +153,11 @@ once it is on and a song plays:
   again. While the system itself holds the sound (`interrupted`, a call) it waits, unless a song is started.
 - **The PC's files** come from another origin, and a page hears such a file only if it asked for it with CORS. Tauri's asset protocol
   sends `Access-Control-Allow-Origin` with every answer (200, 206, 403, 404, 500) except 416, which the player never asks for. So the element
-  gets `crossOrigin="anonymous"`, but only from the moment the equalizer is first on; a song that plays then is loaded once more at
-  its place (about 0.3 s). Is that refused, the song is loaded again as before and the equalizer stays out. A later
-  song that is refused plays from its bytes, as any refused file does. Measured in the real WebView2 ([TESTING](TESTING.md#the-equalizer-in-the-real-webview2)).
+  gets `crossOrigin="anonymous"`, but only from the moment the equalizer is first on. If nothing is loaded then, the first song comes
+  with it; a song that plays then is loaded once more at its place (about 0.3 s). A file that is refused plays from its bytes
+  (`audioLoader.ts`: `load` and `reload`), through the equalizer; only if those cannot be read either is the song loaded again as before,
+  and the equalizer stays out until the user switches it on again. A song that takes longer than 8 s to load again is not waited for: its
+  start asks for the equalizer. Measured in the real WebView2 ([TESTING](TESTING.md#the-equalizer-in-the-real-webview2)).
 
 ## Hosts
 

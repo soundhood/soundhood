@@ -300,6 +300,14 @@ test.describe("sizes, mouse and touch", () => {
     await page.mouse.dblclick(x, y(9));
     expect(await now()).toBe("0,0,0,0,0,0,0,0,0,0");
     await expect(preset(page)).toHaveText("Custom");
+    // A click and at once a drag (the browser counts two presses): the drag's value stays.
+    await page.mouse.click(x, y(6));
+    expect(await now()).toBe("0,0,0,0,6,0,0,0,0,0");
+    await page.mouse.down({ clickCount: 2 });
+    await page.mouse.move(x, y(2), { steps: 5 });
+    expect(await now()).toBe("0,0,0,0,2,0,0,0,0,0");
+    await page.mouse.up({ clickCount: 2 });
+    expect(await now()).toBe("0,0,0,0,2,0,0,0,0,0");
   });
 });
 
@@ -424,13 +432,18 @@ test.describe("the sound", { tag: ["@desktop", "@phone"] }, () => {
     const song = Buffer.from(toneWav(40, TONES));
     const origin = new URL(testInfo.project.use.baseURL).origin;
     app.cors = true;
-    await page.route("http://asset.localhost/**", (route) => {
+    app.refused = false;
+    app.delay = 0;
+    await page.route("http://asset.localhost/**", async (route) => {
+      if (app.delay) await new Promise((r) => setTimeout(r, app.delay));
       const asked = /bytes=(\d+)-(\d*)/.exec(route.request().headers().range ?? "");
       const headers = { "content-type": "audio/wav", "accept-ranges": "bytes", "access-control-allow-origin": app.cors ? origin : "http://elsewhere.localhost" };
-      if (!asked) return route.fulfill({ status: 200, headers, body: song });
+      // The page may have let go of the request while it waited (catch).
+      if (app.refused) return route.fulfill({ status: 403, headers }).catch(() => {});
+      if (!asked) return route.fulfill({ status: 200, headers, body: song }).catch(() => {});
       const from = Number(asked[1]);
       const to = Math.min(asked[2] ? Number(asked[2]) : song.length - 1, from + 1024000 - 1, song.length - 1);
-      return route.fulfill({ status: 206, headers: { ...headers, "content-range": `bytes ${from}-${to}/${song.length}` }, body: song.subarray(from, to + 1) });
+      return route.fulfill({ status: 206, headers: { ...headers, "content-range": `bytes ${from}-${to}/${song.length}` }, body: song.subarray(from, to + 1) }).catch(() => {});
     });
   });
 
@@ -583,16 +596,138 @@ test.describe("the sound", { tag: ["@desktop", "@phone"] }, () => {
     await expect.poll(async () => (await audioNow(page)).paused).toBe(true);
   });
 
-  test("a song that may not be heard from the page plays on as before", async ({ app, page }, testInfo) => {
+  test("a song that may not be heard from the page goes on from its bytes, through it", async ({ app, page }, testInfo) => {
     test.skip(onPhone(testInfo), "the phone's songs are the page's own bytes");
     app.cors = false;
     await app.open();
     await start(app, page);
+    await page.evaluate(() => (document.querySelector("audio").currentTime = 12));
+    await openSound(app, page, testInfo);
+    await theSwitch(page).click();
+    await expect.poll(() => contexts(page)).toEqual(["running"]);
+    await band(page, "1 kilohertz").press("Home");
+    await heard(page, [-20, -32, -20]);
+    await goesOn(page);
+    expect((await audioNow(page)).at, "in its place").toBeGreaterThan(12);
+    await expect(sheet(page)).not.toContainText("cannot run");
+  });
+
+  test("a song whose bytes cannot be read either plays on as before, without it", async ({ app, page }, testInfo) => {
+    test.skip(onPhone(testInfo), "the phone has the bytes only");
+    app.cors = false;
+    await app.open();
+    await start(app, page);
+    await page.evaluate(() => {
+      window.__soundhoodMock.songBytes = () => {
+        throw new Error("no bytes");
+      };
+    });
     await openSound(app, page, testInfo);
     await theSwitch(page).click();
     await expect(sheet(page)).toContainText("cannot run right now", { timeout: 12_000 });
     await goesOn(page);
     expect([await contexts(page), (await audioNow(page)).cors]).toEqual([[], null]);
+  });
+
+  test("a refused file address: switched on before anything plays, the first song plays from its bytes", async ({ app, page }, testInfo) => {
+    test.skip(onPhone(testInfo), "the phone has the bytes only");
+    app.refused = true;
+    await app.open();
+    await openEqualizer(app, page);
+    await theSwitch(page).click();
+    await band(page, "1 kilohertz").press("Home");
+    await page.keyboard.press("Escape");
+    await closeSettings(page);
+    await start(app, page);
+    await heard(page, [-20, -32, -20]);
+    expect(await contexts(page)).toEqual(["running"]);
+  });
+
+  test("a refused file address: switched on while the first song is still loading, it plays from its bytes", async ({ app, page }, testInfo) => {
+    test.skip(onPhone(testInfo), "the phone has the bytes only");
+    app.refused = true;
+    app.delay = 3000;
+    await app.open();
+    await openPlaylist(page, "Late Night");
+    await playSong(app, page, "Lunar Comets");
+    await openSound(app, page, testInfo);
+    await theSwitch(page).click();
+    await expect.poll(() => contexts(page), { timeout: 10_000 }).toEqual(["running"]);
+    await goesOn(page);
+    await heard(page, [-20, -20, -20]);
+  });
+
+  test("a file that takes long to come (a sleeping disk) comes with it, and nothing says that it cannot run", async ({ app, page }, testInfo) => {
+    test.skip(onPhone(testInfo), "the phone has the bytes only");
+    test.slow();
+    await app.open();
+    await start(app, page);
+    await openSound(app, page, testInfo);
+    app.delay = 9500;
+    await theSwitch(page).click();
+    await page.waitForTimeout(8700);
+    expect(await toasts(page).count() ? await toasts(page).allInnerTexts() : []).toEqual([]);
+    app.delay = 0;
+    await expect.poll(() => contexts(page), { timeout: 10_000 }).toEqual(["running"]);
+    await goesOn(page);
+    await heard(page, [-20, -20, -20]);
+    await expect(sheet(page)).not.toContainText("cannot run");
+  });
+
+  test("a deleted preset comes back by Undo after it was switched off: the sound stays as it is", async ({ app, page }, testInfo) => {
+    test.skip(onPhone(testInfo), "the code is one");
+    const errors = [];
+    page.on("pageerror", (e) => errors.push(e.message));
+    await storedAs(page, { ...ROCK, preset: "own:Mine", own: [{ name: "Mine", gains: [0, 0, 0, 0, 0, -12, 0, 0, 0, 0] }] });
+    await app.open();
+    await start(app, page);
+    await heard(page, [-20, -32, -20]);
+    await openSound(app, page, testInfo);
+    await sheet(page).getByRole("button", { name: "Delete" }).click();
+    await theSwitch(page).click();
+    await page.waitForTimeout(900);
+    await toasts(page).getByRole("button", { name: "Undo" }).click();
+    await page.waitForTimeout(900);
+    await heard(page, [-20, -20, -20]);
+    await theSwitch(page).click();
+    await heard(page, [-20, -32, -20]);
+    expect(errors).toEqual([]);
+  });
+
+  test("a jump from one setting to another is never louder on its way", async ({ app, page }, testInfo) => {
+    test.skip(onPhone(testInfo), "the same numbers on every size");
+    await app.open();
+    const peaks = await page.evaluate(async () => {
+      const { createChain } = await import("/src/features/equalizer/sound.ts");
+      const { BANDS, FLAT, PRESETS } = await import("/src/features/equalizer/presets.ts");
+      const up = BANDS.map(() => 12);
+      const one = BANDS.map((_, i) => (i === 5 ? 12 : 0));
+      const of = (id) => PRESETS.find((p) => p.id === id).gains;
+      // Each at its time; the last ones come while the one before is still on its way.
+      const steps = [[0.2, up], [0.8, FLAT], [1.4, one], [2, up], [2.6, of("bass")], [3.2, of("night")], [3.8, up], [4.4, FLAT], [4.44, up], [4.48, one], [4.52, up], [4.54, FLAT]];
+      const out = [];
+      for (const rate of [48000, 192000]) {
+        for (const hz of [50, 1000, 8000]) {
+          const ctx = new OfflineAudioContext(1, rate * 5.2, rate);
+          const chain = createChain(ctx);
+          const osc = new OscillatorNode(ctx, { frequency: hz });
+          osc.connect(chain.input);
+          osc.start();
+          chain.output.connect(ctx.destination);
+          for (const [at, gains] of steps)
+            void ctx.suspend(at).then(() => {
+              chain.set(gains);
+              return ctx.resume();
+            });
+          const data = (await ctx.startRendering()).getChannelData(0);
+          let peak = 0;
+          for (const v of data) peak = Math.max(peak, Math.abs(v));
+          out.push([`${hz} Hz at ${rate}`, 20 * Math.log10(peak)]);
+        }
+      }
+      return out;
+    });
+    for (const [what, db] of peaks) expect(db, what).toBeLessThan(0.2);
   });
 
   test("the sums: every preset and everything boosted stay at or below 0 dB in this browser's own filters", async ({ app, page }, testInfo) => {

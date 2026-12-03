@@ -247,6 +247,7 @@ phone each have their own.
 4. Press **Save as** and give it a name to keep it. **Delete** takes a preset of yours out again, with **Undo** for a moment.
 
 When you raise bands the app turns the whole sound down a little, so that loud parts do not crackle. Make it up with the volume.
+If a very loud song still crackles a little, move the sliders closer to the middle.
 Turn the switch off and the music sounds exactly as it is recorded.
 
 If the app says that the equalizer cannot run right now, the music plays on without it. Switch it off and on again to try once more.

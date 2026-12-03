@@ -16,6 +16,8 @@ import { BAND_Q, BANDS, FLAT, type Gains } from "./presets";
 
 /** How fast a change comes in: about 45 ms to hear it whole, slow enough not to click. */
 const GLIDE = 0.015;
+/** The later half of a change (chain.set): about 180 ms. */
+const SLOW_GLIDE = 4 * GLIDE;
 /** After this many glides a value is set for good (the glide itself only comes closer and closer). */
 const SETTLED = 20;
 /** How long a context may take to start, and to prove that it runs while a song plays. */
@@ -24,10 +26,10 @@ export const START_MS = 1500;
 export const MISSES = 2;
 
 /** Moves a value without a click; a newer move takes over from wherever this one is. */
-function glide(param: AudioParam, to: number, now: number) {
+function glide(param: AudioParam, to: number, now: number, pace = GLIDE) {
   param.cancelScheduledValues(now);
-  param.setTargetAtTime(to, now, GLIDE);
-  param.setValueAtTime(to, now + GLIDE * SETTLED);
+  param.setTargetAtTime(to, now, pace);
+  param.setValueAtTime(to, now + pace * SETTLED);
 }
 
 /** The frequencies the response is read at: 1024 steps over what can be heard, and the bands' own. */
@@ -84,8 +86,11 @@ export function createChain(ctx: BaseAudioContext) {
     /** Moves to these sliders; returns by how many decibels the sound is turned down for them. */
     set(gains: Gains): number {
       const down = loudest(gains);
-      glide(input.gain, 10 ** (-down / 20), ctx.currentTime);
-      filters.forEach((f, i) => glide(f.gain, gains[i], ctx.currentTime));
+      const level = 10 ** (-down / 20);
+      // Turned down ahead of the filters and up again behind them: on the way, too, nothing is louder.
+      const quieter = level < input.gain.value;
+      glide(input.gain, level, ctx.currentTime, quieter ? GLIDE : SLOW_GLIDE);
+      filters.forEach((f, i) => glide(f.gain, gains[i], ctx.currentTime, quieter ? SLOW_GLIDE : GLIDE));
       return down;
     },
   };
@@ -119,6 +124,8 @@ interface Live {
   chain: ReturnType<typeof createChain>;
   dry: GainNode;
   wet: GainNode;
+  /** The source goes to the filters (cutting a way that is not there is an error). */
+  joined: boolean;
   cut: ReturnType<typeof setTimeout> | undefined;
 }
 
@@ -170,6 +177,7 @@ export function createEqualizer(d: SoundDeps) {
     clearTimeout(live.cut);
     if (want.on) {
       source.connect(chain.input); // once more is the same connection
+      live.joined = true;
       report({ down: chain.set(want.gains), trouble: false });
     }
     glide(dry.gain, want.on ? 0 : 1, ctx.currentTime);
@@ -178,7 +186,11 @@ export function createEqualizer(d: SoundDeps) {
     report({ down: 0, trouble: false });
     const at = live;
     // Nothing of the filters is heard any more: they need not run.
-    live.cut = setTimeout(() => live === at && source.disconnect(chain.input), GLIDE * SETTLED * 1000 + 50);
+    live.cut = setTimeout(() => {
+      if (live !== at || !at.joined) return;
+      at.joined = false;
+      source.disconnect(chain.input);
+    }, GLIDE * SETTLED * 1000 + 50);
   }
 
   /** Takes the element's sound through `ctx`. */
@@ -192,7 +204,7 @@ export function createEqualizer(d: SoundDeps) {
     // From here on the element is heard through the context alone.
     const source = ctx.createMediaElementSource(element as HTMLMediaElement);
     source.connect(dry);
-    return { ctx, source, chain, dry, wet, cut: undefined };
+    return { ctx, source, chain, dry, wet, joined: false, cut: undefined };
   }
 
   async function start() {

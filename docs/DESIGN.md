@@ -253,7 +253,7 @@ it in caption tabular figures. Arrow keys step 5 s (position) or 5 % (volume); H
 is room for and 120 to 176 px high. Its value over it (caption, `--fg-0`), its name under it (`--fg-1`), a 3 px track as the
 Slider's, a 1 px line at zero, the part from zero to the knob in `--purple`, a 16 px `--lilac` knob. Whole steps. The mouse goes
 to where it is pressed, or takes the knob as it is; a finger moves the knob by as far as it moves, a tap goes there; a double
-press goes to zero; the wheel acts only on the slider that has the focus. A drag never scrolls, never closes the sheet, never
+press goes to zero unless its second half is a drag; the wheel acts only on the slider that has the focus. A drag never scrolls, never closes the sheet, never
 reaches a neighbour. `role="slider"`, upright; arrows 1, Page Up and Page Down 3, Home and End, 0 for zero; read out as "62
 hertz, plus 4 decibels". Off: no fill, the knob in `--fg-disabled`, out of the tab order.
 

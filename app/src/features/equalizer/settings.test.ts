@@ -77,13 +77,23 @@ describe("own presets", () => {
     const two = S.saveAs(S.choose(party, "jazz"), "Quiet");
     const gone = S.removeOwn(S.choose(two, "own:Party time"), "Party time");
     expect([S.presetName(gone), gone.own.map((p) => p.name)]).toEqual(["Flat", ["Quiet"]]);
-    const back = S.restoreOwn(gone, two.own[0], 0, true);
+    const was = S.choose(two, "own:Party time");
+    const back = S.restoreOwn(gone, two.own[0], was);
     expect([S.presetName(back), back.own.map((p) => p.name)]).toEqual(["Party time", ["Party time", "Quiet"]]);
     // Something else was chosen, and the name taken, meanwhile.
-    const later = S.restoreOwn(S.saveAs(S.choose(gone, "pop"), "party time"), two.own[0], 0, true);
+    const later = S.restoreOwn(S.saveAs(S.choose(gone, "pop"), "party time"), two.own[0], was);
     expect([S.presetName(later), later.own.map((p) => p.name)]).toEqual(["party time", ["Party time 2", "Quiet", "party time"]]);
     // Custom made from a preset that is gone: Reset goes to flat.
-    expect(S.presetName(S.reset(S.removeOwn(S.moveBand(party, 1, 1), "Party time")))).toBe("Flat");
+    const moved = S.moveBand(party, 1, 1);
+    const orphan = S.removeOwn(moved, "Party time");
+    expect(S.presetName(S.reset(orphan))).toBe("Flat");
+    // Back, it is where Reset goes again, unless a slider was moved meanwhile, from another preset.
+    expect(S.presetName(S.reset(S.restoreOwn(orphan, moved.own[0], moved)))).toBe("Party time");
+    const chosen = S.choose(moved, "own:Party time");
+    const undone = S.restoreOwn(S.removeOwn(chosen, "Party time"), moved.own[0], chosen);
+    expect([S.presetName(undone), S.presetName(S.reset(S.choose(undone, S.CUSTOM)))]).toEqual(["Party time", "Party time"]);
+    const other = S.moveBand(S.removeOwn(chosen, "Party time"), 3, 2);
+    expect(S.presetName(S.reset(S.restoreOwn(other, moved.own[0], chosen)))).toBe("Flat");
   });
 });
 

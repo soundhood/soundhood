@@ -267,3 +267,60 @@ describe("playback clock", () => {
     expect(calls).toBe(2);
   });
 });
+
+describe("a song let go of and loaded once more", () => {
+  const again = (s: ReturnType<typeof setup>, viaBytes = false) => {
+    const puts: boolean[] = [];
+    const ends: string[] = [];
+    void s.loader.reload("a.mp3", viaBytes, (live) => puts.push(live()), (how) => ends.push(how));
+    return { puts, ends };
+  };
+
+  it("comes from its file URL, and is put at its place once; what goes wrong later is not its business", async () => {
+    const s = setup();
+    const { puts, ends } = again(s);
+    s.audio.fire("loadedmetadata");
+    s.audio.fire("loadedmetadata");
+    s.audio.fire("error");
+    await flush();
+    expect([s.audio.src, puts, ends, s.log.read, s.loader.failed()]).toEqual(["asset://a.mp3", [true], ["there"], [], false]);
+  });
+
+  it("comes from its bytes when the file URL is refused, and straight from them when it was before", async () => {
+    const s = setup();
+    const { puts, ends } = again(s);
+    s.audio.fire("error");
+    await flush();
+    expect([s.audio.src, s.log.read, ends]).toEqual(["blob:1", ["a.mp3"], []]);
+    s.audio.fire("loadedmetadata");
+    expect([puts, ends]).toEqual([[true], ["there"]]);
+    const b = setup();
+    again(b, true);
+    await flush();
+    expect(b.audio.loads).toEqual(["blob:1"]);
+  });
+
+  it("refused both ways: says so, and Play tries it once more", async () => {
+    const s = setup({ readBytes: () => Promise.reject(new Error("no bytes")) });
+    const { puts, ends } = again(s);
+    s.audio.fire("error");
+    await flush();
+    expect([puts, ends, s.log.status, s.log.playing, s.loader.failed()]).toEqual([[], ["refused"], ["Can't reload the playing track: Error: no bytes"], [false], true]);
+    const b = setup();
+    const broken = again(b);
+    b.audio.fire("error");
+    await flush();
+    b.audio.fire("error");
+    expect([broken.ends, b.loader.failed()]).toEqual([["refused"], true]);
+  });
+
+  it("a newer song wins, also while the bytes are read", async () => {
+    const s = setup();
+    const { puts, ends } = again(s);
+    s.audio.fire("error");
+    s.loader.load({ path: "new.mp3", label: "New" }, true);
+    await flush();
+    s.audio.fire("loadedmetadata");
+    expect([s.audio.src, puts, ends, s.log.made]).toEqual(["asset://new.mp3", [], ["overtaken"], []]);
+  });
+});

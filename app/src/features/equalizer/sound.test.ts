@@ -54,7 +54,8 @@ class Node {
     return n;
   }
   disconnect(n: Node) {
-    this.to.delete(n);
+    // As the browser does.
+    if (!this.to.delete(n)) throw new Error("InvalidAccessError: the given destination is not connected");
   }
   getFrequencyResponse(hz: Float32Array, mag: Float32Array) {
     hz.forEach((f, i) => (mag[i] = peaking(f, this.frequency.value, this.Q.value, this.gain.value, this.rate)));
@@ -323,6 +324,21 @@ describe("the graph", () => {
       expect([glide[0], set[0], set[1] === glide[1], set[2] > glide[2]]).toEqual(["glide", "set", true, true]);
     }
   });
+});
+
+it("the sliders change while it is off (Undo of a deleted preset): cut off once, and in again with the switch", async () => {
+  const { eq, song } = setUp();
+  eq.apply(true, loud);
+  song.play();
+  await pass(100);
+  const { source, down, dry } = graph();
+  eq.apply(false, loud);
+  await pass(500);
+  eq.apply(false, FLAT);
+  await pass(500);
+  expect([...source!.to]).toEqual([dry]);
+  eq.apply(true, FLAT);
+  expect(source!.to.has(down)).toBe(true);
 });
 
 describe("a context that stops", () => {

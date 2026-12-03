@@ -117,8 +117,13 @@ export function removeOwn(s: EqSettings, name: string): EqSettings {
   };
 }
 
-/** Undo of removeOwn: back in its place, and chosen again while the sound is still flat. */
-export function restoreOwn(s: EqSettings, preset: OwnPreset, at: number, wasChosen: boolean): EqSettings {
+/**
+ * Undo of removeOwn on `before`: back in its place, chosen again while the sound is still flat, and
+ * Reset's goal again while no slider was moved from another preset.
+ */
+export function restoreOwn(s: EqSettings, preset: OwnPreset, before: EqSettings): EqSettings {
+  const at = before.own.indexOf(preset);
+  const was = ownId(preset.name);
   let name = preset.name;
   // A new one was saved under its name meanwhile: both stay.
   for (let n = 2; namesake(s, name); n++) {
@@ -128,7 +133,8 @@ export function restoreOwn(s: EqSettings, preset: OwnPreset, at: number, wasChos
   return {
     ...s,
     own: [...s.own.slice(0, at), { ...preset, name }, ...s.own.slice(at)],
-    preset: wasChosen && s.preset === "flat" ? ownId(name) : s.preset,
+    preset: before.preset === was && s.preset === "flat" ? ownId(name) : s.preset,
+    base: before.base === was && s.custom === before.custom ? ownId(name) : s.base,
   };
 }
 

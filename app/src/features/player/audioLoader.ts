@@ -53,6 +53,9 @@ export interface LoadTicket {
   signal: AbortSignal;
 }
 
+/** What became of a reload: the song is back, it cannot be loaded, or a newer load took over. */
+export type Reloaded = "there" | "refused" | "overtaken";
+
 export function mimeFor(path: string): string {
   const ext = path.toLowerCase().split(".").pop() || "";
   return ext === "m4a" || ext === "mp4" ? "audio/mp4"
@@ -226,6 +229,59 @@ export function createLoader(d: LoaderDeps) {
     }
   }
 
+  /**
+   * Loads the song the element let go of once more (a write, the equalizer); `put` puts it at its
+   * place. Its file URL first, unless `viaBytesOnly`; is that refused, its bytes. `end` hears once what
+   * became of it.
+   */
+  async function reload(path: string, viaBytesOnly: boolean, put: (live: () => boolean) => void, end: (how: Reloaded) => void) {
+    const audio = d.audio();
+    if (!audio) return;
+    const { live, signal } = begin();
+    let ended = false;
+    const over = (how: Reloaded) => {
+      if (ended) return;
+      ended = true;
+      end(how);
+    };
+    const refused = (why: unknown) => {
+      if (!live()) return;
+      failed = true; // Play tries it once more
+      d.setPlaying(false);
+      d.setStatus(`Can't reload the playing track: ${String(why).slice(0, 120)}`);
+      over("refused");
+    };
+    let fromBytes = viaBytesOnly;
+    const fromItsBytes = async () => {
+      fromBytes = true;
+      try {
+        const buf = await d.readBytes(path);
+        if (!live()) return;
+        bytes.set(d.objectUrl(buf, mimeFor(path)));
+        audio.src = bytes.get();
+        audio.load();
+      } catch (e) {
+        refused(e);
+      }
+    };
+    signal.addEventListener("abort", () => over("overtaken"));
+    const loaded = () => {
+      if (ended) return;
+      put(live);
+      over("there");
+    };
+    const error = () => {
+      if (ended) return; // it was there: not this load's
+      if (fromBytes) refused(`error ${audio.error?.code ?? "?"}`);
+      else void fromItsBytes();
+    };
+    audio.addEventListener("loadedmetadata", loaded, { signal });
+    audio.addEventListener("error", error, { signal });
+    if (fromBytes) return fromItsBytes();
+    audio.src = d.fileUrl(path);
+    audio.load();
+  }
+
   /** Stops, empties the element and lets go of the bytes it held. */
   function empty() {
     cancel();
@@ -240,6 +296,7 @@ export function createLoader(d: LoaderDeps) {
 
   return {
     load,
+    reload,
     begin,
     cancel,
     empty,
@@ -251,7 +308,5 @@ export function createLoader(d: LoaderDeps) {
       if (reading) reading.autoplay = on;
     },
     failed: () => failed,
-    /** Keeps `url` as the bytes of the playing song (a reload after a write). */
-    holdBytes: (url: string) => bytes.set(url),
   };
 }
