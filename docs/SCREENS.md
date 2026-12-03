@@ -57,11 +57,12 @@ left out. Play with nothing loaded starts the queue, or else the list on screen.
 
 ## Playlists
 
-A card per playlist file: a mosaic of its first four different covers (one cover when it has fewer,
-the playlist icon when it has none), the name, and "N songs, length". The playlist the music was
+A card per playlist file: the cover you chose for it ([Playlist cover](#playlist-cover)), else the default
+mix: a mosaic of its first four different covers (one cover when it has fewer,
+the playlist icon when it has none); the name, and "N songs, length". The playlist the music was
 started from is aqua, with the equaliser. A tap or click opens it; a double tap or a double click opens
 it and plays it from its first song, with Shuffle as it is set (the same on a playlist in the sidebar
-and in the search results). The second press does only that: it presses nothing on the opened list. Its "more" menu holds Play, Shuffle and Delete playlist. The header has **New playlist** (a plus button on narrower shells, a labelled
+and in the search results). The second press does only that: it presses nothing on the opened list. Its "more" menu holds Play, Shuffle, Change cover and Delete playlist. The header has **New playlist** (a plus button on narrower shells, a labelled
 button on the desktop) while a library is open; the desktop also shows the count.
 
 With no library yet the screen says so, with **Open Settings**. With a library but no playlist files,
@@ -83,8 +84,8 @@ a song's "Go to artist".
 
 **Header.** Back (narrower shells; the desktop moves on from the sidebar), the title, "N songs,
 length" (of the songs shown, so it follows the genres; "N found" while the search field filters it), and
-"Test library" while the test library is shown. A playlist has a "more" menu with Delete playlist; the
-phone also has the gear. Under the header: **Play**, **Shuffle** and **Select**, then the **Genre** list
+"Test library" while the test library is shown. A playlist has a "more" menu with Change cover and
+Delete playlist; the phone also has the gear. Under the header: **Play**, **Shuffle** and **Select**, then the **Genre** list
 (below) and the sort order (Natural order, Title A to Z, Title Z to A, Artist A to
 Z, Longest first, Shortest first, Newest added, Oldest added, Newest release, Oldest release;
 remembered). On the phone the two lists have a row of their own. A release order goes by the year a song came out (from its tags); a song
@@ -310,7 +311,8 @@ sheet opens when the setup closes (never under it).
 - **Queue** keeps the link for later, here or on the other device (the queue file travels with the
   music folder). Download queue runs the waiting links one after another.
 - **While it runs** a toast stays: "Downloading 2 of 5: 45% (12 s)" with a purple progress line, and
-  **Cancel** on the phone (the PC host cannot cancel yet). When it ends a toast says what arrived
+  **Cancel** on the phone (the PC host cannot cancel yet). While a sheet with buttons at its foot, a list or a menu is
+  open it waits, so that it lies over none of their controls. When it ends a toast says what arrived
   ("Downloaded 1 and added to 1 playlist"), and which playlist refused the song if one did ("Downloaded
   1 and added to 1 playlist. Not added to Late Night: file in use"; the others still get it). Cancel
   and Retry, like every toast action, ignore a press
@@ -354,6 +356,39 @@ Every dialog is the same sheet: a bottom sheet on the phone, a centred panel on 
   not already hold every one of the songs.
 - **Move to folder / Move N songs to a folder.** The folders that do not already hold every one of the
   files.
+
+## Playlist cover
+
+**Change cover** in a playlist's menu (its card, its open list) opens the sheet **Playlist cover**, the same on the
+phone and the PC. A large square shows what the cover would look like, with a line that says what it is; nothing is
+changed until **Save**. The ways to a cover:
+
+- **Choose a picture**: one from the device (the PC's file window, the phone's picker).
+- **Take a picture** (phone): opens the camera app; the picture it takes is used like any other.
+- **Pick a song's cover** opens the different covers of the playlist's songs, each picture once under the song it is
+  from (30, from at most 200 songs, then **Show more**), and under them a search over all songs (the first 30 that
+  match; they come into view as you type). Picking one copies the picture, so it stays when the song is moved or
+  deleted. The preview stays in view, smaller, with at most two lines of a long name; in a low window (a phone on its
+  side, or with its keyboard up) it scrolls away with the rest. A song without a cover says so.
+- **Default mix**: the covers of its songs again.
+
+A picture that is not square can be moved in the square, with the mouse, a finger or the arrow keys; it starts in the
+middle. It is drawn anew at 1024 x 1024 or less, turned as its camera held it, which leaves out everything else the
+file holds, such as where and when it was taken. The file itself is never changed. A picture with see-through parts
+gets the app's dark background behind them. A picture the app cannot use says why and changes nothing ("Picture not
+used"): one it cannot read (HEIC among them), an empty one, one over 80 million pixels (a phone camera's modes of 108
+or 200 million among them), one under 64 x 64.
+
+**Save** is off while nothing changed or a picture is being read. It writes the cover, closes the sheet, and a toast
+says "Cover of Late Night changed" with Undo. While it says "Saving" nothing else can be chosen or moved. A refusal keeps the sheet open with the reason in a "Not saved" row
+(Retry). **Cancel**, the close button, Esc and a tap beside the sheet change nothing. Undo brings the earlier cover
+back as long as the cover was not changed again since, also when it was changed back by hand.
+
+**Where it shows**: everywhere the playlist's mosaic does (its card, the sidebar, Add to playlist, the search results).
+Artists keep their mosaics. A cover chosen on the other device shows after the next sync or rescan, without a restart;
+one that cannot be read, or has arrived only in part, shows as the mix until it can. Deleting a playlist keeps its cover
+for Undo, whatever was done with its name in between; a new playlist of the same name starts with the mix. When the mix
+cannot be written the playlist is made all the same, and a toast says that its old cover is still there.
 
 ## Clean up song files
 
@@ -452,7 +487,7 @@ phone and the PC. It looks up what songs lack and shows it; nothing is changed u
 
 ## Reports after a write
 
-- **Playlist changes** (add, remove, a drop on the sidebar, a playlist deleted, playlists made from
+- **Playlist changes** (add, remove, a drop on the sidebar, a cover, a playlist deleted, playlists made from
   folders) end in a toast with **Undo**, which undoes that change by its own id and nothing else,
   also when newer changes came after it or a report is open; a playlist changed since is left as it
   is, and the toast says so in plain words ("Not undone: Late Night changed again after this. Undo

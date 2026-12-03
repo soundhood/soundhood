@@ -29,6 +29,7 @@ The user's folders are the truth; the app is a view and a careful editor of them
 |---|---|---|
 | Identity (who a track is) | tags inside each audio file | only `core::ingest::tagwrite` |
 | Membership (which playlists) | `_Playlists/*.m3u8`, root-relative, forward slashes | only the m3u8 sole-writer path |
+| Playlist covers | `_Playlists/_covers/`, files that never change | only `core::ingest` (a new file each time) |
 | Location | folders | the user; the app never restructures them |
 | App bookkeeping | `_Soundhood/**`, one file per device | the app, append-only or union-merged |
 | Index | per-device SQLite in app data | rebuildable cache, never a source of truth |
@@ -49,7 +50,7 @@ bundled webpki roots, because the Android system certificate store is not readab
 | `tags` | lofty wrapper: read, and the verified write used by `tagwrite` |
 | `genres` | genre text: splitting a tag, joining spellings, what is no genre ([LIBRARY_FORMAT](LIBRARY_FORMAT.md#genres)) |
 | `index` | rusqlite (bundled, FTS5), `schema.sql` + numbered migrations, change detection, queries, dates and the background read of seeded rows ([LIBRARY_FORMAT](LIBRARY_FORMAT.md#dates)) |
-| `playlist` | m3u8 read/write (write-then-rename), membership updates on move/rename/delete, player state |
+| `playlist` | m3u8 read/write (write-then-rename), membership updates on move/rename/delete, player state; `covers`: which picture a playlist shows ([LIBRARY_FORMAT](LIBRARY_FORMAT.md#playlist-covers)) |
 | `ingest` | `tagwrite` (the one write path), per-device journal, undo, the clean-up and the enrichment ("Enrich songs": years and albums into tags, lyrics into new files); later the ingest state machine and normaliser |
 | `analyse` | decode, audio hash, fingerprint, loudness (Phase 2) |
 | `enrich` | looks up what a song lacks and proposes it, never writes: first release year and album (MusicBrainz), lyrics (LRCLIB); feature `online`; AcoustID and Cover Art Archive later |
@@ -64,13 +65,14 @@ Rust does, on both platforms, through direct file paths (this is why the phone k
 
 ## The one write path
 
-Every write to a **user file** (audio files and `_Playlists/**/*.m3u8`) goes through
+Every write to a **user file** (audio files, `_Playlists/**/*.m3u8` and playlist covers) goes through
 `core::ingest::tagwrite`. Writes fall into three tiers:
 
 | Tier | What | Mechanics |
 |---|---|---|
 | 1 | tag write / rename / move / delete of an audio file; a new lyrics file beside one | tagwrite + journal + verify + a batch report with Undo |
 | 2 | m3u8 edits from one interactive gesture | sole-writer m3u8 path (write-then-rename) + journal entry; Undo from a toast |
+| 2 | a playlist's cover | one new file that never changes (hidden temp, fsync, a rename that never replaces) + journal entry; Undo from a toast, as one more new file |
 | 3 | `_Soundhood/**`, per-device caches | write-then-rename; no journal; never auto-deleted |
 
 A tier-1 write: journal pre-image (`committed:false`) -> copy to a hidden `.soundhood-tmp-<job>`

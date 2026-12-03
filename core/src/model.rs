@@ -221,6 +221,10 @@ pub struct Track {
 pub struct PlaylistFile {
   pub name: String,
   pub entries: Vec<String>,
+  /// The picture the user chose (`playlist::covers`), by its file name; none = the default mix. Only the api
+  /// facade fills it in.
+  #[serde(default, skip_serializing_if = "Option::is_none")]
+  pub cover: Option<String>,
 }
 
 /// Tag fields the write path can change. `None` = leave untouched; `Some("")` = clear the field.

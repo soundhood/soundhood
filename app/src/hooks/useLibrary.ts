@@ -6,12 +6,14 @@ import type { ChangeSummary } from "../coreIpc";
 import { isTestLibrary, sameFolder } from "../testLibrary";
 import { askForFolder, type Asked } from "../lib/folderPicker";
 import { genreChoicesOf, genreName, genreNames, hasGenre } from "../lib/genres";
+import { retryPlaylistCovers } from "../lib/playlistCovers";
 import { filterSongs } from "../lib/songFilter";
 import { KEY_LIBRARY_DIR, KEY_SORT, storePromise } from "../lib/store";
 import { UNTAGGED, relKey, sortTracks, splitArtists } from "../lib/tracks";
 import type { SortMode } from "../lib/tracks";
 import type { PlaylistFile, Setter, Track } from "../lib/types";
 import { songCount } from "../features/library/trackInfo";
+import type { CoveredList } from "./useCovers";
 import { useSongDetails } from "./useSongDetails";
 
 export type Library = ReturnType<typeof useLibrary>;
@@ -169,6 +171,11 @@ export function useLibrary({ isMobile, setStatus, notify }: LibraryArgs) {
     }
   }
 
+  /** A playlist as usePlaylistCovers takes it. */
+  function coveredList(pl: PlaylistFile): CoveredList {
+    return { name: pl.name, cover: pl.cover, paths: (tracksOfPlaylist.get(pl.name) ?? []).map((t) => t.path) };
+  }
+
   // Is the selected track already in a given playlist file?
   function inPlaylist(pl: PlaylistFile, t: Track) {
     const k = relKey(folder, t.path).toLowerCase();
@@ -181,6 +188,7 @@ export function useLibrary({ isMobile, setStatus, notify }: LibraryArgs) {
     try {
       const pls = await invoke<PlaylistFile[]>("list_playlists", { libraryDir: lib });
       if (folderRef.current !== lib) return null;
+      retryPlaylistCovers(pls.map((p) => p.cover));
       setPlaylistFiles(pls);
       return pls;
     } catch (err) {
@@ -335,6 +343,7 @@ export function useLibrary({ isMobile, setStatus, notify }: LibraryArgs) {
     foundTracks,
     filteredTracks,
     chooseSort,
+    coveredList,
     inPlaylist,
     loadPlaylists,
     openPlaylistView,

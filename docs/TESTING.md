@@ -128,6 +128,15 @@ It has three parts, all in `tools/screenshot/` (the spec table is in
   `core/src/ytdlp/files.rs`; `tools/lint/download-lines.test.mjs` holds the phone's Kotlin to the same list. The host's half (`app/src-tauri/src/enrich/tests.rs`: the
   switches, results, picks, a restart, switching off in the middle) runs over a generated library with answers made in
   the test. Nothing in any of them goes online.
+- **Playlist covers.** `covers.spec.mjs` runs the sheet over the host mocked in `mock-covers.mjs` (real pictures made in
+  the test: wide, tall, turned by EXIF, see-through, huge, unreadable; the drag, the keys, the camera button, the songs,
+  Save and Undo, what arrives with a sync), and `covers-edge.spec.mjs` its edges (a download running behind it, low
+  windows, a big playlist, a slow host, covers that cannot be read, pictures let go of). The sums of the crop and the size of a picture from its first bytes are
+  unit tests (`features/playlists/cover`). The files are the core's: `core/src/playlist/covers/tests.rs`,
+  `core/tests/writepath_covers.rs` (set, set again, the mix, the undo of each, recreated playlists, two devices and the
+  phone's sync, a clock behind), `core/tests/writepath_covers_undo.rs` (what an undo may reach, random changes undone in
+  order, trouble with the folder) and `core/tests/kill_covers.rs` (a crash at every step, also of the undo of a new or a
+  deleted playlist).
 - **What the phone asks of rclone.** `plugins/soundhood-ytdl/src/look.rs` makes rclone's words, all of them
   `lsjson`; its tests hold them word for word, hold Kotlin's own list (`LookWords.kt`) to the same words, and
   fail when any part of the plugin can start the old sync. `check.rs` (a whole check against a stand-in for

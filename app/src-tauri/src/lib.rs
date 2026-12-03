@@ -1,9 +1,10 @@
 //! The Tauri host: thin commands over `soundhood_core::api::Core`, plus what only a host can do
-//! (app folders, events, spawning the desktop yt-dlp). Every write to a user file (audio files and
-//! `_Playlists/**/*.m3u8`) goes through the core's one write path; nothing here writes one itself.
+//! (app folders, events, spawning the desktop yt-dlp). Every write to a user file (audio files,
+//! `_Playlists/**/*.m3u8` and playlist covers) goes through the core's one write path; nothing here writes one itself.
 //! The command names and argument shapes are the binding "Host IPC" contract in `core/CONTRACT.md`.
 
 mod clean;
+mod covers;
 mod details;
 mod dev;
 mod download;
@@ -43,6 +44,9 @@ pub fn run() {
       library::playlist_create,
       library::playlist_delete,
       library::playlists_from_folders,
+      covers::playlist_cover,
+      covers::playlist_cover_set,
+      covers::playlist_cover_mix,
       library::last_change,
       library::undo_last,
       library::undo_batch,

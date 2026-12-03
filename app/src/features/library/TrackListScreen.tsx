@@ -168,7 +168,10 @@ export function TrackListScreen({ detail, scroller }: { detail: Detail; scroller
               {detail.kind === "playlist" && (
                 <MenuButton
                   label={`More for ${title}`}
-                  items={[{ id: "delete", label: "Delete playlist", icon: "trash", danger: true, onSelect: () => dialogs.setConfirmDeletePlaylist(detail.name) }]}
+                  items={[
+                    { id: "cover", label: "Change cover", icon: "edit", onSelect: () => dialogs.setCoverOf(detail.name) },
+                    { id: "delete", label: "Delete playlist", icon: "trash", danger: true, onSelect: () => dialogs.setConfirmDeletePlaylist(detail.name) },
+                  ]}
                 />
               )}
               <IconButton icon="settings" label="Settings" className="App-phoneOnly" onClick={actions.openSettings} />

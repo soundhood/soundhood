@@ -16,6 +16,7 @@ in [core/CONTRACT.md](../core/CONTRACT.md).
   <any folders>/<audio files>      storage only; the app never restructures them
   <folder>/<basename>.lrc, .txt    lyrics next to their track (read; new ones only from "Enrich songs")
   _Playlists/<name>.m3u8           playlists = membership
+  _Playlists/_covers/              the covers the user chose for playlists
   _Playlists/_smart/<name>.m3u8    saved smart playlists, materialised          (planned, Phase 4)
   _Soundhood/                      app bookkeeping: small text files, one file per device
 ```
@@ -28,7 +29,7 @@ in [core/CONTRACT.md](../core/CONTRACT.md).
 | Bookkeeping | `_Soundhood/**` | the app, one file per device |
 | Index | app data, outside the root | the app; a rebuildable cache |
 
-**User files** are the audio files and `_Playlists/**/*.m3u8`. Nothing changes them except the one
+**User files** are the audio files, `_Playlists/**/*.m3u8` and the playlist covers. Nothing changes them except the one
 write path, and every such change is journaled. The lyrics files beside the songs are moved, binned and added
 through the same path, journaled too; none that is there is ever changed.
 
@@ -78,6 +79,42 @@ How the app writes them:
   playlist that is not in it (`#EXTINF` or other directives, comments, a BOM, CRLF, backslashes) is
   read but left exactly as it is: a move, rename, delete or undo that would have to rewrite it is
   refused whole, with nothing half-done, and the report names the playlist.
+
+## Playlist covers
+
+A playlist shows a mix of its songs' covers, or the picture the user chose. The choice travels with the library, in
+`_Playlists/_covers/`:
+
+```
+<key>.<time>-<id>.jpg      this picture is the cover
+<key>.<time>-<id>.mix      the default mix is the cover; one line of text, the playlist's name
+```
+
+| Part | What |
+|---|---|
+| `<key>` | the first 16 hex digits of the BLAKE3 of the playlist's name in NFC and lower case, so names that differ only in case or Unicode form are one playlist |
+| `<time>` | unix time in milliseconds, 15 digits; one more than the newest time of that key when the clock is behind |
+| `<id>` | 8 random hex digits, so that two devices never make the same name |
+
+- **The newest file of a key, by time and then id, is the cover.** No file means the mix.
+- **A file there is never changed once written, and the app never removes one.** The phone's sync is
+  `rclone copy --size-only`, down first and then up: it would put an older picture over a newer one if one file were
+  rewritten, and bring a removed one back. Files that never change, the newest winning, cannot be taken back that way.
+  On the PC the Proton Drive app carries them like any file.
+- **A change is a new file**, written like a new lyrics file (hidden temp, fsynced, a rename that never replaces) and
+  journaled. **Undo is one more new file** that says what was there before.
+- **The picture** is a JPEG of 64 to 2048 pixels a side and at most 2 MB (2,097,152 bytes), which is what one file costs at
+  most; the app draws it anew at 1024 x 1024 or less, usually 100 to 400 KB, without the notes a camera puts in. Files a
+  newer one replaced stay.
+- **Deleting a playlist leaves its covers**, so undoing the delete brings the cover back by itself. **A new playlist**
+  whose name has a picture gets a `.mix` in the same change, so it starts with the mix.
+- A name of another shape (a conflict copy "... (1).jpg", another program's file) is nobody's cover and is left alone.
+  A picture that cannot be read shows as the mix. So does one that is not whole: a JPEG ends with its end mark (FF D9;
+  zeros may stand behind it), and a file a sync has brought only in part does not.
+- Trouble with this folder stops no playlist. A new one is made even when the mix cannot be written; the report says so.
+- `.nomedia`: on the phone an empty file of that name in the folder keeps the covers out of the gallery. The app makes it
+  whenever the folder is there without one, and folder and file before a sync starts; no sync carries it and a manifest
+  does not list it.
 
 ## Lyrics
 
@@ -160,11 +197,11 @@ playlists it joins. Lists are union-merged by exact URL when read, newest first.
 | `id` | string | entry id; a pre-image line and its commit line share it |
 | `ts` | integer | Unix time, milliseconds |
 | `device` | string | device id |
-| `kind` | string | `tags`, `rename`, `move`, `delete`, `playlist`, `playlist_create`, `playlist_delete`, `ingest`, `cleanup`, `clean`, `lyrics` |
+| `kind` | string | `tags`, `rename`, `move`, `delete`, `playlist`, `playlist_create`, `playlist_delete`, `ingest`, `cleanup`, `clean`, `lyrics`, `playlist_cover` |
 | `path_before`, `path_after` | string or null | root-relative paths |
 | `tags_before`, `tags_after` | object or null | `title`, `artist`, `album`, `album_artist`, `genre`, `year`, `comment`; a missing key means untouched, `""` means cleared |
 | `file_hash_before`, `file_hash_after` | string or null | BLAKE3 of the file bytes, hex |
-| `playlists_touched` | array | `{name, before, after, before_hash, after_hash}`; `before`/`after` are entry lists, `null` = file absent |
+| `playlists_touched` | array | `{name, before, after, before_hash, after_hash}`; `before`/`after` are entry lists, `null` = file absent; on a `playlist_cover` entry both are `null` and only the name counts (its lines are not touched) |
 | `bin` | object or null | where a delete went: `{kind: "os" or "app", original, bin_rel, deleted_at}` |
 | `source` | string | `user`, `undo:<batch>`, `cleanup`, `recovery`, `enrich`, ... |
 | `batch` | string | groups the entries of one user action |
@@ -172,6 +209,7 @@ playlists it joins. Lists are union-merged by exact URL when read, newest first.
 | `committed` | bool | `false` = pre-image (or a "not applied" closing line), `true` = done |
 | `note` | string, optional | what the record needs beyond the fields above: why a change was given up (`not applied: ...`), that startup recovery finished it, that a decode check was skipped. Never an absolute path |
 | `removed` | object, optional | only on a clean-up (`kind: clean`), on its ready line and no other: what was taken out and how to put it back, see [Clean-ups](#clean-ups) |
+| `cover` | string, optional | only on a playlist's delete: the name of the cover file it had, or `mix` when it had none, see [Covers](#covers) |
 
 **Write order.** Before a user file is touched the app appends a pre-image line (`committed:false`).
 A tag edit, a clean-up and a clean-up's undo append one more open line right before its checked copy replaces the file: same `id`,
@@ -189,7 +227,7 @@ a commit line happened; any other entry did not (a closing line says so explicit
 is a write a crash interrupted). At the next start the app decides this device's last entry once it
 can, if it is still open (a pre-image, or a tag edit's `ready` line). It is finished only when the disk shows
 exactly what the app's change would have left: for a tag edit or a clean-up, the file's BLAKE3 equals the `ready`
-line's `file_hash_after`; for a new lyrics file, a file of exactly the pre-image's `file_hash_after` is under
+line's `file_hash_after`; for a new lyrics file or cover, a file of exactly the pre-image's `file_hash_after` is under
 its name; for a move or rename, the same bytes are under the new name only (or, on
 unix, both names are one file after a crash inside the no-replace rename); for a delete of a track
 or a playlist, the same bytes are in the bin (or, on unix with the Android app bin, the file's own
@@ -259,6 +297,22 @@ that does not know `kind: clean` skips these lines, as it skips any line it cann
 after the entry (2 s allowed), or last written by an undo that left exactly `file_hash_after`. When this
 device has none, a batch of another device id (the other device, or this one before it was installed
 again) is offered, if three of its files, read here, hold its `file_hash_after`.
+
+### Covers
+
+One `playlist_cover` entry per new cover file: `path_after` the file, `path_before` the one that was the cover until then
+(null when there was none), `file_hash_after` its BLAKE3 (on the pre-image already) and `file_hash_before` the other's. Undo
+puts back what `path_before` was, as a newer file, and only while the playlist still shows what the entry left: that
+file, or one that undos of every later change left in its place. The same picture chosen again is a change of its own.
+It is refused as well when the playlist was deleted since and a new one of its name was made.
+
+A new playlist's entry comes right after the `playlist_cover` entry that made way for it, in one
+batch: undo takes both back, the playlist first. A playlist's delete notes the cover it had in `cover`; its undo puts
+that cover back, before the playlist, when another playlist of its name was made in between. An undo of playlists and
+covers that failed half way, or was cut off, can be run again for what it did not put back.
+
+An app version that does not know `kind: playlist_cover` skips those lines, and one that does not know `cover` reads the
+rest of the line.
 
 ### Enrichments
 
@@ -397,7 +451,7 @@ A manifest lists every user file with its size and BLAKE3 hash. It is how "nothi
 }
 ```
 
-- Scope: audio files and `_Playlists/**`. `_Soundhood/` is excluded (the journal and queues change in
+- Scope: audio files and `_Playlists/**` (the covers too, not the phone's `.nomedia` beside them). `_Soundhood/` is excluded (the journal and queues change in
   every session).
 - Produced by `soundhood-tools manifest <root> <out.json>`; PowerShell wrappers save snapshots to
   `_Soundhood/snapshots/<date>.json` and compare two of them, printing `Identical` or the changed

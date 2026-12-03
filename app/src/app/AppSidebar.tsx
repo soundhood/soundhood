@@ -5,7 +5,7 @@
 // onto a playlist are added to it (journaled, with Undo in the toast); songs it already holds are
 // left out, and a drop that adds nothing says so without an Undo.
 import { SearchField, Sidebar, type NavEntry } from "../design";
-import { useMosaics } from "../hooks/useCovers";
+import { usePlaylistCovers } from "../hooks/useCovers";
 import type { ShellPrefs } from "../hooks/useShellPrefs";
 import type { TopTab } from "../hooks/useNavigation";
 import { droppedPaths } from "../features/library/songDrag";
@@ -23,8 +23,7 @@ export function AppSidebar({ prefs }: { prefs: ShellPrefs }) {
   const playlistEdits = usePlaylistEdits();
   const open = useOpenPlaylist();
   const toast = useToast();
-  const lists = lib.playlistFiles.map((p) => (lib.tracksOfPlaylist.get(p.name) ?? []).map((t) => t.path));
-  const covers = useMosaics(lists);
+  const covers = usePlaylistCovers(lib.folder, lib.playlistFiles.map(lib.coveredList));
   const folderCount = lib.folders.filter((f) => f !== "(all)").length;
 
   const entries: NavEntry<NavId>[] = [

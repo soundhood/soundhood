@@ -177,8 +177,8 @@ fn finished(lib: &Library, mut e: JournalEntry) -> Option<Found> {
       e.file_hash_after = Some(hash);
       finish_playlists(lib, &mut e);
     }
-    // A new lyrics file: the pre-image holds the hash of what was to be written.
-    Kind::Lyrics => {
+    // A new file, lyrics or a cover: the pre-image holds the hash of what was to be written.
+    Kind::Lyrics | Kind::PlaylistCover => {
       let rel = e.path_after.clone()?;
       match hash_exactly(lib, &rel)? {
         Some(now) if e.file_hash_after.as_deref() == Some(now.as_str()) => {}

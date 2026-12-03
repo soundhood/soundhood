@@ -3,13 +3,15 @@
 //!
 //! The manifest is the before/after proof that a session wrote nothing it should not have
 //! (build brief 5.2 acceptance (a)). Scope: every audio file anywhere under the root plus every
-//! file under `_Playlists/`; `_Soundhood/` (journal, plays, queue, snapshots: they change in any
-//! session) and the write path's `.soundhood-tmp-*` files are excluded. It has its own walk, not
+//! file under `_Playlists/` (the covers among them); `_Soundhood/` (journal, plays, queue, snapshots:
+//! they change in any session), the write path's `.soundhood-tmp-*` files and the phone's
+//! `_Playlists/_covers/.nomedia` are excluded. It has its own walk, not
 //! `fs::scan`, so a change to what the index scans cannot shrink what the manifest proves.
 
 use crate::error::{Error, Result};
 use crate::fs::{is_audio_file, APP_DIR, PLAYLISTS_DIR, TMP_PREFIX};
 use crate::model::RelPath;
+use crate::playlist::covers;
 use rayon::prelude::*;
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
@@ -56,7 +58,7 @@ pub fn build(root: &Path) -> Result<Manifest> {
     let rel = RelPath::from_abs(root, entry.path())?;
     let in_playlists =
       rel.parent().is_some() && rel.top_folder().is_some_and(|t| t.eq_ignore_ascii_case(PLAYLISTS_DIR));
-    if in_playlists || is_audio_file(&name) {
+    if (in_playlists && !covers::is_marker(&rel)) || is_audio_file(&name) {
       found.push((rel, entry.into_path()));
     }
   }

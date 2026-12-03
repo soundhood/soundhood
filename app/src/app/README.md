@@ -18,7 +18,7 @@ shows the developer section). The screens as the user sees them: [SCREENS](../..
 | `right` | the Queue (`features/queue`, `QueuePane`) | on a window at least 1080 px wide and 600 px tall, while open; otherwise the queue opens as a 92 % sheet (`QueueOverlays`). The queue buttons (mini player, player bar, full player) and Q toggle it: the pane where it fits, else the sheet. The pane's open or closed state is remembered (`QueueUi`). |
 | `bar` | `NowBar` (`features/player`) | tablet and desktop: now playing with Add to playlist, the transport with Repeat over the time line, the queue button, mute and volume, the button that opens or closes Playing. |
 | `bottom` | `NowMini` and `BottomTabs` | phone; hidden under the Playing screen (Shell `view="playing"`). |
-| `overlays` | `Overlays.tsx`, then `QueueOverlays`, then `KeyboardShortcuts` | sheets stack in the order they open, whatever their place here: the newest is drawn on top and takes the focus and the keys (`Sheet`, `topSheet()`). In mount order: the settings sheet and its sub-sheets, the screens' sheets (`AddToPlaylistSheet`, `NewPlaylistSheet`, `MoveToFolderSheet`), the dialogs (edit tags, the two deletes), `Downloads` ("Where should this go?" and the running download's toast), `WriteReport` (the BatchReport that ends a tier-1 write), `Onboarding`, then `ToastViewport`. After them the queue sheet and "Clear the queue?", and last the keyboard listener, so the components that own a key handle it first. New dialogs go in `Overlays.tsx`. |
+| `overlays` | `Overlays.tsx`, then `QueueOverlays`, then `KeyboardShortcuts` | sheets stack in the order they open, whatever their place here: the newest is drawn on top and takes the focus and the keys (`Sheet`, `topSheet()`). In mount order: the settings sheet and its sub-sheets, the screens' sheets (`AddToPlaylistSheet`, `NewPlaylistSheet`, `MoveToFolderSheet`), the dialogs (edit tags, a playlist's cover, the two deletes), `Downloads` ("Where should this go?" and the running download's toast), `WriteReport` (the BatchReport that ends a tier-1 write), `Onboarding`, then `ToastViewport`. After them the queue sheet and "Clear the queue?", and last the keyboard listener, so the components that own a key handle it first. New dialogs go in `Overlays.tsx`. |
 
 `ToastProvider` wraps the whole app, so `useToast()` works in every screen, sheet and hook called
 under `AppRoot`. There is no status line: `useNotices` routes each message to a toast, a toast with
@@ -54,7 +54,8 @@ layout despite the name).
   the "downloader is off" toast). `useProton` refreshes while it is open (`phone.mSettings`). The
   Appearance switch "Show the queue beside the list" appears only when the sheet is given a
   `queuePane` prop, which `Overlays.tsx` passes where the right pane fits (`QueueUi`'s `paneFits`).
-- **Dialogs**: `features/tags/EditTagsDialog.tsx`, `features/dialogs/DeleteTracksDialog.tsx` and
+- **Dialogs**: `features/playlists/cover/CoverSheet.tsx` (a playlist's cover; which picture a playlist shows is
+  `usePlaylistCovers`, `hooks/useCovers.ts`), `features/tags/EditTagsDialog.tsx`, `features/dialogs/DeleteTracksDialog.tsx` and
   `DeletePlaylistDialog.tsx`, opened through `useDialogs`; `features/dialogs/WriteReport.tsx` draws
   the report `useTrackEdits` holds after a tag write, a move, a delete or an undo. The sheets any
   screen opens for a set of songs are in `features/playlists/PlaylistSheets.tsx`, opened through

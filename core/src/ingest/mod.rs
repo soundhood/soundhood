@@ -1,12 +1,13 @@
 //! The one write path (`tagwrite`), the per-device journal and undo.
 //! Zone: core-writepath. Contract: core/CONTRACT.md.
 //!
-//! Every change to a user file (audio files and `_Playlists/**/*.m3u8`) is an [`Op`] applied by
+//! Every change to a user file (audio files, `_Playlists/**/*.m3u8`, playlist covers) is an [`Op`] applied by
 //! [`tagwrite::apply`]: journal pre-image first, then the change, then a commit line. Undo replays a
 //! batch in reverse through the same mechanics.
 
 mod clean;
 pub(crate) mod companions;
+mod cover;
 mod decode;
 mod enrich;
 pub mod fault;
@@ -77,6 +78,10 @@ pub struct JournalEntry {
   /// ready line only; the fold keeps it from there.
   #[serde(default, skip_serializing_if = "Option::is_none")]
   pub removed: Option<Removed>,
+  /// A playlist's delete: the name of the cover file it had, or `"mix"` when it had none. Its undo puts that
+  /// cover back when another playlist of the name was made in between.
+  #[serde(default, skip_serializing_if = "Option::is_none")]
+  pub cover: Option<String>,
 }
 
 /// What a clean-up took out of a file, on its ready line.
@@ -124,6 +129,9 @@ pub enum Kind {
   Clean,
   /// A new lyrics file beside a song ("Enrich songs"); its undo is a [`Kind::Delete`].
   Lyrics,
+  /// A new cover file of a playlist (`path_after`; `path_before` the one before it). Its undo is another one.
+  /// `playlists_touched` names the playlist, whose lines are not touched.
+  PlaylistCover,
 }
 
 /// One playlist rewritten by an entry. `before`/`after` are entry lists; `None` = file absent.
@@ -172,7 +180,30 @@ pub enum Op {
   PlaylistDelete {
     name: String,
   },
+  /// Into a new file; no other file is touched (`playlist::covers`).
+  PlaylistCover {
+    name: String,
+    cover: NewCover,
+  },
   PlaylistsFromFolders,
+}
+
+/// What a playlist's cover becomes.
+#[derive(Clone, PartialEq)]
+pub enum NewCover {
+  /// A JPEG within the limits of `playlist::covers`.
+  Picture(Vec<u8>),
+  /// The default: the first different covers of its songs.
+  Mix,
+}
+
+impl std::fmt::Debug for NewCover {
+  fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+    match self {
+      NewCover::Picture(bytes) => write!(f, "Picture({} bytes)", bytes.len()),
+      NewCover::Mix => f.write_str("Mix"),
+    }
+  }
 }
 
 /// The receipt of one batch through the write path; hosts show it, the UI offers Undo from it.
@@ -298,11 +329,15 @@ pub(crate) fn message(e: &Error) -> String {
 /// The words of a report row for `e` on the file (or playlist) `path`: the error's own message,
 /// an I/O error in plain words, and no absolute path (see [`scrub`]).
 pub(crate) fn report_text(e: &Error, root: &Path, path: &str) -> String {
-  let text = match e {
+  scrub(&plain(e), root, path)
+}
+
+/// [`message`], with an I/O error in plain words.
+pub(crate) fn plain(e: &Error) -> String {
+  match e {
     Error::Io(io) => plain_io(io),
     other => message(other),
-  };
-  scrub(&text, root, path)
+  }
 }
 
 /// `e` with its message scrubbed (see [`scrub`]), same variant, so a host that shows a single op's
@@ -650,11 +685,12 @@ mod tests {
       committed: false,
       note: None,
       removed: None,
+      cover: None,
     };
     let json = serde_json::to_string(&e).unwrap();
     assert!(json.contains("\"kind\":\"playlist_create\""), "{json}");
     assert!(json.contains("\"path_before\":null"), "{json}");
-    assert!(!json.contains("note") && !json.contains("removed"), "{json}");
+    assert!(["note", "removed", "cover"].iter().all(|f| !json.contains(f)), "{json}");
     let back: JournalEntry = serde_json::from_str(&json).unwrap();
     assert_eq!(back, e);
   }

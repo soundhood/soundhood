@@ -8,7 +8,7 @@ use soundhood_core::lyrics::Lyrics;
 use std::path::Path;
 
 /// Runs blocking file work on a worker thread, never the main thread.
-async fn off_main<T, F>(f: F) -> Result<T, String>
+pub(crate) async fn off_main<T, F>(f: F) -> Result<T, String>
 where
   T: Send + 'static,
   F: FnOnce() -> Result<T, String> + Send + 'static,

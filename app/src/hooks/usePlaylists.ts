@@ -1,10 +1,12 @@
-// Playlist files: creating, filling, emptying and deleting them. Each write goes through the journal
+// Playlist files: creating, filling, emptying and deleting them, and their covers. Each write goes through the journal
 // (lib/journal.ts) and returns the change its own command made (null: it changed nothing, so there
 // is nothing to undo), so the screens' toasts undo exactly that change. Failures still go to the
 // status line, as before.
 import { useRef, type MutableRefObject } from "react";
-import { changeOf, type Change } from "../coreIpc";
+import { changeOf, type BatchReport, type Change } from "../coreIpc";
+import { base64Of } from "../features/playlists/cover/picture";
 import { journaled } from "../lib/journal";
+import { keepPlaylistCover } from "../lib/playlistCovers";
 import type { PlaylistFile, Setter, Track } from "../lib/types";
 import type { Notices } from "./useNotices";
 
@@ -44,6 +46,12 @@ export function usePlaylists({
   refreshLastChange,
   setConfirmDeletePlaylist,
 }: PlaylistsArgs) {
+  /** A playlist was made, but not a part of it (its name's old cover is still there): said besides the rest. */
+  function tellFailed(report: BatchReport | null) {
+    const row = report?.failed[0];
+    if (row) notices.notify({ text: `${row.path}: ${row.error}` });
+  }
+
   // "Make playlists from folders" runs once at a time: a second press while it runs does nothing.
   const makingRef = useRef(false);
 
@@ -59,6 +67,7 @@ export function usePlaylists({
       const change = changeOf(report);
       if (change) notices.undoable(change.label, [change]);
       else notices.notify({ text: sure ? "Every folder already has its playlist" : "Made playlists from folders" });
+      tellFailed(report);
     } catch (err) {
       setStatus(`Playlists: ${String(err)}`);
     } finally {
@@ -81,6 +90,7 @@ export function usePlaylists({
         return next.sort(byName);
       });
       setStatus(`Added to ${pl.name}`);
+      tellFailed(report);
       done = { change: changeOf(report), sure };
     } catch (err) {
       setStatus(`Add failed: ${String(err)}`);
@@ -121,6 +131,7 @@ export function usePlaylists({
       setPlaylistFiles((prev) => (prev.some((p) => p.name === pl.name) ? prev : [...prev, pl].sort(byName)));
       if (open) openPlaylistView(pl.name);
       created = { name: pl.name, change: changeOf(report), sure };
+      tellFailed(report);
     } catch (err) {
       setStatus(`Create failed: ${String(err)}`);
     }
@@ -148,8 +159,32 @@ export function usePlaylists({
     await refreshLastChange(lib);
   }
 
+  /**
+   * Gives the playlist a cover: the picture `jpeg`, or the default mix with null. "" when it is done (a toast with
+   * Undo says so), else why it was refused; the sheet shows that and stays open.
+   */
+  async function setCover(name: string, jpeg: Blob | null): Promise<string> {
+    const lib = folderRef.current;
+    if (!lib) return "No library is open.";
+    let refused = "";
+    try {
+      const args = jpeg ? { libraryDir: lib, name, jpeg: await base64Of(jpeg) } : { libraryDir: lib, name };
+      const { value: pl, report, sure } = await journaled<PlaylistFile>(jpeg ? "playlist_cover_set" : "playlist_cover_mix", { args });
+      if (jpeg && pl.cover) keepPlaylistCover(pl.name, pl.cover, jpeg);
+      setPlaylistFiles((prev) => prev.map((p) => (p.name === pl.name ? pl : p)));
+      const change = changeOf(report);
+      if (change) notices.undoable(`Cover of ${pl.name} changed`, [change]);
+      else notices.notify({ text: sure ? "Nothing to change" : `Cover of ${pl.name} changed` });
+    } catch (err) {
+      refused = String(err).split("\n")[0].slice(0, 200);
+    }
+    await refreshLastChange(lib);
+    return refused;
+  }
+
   return {
     createPlaylistsFromFolders,
+    setCover,
     addToPlaylist,
     removeFromPlaylist,
     createPlaylist,

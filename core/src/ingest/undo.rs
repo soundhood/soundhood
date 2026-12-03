@@ -5,9 +5,10 @@
 
 use super::clean::{undo_clean, Progress};
 use super::companions::stem_key;
+use super::cover;
 use super::tagwrite::{
-  commit, content_hash, delete, expect_of, give_up, playlist_state, preimage, relocate, side_failure, write_playlist,
-  write_tags, Batch, Outcome, PlaylistState, CHANGED_SINCE_UNDO, FILE_IN_USE,
+  commit, content_hash, delete, expect_of, give_up, playlist_state, preimage, relocate, side_failure,
+  write_after_cover, write_playlist, write_tags, Batch, Outcome, PlaylistState, CHANGED_SINCE_UNDO, FILE_IN_USE,
 };
 use super::{
   fault, folder_label, journal, message, Applied, BatchReport, ChangeSummary, Failed, JournalEntry, Kind,
@@ -24,11 +25,14 @@ pub fn last_change(lib: &Library) -> Result<Option<ChangeSummary>> {
   // An undo made on another device also counts: the journal travels with the library.
   let all = journal::read_all_light(&lib.root)?;
   let (mine, others): (Vec<JournalEntry>, Vec<JournalEntry>) = all.into_iter().partition(|e| e.device == lib.device);
-  let undone: HashSet<&str> = mine
-    .iter()
-    .chain(&others)
-    .filter(|e| e.committed)
-    .filter_map(|e| e.source.strip_prefix("undo:"))
+  let committed = || mine.iter().chain(&others).filter(|e| e.committed);
+  let is_cover = |e: &JournalEntry| e.kind == Kind::PlaylistCover;
+  let covers: HashSet<&str> = committed().filter(|e| is_cover(e)).map(|e| e.batch.as_str()).collect();
+  // The cover that goes back before its deleted playlist does is not the undo of that delete.
+  let undone: HashSet<&str> = committed()
+    .filter_map(|e| Some((e, e.source.strip_prefix("undo:")?)))
+    .filter(|(e, batch)| !is_cover(e) || covers.contains(batch))
+    .map(|(_, batch)| batch)
     .collect();
   let mut best: Option<ChangeSummary> = None;
   for (batch, entries) in group_by_batch(&mine) {
@@ -55,6 +59,7 @@ pub fn last_change(lib: &Library) -> Result<Option<ChangeSummary>> {
 /// left out, those it did not get to (interrupted) or skipped (a file in use) are tried again. That counts
 /// this device's undos only: a cleaned file keeps its size (so can one with a new year), so the phone's
 /// sync does not carry it, and an undo on one device says nothing about the files of the other.
+/// A batch of playlists and covers can be run again too, for what an earlier run, on any device, did not put back.
 pub fn undo_batch(lib: &Library, batch: &str) -> Result<BatchReport> {
   undo_batch_with(lib, batch, &|_, _| {})
 }
@@ -69,24 +74,32 @@ pub fn undo_batch_with(lib: &Library, batch: &str, progress: Progress) -> Result
     .filter(|e| e.batch == batch && e.committed && e.kind != Kind::Cleanup)
     .collect();
   let large = !entries.is_empty() && entries.iter().all(|e| is_large(e));
+  let lists = !entries.is_empty() && entries.iter().all(|e| is_playlist_kind(e.kind));
   let undone: Vec<&JournalEntry> = all
     .iter()
     .filter(|e| e.committed && e.source == source && (!large || e.device == lib.device))
     .collect();
-  if !undone.is_empty() {
+  let undone_already = || Error::Refused("this change was undone already".into());
+  if !undone.is_empty() && !lists {
     let back: HashSet<&RelPath> = undone.iter().filter_map(|e| undone_path(e)).collect();
     entries.retain(|e| !e.path_after.as_ref().is_some_and(|p| back.contains(p)));
     if !large || entries.is_empty() {
-      return Err(Error::Refused("this change was undone already".into()));
+      return Err(undone_already());
     }
   }
+  let entries = cover::net(&entries);
   if entries.is_empty() {
     return Err(Error::NotFound(format!("no change {batch} to undo")));
   }
   let mut b = Batch::new(lib, &source, &[]);
+  // A playlist or a cover an earlier run put back.
+  let is_back = |e: &JournalEntry| {
+    let like = |u: &JournalEntry| (u.kind == Kind::PlaylistCover) == (e.kind == Kind::PlaylistCover);
+    lists && undone.iter().any(|u| like(u) && cover::same_list(u, e))
+  };
   let todo = with_companions(&entries);
   let total = todo.len();
-  for (i, (main, lyrics)) in todo.into_iter().rev().enumerate() {
+  for (i, (main, with_it)) in todo.into_iter().rev().enumerate() {
     if large {
       progress(i, total);
     }
@@ -95,26 +108,42 @@ pub fn undo_batch_with(lib: &Library, batch: &str, progress: Progress) -> Result
       b.not_attempted(path);
       continue;
     }
-    let outcome = undo_entry(&mut b, main);
-    let track_undone = matches!(outcome, Outcome::Done { .. });
-    b.record(outcome);
-    // A track's lyrics files go back only with it, so the two are never split up.
-    if !track_undone {
-      continue;
+    let main_is_back = is_back(main);
+    if !main_is_back {
+      let outcome = undo_entry(&mut b, &all, main);
+      let main_undone = matches!(outcome, Outcome::Done { .. });
+      b.record(outcome);
+      // A track's lyrics files, and the old cover of a name a new playlist took, go back only with it, so the
+      // two are never split up.
+      if !main_undone {
+        continue;
+      }
     }
-    for c in lyrics.into_iter().rev() {
-      match undo_entry(&mut b, c) {
+    for c in with_it.into_iter().rev().filter(|c| !is_back(c)) {
+      let what = match c.kind {
+        Kind::PlaylistCover => "cover not put back",
+        _ => "lyrics file not put back",
+      };
+      match undo_entry(&mut b, &all, c) {
+        // All this run had left to do.
+        done @ Outcome::Done { .. } if main_is_back => drop(b.record(done)),
         Outcome::Done { .. } | Outcome::NoChange { .. } => {}
+        // The new playlist had a cover of its own by then: that one stands.
+        Outcome::Skipped { reason, .. } if c.kind == Kind::PlaylistCover && reason == CHANGED_SINCE_UNDO => {}
         stop @ Outcome::Stop { .. } => {
           b.record(stop);
           break;
         }
-        other => b.report.failed.push(side_failure(other, "lyrics file not put back")),
+        other => b.report.failed.push(side_failure(other, what)),
       }
     }
   }
   if large {
     progress(total, total);
+  }
+  let r = &b.report;
+  if lists && !undone.is_empty() && r.applied.is_empty() && r.skipped.is_empty() && r.failed.is_empty() {
+    return Err(undone_already());
   }
   Ok(b.report)
 }
@@ -129,14 +158,19 @@ pub(crate) fn undone_path(e: &JournalEntry) -> Option<&RelPath> {
   e.path_after.as_ref().or(e.path_before.as_ref())
 }
 
-/// Each entry with the lyrics-file entries that followed it in the batch (they were journaled
-/// right after their track).
+/// Each entry with those that go with it in the batch: the lyrics files journaled right after their track, the cover
+/// journaled right before the new playlist it made way for.
 fn with_companions<'a>(entries: &[&'a JournalEntry]) -> Vec<(&'a JournalEntry, Vec<&'a JournalEntry>)> {
   let mut out: Vec<(&JournalEntry, Vec<&JournalEntry>)> = Vec::new();
-  for &e in entries {
+  let mut ahead: Vec<&JournalEntry> = Vec::new();
+  for (i, &e) in entries.iter().enumerate() {
+    if entries.get(i + 1).is_some_and(|next| cover::goes_with(e, next)) {
+      ahead.push(e);
+      continue;
+    }
     match out.last_mut() {
       Some((_, lyrics)) if is_companion(e) => lyrics.push(e),
-      _ => out.push((e, Vec::new())),
+      _ => out.push((e, std::mem::take(&mut ahead))),
     }
   }
   out
@@ -159,14 +193,16 @@ pub(crate) fn group_by_batch(entries: &[JournalEntry]) -> Vec<(&str, Vec<&Journa
 }
 
 /// A batch in plain words: the first change's label, " and N more" for the rest. Lyrics files
-/// that followed their track (or were added to a song the batch also changed) and cleanups are not
-/// counted. `None` when nothing in it committed.
+/// that followed their track (or were added to a song the batch also changed), the old cover a new
+/// playlist replaced and cleanups are not counted. `None` when nothing in it committed.
 pub(crate) fn summarize(batch: &str, entries: &[&JournalEntry]) -> Option<ChangeSummary> {
   let done: Vec<&JournalEntry> = entries
     .iter()
     .copied()
     .filter(|e| e.committed && e.kind != Kind::Cleanup)
     .collect();
+  let done = cover::net(&done);
+  let made_way = |e: &JournalEntry| e.kind == Kind::PlaylistCover && done.iter().any(|n| cover::goes_with(e, n));
   let ts = done.iter().map(|e| e.ts).max()?;
   let songs: HashSet<String> = done
     .iter()
@@ -178,7 +214,7 @@ pub(crate) fn summarize(batch: &str, entries: &[&JournalEntry]) -> Option<Change
   let shown: Vec<&JournalEntry> = done
     .iter()
     .copied()
-    .filter(|e| !is_companion(e) && !with_its_song(e))
+    .filter(|e| !is_companion(e) && !with_its_song(e) && !made_way(e))
     .collect();
   let (first, count) = match shown.first() {
     Some(first) => (first.label.clone(), shown.len()),
@@ -219,11 +255,14 @@ fn entry_path(e: &JournalEntry) -> String {
 }
 
 fn is_playlist_kind(kind: Kind) -> bool {
-  matches!(kind, Kind::Playlist | Kind::PlaylistCreate | Kind::PlaylistDelete)
+  matches!(
+    kind,
+    Kind::Playlist | Kind::PlaylistCreate | Kind::PlaylistDelete | Kind::PlaylistCover
+  )
 }
 
-/// The reverse of one entry.
-fn undo_entry(b: &mut Batch, e: &JournalEntry) -> Outcome {
+/// The reverse of one entry. `all`: the journals, as they were when the undo began.
+fn undo_entry(b: &mut Batch, all: &[JournalEntry], e: &JournalEntry) -> Outcome {
   let not_undoable = |why: &str| Outcome::Skipped {
     path: entry_path(e),
     reason: format!("not undone: {why}"),
@@ -265,7 +304,8 @@ fn undo_entry(b: &mut Batch, e: &JournalEntry) -> Outcome {
       let label = format!("Deleted {} (in the bin)", rel.file_name());
       delete(b, rel, label, Some(hash), &[], false)
     }
-    Kind::Playlist | Kind::PlaylistCreate | Kind::PlaylistDelete => revert_playlist(b, e),
+    Kind::Playlist | Kind::PlaylistCreate | Kind::PlaylistDelete => revert_playlist(b, all, e),
+    Kind::PlaylistCover => cover::undo(b, all, e),
     Kind::Cleanup => Outcome::NoChange {
       path: entry_path(e),
       reason: "cleanups are not undone".into(),
@@ -401,8 +441,9 @@ fn back_into(root: &std::path::Path, pc: &PlaylistChange, rel: &RelPath) -> Resu
 
 /// Puts a playlist back as it was before the entry: its old lines, recreated if the entry deleted
 /// it, or to the bin if the entry created it. Refused unless the playlist is exactly as the entry
-/// left it.
-fn revert_playlist(b: &mut Batch, e: &JournalEntry) -> Outcome {
+/// left it. A deleted one's cover goes first, so that it is never seen with another playlist's, and a
+/// cut-off undo can be run again.
+fn revert_playlist(b: &mut Batch, all: &[JournalEntry], e: &JournalEntry) -> Outcome {
   let Some(pc) = e.playlists_touched.first() else {
     return Outcome::NoChange {
       path: entry_path(e),
@@ -458,5 +499,9 @@ fn revert_playlist(b: &mut Batch, e: &JournalEntry) -> Outcome {
     before_hash: current_hash,
     after_hash: None,
   };
+  if e.kind == Kind::PlaylistDelete && kind == Kind::PlaylistCreate {
+    let cover = cover::reset_for_deleted(b, all, e);
+    return write_after_cover(b, cover, "cover not put back", kind, label, change);
+  }
   write_playlist(b, kind, label, change)
 }
