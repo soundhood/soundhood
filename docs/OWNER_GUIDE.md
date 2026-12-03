@@ -203,6 +203,13 @@ waits: the message comes back. A song you undid is not enriched by itself again.
 Sync is off for now ([below](#sync-on-the-phone-is-off-for-now)), so nothing that is added on one device reaches the
 other. Run Enrich songs on both.
 
+## Titles of downloads
+
+A YouTube video often says nothing about the song in it. Its title then holds the band too ("Band - Song"), and its artist is
+the name of the channel ("BandVEVO"). Right after a download the app puts both right when it is certain. The log says what it
+changed, and **Undo last change** puts it back. When it is not certain it changes nothing. A title you typed yourself is
+never changed, and file names stay as they are.
+
 ## Clean up song files
 
 Songs from YouTube and other places can carry extra data inside the file: the link they came from, a

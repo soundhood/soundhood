@@ -5,7 +5,7 @@ use crate::error::{Error, Result};
 use crate::index::{self, FillCursor, FillStep, Index, RefreshReport};
 use crate::ingest::tagwrite::{self, ApplyOptions, OpResult, NOT_APPLIED};
 use crate::ingest::{self, journal, undo, BatchReport, ChangeSummary, CleanOptions, CleanReport, CleanScan, Kind, Op};
-use crate::ingest::{EnrichOptions, EnrichReport, NewCover, SongChange, SongsLook, TakenBack};
+use crate::ingest::{EnrichOptions, EnrichReport, NewCover, NewTitles, SongChange, SongsLook, TakenBack};
 use crate::model::{Library, Platform, PlaylistFile, RelPath, TagSet, Track};
 use crate::playlist::covers;
 use crate::{fs, playlist};
@@ -237,8 +237,8 @@ impl Core {
     Ok(report)
   }
 
-  /// "Clean up song files", the look: which extras the files hold. Reads only. `progress` gets the
-  /// files done and the files in all; `stop` is asked before each file.
+  /// "Clean up song files", the look: which extras the files hold, and which titles came from a video. Reads only.
+  /// `progress` gets the files done and the files in all; `stop` is asked before each file.
   pub fn clean_scan(
     &self,
     progress: &(dyn Fn(usize, usize) + Sync),
@@ -248,7 +248,7 @@ impl Core {
   }
 
   /// Tier 1, the whole library as one batch: takes the extras of the chosen kinds out of the files
-  /// that have them. Holds the write lock for the whole run.
+  /// that have them and writes the ticked titles. Holds the write lock for the whole run.
   pub fn clean_run(
     &self,
     opts: &CleanOptions,
@@ -261,6 +261,24 @@ impl Core {
     // report (and with it Undo). The next scan reads the changed files again by their time.
     let _ = self.refresh_after(&report.report);
     Ok(report)
+  }
+
+  /// Tier 1, one batch: the songs a download has just brought get the titles and artists they are certain to have. To
+  /// be called with exactly its files, once the program that wrote them has ended. Nothing certain, or no song, is no
+  /// change and no error.
+  pub fn correct_new_titles(&self, files: &[RelPath]) -> Result<NewTitles> {
+    let _guard = self.lock();
+    let others = self.index.artists_besides(files)?;
+    let changes = ingest::new_titles(&self.lib, files, &others)?;
+    if changes.is_empty() {
+      return Ok(NewTitles::default());
+    }
+    // The songs are new: their date added is that of the files as they came, not of the corrected ones.
+    let _ = self.index.refresh(&self.lib);
+    let out = ingest::correct_new_titles(&self.lib, &changes);
+    // As for a clean-up: the index's trouble must not lose the report.
+    let _ = self.refresh_after(&out.report);
+    Ok(out)
   }
 
   /// The newest clean-up with files that can still be put back, if any: this device's own first.

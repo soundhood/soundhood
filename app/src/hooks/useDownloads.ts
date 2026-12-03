@@ -13,8 +13,7 @@
 // setup is up, waits until both are over (useSharedLinks).
 // One download at a time (downloadSlot.ts): startDownload takes the slot synchronously and starts nothing while a
 // download holds it, so each one's results are filed into its own playlists; a Retry then keeps its error row.
-import { useEffect, useRef, useState } from "react";
-import type { MutableRefObject } from "react";
+import { useEffect, useRef, useState, type MutableRefObject } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { CHANNEL_REFUSAL, filedStatus, isChannelLink, lastErrorLine, progressIn, queueEndStatus, queueStopStatus } from "../downloads";
 import { ENRICHING_NEW } from "../features/enrich/enrichWords";
@@ -28,6 +27,7 @@ import type { Notices } from "./useNotices";
 import { useSharedLinks } from "./useSharedLinks";
 import { useDownloadSlot } from "./downloadSlot";
 import { useDownloadTarget } from "./downloadTarget";
+import { correctNewTitles } from "./newTitles";
 import { songCount } from "../features/library/trackInfo";
 
 // The yt-dlp listeners live in their own file; the shell imports them from here, as before.
@@ -445,6 +445,7 @@ export function useDownloads({
     const active = activeDlRef.current;
     let next = false;
     try {
+      if (exitCode === 0) await correctNewTitles(lib, filePaths, appendLog);
       const found = await invoke<Track[]>("scan_music_folder", { dir: lib });
       // Another folder chosen meanwhile keeps its songs on screen; the download is filed where it was for.
       if (folderRef.current === lib) setAllTracks(found);

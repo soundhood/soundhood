@@ -166,7 +166,7 @@ a reinstall creates a new one.
 | `smart/<name>.json` | rules of a saved smart playlist | planned, Phase 4 |
 | `rules/junk.txt` | "Words to strip": literal strings, one per line | planned, Phase 2 |
 | `device-<device-id>.json` | last played track and position | planned, Phase 3 |
-| `removed/<device-id>/<entry id>.bin` | what a clean-up took out of a song when it is more than about 1 KB, kept for its undo ([Clean-ups](#clean-ups)) | 0.3.3 on |
+| `removed/<device-id>/<entry id>.bin` | what a clean-up or a corrected title took out of a song when it is more than about 1 KB, kept for its undo ([Clean-ups](#clean-ups)) | 0.3.3 on |
 | `conflicts/<device-id>/<rel path>` | remote copies captured by sync, never auto-resolved | planned, Phase 6 |
 
 `.bin/`, `conflicts/` and `snapshots/` never take part in sync. The phone's sync is off while it is rebuilt: nothing here
@@ -203,12 +203,12 @@ playlists it joins. Lists are union-merged by exact URL when read, newest first.
 | `file_hash_before`, `file_hash_after` | string or null | BLAKE3 of the file bytes, hex |
 | `playlists_touched` | array | `{name, before, after, before_hash, after_hash}`; `before`/`after` are entry lists, `null` = file absent; on a `playlist_cover` entry both are `null` and only the name counts (its lines are not touched) |
 | `bin` | object or null | where a delete went: `{kind: "os" or "app", original, bin_rel, deleted_at}` |
-| `source` | string | `user`, `undo:<batch>`, `cleanup`, `recovery`, `enrich`, ... |
+| `source` | string | `user`, `undo:<batch>`, `cleanup`, `recovery`, `enrich`, `titles`, `download`, ... |
 | `batch` | string | groups the entries of one user action |
 | `label` | string | plain words for the UI, e.g. "Edited tags of Song - Artist.m4a" |
 | `committed` | bool | `false` = pre-image (or a "not applied" closing line), `true` = done |
 | `note` | string, optional | what the record needs beyond the fields above: why a change was given up (`not applied: ...`), that startup recovery finished it, that a decode check was skipped. Never an absolute path |
-| `removed` | object, optional | only on a clean-up (`kind: clean`), on its ready line and no other: what was taken out and how to put it back, see [Clean-ups](#clean-ups) |
+| `removed` | object, optional | only on a clean-up (`kind: clean`) and on a corrected title (`source` `titles` or `download`), on its ready line and no other: what was taken out and how to put it back, see [Clean-ups](#clean-ups) |
 | `cover` | string, optional | only on a playlist's delete: the name of the cover file it had, or `mix` when it had none, see [Covers](#covers) |
 
 **Write order.** Before a user file is touched the app appends a pre-image line (`committed:false`).
@@ -237,7 +237,7 @@ is gone (or both names are one file after that crash, and the bin name is then r
 are not compared, as a live Undo also brings back a bin copy that differs from the file deleted.
 Then the app writes the journaled playlist lines where those playlists are
 unchanged and appends a commit line with `source: "recovery"` (an undo keeps its `undo:<batch>`, an
-enrichment its `enrich`) and
+enrichment its `enrich`, a corrected title its `titles` or `download`) and
 the note `finished after an interrupted run`, so "Undo last change" can reach it. When the disk can be
 read and shows neither, it appends a closing line (`not applied: interrupted before the change` or
 `... and the change is not on disk`), and the entry is never looked at again. When something it needs
@@ -263,7 +263,8 @@ planner's record of renames and deletes ([sync plan](#sync-plan-planned-phase-6)
 
 "Clean up song files" takes extra data out of song files (a comment with the link, descriptions, the
 encoder's name, a genre that is only a video category or a list of keywords, extra pictures, copyright
-lines, unknown fields). A whole run is one batch, one entry per file. The file keeps its size: the rest of the tag
+lines, unknown fields), and puts right the [titles](#titles) that were ticked. A whole run is one batch, one entry per file
+(two when its title changed too). The file keeps its size: the rest of the tag
 closes up and the room becomes the format's own padding (an MP4 `free` box after the `ilst`, ID3v2
 padding, a FLAC PADDING block, zeros after the Ogg comments inside the same packet), so the audio and
 everything else stay where they were, byte for byte. The same file cleaned of the same kinds gives the
@@ -289,7 +290,7 @@ The entry's `removed` object:
 Undo builds the original from `back` and puts it in place only when the file still has
 `file_hash_after` and the result has `file_hash_before`. Because a run can be a whole library, its undo
 may be run again: files an earlier undo of the same batch **on this device** put back (a committed entry
-with source `undo:<batch>` and the same path) are left out. An undo on another device says nothing about
+with source `undo:<batch>`, the same path and the same kind) are left out. An undo on another device says nothing about
 the files here, because a phone's sync does not carry them (it is off; before, it passed over a file whose size stayed
 the same). An app version
 that does not know `kind: clean` skips these lines, as it skips any line it cannot read.
@@ -298,6 +299,33 @@ that does not know `kind: clean` skips these lines, as it skips any line it cann
 after the entry (2 s allowed), or last written by an undo that left exactly `file_hash_after`. When this
 device has none, a batch of another device id (the other device, or this one before it was installed
 again) is offered, if three of its files, read here, hold its `file_hash_after`.
+
+### Titles
+
+A song from an ordinary music video has the video's title as its title ("Band - Song", "Song - Band") and the channel as
+its artist. The app puts the two tags right, offline, from what the file says and from who the library's other songs are by.
+
+- **Certain**, and only then changed by itself: the title names the song's own artist on one side of a dash or a bar (or in
+  front of a quoted song); words about the video stand in brackets, after a bar or at the end ("Official Video", "Lyrics",
+  "4K"), never words about a version and never in a title like "Audio"; the artist is a channel of the name in the title
+  ("BandVEVO", "Band Official"); or neither side is the artist tag, that one is no artist of other songs, and exactly one
+  side is an artist of at least two other songs. A guest of the artist goes to the title as "(feat. Guest)" when it is
+  not there yet.
+- **To check**: anything that can be read two ways. Nothing at all is said about versions ("2015 Remaster"), classical
+  works, mixes, concerts, several dashes, a song named after its band, and a song from elsewhere whose artist is not in
+  its title.
+- **What the user typed is theirs.** A song whose title was edited in the app and still says so is left alone; one whose
+  artist was keeps that artist and is only shown.
+
+Each change is one `tags` entry with title and artist, `source` `titles` (ticked in "Clean up song files", label "Cleaned
+the title of <file name>") or `download` (a download's own songs, right when they are there, label "Corrected the title
+of <file name>"). File names are not changed, so playlists, lyrics beside the song and "already downloaded" go on working.
+Unlike a tag edit it keeps the exact way back on its ready line, in `removed` (above, without `items`): Undo builds the file from before, byte
+for byte, and goes by the tags only when that record is gone. An app version that does not know it undoes the tags.
+
+In a clean-up a song's title comes first and its extras after it, two entries of one batch. Undo goes the other way
+round: putting the extras back gives exactly the bytes the title's change left. A file that could not be put back exactly is
+left alone, with a reason. Undo may be run again for the rest, by song and kind.
 
 ### Covers
 

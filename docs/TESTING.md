@@ -117,7 +117,9 @@ It has three parts, all in `tools/screenshot/` (the spec table is in
 - **Clean up song files.** `clean.spec.mjs` runs the whole flow over the host mocked in `mock-clean.mjs` (look,
   choose, agree, run, Stop, errors, the playing song, undo and what waits for it, keyboard). What a clean-up does to a file is
   the core's: `tags/lossless/clean/tests.rs` (each format, odd files), `core/tests/writepath_clean.rs`
-  (the run, its undo, skips) and `core/tests/kill_clean.rs` (a crash at every step).
+  (the run, its undo, skips) and `core/tests/kill_clean.rs` (a crash at every step). Titles that came from a video:
+  the rules in `core/src/titles/tests.rs` (made-up names only), the writes in `core/tests/writepath_titles.rs`
+  (every format back byte for byte, one run with the extras, a download's own songs) and `kill_titles.rs`.
 - **Enrich songs.** `enrich.spec.mjs` runs the whole flow over the host mocked in `mock-enrich.mjs`: the switches, off,
   offline, Stop and going on, closing the sheet, results after a restart, the ticks, the writes and what they leave
   alone, the undo, what waits for what, new downloads with and without the setting and in a queue, the keyboard, 360 px

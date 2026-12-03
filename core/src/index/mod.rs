@@ -109,6 +109,11 @@ impl Index {
     view::track(&self.conn(), lib, rel)
   }
 
+  /// The artist tag of every song but `except`, as the index holds them.
+  pub fn artists_besides(&self, except: &[RelPath]) -> Result<Vec<String>> {
+    view::artists(&self.conn(), &except.iter().map(RelPath::key).collect())
+  }
+
   /// True when this SQLite build has FTS5 (`open` already refuses one that does not).
   pub fn fts5_available(&self) -> Result<bool> {
     db::fts5_available(&self.conn())

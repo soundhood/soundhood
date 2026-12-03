@@ -3,6 +3,7 @@
 //! is no longer exactly as the batch left it is refused and reported ("changed since, not
 //! undone"); nothing is forced.
 
+use super::back::put_back;
 use super::clean::{undo_clean, Progress};
 use super::companions::stem_key;
 use super::cover;
@@ -10,6 +11,7 @@ use super::tagwrite::{
   commit, content_hash, delete, expect_of, give_up, playlist_state, preimage, relocate, side_failure,
   write_after_cover, write_playlist, write_tags, Batch, Outcome, PlaylistState, CHANGED_SINCE_UNDO, FILE_IN_USE,
 };
+use super::titles::is_title_source;
 use super::{
   fault, folder_label, journal, message, Applied, BatchReport, ChangeSummary, Failed, JournalEntry, Kind,
   PlaylistChange, ENRICH_SOURCE,
@@ -81,8 +83,13 @@ pub fn undo_batch_with(lib: &Library, batch: &str, progress: Progress) -> Result
     .collect();
   let undone_already = || Error::Refused("this change was undone already".into());
   if !undone.is_empty() && !lists {
-    let back: HashSet<&RelPath> = undone.iter().filter_map(|e| undone_path(e)).collect();
-    entries.retain(|e| !e.path_after.as_ref().is_some_and(|p| back.contains(p)));
+    // By kind too: a clean-up can have two entries for one song, its title and its extras.
+    let back: HashSet<(&RelPath, Kind)> = undone.iter().filter_map(|e| Some((undone_path(e)?, e.kind))).collect();
+    entries.retain(|e| {
+      !e.path_after
+        .as_ref()
+        .is_some_and(|p| back.contains(&(p, undone_kind(e.kind))))
+    });
     if !large || entries.is_empty() {
       return Err(undone_already());
     }
@@ -99,6 +106,8 @@ pub fn undo_batch_with(lib: &Library, batch: &str, progress: Progress) -> Result
   };
   let todo = with_companions(&entries);
   let total = todo.len();
+  // Songs whose extras were cleaned in this batch: whether they are back, and so whether the title can go back.
+  let mut cleaned: HashMap<&RelPath, bool> = HashMap::new();
   for (i, (main, with_it)) in todo.into_iter().rev().enumerate() {
     if large {
       progress(i, total);
@@ -109,9 +118,20 @@ pub fn undo_batch_with(lib: &Library, batch: &str, progress: Progress) -> Result
       continue;
     }
     let main_is_back = is_back(main);
+    let before_it = main.path_after.as_ref().and_then(|p| cleaned.get(p)).copied();
+    if main.kind == Kind::Tags && before_it == Some(false) {
+      continue; // said already, with the reason
+    }
     if !main_is_back {
-      let outcome = undo_entry(&mut b, &all, main);
+      let mut outcome = undo_entry(&mut b, &all, main);
       let main_undone = matches!(outcome, Outcome::Done { .. });
+      if let (Kind::Clean, Some(p)) = (main.kind, &main.path_after) {
+        cleaned.insert(p, main_undone);
+      }
+      // One row per song.
+      if let (Kind::Tags, Some(true), Outcome::Done { rows, .. }) = (main.kind, before_it, &mut outcome) {
+        rows.clear();
+      }
       b.record(outcome);
       // A track's lyrics files, and the old cover of a name a new playlist took, go back only with it, so the
       // two are never split up.
@@ -148,9 +168,17 @@ pub fn undo_batch_with(lib: &Library, batch: &str, progress: Progress) -> Result
   Ok(b.report)
 }
 
-/// Part of a batch that can be the whole library: a clean-up or an enrichment.
+/// Part of a batch that can be the whole library: a clean-up, an enrichment or the titles of downloads.
 fn is_large(e: &JournalEntry) -> bool {
-  e.kind == Kind::Clean || e.source == ENRICH_SOURCE
+  e.kind == Kind::Clean || e.source == ENRICH_SOURCE || is_title_source(&e.source)
+}
+
+/// The kind of the entry that undoes one of `kind`, for those a large batch has.
+pub(crate) fn undone_kind(kind: Kind) -> Kind {
+  match kind {
+    Kind::Lyrics => Kind::Delete,
+    kind => kind,
+  }
 }
 
 /// The file an undo entry is about: the one it rewrote, or the one it took away again.
@@ -209,8 +237,10 @@ pub(crate) fn summarize(batch: &str, entries: &[&JournalEntry]) -> Option<Change
     .filter(|e| e.kind == Kind::Tags)
     .filter_map(|e| e.path_after.as_ref().map(stem_key))
     .collect();
-  let with_its_song =
-    |e: &JournalEntry| e.kind == Kind::Lyrics && e.path_after.as_ref().is_some_and(|p| songs.contains(&stem_key(p)));
+  // Lyrics of a song whose tags changed too, and extras of one whose title did.
+  let with_its_song = |e: &JournalEntry| {
+    matches!(e.kind, Kind::Lyrics | Kind::Clean) && e.path_after.as_ref().is_some_and(|p| songs.contains(&stem_key(p)))
+  };
   let shown: Vec<&JournalEntry> = done
     .iter()
     .copied()
@@ -273,7 +303,11 @@ fn undo_entry(b: &mut Batch, all: &[JournalEntry], e: &JournalEntry) -> Outcome 
         return not_undoable("no record of what the tags were");
       };
       let label = format!("Restored tags of {}", rel.file_name());
-      write_tags(b, rel, before, label, Some(hash))
+      // The bytes where they are on record, else the tags.
+      match put_back(b, e, label.clone()) {
+        Some(outcome) => outcome,
+        None => write_tags(b, rel, before, label, Some(hash)),
+      }
     }
     Kind::Move | Kind::Rename => {
       let (Some(from), Some(to), Some(hash)) = (&e.path_after, &e.path_before, &e.file_hash_after) else {

@@ -217,10 +217,13 @@ class YtdlPlugin(private val activity: Activity) : Plugin(activity) {
       val said = java.util.Collections.synchronizedSet(HashSet<String>())
       val lines = ArrayDeque<String>()
       try {
-        val titleJunk = "(?i)\\s*[\\(\\[][^\\)\\]]*\\b(official|lyrics?|audio|visuali[sz]er|4k|hd|hq|music video|video|clip|full album|full)\\b[^\\)\\]]*[\\)\\]]"
+        // Brackets about the video, but not those that name a version (core/src/ytdlp/args.rs TITLE_JUNK).
+        val titleJunk = "(?i)\\s*[\\(\\[](?![^\\)\\]]*\\b(live|acoustic|unplugged|sessions?|remix|mix|edit|version|cover|demo|instrumental|karaoke|dub|bootleg|mashup|extended)\\b)[^\\)\\]]*\\b(official|lyrics?|audio|visuali[sz]er|4k|hd|hq|music video|video|clip|full album|full song)\\b[^\\)\\]]*[\\)\\]]"
         val mhNameParse = "%(track)s - %(artist)s:(?P<mh_name>(?!NA - ).+ - (?!NA\$).+)"
         // A video's category and its keywords are no genre (core/src/ytdlp/args.rs NO_JUNK_GENRE).
         val noJunkGenre = ":(?P<categories>)(?P<tags>)"
+        // Nor is a video's description written into the song (NO_DESCRIPTION there).
+        val noDescription = ":(?P<meta_description>)(?P<meta_synopsis>)"
         val req = YoutubeDLRequest(args.url)
         if (args.playlist) req.addOption("--yes-playlist") else req.addOption("--no-playlist")
         req.addOption("-f", "bestaudio[ext=m4a]/bestaudio")
@@ -229,6 +232,7 @@ class YtdlPlugin(private val activity: Activity) : Plugin(activity) {
         req.addCommands(listOf("--replace-in-metadata", "title", "\\s{2,}", " "))
         req.addOption("--parse-metadata", mhNameParse)
         req.addCommands(listOf("--parse-metadata", noJunkGenre))
+        req.addCommands(listOf("--parse-metadata", noDescription))
         req.addOption("-o", File(outDir, "%(mh_name,title)s.%(ext)s").absolutePath)
         req.addOption("--windows-filenames")
         req.addOption("--trim-filenames", "200")

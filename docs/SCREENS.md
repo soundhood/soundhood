@@ -326,6 +326,14 @@ sheet opens when the setup closes (never under it).
   within 400 ms of their toast coming or changing, so a double tap never cancels the download its
   first tap retried, nor retries the one it cancelled. One download runs at a time, on the PC and
   the phone: its songs join its own playlists only, and Undo last change waits until they have.
+- **Titles.** YouTube often says nothing about the song itself, so the file gets the video's title ("Band - Song") and
+  the channel as its artist ("BandVEVO"). When a download has ended, and before its songs are listed, filed or looked up, the
+  title and the artist that are certain are put right ([Titles](LIBRARY_FORMAT.md#titles)); the list never shows the raw
+  ones. It is part of downloading: no setting, no network, no question. The log says what changed, one line per song; Undo
+  last change has it, and what was undone is not changed by itself again. What is not certain waits for
+  [Clean up song files](#clean-up-song-files). Trouble with it never fails the download. A download that ended with an
+  error (a playlist link with one video that is gone) is not corrected; the clean-up finds its songs. The video's
+  description is not written into the song; its link is.
 - **Failures.** A download that fails gives a toast with Retry and the error row in Settings,
   YouTube. A queue stops at the first failure ("Queue stopped: ...") and that link stays queued. Its
   Retry downloads that link alone; then a toast says how many links still wait ("2 links still

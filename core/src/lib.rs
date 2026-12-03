@@ -23,6 +23,8 @@ pub mod playlist;
 pub mod sidecars;
 pub mod sync;
 pub mod tags;
+mod text;
+pub mod titles;
 pub mod ytdlp;
 
 pub use error::{Error, Result};

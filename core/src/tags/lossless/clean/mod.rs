@@ -16,6 +16,7 @@
 //! tag is left as it is. Anything else, and any file whose tag could not be changed this exactly, is
 //! refused and left alone.
 
+mod between;
 mod id3;
 mod mp4;
 mod recipe;

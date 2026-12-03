@@ -1,14 +1,17 @@
 //! The desktop yt-dlp argument list, ported verbatim from the pre-rebuild host
 //! (`ytdlp_download_audio`). Phase 2 replaces the arg set (build brief 5.6); until then this
-//! reproduces the old argv exactly, plus two safety changes (`--` before the URL with only http(s)
-//! links accepted, and channel links refused) and [`NO_JUNK_GENRE`], and the tests below pin it.
+//! reproduces the old argv, plus two safety changes (`--` before the URL with only http(s) links
+//! accepted, and channel links refused), [`NO_JUNK_GENRE`] and [`NO_DESCRIPTION`], and with a [`TITLE_JUNK`]
+//! that leaves versions alone. The tests below pin it, and the phone passes the same (`YtdlPlugin.kt`;
+//! `tools/lint/download-tags.test.mjs` and `download-genre.test.mjs` compare them).
 
 use crate::error::{Error, Result};
 use std::path::PathBuf;
 
 /// Drops bracketed junk groups ("(Official Video)", "[Lyrics]", "(4K)", ...) from the title before
-/// the file name is assembled.
-pub const TITLE_JUNK: &str = r"(?i)\s*[\(\[][^\)\]]*\b(official|lyrics?|audio|visuali[sz]er|4k|hd|hq|music video|video|clip|full album|full)\b[^\)\]]*[\)\]]";
+/// the file name is assembled. A group that names a version ("(Official Live Video)", "(Cover Video)") is
+/// part of the title and stays: without it a live recording or a cover would pass for the song itself.
+pub const TITLE_JUNK: &str = r"(?i)\s*[\(\[](?![^\)\]]*\b(live|acoustic|unplugged|sessions?|remix|mix|edit|version|cover|demo|instrumental|karaoke|dub|bootleg|mashup|extended)\b)[^\)\]]*\b(official|lyrics?|audio|visuali[sz]er|4k|hd|hq|music video|video|clip|full album|full song)\b[^\)\]]*[\)\]]";
 
 /// Sets `mh_name` to "Track - Artist" only when YouTube knows both fields: a missing field renders
 /// as "NA", which the lookaheads reject, so the output template falls back to the cleaned title.
@@ -19,6 +22,10 @@ pub const MH_NAME_PARSE: &str = r"%(track)s - %(artist)s:(?P<mh_name>(?!NA - ).+
 /// write none, and a genre the site itself gives, or one the downloaded file already has, stays. The phone
 /// passes the same (`YtdlPlugin.kt`; `tools/lint/download-genre.test.mjs` compares them).
 pub const NO_JUNK_GENRE: &str = ":(?P<categories>)(?P<tags>)";
+
+/// `--embed-metadata` writes a video's description twice, as `description` and as `synopsis`. Emptied here, they are
+/// not written; the link stays in the comment, where the app sees that a song is a download.
+pub const NO_DESCRIPTION: &str = ":(?P<meta_description>)(?P<meta_synopsis>)";
 
 /// File name template, joined onto the output folder.
 pub const OUTPUT_TEMPLATE: &str = "%(mh_name,title)s.%(ext)s";
@@ -89,6 +96,8 @@ pub fn build(a: &DownloadArgs) -> Result<Vec<String>> {
       MH_NAME_PARSE,
       "--parse-metadata",
       NO_JUNK_GENRE,
+      "--parse-metadata",
+      NO_DESCRIPTION,
       "-o",
       output_template.as_str(),
       "--windows-filenames",
@@ -275,7 +284,7 @@ mod tests {
       "bestaudio[ext=m4a]/bestaudio",
       "--replace-in-metadata",
       "title",
-      r"(?i)\s*[\(\[][^\)\]]*\b(official|lyrics?|audio|visuali[sz]er|4k|hd|hq|music video|video|clip|full album|full)\b[^\)\]]*[\)\]]",
+      r"(?i)\s*[\(\[](?![^\)\]]*\b(live|acoustic|unplugged|sessions?|remix|mix|edit|version|cover|demo|instrumental|karaoke|dub|bootleg|mashup|extended)\b)[^\)\]]*\b(official|lyrics?|audio|visuali[sz]er|4k|hd|hq|music video|video|clip|full album|full song)\b[^\)\]]*[\)\]]",
       "",
       "--replace-in-metadata",
       "title",
@@ -285,6 +294,8 @@ mod tests {
       r"%(track)s - %(artist)s:(?P<mh_name>(?!NA - ).+ - (?!NA$).+)",
       "--parse-metadata",
       ":(?P<categories>)(?P<tags>)",
+      "--parse-metadata",
+      ":(?P<meta_description>)(?P<meta_synopsis>)",
       "-o",
       OUT,
       "--windows-filenames",
@@ -521,9 +532,10 @@ mod tests {
   }
 
   #[test]
-  fn constants_are_the_old_host_strings() {
+  fn constants_are_what_is_passed() {
     assert_eq!(TITLE_JUNK, tail()[4]);
     assert_eq!(MH_NAME_PARSE, tail()[11]);
     assert_eq!(NO_JUNK_GENRE, tail()[13]);
+    assert_eq!(NO_DESCRIPTION, tail()[15]);
   }
 }

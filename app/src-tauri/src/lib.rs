@@ -15,6 +15,7 @@ mod paths;
 #[cfg(desktop)]
 mod sidecar;
 mod state;
+mod titles;
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
@@ -55,6 +56,7 @@ pub fn run() {
       clean::clean_run,
       clean::clean_stop,
       clean::clean_last,
+      titles::download_titles,
       enrich::enrich_state,
       enrich::enrich_look,
       enrich::enrich_look_stop,

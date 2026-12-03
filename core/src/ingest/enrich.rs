@@ -192,7 +192,7 @@ pub fn upload_date(text: &str) -> Option<i32> {
 }
 
 /// Nothing but a web link.
-fn is_link(text: &str) -> bool {
+pub(crate) fn is_link(text: &str) -> bool {
   let rest = text.strip_prefix("https://").or_else(|| text.strip_prefix("http://"));
   rest.is_some_and(|r| r.len() > 3 && !r.contains(char::is_whitespace))
 }
@@ -447,7 +447,7 @@ fn enrich_one(b: &mut Batch, c: &SongChange) -> Option<EnrichedSong> {
 
 /// Drops the newest row when the rows since `from` (skipped, failed) have said the same already: one song that is
 /// read-only, gone or online only is one song left alone.
-fn said_once(report: &mut BatchReport, from: (usize, usize)) {
+pub(super) fn said_once(report: &mut BatchReport, from: (usize, usize)) {
   if let Some((last, rest)) = report.skipped[from.0..].split_last() {
     if rest.iter().any(|s| s.path == last.path && s.reason == last.reason) {
       report.skipped.pop();

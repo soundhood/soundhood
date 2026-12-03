@@ -18,7 +18,6 @@ mod net;
 mod run;
 #[cfg(test)]
 mod tests;
-mod text;
 
 pub use cache::{Cache, CACHE_FILE, FOUND_DAYS, NOT_FOUND_DAYS};
 pub use musicbrainz::{year_of, LENGTH_TOLERANCE_MS, VERSION_TOLERANCE_MS};
@@ -26,6 +25,7 @@ pub use net::{Clock, NetError, Reply, Request, Service, Transport};
 pub use run::{Enricher, Kept, Progress, RunReport};
 
 use crate::error::{Error, Result};
+use crate::text;
 use serde::{Deserialize, Serialize};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;

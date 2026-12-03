@@ -50,8 +50,9 @@ bundled webpki roots, because the Android system certificate store is not readab
 | `tags` | lofty wrapper: read, and the verified write used by `tagwrite` |
 | `genres` | genre text: the table of real genres and their 25 broad ones, what a song is listed under, what is a list of keywords ([LIBRARY_FORMAT](LIBRARY_FORMAT.md#genres)) |
 | `index` | rusqlite (bundled, FTS5), `schema.sql` + numbered migrations, change detection, queries, dates and the background read of seeded rows ([LIBRARY_FORMAT](LIBRARY_FORMAT.md#dates)) |
+| `titles` | what a song's title and artist should be when its tags came from a video, offline and never a guess ([LIBRARY_FORMAT](LIBRARY_FORMAT.md#titles)); `text`, inside the core, reads titles and artist names for it and for `enrich` |
 | `playlist` | m3u8 read/write (write-then-rename), membership updates on move/rename/delete, player state; `covers`: which picture a playlist shows ([LIBRARY_FORMAT](LIBRARY_FORMAT.md#playlist-covers)) |
-| `ingest` | `tagwrite` (the one write path), per-device journal, undo, the clean-up and the enrichment ("Enrich songs": years, albums and genres into tags, lyrics into new files); later the ingest state machine and normaliser |
+| `ingest` | `tagwrite` (the one write path), per-device journal, undo, the clean-up, corrected titles and the enrichment ("Enrich songs": years, albums and genres into tags, lyrics into new files); later the ingest state machine and normaliser |
 | `analyse` | decode, audio hash, fingerprint, loudness (Phase 2) |
 | `enrich` | looks up what a song lacks and proposes it, never writes: first release year, album and genre (MusicBrainz), lyrics (LRCLIB); feature `online`; AcoustID and Cover Art Archive later |
 | `lyrics` | a song's lyrics from the `.lrc` or `.txt` beside it or its tags, read only; alignment (Phase 5) |
@@ -100,6 +101,11 @@ the engine's cache, which is the only place lyrics text is kept.
 journal (`app/src/lib/journal.ts`), in a moment when no download, Proton Drive check, undo or other write goes
 (`app/src/features/enrich/useNewSongs.ts`). So a download never waits for a lookup. One that is pressed during such a
 write keeps its place and starts right after it; no second write goes first.
+
+**Titles of new downloads** are put right by the host (`download_titles`, `app/src-tauri/src/titles.rs`) when the page
+calls it (`app/src/hooks/newTitles.ts`): on the PC and the phone alike, with exactly the download's files, before they are
+listed, filed or looked up. Those files need not settle for 10 s first, because the program that wrote them has ended.
+Nothing more is asked of yt-dlp for it: the title, the channel and the library's own artists are enough to be certain.
 
 **Which files a download brought** is decided by names, not by times: the folder is listed before the helper starts, and
 only new names and those the helper says it wrote over are its files (`core/src/ytdlp/files.rs`; `DownloadFiles.kt` on

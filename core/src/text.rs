@@ -1,5 +1,8 @@
-//! What "the same title" and "the same artist" mean: folding, the parts of a title, artist names.
-//! Nothing in here reaches the network or the disk.
+//! What "the same title" and "the same artist" mean: folding, the parts of a title, artist names. The lookups
+//! (`enrich`) and the titles of downloads (`titles`) both read with it. Nothing in here reaches the network or the disk.
+
+// Some of it only a lookup needs.
+#![cfg_attr(not(feature = "online"), allow(dead_code))]
 
 use std::collections::BTreeSet;
 use unicode_normalization::char::is_combining_mark;
@@ -170,7 +173,7 @@ pub(crate) enum Place {
   Comment,
 }
 
-const PAIRS: [(char, char); 6] = [
+pub(crate) const PAIRS: [(char, char); 6] = [
   ('(', ')'),
   ('[', ']'),
   ('{', '}'),
@@ -179,14 +182,14 @@ const PAIRS: [(char, char); 6] = [
   ('\u{ff3b}', '\u{ff3d}'),
 ];
 
-/// Every dash that may stand between an artist and a title, as a plain "-".
+/// Whether `c` is a dash of any kind that may stand between an artist and a title.
+pub(crate) fn is_dash(c: char) -> bool {
+  matches!(c, '-' | '\u{2010}'..='\u{2015}' | '\u{2212}' | '\u{fe58}' | '\u{ff0d}')
+}
+
+/// Every such dash as a plain "-".
 fn plain_dashes(s: &str) -> String {
-  s.chars()
-    .map(|c| match c {
-      '\u{2010}'..='\u{2015}' | '\u{2212}' | '\u{fe58}' | '\u{ff0d}' => '-',
-      c => c,
-    })
-    .collect()
+  s.chars().map(|c| if is_dash(c) { '-' } else { c }).collect()
 }
 
 /// Takes `raw` apart: brackets, dash and pipe suffixes and "feat." are read; what the app does not
@@ -249,7 +252,7 @@ pub(crate) fn parse_title(raw: &str) -> Title {
 }
 
 /// For every opening bracket the index of the one that closes it, found in one pass.
-fn brackets(chars: &[char]) -> Vec<Option<usize>> {
+pub(crate) fn brackets(chars: &[char]) -> Vec<Option<usize>> {
   let mut closing = vec![None; chars.len()];
   let mut open: [Vec<usize>; PAIRS.len()] = Default::default();
   for (i, c) in chars.iter().enumerate() {
@@ -567,7 +570,7 @@ pub(crate) struct Artists {
   /// The whole text, cleaned of channel endings, as written.
   pub whole: String,
   /// The same without the "feat." part.
-  main_text: String,
+  pub main_text: String,
   /// Main names, split at commas, semicolons and "feat." only (the house rule for tags).
   pub main: Vec<String>,
   /// Main names, also split at "&", "and", "x", "vs", "with", "/".
@@ -632,7 +635,7 @@ impl Artists {
 }
 
 /// "QueenVEVO", "Queen - Topic", "Queen Official" are the channel of Queen.
-fn clean_channel(s: &str) -> String {
+pub(crate) fn clean_channel(s: &str) -> String {
   let mut s = s.trim().to_string();
   for end in [
     " - Topic",
