@@ -17,7 +17,7 @@
 import { useEffect, useRef, useState } from "react";
 import type { MutableRefObject } from "react";
 import { invoke } from "@tauri-apps/api/core";
-import { CHANNEL_REFUSAL, filedStatus, isChannelLink, lastErrorLine, progressIn, queueEndStatus, queueStopStatus } from "../downloads";
+import { CHANNEL_REFUSAL, isChannelLink, lastErrorLine, progressIn, queueEndStatus, queueStopStatus } from "../downloads";
 import { capLog } from "../coreIpc";
 import { ENRICHING_NEW } from "../features/enrich/enrichWords";
 import type { NewSongs } from "../features/enrich/useNewSongs";
@@ -26,13 +26,13 @@ import { checkFolderName, folderNameRefusal } from "../folderName";
 import { firstUrl, isPlaylistLink } from "../lib/links";
 import { DEFAULT_DOWNLOAD_TARGET } from "../lib/store";
 import type { PhoneDownloadResult, PlaylistFile, QueueDraft, QueuedLink, Setter, Track } from "../lib/types";
-import { journaled } from "../lib/journal";
 import { refusedByYouTube } from "../refusal";
 import { useRefused, type DownloadStart } from "./refused";
 import type { Notices } from "./useNotices";
 import { useSharedLinks } from "./useSharedLinks";
 import { useDownloadSlot } from "./downloadSlot";
 import { useDownloadTarget } from "./downloadTarget";
+import { fileSongs } from "./fileSongs";
 import { useLinkQueue } from "./linkQueue";
 import { songCount } from "../features/library/trackInfo";
 
@@ -441,25 +441,7 @@ export function useDownloads({
       const targets = active.playlists;
       if (exitCode === 0 && filePaths.length && targets.length) {
         const paths = filePaths.filter((fp) => found.some((x) => x.path === fp));
-        if (paths.length) {
-          // Through the journal, like every playlist write: never between a write and its report. A
-          // playlist that refuses (a file in use) keeps the others: the toast says which was missed.
-          const added: string[] = [];
-          const missed: { name: string; reason: string }[] = [];
-          for (const name of targets) {
-            try {
-              await journaled<PlaylistFile>("playlist_add", { args: { libraryDir: lib, name, paths } });
-              added.push(name);
-            } catch (err) {
-              missed.push({ name, reason: String(err).split("\n")[0].slice(0, 120) });
-            }
-          }
-          await loadPlaylists(lib);
-          const files = `${paths.length} file${paths.length === 1 ? "" : "s"}`;
-          if (added.length) setDlLogs((prev) => prev + `[soundhood] ${files} added to: ${added.join(", ")}\n`);
-          if (missed.length) appendLog(missed.map((m) => `[error] ${files} not added to ${m.name}: ${m.reason}`));
-          notify({ text: filedStatus(paths.length, added.length, missed) });
-        }
+        if (paths.length) await fileSongs({ lib, paths, playlists: targets, notify, loadPlaylists, setDlLogs, appendLog });
       } else if (exitCode === 0) {
         notify({ text: `Downloaded ${filePaths.length} file${filePaths.length === 1 ? "" : "s"}` });
       }
