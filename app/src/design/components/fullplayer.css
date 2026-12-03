@@ -271,6 +271,7 @@
   .FullPlayer-top,
   .FullPlayer-meta,
   .FullPlayer-lines,
+  .FullPlayer-equalizer,
   .FullPlayer-inner > .SliderRow,
   .FullPlayer-inner > .Transport {
     display: none;

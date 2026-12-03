@@ -28,3 +28,33 @@ export function silentWav(seconds) {
   bytes.fill(128, 44); // unsigned 8-bit PCM: 128 is silence
   return bytes;
 }
+
+/**
+ * A 16-bit mono WAV of these tones together, each at a tenth of full scale (-20 dB). Whole in itself
+ * (no name from outside), so that a test can also run it in the page.
+ */
+export function toneWav(seconds, tones) {
+  const rate = 44100;
+  const samples = seconds * rate;
+  const bytes = new Uint8Array(44 + samples * 2);
+  const view = new DataView(bytes.buffer);
+  const ascii = (offset, s) => [...s].forEach((c, i) => view.setUint8(offset + i, c.charCodeAt(0)));
+  ascii(0, "RIFF");
+  view.setUint32(4, 36 + samples * 2, true);
+  ascii(8, "WAVEfmt ");
+  view.setUint32(16, 16, true);
+  view.setUint16(20, 1, true); // PCM
+  view.setUint16(22, 1, true); // mono
+  view.setUint32(24, rate, true);
+  view.setUint32(28, rate * 2, true);
+  view.setUint16(32, 2, true);
+  view.setUint16(34, 16, true);
+  ascii(36, "data");
+  view.setUint32(40, samples * 2, true);
+  for (let i = 0; i < samples; i++) {
+    let v = 0;
+    for (const hz of tones) v += 0.1 * Math.sin((2 * Math.PI * hz * i) / rate);
+    view.setInt16(44 + i * 2, Math.round(v * 32767), true);
+  }
+  return bytes;
+}

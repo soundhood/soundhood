@@ -137,6 +137,12 @@ It has three parts, all in `tools/screenshot/` (the spec table is in
   switches, results, picks, a restart, switching off in the middle) runs over a generated library with answers made in
   the test. The genre rules: `core/src/enrich/genre.rs` and `core/src/enrich/tests/genres.rs`, with made-up votes only (real
   ones may not be copied into the repository, [LEGAL](../LEGAL.md)). Nothing in any of them goes online.
+- **Equalizer.** The numbers, the settings and the graph over a fake Web Audio: `app/src/features/equalizer/*.test.ts` (every preset and
+  everything raised stays at or below 0 dB at 44.1 to 192 kHz, when there is a context and when never, what happens when it does
+  not run). `equalizer.spec.mjs` runs the sheet, the row and the player's buttons over the mocked host, and then listens: songs of three tones
+  really play in Chromium (`realSound` in `mock-entry.mjs`), the PC's from another origin with ranges, and every tone is measured at the speakers
+  (Goertzel, within 0.6 dB) for a band up and down, off and on, a seek, the volume, the mute, the next song, an edit while it
+  plays, a context that never starts, one that stops for good, and files that may not be heard.
 - **Playlist covers.** `covers.spec.mjs` runs the sheet over the host mocked in `mock-covers.mjs` (real pictures made in
   the test: wide, tall, turned by EXIF, see-through, huge, unreadable; the drag, the keys, the camera button, the songs,
   Save and Undo, what arrives with a sync), and `covers-edge.spec.mjs` its edges (a download running behind it, low
@@ -251,6 +257,17 @@ Committed screenshots and gate runs on real devices use the fixture library, nev
 - Driving the phone's WebView over the DevTools protocol (`adb forward tcp:9223
   localabstract:webview_devtools_remote_<pid>`) is not yet verified against Tauri's WebView; the
   fallback is deep-link commands ([OPEN](OPEN.md)).
+
+## The equalizer in the real WebView2
+
+By hand, after a change to the sound path or to Tauri: a debug build under another identifier (a `--config` overlay with
+`"identifier": "com.example.eqtest"`, an empty `externalBin` and `beforeBuildCommand`), its own settings file pointed at a generated library (`soundhood-tools
+fixture-lib`, and WAV files of the tones 62 Hz, 1 kHz and 8 kHz at a tenth of full scale), started with
+`--remote-debugging-port` and `--mute-audio` in `WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS` and `WEBVIEW2_USER_DATA_FOLDER` in a scratch folder, driven with
+`connectOverCDP`. `AudioNode.prototype.connect` is wrapped so that what goes to the speakers also goes to an AnalyserNode. Afterwards the app is
+closed and its folders are removed. Run on 2026-12-03 in WebView2 158 at 192 kHz: plain file URLs are silent through a context, with CORS they
+are not; -20 dB per tone with Flat, -32 dB for a band at -12, as computed for a raised band, after a seek, off, on, at the next song and at the one
+after a song ended by itself; mp3, m4a, opus, ogg and flac all sound; on since the last time, the first song is heard through it.
 
 ## Per-release net-log check (PC, by hand)
 

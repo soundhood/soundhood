@@ -51,8 +51,8 @@ test.describe("both layouts", { tag: ["@desktop", "@phone"] }, () => {
     const groups = sheet(page).locator(".SettingGroup > h3");
     await expect(groups).toHaveText(
       phone
-        ? ["Library", "Song tools", "YouTube", "Online lookups", "Proton Drive", "Appearance", "Log", "About"]
-        : ["Library", "Song tools", "YouTube", "Online lookups", "Appearance", "Log", "About"],
+        ? ["Library", "Song tools", "Sound", "YouTube", "Online lookups", "Proton Drive", "Appearance", "Log", "About"]
+        : ["Library", "Song tools", "Sound", "YouTube", "Online lookups", "Appearance", "Log", "About"],
     );
     await expect(folderLine(page)).toHaveText(app.data.root);
     await expect(settingRow(page, "Undo last change").locator(".SettingRow-help")).toHaveText("Nothing to undo");

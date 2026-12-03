@@ -1,11 +1,12 @@
 // PlayerBar (tablet and desktop): 80 px (72 on a tablet) on --bg-1, three zones. Now playing: the
 // 56 px cover with the tint glow, title over artist (one button: the full player, as the expand
 // button does), add to playlist. The transport over the
-// position slider with times. Tools: lyrics, queue, the volume icon and a 96 px volume slider, open
+// position slider with times. Tools: lyrics, equalizer, queue, the volume icon and a 96 px volume slider, open
 // the full player. On a tablet shell the times and the volume hide (player.css).
 import type { ReactNode } from "react";
 import { cx } from "../lib/cx";
 import { formatTime } from "../lib/time";
+import { EqualizerButton } from "./EqualizerButton";
 import { IconButton } from "./IconButton";
 import { Slider, SliderRow } from "./Slider";
 import { Thumb } from "./Thumb";
@@ -44,6 +45,9 @@ export interface PlayerBarProps {
   onToggleFull?: () => void;
   /** The full player is open: the button closes it. */
   fullOpen?: boolean;
+  /** Opens the equalizer. */
+  onEqualizer?: () => void;
+  equalizerOn?: boolean;
   /** Extra tools before the volume (rare). */
   tools?: ReactNode;
   className?: string;
@@ -107,6 +111,7 @@ export function PlayerBar(p: PlayerBarProps) {
       </div>
       <div className="PlayerBar-tools">
         {p.onLyrics && <IconButton icon="lyrics" size={20} label="Lyrics" className="is-wide-only" onClick={p.onLyrics} />}
+        {p.onEqualizer && <EqualizerButton on={!!p.equalizerOn} size={20} onClick={p.onEqualizer} />}
         {p.onQueue && <IconButton icon="queue" size={20} label="Queue" pressed={!!p.queueOpen} onClick={p.onQueue} />}
         {p.tools}
         <IconButton

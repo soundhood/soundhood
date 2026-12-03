@@ -7,6 +7,7 @@ import type { Enrich } from "../features/enrich/useEnrich";
 import type { DevMode } from "../hooks/useDevMode";
 import type { Dialogs } from "../hooks/useDialogs";
 import type { Downloads } from "../hooks/useDownloads";
+import type { Equalizer } from "../hooks/useEqualizer";
 import type { Library } from "../hooks/useLibrary";
 import type { Log } from "../hooks/useLog";
 import type { Navigation } from "../hooks/useNavigation";
@@ -61,6 +62,8 @@ export interface AppContextValue {
   clean: Clean;
   /** "Enrich songs" (Settings, Song tools). */
   enrich: Enrich;
+  /** The equalizer (Settings, Sound; the player's button). */
+  equalizer: Equalizer;
 }
 
 export const AppContext = createContext<AppContextValue | null>(null);

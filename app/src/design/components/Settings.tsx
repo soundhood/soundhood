@@ -2,7 +2,8 @@
 // and the desktop's Ctrl+comma dialog). A group is a heading (with an icon) over a card of rows; a row is a label
 // with an optional help line and one control on the right: a Switch (SwitchRow, the whole row is the
 // click target), a Dropdown, a small Button, or a value with a chevron that opens a sub-sheet
-// (ValueRow). A stacked row puts the control under the label (a field with a Paste button).
+// (ValueRow). A row can be both (SwitchValueRow): its text opens the sub-sheet, the Switch on the right, behind
+// a line, turns the thing on and off. A stacked row puts the control under the label (a field with a Paste button).
 import { useId, type ReactNode } from "react";
 import { cx } from "../lib/cx";
 import { isControlTarget } from "../lib/dom";
@@ -91,6 +92,33 @@ export function SwitchRow({ label, help, checked, onChange, disabled }: SwitchRo
         aria-labelledby={`${id}-label`}
         aria-describedby={help ? `${id}-help` : undefined}
       />
+    </div>
+  );
+}
+
+export interface SwitchValueRowProps {
+  label: string;
+  help: ReactNode;
+  checked: boolean;
+  onChange: (checked: boolean) => void;
+  onOpen: () => void;
+}
+
+/** A setting with a sub-sheet and a Switch of its own: the text opens the sheet, the Switch switches. */
+export function SwitchValueRow({ label, help, checked, onChange, onOpen }: SwitchValueRowProps) {
+  return (
+    <div className="SettingRow is-split">
+      <button type="button" className="SettingRow-open" aria-haspopup="dialog" onClick={onOpen}>
+        <span className="SettingRow-text">
+          <span className="SettingRow-label">{label}</span>
+          <span className="SettingRow-help">{help}</span>
+        </span>
+        <Icon name="chevronRight" size={20} />
+      </button>
+      {/* The whole end of the row turns it, as a switch row does. */}
+      <div className="SettingRow-switch" onClick={(e) => !isControlTarget(e.target) && onChange(!checked)}>
+        <Switch checked={checked} onChange={onChange} aria-label={label} />
+      </div>
     </div>
   );
 }

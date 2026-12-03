@@ -77,7 +77,7 @@ export function NowMini() {
 }
 
 export function NowBar() {
-  const { player, nav, actions } = useApp();
+  const { player, nav, actions, equalizer } = useApp();
   const queue = useQueueUi();
   const time = usePlaybackTime(player.clock);
   const now = useNowPlaying();
@@ -109,6 +109,8 @@ export function NowBar() {
       onQueue={queue.toggle}
       queueOpen={queue.shown}
       onAddToPlaylist={t ? () => actions.addToPlaylist([t]) : undefined}
+      onEqualizer={() => equalizer.setOpen(true)}
+      equalizerOn={equalizer.on}
       onToggleFull={player.currentPath ? () => nav.setPlaying(!nav.playing) : undefined}
       fullOpen={nav.playing}
     />
@@ -125,7 +127,7 @@ function PlayerMore({ track }: { track: Track }) {
 const PHONE = "(max-width: 719px)";
 
 export function PlayingScreen() {
-  const { player, nav, lib, actions } = useApp();
+  const { player, nav, lib, actions, equalizer } = useApp();
   const queue = useQueueUi();
   const time = usePlaybackTime(player.clock);
   const now = useNowPlaying();
@@ -181,6 +183,8 @@ export function PlayingScreen() {
       lines={lyrics?.timed ? <LyricsPeek lyrics={lyrics} onOpen={toggleLyrics} /> : undefined}
       onClose={close}
       onAddToPlaylist={t ? () => actions.addToPlaylist([t]) : undefined}
+      onEqualizer={() => equalizer.setOpen(true)}
+      equalizerOn={equalizer.on}
       more={t ? <PlayerMore track={t} /> : undefined}
     />
   );

@@ -4,6 +4,7 @@
 @import "./tokens.css";
 @import "./base.css";
 @import "./components/controls.css";
+@import "./components/bands.css";
 @import "./components/lists.css";
 @import "./components/states.css";
 @import "./components/overlays.css";

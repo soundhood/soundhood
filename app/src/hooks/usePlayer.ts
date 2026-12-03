@@ -36,6 +36,9 @@ const fileName = (path: string) => path.split(/[\\/]/).pop() ?? path;
 
 export function usePlayer({ isMobile, setStatus, allTracks, filteredTracks, openPlaylistView, setPlView, setPlaylist, setArtistView }: PlayerArgs) {
   const audioRef = useRef<HTMLAudioElement | null>(null);
+  // The element itself is replaced when its sound is lost for good (the equalizer: sound.ts).
+  const [audioKey, setAudioKey] = useState(0);
+  const takeOver = useRef<() => void>(() => {});
   const isMobileRef = useRef(isMobile);
   isMobileRef.current = isMobile;
 
@@ -92,7 +95,7 @@ export function usePlayer({ isMobile, setStatus, allTracks, filteredTracks, open
   useEffect(() => {
     const audio = audioRef.current;
     if (audio) audio.muted = muted;
-  }, [muted]);
+  }, [muted, audioKey]);
   // Set by the startup load once the saved settings (the volume among them) have been read.
   const settingsLoadedRef = useRef<boolean>(false);
 
@@ -112,7 +115,7 @@ export function usePlayer({ isMobile, setStatus, allTracks, filteredTracks, open
       }
     }, 400);
     return () => clearTimeout(t);
-  }, [volume]);
+  }, [volume, audioKey]);
 
   useEffect(() => {
     if (!autoplayRef.current) return;
@@ -253,6 +256,18 @@ export function usePlayer({ isMobile, setStatus, allTracks, filteredTracks, open
       setIsPlaying(false);
       setStatus(`Can't reload the playing track: ${String(e).slice(0, 120)}`);
     }
+  }
+
+  /** A fresh audio element; the song goes on in it where it was. */
+  function replaceAudio() {
+    const path = currentPathRef.current;
+    const play = starting;
+    if (loader.reading()) takeOver.current = () => loadPath(path, play);
+    else {
+      const held = releasePlayingTrack(path);
+      takeOver.current = () => held && void reloadHeldTrack(held, path);
+    }
+    setAudioKey((k) => k + 1);
   }
 
   /** Stops playback and forgets the current track (its file is gone); the rest of the queue stays. */
@@ -427,6 +442,8 @@ export function usePlayer({ isMobile, setStatus, allTracks, filteredTracks, open
     audio.addEventListener("ended", ended);
     audio.addEventListener("pause", onPause);
     audio.addEventListener("playing", onPlaying);
+    takeOver.current();
+    takeOver.current = () => {};
     return () => {
       audio.removeEventListener("timeupdate", onTime);
       audio.removeEventListener("loadstart", onLoadStart);
@@ -436,7 +453,7 @@ export function usePlayer({ isMobile, setStatus, allTracks, filteredTracks, open
       audio.removeEventListener("pause", onPause);
       audio.removeEventListener("playing", onPlaying);
     };
-  }, [clock]);
+  }, [clock, audioKey]);
 
   // Cover picture embedded in the playing file (front cover), as a blob URL; "" when none. The old
   // picture is let go of when a new one arrives, when nothing plays any more, and at the end.
@@ -531,6 +548,10 @@ export function usePlayer({ isMobile, setStatus, allTracks, filteredTracks, open
 
   return {
     audioRef,
+    audioKey,
+    replaceAudio,
+    /** A song's bytes are on their way. */
+    reading: loader.reading,
     settingsLoadedRef,
     currentPath,
     setCurrentPath,

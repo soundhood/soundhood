@@ -9,6 +9,8 @@ export { Button, type ButtonProps, type ButtonVariant } from "./components/Butto
 export { PlayButton, type PlayButtonProps } from "./components/PlayButton";
 export { Switch, type SwitchProps } from "./components/Switch";
 export { Checkbox, type CheckboxProps } from "./components/Checkbox";
+export { BandSlider, type BandSliderProps } from "./components/BandSlider";
+export { EqualizerButton, type EqualizerButtonProps } from "./components/EqualizerButton";
 export { Slider, SliderRow, type SliderProps, type SliderRowProps } from "./components/Slider";
 export { Chip, ChipRow, type ChipProps, type ChipRowProps } from "./components/Chip";
 export { Badge, type BadgeProps } from "./components/Badge";
@@ -70,10 +72,12 @@ export {
   SettingGroup,
   SettingRow,
   SwitchRow,
+  SwitchValueRow,
   ValueRow,
   type SettingGroupProps,
   type SettingRowProps,
   type SwitchRowProps,
+  type SwitchValueRowProps,
   type ValueRowProps,
 } from "./components/Settings";
 export { BatchReport, type BatchReportProps, type BatchRow, type BatchStatus } from "./components/BatchReport";

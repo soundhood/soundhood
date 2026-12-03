@@ -13,6 +13,7 @@ import { CHECKING } from "../features/sync/checkWords";
 import { useDevMode } from "../hooks/useDevMode";
 import { useDialogs } from "../hooks/useDialogs";
 import { useDownloads, useYtdlpEvents } from "../hooks/useDownloads";
+import { useEqualizer } from "../hooks/useEqualizer";
 import { useLibrary } from "../hooks/useLibrary";
 import { useCoreBatchLog, useLog } from "../hooks/useLog";
 import { useNavigation } from "../hooks/useNavigation";
@@ -73,6 +74,7 @@ function AppRoot() {
     setPlaylist: lib.setPlaylist,
     setArtistView: lib.setArtistView,
   });
+  const equalizer = useEqualizer({ isMobile, player, notices });
   // Document keydown listeners stay in their old order: selection (Ctrl+A, Escape), then the boxes
   // (Escape), then the developer shortcut in useDevMode.
   const sel = useSelection({ filteredTracks: lib.filteredTracks });
@@ -280,11 +282,11 @@ function AppRoot() {
     [openSettings],
   );
 
-  const ctx: AppContextValue = { isMobile, lib, player, sel, dialogs, playlists, edits, dl, log, proton, dev, phone, nav, actions, notices, prefs, clean, enrich };
+  const ctx: AppContextValue = { isMobile, lib, player, sel, dialogs, playlists, edits, dl, log, proton, dev, phone, nav, actions, notices, prefs, clean, enrich, equalizer };
 
   return (
     <AppContext.Provider value={ctx}>
-      <audio ref={player.audioRef} preload="metadata" />
+      <audio key={player.audioKey} ref={player.audioRef} preload="metadata" />
       <AppShell picker={picker} closePicker={() => setPicker(null)} />
     </AppContext.Provider>
   );

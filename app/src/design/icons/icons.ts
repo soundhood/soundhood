@@ -38,6 +38,9 @@ export const ICONS = {
     '<path d="M4.5 9.25h2.75L11.5 5.5v13l-4.25-3.75H4.5a.75.75 0 0 1-.75-.75v-4a.75.75 0 0 1 .75-.75z"/><path d="M15 9.2a4 4 0 0 1 0 5.6M17.6 6.6a7.6 7.6 0 0 1 0 10.8"/>',
   volumeMute:
     '<path d="M4.5 9.25h2.75L11.5 5.5v13l-4.25-3.75H4.5a.75.75 0 0 1-.75-.75v-4a.75.75 0 0 1 .75-.75z"/><path d="M15.5 9.5l5 5M20.5 9.5l-5 5"/>',
+  // Three upright sliders, each at another height.
+  equalizer:
+    '<path d="M6 4v8.25M6 16.75V20M12 4v2.25M12 10.75V20M18 4v7.25M18 15.75V20"/><circle cx="6" cy="14.5" r="2.25"/><circle cx="12" cy="8.5" r="2.25"/><circle cx="18" cy="13.5" r="2.25"/>',
   expand: '<path d="M14 4.5h5.5V10M10 19.5H4.5V14M19.5 4.5 13.5 10.5M4.5 19.5l6-6"/>',
 
   // Navigation (tabs and sidebar)

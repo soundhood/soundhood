@@ -2,6 +2,7 @@
 // controls work, so the page doubles as a playground in the dev server (/fixtures.html#Name).
 import { Fragment, useState } from "react";
 import { Badge } from "../../components/Badge";
+import { BandSlider } from "../../components/BandSlider";
 import { Button } from "../../components/Button";
 import { Checkbox } from "../../components/Checkbox";
 import { Chip, ChipRow } from "../../components/Chip";
@@ -218,6 +219,47 @@ function SliderPage() {
   );
 }
 
+const BANDS = ["31", "62", "125", "250", "500", "1k", "2k", "4k", "8k", "16k"];
+
+function Bands({ start, disabled }: { start: readonly number[]; disabled?: boolean }) {
+  const [values, setValues] = useState(start);
+  return (
+    <div className="BandSliders" role="group" aria-label="Bands">
+      {BANDS.map((name, i) => (
+        <BandSlider
+          key={name}
+          value={values[i]}
+          min={-12}
+          max={12}
+          name={name}
+          shown={values[i] > 0 ? `+${values[i]}` : String(values[i])}
+          label={`${name} hertz`}
+          valueText={`${values[i]} decibels`}
+          onChange={(v) => setValues((all) => all.map((x, k) => (k === i ? v : x)))}
+          disabled={disabled}
+        />
+      ))}
+    </div>
+  );
+}
+
+function BandSliderPage() {
+  return (
+    <Page title="BandSlider" note="The equalizer's upright sliders, from a line at zero. Arrows 1, Page 3, Home and End, 0 and a double press for zero.">
+      <Demo label="Ten bands">
+        <Stack>
+          <Bands start={[5, 4, 2, -1, -2, 0, 1, 3, 12, -12]} />
+        </Stack>
+      </Demo>
+      <Demo label="Off">
+        <Stack>
+          <Bands start={[5, 4, 2, -1, -2, 0, 1, 3, 12, -12]} disabled />
+        </Stack>
+      </Demo>
+    </Page>
+  );
+}
+
 function ChipPage() {
   const chips = ["All", "Songs", "Artists", "Playlists", "Folders", "Downloads", "Rips", "Vinyl"];
   const [on, setOn] = useState("All");
@@ -367,6 +409,7 @@ export const PRIMITIVE_PAGES = {
   Switch: SwitchPage,
   Checkbox: CheckboxPage,
   Slider: SliderPage,
+  BandSlider: BandSliderPage,
   Chip: ChipPage,
   Badge: BadgePage,
   SearchField: SearchFieldPage,

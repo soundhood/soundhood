@@ -51,8 +51,8 @@ thin progress line on its top edge. A tap or a swipe up opens Playing.
 
 **Player bar** (tablet and desktop). On the left the cover, title and artist, and Add to playlist
 (desktop). In the middle shuffle, previous, play/pause, next and repeat (off, all, one) over the time
-line. On the right the queue button, mute and the volume slider (desktop), and the button that opens
-or closes Playing while a song is loaded. On a tablet the times, the volume and Add to playlist are
+line. On the right the [equalizer](#equalizer) button, the queue button, mute and the volume slider (desktop), and
+the button that opens or closes Playing while a song is loaded. On a tablet the times, the volume and Add to playlist are
 left out. Play with nothing loaded starts the queue, or else the list on screen.
 
 ## Playlists
@@ -172,7 +172,7 @@ together with its Genre list, and a song played from it plays on through the son
 **Phone.** The full player fills the screen above the tabs, with Playing the current one: a close
 button and "Playing from" with the list's kind and name, the artwork as large as the room allows, the
 title (two lines at most) and the artist, the time line with its times, shuffle, previous, the large
-play/pause, next and repeat, then the queue button, Lyrics (when the song has any), Add to playlist and
+play/pause, next and repeat, then the queue button, Lyrics (when the song has any), the [equalizer](#equalizer), Add to playlist and
 a "more" menu for the playing song: Add to playlist, Go to artist (which leaves the player for the
 artist's songs), Edit tags and Delete song, the row menu's items less the ones about the queue and the
 open playlist. The background runs from a dark tint of the cover into the canvas. It opens from the mini
@@ -236,6 +236,8 @@ order:
   again, changes nothing), **Make playlists from folders**, and **Undo last change** with the change
   named in plain words beside it ("Nothing to undo" otherwise). Undo waits while a download or a
   Proton Drive check runs.
+- **Sound.** **Equalizer**: its help line says Off or the preset's name. The row opens [the equalizer](#equalizer), the switch
+  on its right turns it on and off.
 - **YouTube.** The **Downloader** switch. While it is off the rest of the group, the sidebar's and
   the rail's Download item, Ctrl+V and shared links are all off; a link that arrives anyway gets a
   toast saying where to turn it on. While it is on: the last failed download as an error row (Copy
@@ -456,6 +458,25 @@ Artists keep their mosaics. A cover chosen on the other device shows after the n
 one that cannot be read, or has arrived only in part, shows as the mix until it can. Deleting a playlist keeps its cover
 for Undo, whatever was done with its name in between; a new playlist of the same name starts with the mix. When the mix
 cannot be written the playlist is made all the same, and a toast says that its old cover is still there.
+
+## Equalizer
+
+Opened from Settings, Sound, from the full player on the phone and from the player bar on the tablet and the PC. The player's
+button is aqua while the equalizer is on. One sheet, the same on every device:
+
+- **Use the equalizer.** Off at first. While it is off the sound is not changed and the rest of the sheet is off too. Under it
+  the sheet says by how much the sound is turned down, or that the equalizer cannot run right now.
+- **Preset.** Custom (once a slider was moved), then the user's own presets, marked "yours", then Flat, Bass boost, Treble
+  boost, Vocal, Rock, Pop, Electronic, Hip-Hop, Jazz, Classical, Acoustic, Small speakers and Night.
+- **Ten sliders**, from 31 Hz to 16 kHz, each 12 decibels up or down in whole steps, with its value over it and its name
+  under it, from a line at zero. Moving one makes the preset Custom. A double click puts one back to zero.
+- **Reset** puts the sliders back to the preset they were moved from. **Save as** asks for a name: not empty, not a name of the
+  app's own, at most 40 letters; a name that is in use is asked about first, and only **Replace** replaces it. **Delete** (an own
+  preset only) goes to Flat and ends in a toast with Undo.
+
+Every change is heard at once and stored on this device a moment later. When bands are raised the whole sound is turned down
+just enough that no part of it gets louder than before, so it does not crackle. If the equalizer cannot run, the music plays
+without it, and a toast says so; switching it off and on tries again. What is stored and cannot be read counts as Flat and off.
 
 ## Clean up song files
 

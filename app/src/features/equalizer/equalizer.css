@@ -1,0 +1,26 @@
+/* The equalizer's sheet (EqualizerSheet.tsx). The sliders are the design system's (bands.css). */
+/* A long name of an own preset is cut short, the label never. */
+.EqualizerSheet-preset {
+  grid-template-columns: auto minmax(0, 1fr);
+}
+
+.EqualizerSheet-preset .Dropdown {
+  justify-self: end;
+  max-width: 100%;
+}
+
+.EqualizerSheet .BandSliders {
+  padding: var(--sp-3) calc(var(--gutter) - var(--sp-2)) var(--sp-2);
+}
+
+.EqualizerSheet-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-2);
+  padding: var(--sp-2) var(--gutter) 0;
+}
+
+/* The note's line is there from the start, so the sheet does not grow under the finger. */
+.EqualizerSheet-note {
+  min-height: calc(18px * var(--text-scale) + var(--sp-3));
+}

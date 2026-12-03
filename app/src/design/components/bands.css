@@ -1,0 +1,97 @@
+/* The equalizer's upright sliders (BandSlider.tsx). Ten stand side by side without a gap, so each
+   column is the widest target there is room for and the zero lines join into one. */
+.BandSliders {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+}
+
+.BandSlider {
+  display: grid;
+  justify-items: center;
+  gap: var(--sp-1);
+  min-width: 0;
+  font: var(--t-caption);
+  font-variant-numeric: tabular-nums;
+  color: var(--fg-1);
+}
+
+.BandSlider-value {
+  color: var(--fg-0);
+}
+
+.BandSlider-track {
+  /* The knob's middle stays inside by --inset at both ends (INSET in BandSlider.tsx). */
+  --inset: 10px;
+  --y: calc(var(--inset) + (100% - 2 * var(--inset)) * (1 - var(--part)));
+  --y0: calc(var(--inset) + (100% - 2 * var(--inset)) * (1 - var(--zero)));
+  position: relative;
+  width: 100%;
+  /* Less in a low window, so that the buttons under the sliders are in view. */
+  height: clamp(120px, 26cqb, 176px);
+  cursor: pointer;
+  /* A drag moves the slider: it never scrolls the sheet or closes it. */
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  background: linear-gradient(var(--line-strong), var(--line-strong)) 0 var(--y0) / 100% 1px no-repeat;
+}
+
+.BandSlider-track:focus-visible {
+  outline-offset: -2px;
+  border-radius: var(--r-sm);
+}
+
+.BandSlider-line,
+.BandSlider-fill,
+.BandSlider-knob {
+  position: absolute;
+  left: 50%;
+  translate: -50% 0;
+  border-radius: var(--r-pill);
+  pointer-events: none;
+}
+
+.BandSlider-line {
+  top: var(--inset);
+  bottom: var(--inset);
+  width: var(--track-h);
+  background: var(--bg-3);
+  box-shadow: inset 0 0 0 1px var(--track-edge);
+}
+
+.BandSlider-fill {
+  top: min(var(--y), var(--y0));
+  bottom: min(100% - var(--y), 100% - var(--y0));
+  width: var(--track-h);
+  background: var(--purple);
+}
+
+.BandSlider-knob {
+  top: var(--y);
+  width: 16px;
+  height: 16px;
+  translate: -50% -50%;
+  background: var(--lilac);
+  transition: scale var(--dur-xs) var(--ease-standard);
+}
+
+.BandSlider.is-dragging .BandSlider-knob {
+  scale: 1.25;
+}
+
+.BandSlider.is-disabled .BandSlider-value {
+  color: var(--fg-1);
+}
+
+.BandSlider.is-disabled .BandSlider-track {
+  cursor: default;
+}
+
+.BandSlider.is-disabled .BandSlider-fill {
+  background: transparent;
+}
+
+.BandSlider.is-disabled .BandSlider-knob {
+  background: var(--fg-disabled);
+}

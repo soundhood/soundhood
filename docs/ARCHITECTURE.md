@@ -126,6 +126,34 @@ the phone). A song the app rewrites just before or during a download is not take
 song files waits for a download and a Proton Drive check. A song whose enrichment was undone is not enriched by itself again; the
 journal says which.
 
+## The sound path
+
+One `<audio>` element plays everything (`app/src/hooks/usePlayer.ts`). On the PC a song is a file URL of Tauri's asset protocol, on
+the phone a blob of its bytes. Without the equalizer the element plays straight to the speakers, and no Web Audio exists.
+
+The equalizer (`app/src/features/equalizer/`: `presets.ts` the numbers, `settings.ts` what is set and stored, `sound.ts` the graph,
+no React in any; `hooks/useEqualizer.ts` joins them to the player) makes one `AudioContext` (`latencyHint: "playback"`), and only
+once it is on and a song plays:
+
+    element -> source -+-> dry gain ----------------------------------------> speakers
+                       +-> turn-down gain -> 10 peaking filters (Q 1.41) -> wet gain -> speakers
+
+- **Off** is the dry way at a gain of exactly 1, with the filters cut off; **on** is the wet way alone. Every change glides (about
+  45 ms), so nothing clicks.
+- **The turning down** is the highest point of the ten filters' response together, read with `getFrequencyResponse` at 1024
+  frequencies and the bands' own, rounded up to a tenth of a decibel.
+- **Never silent.** A context that does not run makes its element silent, and an element cannot be taken back out of a context. So
+  the element goes in only once the context runs (until then, and if it never does, the song plays straight). The context is
+  asked to run at every play, at visibilitychange and when it stops while a song plays. If it then does not run, or its clock
+  stands still, for 3 seconds (twice `START_MS`), the app leaves it behind with its element: React makes a fresh `<audio>` (`audioKey`), the song
+  goes on in it at its place (the same way as after a file was rewritten), without the equalizer, until the user switches it on
+  again. While the system itself holds the sound (`interrupted`, a call) it waits, unless a song is started.
+- **The PC's files** come from another origin, and a page hears such a file only if it asked for it with CORS. Tauri's asset protocol
+  sends `Access-Control-Allow-Origin` with every answer (200, 206, 403, 404, 500) except 416, which the player never asks for. So the element
+  gets `crossOrigin="anonymous"`, but only from the moment the equalizer is first on; a song that plays then is loaded once more at
+  its place (about 0.3 s). Is that refused, the song is loaded again as before and the equalizer stays out. A later
+  song that is refused plays from its bytes, as any refused file does. Measured in the real WebView2 ([TESTING](TESTING.md#the-equalizer-in-the-real-webview2)).
+
 ## Hosts
 
 - **Desktop (Tauri)**: commands wrap core; yt-dlp + deno run as sidecars verified against upstream
