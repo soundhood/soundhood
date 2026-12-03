@@ -120,8 +120,13 @@ fn answer(way: u32, adapters: &[Adapter]) -> Vpn {
   let Some(a) = adapters.iter().find(|a| a.index == way) else {
     return Vpn::Unknown;
   };
-  let driver = a.driver.to_lowercase();
-  let is_one_of = |names: &[&str]| names.iter().any(|n| driver.contains(n));
+  let one_of = |a: &Adapter, names: &[&str]| {
+    let driver = a.driver.to_lowercase();
+    names.iter().any(|n| driver.contains(n))
+  };
+  let is_one_of = |names: &[&str]| one_of(a, names);
+  // Another connection of the PC's own, maybe shared with a virtual machine, or in one.
+  let own = |b: &Adapter| b.index != way && b.online && (b.hardware || one_of(b, OTHER_DRIVERS));
   if is_one_of(OTHER_DRIVERS) {
     return Vpn::Off;
   }
@@ -130,7 +135,7 @@ fn answer(way: u32, adapters: &[Adapter]) -> Vpn {
     TUNNEL if is_one_of(IPV6_TUNNELS) => Vpn::Unknown,
     TUNNEL => Vpn::On,
     // A VPN runs over another connection. Without one the PC itself dials in: an old kind of internet connection.
-    PPP if adapters.iter().any(|b| b.index != way && b.hardware && b.online) => Vpn::On,
+    PPP if adapters.iter().any(own) => Vpn::On,
     PPP => Vpn::Unknown,
     _ if is_one_of(VPN_DRIVERS) => Vpn::On,
     _ if a.hardware => Vpn::Off,
@@ -319,6 +324,25 @@ mod tests {
       for hardware in [false, true] {
         assert_eq!(answer(2, &with_wifi(kind, driver, hardware)), Vpn::On, "{driver}");
       }
+    }
+  }
+
+  /// Windows' own VPN, where the PC's connection itself is a software card: shared with virtual machines, or inside one.
+  #[test]
+  fn windows_own_vpn_over_a_shared_card_is_on() {
+    for driver in [
+      "Hyper-V Virtual Ethernet Adapter",
+      "vmxnet3 VMware Ethernet Adapter",
+      "Microsoft Network Adapter Multiplexor Driver",
+    ] {
+      let list = |online| {
+        vec![
+          adapter(1, ETHERNET, driver, false, online),
+          adapter(2, PPP, "Work", false, false),
+        ]
+      };
+      assert_eq!(answer(2, &list(true)), Vpn::On, "{driver}");
+      assert_eq!(answer(2, &list(false)), Vpn::Unknown, "{driver}");
     }
   }
 
