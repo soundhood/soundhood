@@ -15,7 +15,7 @@ export function ProtonGroup() {
   const form = p.protonForm;
 
   return (
-    <SettingGroup title="Proton Drive">
+    <SettingGroup title="Proton Drive" icon="sync">
       {p.error && <ErrorRow title={p.error.title} detail={p.error.detail} onCopyLog={() => void log.copyLog()} onRetry={p.error.retry} />}
       {!status ? (
         <SettingRow label="Checking the sync engine" />

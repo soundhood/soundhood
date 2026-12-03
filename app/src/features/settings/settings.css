@@ -1,6 +1,33 @@
 /* The settings sheet, its sub-sheets (the log, the links waiting), the download sheet and the
    dialogs: how the design system's rows and fields sit together there. Tokens only. */
 
+/* The chips that go to a group, always on top of the rows. */
+.SettingsNav {
+  position: sticky;
+  z-index: 1;
+  top: 0;
+  /* The sheet's own edge stays in sight. */
+  margin: 0 1px;
+  padding: var(--sp-1) var(--sp-2) var(--sp-2) calc(var(--gutter) - 1px);
+  background: var(--bg-1);
+}
+
+.SettingsNav .ChipRow {
+  gap: var(--sp-1);
+}
+
+.SettingsNav .Chip {
+  padding: 0 var(--sp-3);
+}
+
+.SettingsGroups > .SettingGroup {
+  scroll-margin-top: calc(var(--sp-7) + var(--sp-2));
+}
+
+.SettingsGroups > .SettingGroup:first-child {
+  padding-top: var(--sp-3);
+}
+
 /* A row's control may be a field with buttons beside it (a link and Paste, a path and Use). */
 .SettingsSheet .SettingRow-inline .Button,
 .SheetForm .SettingRow-inline .Button {
@@ -8,7 +35,7 @@
 }
 
 /* An error row inside a group or a sheet keeps the sheet's side gutter. */
-.SettingGroup > .ErrorRow,
+.SettingGroup-card > .ErrorRow,
 .SheetForm > .ErrorRow {
   margin: var(--sp-1) 0;
   padding-left: var(--gutter);

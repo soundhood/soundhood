@@ -13,7 +13,7 @@ export function YouTubeGroup({ onShowLinks }: { onShowLinks: () => void }) {
   const helperBusy = proton.ytdlpBusy || dl.dlBusy;
 
   return (
-    <SettingGroup title="YouTube">
+    <SettingGroup title="YouTube" icon="download">
       <SwitchRow
         label="Downloader"
         help={

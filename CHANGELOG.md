@@ -9,6 +9,7 @@ phase's number, and only Phase 7 sets 1.0.0 ([DEV](docs/DEV.md#versions-and-rele
 
 | Version | Phase | Tagged |
 |---|---|---|
+| 0.3.8 | downloads that YouTube refuses wait and go on by themselves, a clearer Settings | not tagged yet |
 | 0.3.7 | real genres with lookups, titles and artists of songs from videos | not tagged yet |
 | 0.3.6 | playlist covers, folder picker on the phone, Check Proton Drive | not tagged yet |
 | 0.3.5 | fix in Enrich songs | not tagged yet |
@@ -22,6 +23,26 @@ phase's number, and only Phase 7 sets 1.0.0 ([DEV](docs/DEV.md#versions-and-rele
 | 0.1.0 | the app before the rebuild | never tagged |
 
 ## [Unreleased]
+
+## [0.3.8]
+
+### Added
+
+- When YouTube refuses a download (it takes the connection for a robot, often a VPN), a bar above the player says so and stays. The link waits and the download goes on by itself: about 10 seconds after a VPN is turned off, or after 15, 30 and 60 minutes. Try now and Stop are there, and Why? says what helps. A queue waits behind it. Nothing is lost when the app is closed, and nothing else is locked meanwhile.
+- A playlist link that was refused half way keeps the songs that came. They join their playlists at once, and the next tries leave them alone: your edits stay, and a song you moved does not come twice.
+- Settings: a row of chips on top goes to each group and stays in view.
+
+### Changed
+
+- Settings: each group is a card under a big heading with an icon, with more room between the groups. Clean up song files and Enrich songs have a group of their own, Song tools, near the top; Copy log and View log are in Log.
+- YouTube's raw line no longer stands in the message of a refused download. It stays in the log.
+- A refused download started directly on the PC is kept in the download queue.
+
+### Fixed
+
+- PC: song names with other letters now come whole in the download lines.
+- A link removed from Links waiting while the queue runs is no longer downloaded.
+- Queued links go into the folder and playlists chosen last, also when the link was queued again while the queue ran.
 
 ## [0.3.7]
 

@@ -102,9 +102,13 @@ Owner tests are described in [OWNER_TESTS](OWNER_TESTS.md).
 | How long Check files takes on the phone now | it reads each song's tags once more and the whole record of changes | yes | 2026-12-03 |
 | Delete, skipped rows and undo reports show the file's name | not the title | no | 2026-12-03 |
 | A video that has only the 4:3 picture gives a cover with black bars | left for the cover lookups | no | 2026-12-03 |
-| On the PC yt-dlp prints names in the local code page | letters such as Cyrillic are lost in its lines; being changed with the waiting for YouTube | no | 2026-12-03 |
-| Waiting and trying again when YouTube refuses a download, and saying whether a VPN is on | being built for the next version | no | 2026-12-03 |
 | One screen test (a new download is enriched after it was filed) failed once in eleven runs at 1920x1080 | looks like timing | no | 2026-12-03 |
+| A real refusal, a VPN turned off on both devices, split tunneling with the shown path (owner test 40) | tried with made-up answers only | yes | 2026-12-03 |
+| The record of a half done playlist on a phone | its Kotlin compiles; tried with real yt-dlp on the PC only | yes | 2026-12-03 |
+| The record of a half done playlist is forgotten when the app is closed | Download queue then writes the tags of the first songs again, as a download always did | no | 2026-12-03 |
+| A VPN on the router, or one that leaves out only the downloader, is not seen | the words may then say the VPN is on although the downloader goes around it | no | 2026-12-03 |
+| A PC that dials in by itself (PPPoE) while a router also offers a way out reads as VPN on | rare; telling them apart needs Windows' dial-in service | no | 2026-12-03 |
+| The phone's page sleeps in the background | a waiting download goes on when the app is opened again | no | 2026-12-03 |
 | Enrich songs with the real services (owner tests 27 to 31) | the lookups ran on recorded answers only; the time per song (about 2 s for years, 1.5 s for lyrics) is an estimate | yes | 2026-12-02 |
 | A year or album of the same file size does not reach the other device | the same sync rule; lyrics files do. Run Enrich songs on both devices | no | 2026-12-02 |
 | MP3s with an 8 digit date in ID3v2.4 get no year from Enrich songs | the app reads 20190301 as 2019-03-01, so Undo could not put it back; their year is left alone. Reading the raw text would change what every scan reads | no | 2026-12-02 |

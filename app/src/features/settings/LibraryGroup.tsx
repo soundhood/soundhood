@@ -19,7 +19,7 @@ export function LibraryGroup() {
   const folderLine = choice.reading ? `Reading ${choice.reading}` : inUse;
 
   return (
-    <SettingGroup title="Library">
+    <SettingGroup title="Library" icon="music">
       <SettingRow label="Music folder" help={folderLine}>
         <Button small onClick={() => void choice.pick()}>
           {lib.folder ? "Change" : "Choose"}

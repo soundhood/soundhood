@@ -1,26 +1,31 @@
 // Settings rows, the parts of the SettingsSheet (one component on every device: the phone's sheet
-// and the desktop's Ctrl+comma dialog). A group is an overline heading over rows; a row is a label
+// and the desktop's Ctrl+comma dialog). A group is a heading (with an icon) over a card of rows; a row is a label
 // with an optional help line and one control on the right: a Switch (SwitchRow, the whole row is the
 // click target), a Dropdown, a small Button, or a value with a chevron that opens a sub-sheet
 // (ValueRow). A stacked row puts the control under the label (a field with a Paste button).
 import { useId, type ReactNode } from "react";
 import { cx } from "../lib/cx";
 import { isControlTarget } from "../lib/dom";
+import type { IconName } from "../icons/icons";
 import { Icon } from "./Icon";
 import { Switch } from "./Switch";
 
 export interface SettingGroupProps {
   title: string;
+  icon?: IconName;
   children: ReactNode;
   className?: string;
 }
 
-export function SettingGroup({ title, children, className }: SettingGroupProps) {
+export function SettingGroup({ title, icon, children, className }: SettingGroupProps) {
   const id = useId();
   return (
     <section className={cx("SettingGroup", className)} aria-labelledby={id}>
-      <h3 id={id}>{title}</h3>
-      {children}
+      <h3 id={id}>
+        {icon && <Icon name={icon} size={20} />}
+        {title}
+      </h3>
+      <div className="SettingGroup-card">{children}</div>
     </section>
   );
 }

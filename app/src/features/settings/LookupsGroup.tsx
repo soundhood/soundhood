@@ -8,7 +8,7 @@ import { WHAT_IS_SENT } from "../enrich/enrichWords";
 export function LookupsGroup() {
   const { prefs } = useApp();
   return (
-    <SettingGroup title="Online lookups">
+    <SettingGroup title="Online lookups" icon="globe">
       <SwitchRow
         label="Online lookups"
         help={prefs.unreadable ? `Off: the settings could not be read (see the log). ${WHAT_IS_SENT}` : WHAT_IS_SENT}

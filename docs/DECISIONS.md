@@ -240,3 +240,11 @@ re-litigated; later entries may refine them. Newest phase at the bottom of each 
 | 2026-12-03 | A download's titles are written after yt-dlp ended and before lists, playlists and Enrich; a failure only goes to the log. File names never change. | playlists, lyrics and "already downloaded" depend on them | `new-titles.spec.mjs` |
 | 2026-12-03 | A download looks only at songs that hold a link or an upload date, not at file times. | yt-dlp writes over a song that is there and keeps its time | real yt-dlp offline |
 | 2026-12-03 | A download YouTube refuses shows one plain sentence; yt-dlp's words stay in the log. | owner report | `ui-logic.test.mjs` |
+| 2026-12-03 | A refusal is said by yt-dlp's ERROR lines about YouTube only; the page's rule and the core's are held to one list of cases. | words in a title or a file name are no refusal | `refusals.json` |
+| 2026-12-03 | A refused link waits in the queue and is tried after 15, 30 and 60 minutes, at most three times by itself. Try now, Download and Download queue try it first. Nothing tries to get round YouTube's check. | owner: users were blocked and had no idea why | `refused.spec.mjs`, `refusedWait` tests |
+| 2026-12-03 | A VPN counts as off after 9 to 13 seconds without it; IPv4 decides. Asked only while a link waits, its name is never read. | a VPN that changes country is off for some seconds, and the download would show the home address | `vpn.rs` tests |
+| 2026-12-03 | What a half done YouTube link brought is given to yt-dlp as its record, in memory only, for that link and folder. Not for other sites. | review: a try by itself wrote over edits and brought moved songs twice | `broughtSoFar` tests, real yt-dlp offline |
+| 2026-12-03 | The queue's entry says where a try goes, read when it starts; the later of two choices counts. | review: the folder chosen last was lost | `refused.spec.mjs` |
+| 2026-12-03 | The message is a docked bar, not a toast. | it can stay an hour and must cover nothing | `refused.spec.mjs` |
+| 2026-12-03 | PC: yt-dlp gets `--encoding utf-8`. | it printed names in the local code page and lost letters | real yt-dlp offline |
+| 2026-12-03 | Settings: chips that go to a group, a card per group, Tools split into Song tools and Log. | owner: hard to find a setting | `settings.spec.mjs` |

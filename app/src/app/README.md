@@ -48,7 +48,7 @@ layout despite the name).
 
 - **Settings**: `features/settings/SettingsSheet.tsx`, mounted first in `Overlays.tsx`. Its groups
   come from their features: `LibraryGroup` (`features/settings`), `YouTubeGroup` (`features/ingest`),
-  `ProtonGroup` (`features/sync`, phone only, with Check Proton Drive: `CheckRows`, `useProtonCheck`); Appearance, Tools, About and the hidden Developer
+  `ProtonGroup` (`features/sync`, phone only, with Check Proton Drive: `CheckRows`, `useProtonCheck`); Song tools, Appearance, Log, About and the hidden Developer
   group are in the sheet itself. Its sub-sheets are View log (`features/log/LogSheet.tsx`), Links
   waiting (`features/ingest/LinksWaitingSheet.tsx`) and the check's result (`features/sync/CheckSheet.tsx`). The sheet registers Ctrl+comma;
   `actions.openSettings()` opens it from anywhere (the sidebar, the rail, the phone's header button,

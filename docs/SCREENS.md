@@ -459,7 +459,7 @@ cannot be written the playlist is made all the same, and a toast says that its o
 
 ## Clean up song files
 
-Settings, Tools, **Clean up song files** (shown once a music folder is chosen) opens a sheet over
+Settings, Song tools, **Clean up song files** (shown once a music folder is chosen) opens a sheet over
 Settings, the same on the phone and the PC.
 
 - **First page.** What it is for (extra data, and titles that came from a video), what is never taken out (one line), and
@@ -549,7 +549,7 @@ with the phone. It copies and changes nothing: not on Proton Drive, not in the m
 
 ## Enrich songs
 
-Settings, Tools, **Enrich songs** (shown once a music folder is chosen) opens a sheet over Settings, the same on the
+Settings, Song tools, **Enrich songs** (shown once a music folder is chosen) opens a sheet over Settings, the same on the
 phone and the PC. It looks up what songs lack and shows it; nothing is changed until the user says so.
 
 - **First page.** Ticks for **Release year**, **Album**, **Genre** and **Lyrics**, each with where it comes from and how many songs

@@ -549,11 +549,12 @@ says something new, never for a countdown. Its buttons follow the toasts' press 
 focus goes to the sheet on top, else the heading.
 
 **SettingsSheet.** One component on every device: the phone's settings sheet and the desktop's
-Ctrl+comma dialog. Groups in this order, each an overline heading over rows: Library, Playback, YouTube,
-Online lookups, Lyrics, Proton Drive, Car, Appearance, Tools, About. A row is a label (body) with an
+Ctrl+comma dialog. Chips on top, always in view, go to a group; the chip of the group in view is
+pressed. Groups in this order, each a heading (h3, with a lilac icon) over a card (`--bg-0` with a line): Library, Song tools,
+Playback, YouTube, Online lookups, Lyrics, Proton Drive, Car, Appearance, Log, About. A row is a label (body-strong) with an
 optional help line (body-sm, `--fg-1`) and one control on the right: a Switch, a Dropdown, a small
 Button, or a value with a chevron that opens a sub-sheet. A group appears only when it has a row that
-works in this version; rows arrive with the phase that builds them. Copy log is in Tools on every
+works in this version; rows arrive with the phase that builds them. Copy log is in Log on every
 device. YouTube opens with the **Downloader** switch: while it is off, every download control is
 hidden (the rest of the group, the sidebar's and the rail's Download item) and a link that arrives
 (Ctrl+V, a share) gets a toast with a Settings action instead of "Where should this go?". A new

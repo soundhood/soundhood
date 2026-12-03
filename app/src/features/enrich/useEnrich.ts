@@ -1,4 +1,4 @@
-// "Enrich songs" (Settings, Tools): what the songs lack, a lookup over the library, its results in groups with
+// "Enrich songs" (Settings, Song tools): what the songs lack, a lookup over the library, its results in groups with
 // a tick per song, and the writes, which end in the report every tier-1 write ends in.
 // The lookup is the host's and goes on when the sheet closes (a toast says so, and another one when it is
 // done); its results stay in the host until they are written or discarded, also after a restart. It only reads,

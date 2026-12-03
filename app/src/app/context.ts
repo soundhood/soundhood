@@ -57,9 +57,9 @@ export interface AppContextValue {
   notices: Notices;
   /** Text size, the downloader switch, the first-launch setup. */
   prefs: Prefs;
-  /** "Clean up song files" (Settings, Tools). */
+  /** "Clean up song files" (Settings, Song tools). */
   clean: Clean;
-  /** "Enrich songs" (Settings, Tools). */
+  /** "Enrich songs" (Settings, Song tools). */
   enrich: Enrich;
 }
 

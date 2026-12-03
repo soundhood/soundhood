@@ -176,7 +176,7 @@ your files. Tests 1 and 2 above ("looks as before") are replaced by tests 8 and 
     *Expected:* only those songs show and play; the new playlist holds only them; "Music" is not in the
     list of genres.
 
-26. **Clean up song files.** Make a backup of the music folder and take a snapshot. Settings, Tools, Clean
+26. **Clean up song files.** Make a backup of the music folder and take a snapshot. Settings, Song tools, Clean
     up song files, Check files, Cancel; take a snapshot and compare. Then Check files, tick the sentence,
     Clean; play three of the songs; Undo this batch; compare again.
     *Expected:* both comparisons say Identical; after cleaning the songs sound the same and keep title,
@@ -232,7 +232,7 @@ For the first try, copy a few songs to a folder of their own and open that folde
 
 ## 0.3.7: genres, titles of songs from videos
 
-36. **Titles and artists.** Back up your music. Settings, Tools, Clean up song files, Check files, Titles and artists.
+36. **Titles and artists.** Back up your music. Settings, Song tools, Clean up song files, Check files, Titles and artists.
     Are the ticked ones right? Tick those under Please check that are right. Press Esc and open it again. Run it,
     look at the songs in a list, in Search and in Playing, then Undo this batch. Run it again to keep it.
     *Expected:* old and new title stand together, ticks stay after Esc, new titles show at once, Undo brings all back.
@@ -244,8 +244,22 @@ For the first try, copy a few songs to a folder of their own and open that folde
 38. **The Genre list.** All songs, All genres. Type "rap" in the field. Phone: the keyboard opens only when you tap it.
     *Expected:* real genres only, then "No genre yet"; "rap" finds Hip-Hop; Done on the keyboard ticks nothing.
 
-39. **Genres.** Settings, Tools, Enrich songs: only Genre ticked, Start, Stop after some minutes, Go on. Look at 30 rows
+39. **Genres.** Settings, Song tools, Enrich songs: only Genre ticked, Start, Stop after some minutes, Go on. Look at 30 rows
     under Sure. Enrich a few, look at the Genre list, then Last time, Undo.
     *Expected:* nothing is asked twice; new genres show at once; Undo brings the old text back. Note each wrong genre.
 
-When a test fails, open Settings, Tools, **Copy log** on that device and send the log with the test number.
+## 0.3.8: refused downloads, Settings
+
+40. **When YouTube refuses a download.** Do this when it happens by itself. PC: VPN on, read the bar above the player,
+    press Why?, then Copy, close the help, turn the VPN off. At another refusal press Stop. Phone: the same with a
+    shared link; open the full player while the bar is there.
+    *Expected:* the bar says why and when the next try comes; Copy gives the place of yt-dlp.exe; about 10 seconds
+    after the VPN is off the download starts, once, and lands where you chose. After Stop the link is in Links waiting.
+
+41. **Names in other letters (PC).** Download a song whose name has Japanese, Cyrillic or accented letters, twice.
+    *Expected:* the log shows the whole name, and both times the song joins the playlist you chose.
+
+42. **Settings.** Press each chip on top, then scroll by hand. Phone: the same, with large text.
+    *Expected:* each chip goes to its group, and the chip of the group in view is the bright one.
+
+When a test fails, open Settings, Log, **Copy log** on that device and send the log with the test number.

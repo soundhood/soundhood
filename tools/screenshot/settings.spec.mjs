@@ -51,8 +51,8 @@ test.describe("both layouts", { tag: ["@desktop", "@phone"] }, () => {
     const groups = sheet(page).locator(".SettingGroup > h3");
     await expect(groups).toHaveText(
       phone
-        ? ["Library", "YouTube", "Online lookups", "Proton Drive", "Appearance", "Tools", "About"]
-        : ["Library", "YouTube", "Online lookups", "Appearance", "Tools", "About"],
+        ? ["Library", "Song tools", "YouTube", "Online lookups", "Proton Drive", "Appearance", "Log", "About"]
+        : ["Library", "Song tools", "YouTube", "Online lookups", "Appearance", "Log", "About"],
     );
     await expect(folderLine(page)).toHaveText(app.data.root);
     await expect(settingRow(page, "Undo last change").locator(".SettingRow-help")).toHaveText("Nothing to undo");
@@ -66,6 +66,31 @@ test.describe("both layouts", { tag: ["@desktop", "@phone"] }, () => {
     }
     await settle(app, page);
     await expect(page).toHaveScreenshot(app.shot("settings"));
+  });
+
+  test("the chips on top go to a group and follow what is in view", async ({ app, page }) => {
+    await app.open();
+    await openSettings(app, page);
+    const chips = sheet(page).getByRole("toolbar", { name: "Go to" }).getByRole("button");
+    await expect(chips).toHaveText(await sheet(page).locator(".SettingGroup > h3").allTextContents());
+    await expect(chips.first()).toHaveAttribute("aria-pressed", "true");
+    for (const name of ["Online lookups", "About", "Song tools"]) {
+      const chip = chips.filter({ hasText: name });
+      await chip.click();
+      await expect(chip).toHaveAttribute("aria-pressed", "true");
+      await expect(sheet(page).getByRole("heading", { name, exact: true })).toBeInViewport();
+      await expect(sheet(page).getByRole("heading", { name, exact: true })).toBeFocused();
+      await expect(sheet(page).locator('.SettingsNav [aria-pressed="true"]')).toHaveCount(1);
+    }
+    // By hand: the chip goes along, and stays in view.
+    const body = sheet(page).locator(".Sheet-body");
+    await body.evaluate((el) => (el.scrollTop = 0));
+    await expect(chips.first()).toHaveAttribute("aria-pressed", "true");
+    await expect(chips.first()).toBeInViewport();
+    // Tab goes on from the group a chip went to.
+    await chips.filter({ hasText: "Song tools" }).press("Enter");
+    await page.keyboard.press("Tab");
+    await expect(settingRow(page, "Clean up song files").getByRole("button", { name: "Open" })).toBeFocused();
   });
 
   test("the text size sets --text-scale on the root and is remembered", async ({ app, page }) => {

@@ -1,4 +1,4 @@
-// "Clean up song files" (Settings, Tools): the scan, the choice of kinds and titles, the run and its report.
+// "Clean up song files" (Settings, Song tools): the scan, the choice of kinds and titles, the run and its report.
 // While a run goes nothing else writes: it holds the same turn as a tag edit or a delete
 // (startWriting), and `busyRef` keeps downloads, sync and Undo from starting (App.tsx hands it to
 // them). It does not start while one of those runs (`blocked` says which). How far it is lives outside

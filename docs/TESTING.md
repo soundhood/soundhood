@@ -223,7 +223,7 @@ Committed screenshots and gate runs on real devices use the fixture library, nev
   The same library can be generated on the PC with `soundhood-tools fixture-lib <dir>`.
 - **Run self-test** runs the bundled fixture corpus through the installed app's own Rust code and
   writes pass and fail counts to a toast and the log, so the phone is checked with the same rules as
-  the PC. **Copy log** (Settings, Tools) carries the result. **Rebuild index** rebuilds the index from
+  the PC. **Copy log** (Settings, Log) carries the result. **Rebuild index** rebuilds the index from
   the files and logs the time it took.
 - Desktop screenshots come from the real WebView2 window, run under a test identity so the installed
   app's data is never touched ([DEV](DEV.md#desktop)). Start it with

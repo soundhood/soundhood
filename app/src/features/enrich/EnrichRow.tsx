@@ -1,4 +1,4 @@
-// Settings, Tools: the row that opens "Enrich songs". While a lookup runs it says how far it is.
+// Settings, Song tools: the row that opens "Enrich songs". While a lookup runs it says how far it is.
 import { Button, SettingRow } from "../../design";
 import { useApp } from "../../app/context";
 import { songCount } from "../library/trackInfo";

@@ -422,18 +422,45 @@
   transform: scaleX(var(--progress, 0));
 }
 
-/* Settings: overline group headings, rows with a label, a line of help and one control. */
+/* Settings: each group is a heading over a card of rows; a row is a label, a line of help and one control. */
 .SettingGroup {
-  padding-top: var(--sp-4);
+  padding: var(--sp-7) var(--gutter) 0;
 }
 
 .SettingGroup > h3 {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
   margin: 0;
-  padding: var(--sp-3) var(--gutter) var(--sp-1);
-  font: var(--t-overline);
-  letter-spacing: var(--tracking-overline);
-  text-transform: uppercase;
-  color: var(--fg-1);
+  padding-bottom: var(--sp-2);
+  font: var(--t-h3);
+  color: var(--fg-0);
+}
+
+/* Focused only to go on from there (Settings' chips). */
+.SettingGroup > h3:focus {
+  outline: none;
+}
+
+.SettingGroup > h3 .Icon {
+  color: var(--lilac);
+}
+
+.SettingGroup-card {
+  --gutter: var(--sp-4);
+  border-radius: var(--r-lg);
+  background: var(--bg-0);
+  box-shadow: inset 0 0 0 1px var(--line);
+}
+
+.SettingGroup-card > :first-child {
+  border-top-left-radius: var(--r-lg);
+  border-top-right-radius: var(--r-lg);
+}
+
+.SettingGroup-card > :last-child {
+  border-bottom-left-radius: var(--r-lg);
+  border-bottom-right-radius: var(--r-lg);
 }
 
 .SettingRow {
@@ -492,7 +519,7 @@ button.SettingRow {
 }
 
 .SettingRow-label {
-  font: var(--t-body);
+  font: var(--t-body-strong);
 }
 
 .SettingRow-help {

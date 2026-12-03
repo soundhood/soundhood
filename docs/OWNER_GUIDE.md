@@ -177,7 +177,7 @@ gets back its own public numbers of albums and artists it just named. Nothing el
 on.
 
 1. Settings, Online lookups: switch **Online lookups** on.
-2. Settings, Tools, **Enrich songs**. Tick what to look up and press **Start**. The sheet says about how long it takes: two to three hours for a big library, much less the next time. You
+2. Settings, Song tools, **Enrich songs**. Tick what to look up and press **Start**. The sheet says about how long it takes: two to three hours for a big library, much less the next time. You
    can close the sheet: it goes on, and a message says when it is done. You can stop and go on another day.
 3. You get three lists. **Sure** is ticked. **Please check** is probably right: tick what is. **Different from
    yours** (only when you ticked that) shows your year and the found one: tick the ones to replace.
@@ -243,7 +243,7 @@ or the name of a channel as their artist, and offers the real ones.
 
 1. Make a backup of your music folder first (copy the folder somewhere else).
 2. Do it on one device only, and let Proton Drive finish syncing before you do it on the other.
-3. Settings, Tools, **Clean up song files**, **Check files**. This only looks.
+3. Settings, Song tools, **Clean up song files**, **Check files**. This only looks.
 4. Open **Titles and artists**, if it is there. Each song shows its title now, with what goes struck through, and the new
    one under it. The songs under **Sure** are ticked. The ones under **Please check** are not: tick those where the new title
    is right. Nothing is changed that you did not leave ticked. Esc or a tap beside the sheet keeps your ticks for when you
@@ -308,7 +308,7 @@ else, press Copy log on that row and paste it to the team.
 
 When something goes wrong, the log says why. Paste it to the team as it is.
 
-- **On both devices:** Settings, Tools, **Copy log**. The log is now on the clipboard, with the app
+- **On both devices:** Settings, Log, **Copy log**. The log is now on the clipboard, with the app
   and device details on top; paste it into a message. **View log** next to it shows the log on
   screen.
 

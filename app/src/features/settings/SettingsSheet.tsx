@@ -1,13 +1,13 @@
 // The settings sheet: one component on every device, a bottom sheet on the phone and a centred
 // dialog on wider shells (the Sheet's own container query). It opens from actions.openSettings()
 // (the sidebar, the rail, the phone's header button) and with Ctrl+comma (registered here; the
-// general keyboard map lives elsewhere). Groups in DESIGN.md's order, each only with rows that work
-// today: Library, YouTube, Online lookups, Proton Drive (phone), Appearance, Tools, About, and the hidden
+// general keyboard map lives elsewhere). Chips on top go to a group (SettingsNav). Groups in DESIGN.md's order, each only
+// with rows that work today: Library, Song tools, YouTube, Online lookups, Proton Drive (phone), Appearance, Log, About, and the hidden
 // Developer section at the bottom (7 taps on the version row on the phone, Ctrl+Alt+Shift+D on the PC).
 //
 // Appearance shows "Show the queue beside the list" when the shell passes `queuePane` (Overlays.tsx
 // does, on a window wide and tall enough for the right pane); elsewhere the row is left out.
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { Button, Dropdown, Icon, SettingGroup, SettingRow, Sheet, SwitchRow, sheetMayOpen } from "../../design";
 import { useApp } from "../../app/context";
@@ -21,6 +21,7 @@ import { ProtonGroup } from "../sync/ProtonGroup";
 import { EnrichRow } from "../enrich/EnrichRow";
 import { LibraryGroup } from "./LibraryGroup";
 import { LookupsGroup } from "./LookupsGroup";
+import { SettingsNav } from "./SettingsNav";
 import "./settings.css";
 
 export interface QueuePaneSetting {
@@ -53,7 +54,7 @@ function useSettingsShortcut(setOpen: (open: boolean) => void) {
 function AppearanceGroup({ queuePane }: { queuePane?: QueuePaneSetting }) {
   const { prefs } = useApp();
   return (
-    <SettingGroup title="Appearance">
+    <SettingGroup title="Appearance" icon="settings">
       <SettingRow label="Text size" help="Every screen, on this device">
         <Dropdown label="Text size" options={SCALE_OPTIONS} value={String(prefs.textScale)} onChange={(v) => prefs.setTextScale(Number(v))} />
       </SettingRow>
@@ -62,10 +63,25 @@ function AppearanceGroup({ queuePane }: { queuePane?: QueuePaneSetting }) {
   );
 }
 
-function ToolsGroup({ onViewLog }: { onViewLog: () => void }) {
-  const { log, lib, clean } = useApp();
+function SongToolsGroup() {
+  const { lib, clean } = useApp();
+  if (!lib.folder) return null;
   return (
-    <SettingGroup title="Tools">
+    <SettingGroup title="Song tools" icon="edit">
+      <SettingRow label="Clean up song files" help="Takes out extra data and fixes titles that came from a video. Looks first, asks before it changes anything.">
+        <Button small onClick={clean.openSheet}>
+          Open
+        </Button>
+      </SettingRow>
+      <EnrichRow />
+    </SettingGroup>
+  );
+}
+
+function LogGroup({ onViewLog }: { onViewLog: () => void }) {
+  const { log } = useApp();
+  return (
+    <SettingGroup title="Log" icon="log">
       <SettingRow label="Copy log" help="The log with the app and device details on top, for a bug report">
         <Button small icon="copy" onClick={() => void log.copyLog()}>
           Copy log
@@ -81,14 +97,6 @@ function ToolsGroup({ onViewLog }: { onViewLog: () => void }) {
           <Icon name="chevronRight" size={20} />
         </span>
       </button>
-      {lib.folder && (
-        <SettingRow label="Clean up song files" help="Takes out extra data and fixes titles that came from a video. Looks first, asks before it changes anything.">
-          <Button small onClick={clean.openSheet}>
-            Open
-          </Button>
-        </SettingRow>
-      )}
-      {lib.folder && <EnrichRow />}
     </SettingGroup>
   );
 }
@@ -96,7 +104,7 @@ function ToolsGroup({ onViewLog }: { onViewLog: () => void }) {
 function AboutGroup({ version }: { version: string }) {
   const { dev } = useApp();
   return (
-    <SettingGroup title="About">
+    <SettingGroup title="About" icon="info">
       {/* Seven taps on this row show or hide the developer section on the phone. */}
       <div className="SettingRow VersionRow" onClick={dev.onVersionTap}>
         <div className="SettingRow-text">
@@ -119,7 +127,7 @@ function DeveloperGroup() {
   if (!dev.devMode) return null;
   const switching = dev.devBusy === "fixture";
   return (
-    <SettingGroup title="Developer">
+    <SettingGroup title="Developer" icon="smart">
       <SwitchRow
         label="Test library"
         help={
@@ -153,6 +161,7 @@ export function SettingsSheet({ queuePane }: { queuePane?: QueuePaneSetting }) {
   const setOpen = phone.setMSettings;
   const [sub, setSub] = useState<"log" | "links" | null>(null);
   const [version, setVersion] = useState("");
+  const groups = useRef<HTMLDivElement>(null);
 
   useSettingsShortcut(setOpen);
 
@@ -171,14 +180,18 @@ export function SettingsSheet({ queuePane }: { queuePane?: QueuePaneSetting }) {
   return (
     <>
       <Sheet open={open} onClose={() => setOpen(false)} title="Settings" tall className="SettingsSheet">
-        <LibraryGroup />
-        <YouTubeGroup onShowLinks={() => setSub("links")} />
-        <LookupsGroup />
-        <ProtonGroup />
-        <AppearanceGroup queuePane={queuePane} />
-        <ToolsGroup onViewLog={() => setSub("log")} />
-        <AboutGroup version={version} />
-        <DeveloperGroup />
+        <SettingsNav box={groups} />
+        <div className="SettingsGroups" ref={groups}>
+          <LibraryGroup />
+          <SongToolsGroup />
+          <YouTubeGroup onShowLinks={() => setSub("links")} />
+          <LookupsGroup />
+          <ProtonGroup />
+          <AppearanceGroup queuePane={queuePane} />
+          <LogGroup onViewLog={() => setSub("log")} />
+          <AboutGroup version={version} />
+          <DeveloperGroup />
+        </div>
       </Sheet>
       {open && sub === "log" && <LogSheet onClose={() => setSub(null)} />}
       {open && sub === "links" && <LinksWaitingSheet onClose={() => setSub(null)} />}
