@@ -382,6 +382,12 @@ step("https youtube robots", lambda: urllib.request.urlopen("https://www.youtube
     }
   }
 
+  /** Called by the Rust side only (src/mobile.rs). */
+  @Command
+  fun vpnState(invoke: Invoke) {
+    invoke.resolve(JSObject().apply { put("vpn", Vpn.state(activity.applicationContext)) })
+  }
+
   // ---------- Proton Drive via rclone ----------
 
   private fun rcloneLine(kind: String, line: String) {

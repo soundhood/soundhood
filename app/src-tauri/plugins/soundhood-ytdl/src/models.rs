@@ -84,6 +84,13 @@ pub(crate) struct LookArgs {
   pub words: Vec<String>,
 }
 
+/// What Kotlin's `vpnState` resolves.
+#[cfg(mobile)]
+#[derive(Debug, Clone, Deserialize)]
+pub(crate) struct VpnState {
+  pub vpn: String,
+}
+
 /// Kotlin's `keepScreenOn`.
 #[cfg(mobile)]
 #[derive(Debug, Clone, Serialize)]

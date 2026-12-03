@@ -103,6 +103,11 @@ impl<R: Runtime> Ytdl<R> {
   pub fn update(&self) -> crate::Result<UpdateResult> {
     self.0.run_mobile_plugin("ytdlpUpdate", ()).map_err(Into::into)
   }
+  /// "on", "off" or "unknown": whether the app's traffic goes through a VPN now, as Android says. Blocks shortly.
+  pub fn vpn_state(&self) -> String {
+    let said = self.0.run_mobile_plugin::<VpnState>("vpnState", ());
+    said.map(|s| s.vpn).unwrap_or_else(|_| "unknown".into())
+  }
   /// Keeps the screen on while the app is on it, or lets it turn off again. For long work that Android
   /// would put to sleep with the screen. Blocks until Android did it: never on its main thread. Work that
   /// goes on without it is only slower, so a refusal is no error.

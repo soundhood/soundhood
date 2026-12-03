@@ -5,6 +5,9 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
     <uses-permission android:name="android.permission.INTERNET" />
 
+    <!-- Whether a VPN is on, after YouTube refused a download (Vpn.kt). Android asks the user nothing for it. -->
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+
     <!-- The library is a real folder tree the user owns (default /storage/emulated/0/Music): Rust reads
          and writes it directly (m3u8 playlists included), yt-dlp lands files in it, rclone syncs it.
          On Android 11+ that needs "All files access", which MainActivity asks for. -->

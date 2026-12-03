@@ -35,6 +35,23 @@ pub async fn ytdlp_download_audio(app: AppHandle, args: YtDlpArgs) -> Result<(),
   desktop::start(app, args)
 }
 
+/// The full path of the downloader in use, for a VPN that is told to leave it out ("Why?" at a refusal). Shown only.
+#[cfg(desktop)]
+#[tauri::command]
+pub async fn downloader_path(app: AppHandle) -> Result<String, String> {
+  use tauri::Manager;
+  let home = crate::state::home_dir(&app);
+  let sidecars = crate::sidecar::resolve(app.path().app_data_dir().ok().as_deref(), home.as_deref())?;
+  Ok(sidecars.ytdlp.path.to_string_lossy().into_owned())
+}
+
+/// On the phone it is the app itself that the VPN leaves out.
+#[cfg(mobile)]
+#[tauri::command]
+pub async fn downloader_path(_app: AppHandle) -> Result<String, String> {
+  Err("The phone's downloader is inside the app.".into())
+}
+
 /// A target folder is a single folder NAME under the library root, never a path.
 #[cfg_attr(mobile, allow(dead_code))]
 fn sanitize_folder_name(raw: &str) -> Result<String, String> {
