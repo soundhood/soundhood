@@ -9,6 +9,7 @@ phase's number, and only Phase 7 sets 1.0.0 ([DEV](docs/DEV.md#versions-and-rele
 
 | Version | Phase | Tagged |
 |---|---|---|
+| 0.3.6 | playlist covers, folder picker on the phone, Check Proton Drive | not tagged yet |
 | 0.3.5 | fix in Enrich songs | not tagged yet |
 | 0.3.4 | Enrich songs, after Phase 1 | not tagged yet |
 | 0.3.3 | first round of owner requests, after Phase 1 | not tagged yet |
@@ -20,6 +21,32 @@ phase's number, and only Phase 7 sets 1.0.0 ([DEV](docs/DEV.md#versions-and-rele
 | 0.1.0 | the app before the rebuild | never tagged |
 
 ## [Unreleased]
+
+## [0.3.6]
+
+### Added
+
+- Playlist covers: give a playlist a picture of your own. Choose one from the device, take one with the phone's camera, pick the cover of any song, or go back to the default mix. "Change cover" is in a playlist's menu, on the PC and the phone. A picture that is not square can be moved until the right part shows. The copy that is kept is small and does not hold where and when a photo was taken; the original is never changed. Each change can be undone.
+- Phone: the music folder is chosen with Android's folder picker, in Settings and in the first-launch setup. "Type the path instead" is there for the folders Android does not let you pick (the top of the storage, the Download folder).
+- Phone: Settings, Proton Drive has **Check Proton Drive**. It looks at the list of your files on Proton Drive, compares it with the phone and says what is on both, on one side only, or different. It copies and changes nothing.
+- PC: a click on the cover, the title or the artist in the player bar opens Playing, and closes it again.
+
+### Changed
+
+- Phone: the old sync is switched off. Sync now, Get new and Send new are gone, and nothing is copied to or from Proton Drive until sync is rebuilt. Your music stays as it is on both sides.
+- A new music folder is read before it takes the place of the old one. The folder line says "Reading" meanwhile. Choosing the folder already in use only reads it again and leaves the open list open.
+- The PC refuses a music folder whose name ends with a space, as the phone does, and says why.
+- The running download's message waits while a list, a menu, or a sheet with buttons at its foot is open, so that it covers none of their buttons. It is back afterwards.
+- An undo of playlists that failed or was cut off half way can be run again for the rest. Deleting a playlist and undoing it brings its cover back; a new playlist of an old name starts with the mix.
+- Enrich songs: the progress line says it counts the songs to look up.
+- Enrich new downloads: a new song always gets its year and album on the phone too.
+- Phone: when Proton no longer takes the saved login, Settings shows the login again instead of "connected".
+
+### Fixed
+
+- A music folder that cannot be read (a typing mistake, a card that is out) is no longer saved, and the songs stay. The app says so.
+- A slow read (at the start, after a download, after an undo) that ends after another folder was chosen no longer shows the old folder's songs.
+- A long folder name wraps instead of running off the screen.
 
 ## [0.3.5]
 

@@ -209,4 +209,25 @@ For the first try, copy a few songs to a folder of their own and open that folde
     27 and 28 too.
     *Expected:* the lookup ends at once; without internet a plain message says so and nothing is changed.
 
+## 0.3.6: covers, the folder picker, Check Proton Drive
+
+32. **Playlist covers.** PC: a playlist's menu, Change cover, Choose a picture, drag it, Save; then Undo. Phone:
+    choose an upright photo; then Take a picture; then Pick a song's cover with a search. Delete a playlist that
+    has a cover, Undo. Open the phone's gallery.
+    *Expected:* the cover shows on the card and in the sidebar, Undo brings the mix or the cover before. The
+    camera opens, not the file list, and no permission is asked. The gallery shows no playlist cover.
+
+33. **The music folder on the phone.** Settings, Library, Change; press Back. Change again, choose your music
+    folder, Use this folder. Then Type the path instead, with a folder that does not exist.
+    *Expected:* Android's picker opens at your folder; Back changes nothing. After choosing, "Reading" and then
+    your songs. A wrong path says so, and your folder and songs stay. A folder of Proton Drive is refused.
+
+34. **Check Proton Drive.** Good Wi-Fi, VPN off. Settings, Proton Drive, Check; keep the app open. Read the first
+    line, press Copy result and send it. Check again and press Cancel. Last: Wi-Fi and mobile data off, Check.
+    *Expected:* Sync now, Get new and Send new are gone. The check counts your files and changes nothing; Cancel
+    stops it within about 10 seconds. Without internet it says so within half a minute and stays logged in.
+
+35. **The player bar (PC).** Click the cover, then the title, in the bottom left corner.
+    *Expected:* Playing opens, and closes with the next click. A double click only opens it.
+
 When a test fails, open Settings, Tools, **Copy log** on that device and send the log with the test number.

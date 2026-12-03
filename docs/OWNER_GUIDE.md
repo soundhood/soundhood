@@ -141,8 +141,8 @@ Good to know, on the phone:
 
 ## Change a playlist's cover
 
-A playlist shows a mix of its songs' covers. You can give it a picture of your own, on the phone and on the PC, and it
-shows on both after the next sync.
+A playlist shows a mix of its songs' covers. You can give it a picture of your own, on the phone and on the PC. Sync on
+the phone is off for now, so set it on each device; later it will travel by itself.
 
 1. Open the playlist's menu (the three dots on its card, or at the top of its list) and choose **Change cover**.
 2. Choose one of these:

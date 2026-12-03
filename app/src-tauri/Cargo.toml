@@ -1,6 +1,6 @@
 [package]
 name = "soundhood"
-version = "0.3.5"
+version = "0.3.6"
 description = "Soundhood: local-first music player + downloader"
 authors = ["Soundhood contributors"]
 edition.workspace = true
