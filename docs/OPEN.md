@@ -86,7 +86,6 @@ Owner tests are described in [OWNER_TESTS](OWNER_TESTS.md).
 | Playlist covers on real devices: camera, gallery, TalkBack (owner test 32) | tried in the mocked app only | yes | 2026-12-03 |
 | Two devices that change the same playlist's cover before a sync | the later one wins by each device's clock | no | 2026-12-03 |
 | HEIC pictures and photos over 80 million pixels cannot be used as a cover | the web view cannot read the first, and the second need too much memory; the app says so | no | 2026-12-03 |
-| Android's Back on a real phone, with Android's own swipe picture (owner test 49) | tried in the mocked app only | yes | 2026-12-04 |
 | After the phone's font size or display size is changed while the app is open, Back leaves the app until it is started again | Android builds the app's screen anew and Tauri listens on the old one; found by reading the code | no | 2026-12-04 |
 | Back while song files are cleaned up or enriched stops the work after the song it is at | as the sheet's own Stop and its swipe down; a report follows | no | 2026-12-04 |
 | The short messages with Undo (4 s) still lie over sheets and menus | as before | no | 2026-12-03 |
