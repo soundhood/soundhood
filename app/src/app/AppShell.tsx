@@ -9,6 +9,7 @@ import { NowBar, NowMini } from "../features/player/PlayerSurfaces";
 import { QueueUiProvider, useQueueUi } from "../features/queue/QueueUi";
 import { QueueOverlays, QueuePane } from "../features/queue/QueueView";
 import { useCover } from "../hooks/useCovers";
+import { useBack } from "../hooks/useBack";
 import type { TopTab } from "../hooks/useNavigation";
 import { useShellPrefs } from "../hooks/useShellPrefs";
 import { useScreenFocus } from "../design/lib/useFocusReturn";
@@ -82,7 +83,8 @@ export function AppShell(props: AppShellProps) {
 }
 
 function ShellView({ picker, closePicker, rightPane }: AppShellProps) {
-  const { player, nav } = useApp();
+  const { isMobile, player, nav } = useApp();
+  useBack(isMobile, nav.back);
   const queue = useQueueUi();
   // The queue in the right pane where the shell has room for it and the user opened it.
   const right = rightPane ?? (queue.paneFits && queue.paneOpen ? <QueuePane /> : null);

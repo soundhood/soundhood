@@ -4,8 +4,8 @@
 // with bottom tabs and Back, the desktop with the sidebar.
 //
 // The open list is the library's view (useLibrary: plView, artistView, playlist), so the songs shown
-// are the songs the player steps through, as before the rebuild. Opening a list sets that view;
-// going back keeps it (the music keeps playing from it). When the library stops showing the open list
+// are the songs the player steps through, as before the rebuild. Opening a list sets that view, and so does going
+// back to one; going back to a tab or a search keeps it (the music keeps playing from it). When the library stops showing the open list
 // (its playlist was deleted, another library was loaded) the list closes. When an artist's songs get another artist (a
 // clean-up that takes a channel's name out, its undo), the list goes along with them.
 //
@@ -13,11 +13,15 @@
 // kept until another song is started; it names the source on the Playing screen and marks the
 // playing playlist.
 //
+// Back goes to the page the user came from (navHistory.ts): the Back arrow of a list and Android's swipe
+// (useBack.ts) do the same. With no such page a list goes to its tab, and a tab's screen stays.
+//
 // Search: with no list open, text in the field shows the Search screen. With a list open, the same
 // field filters that list (the library's query), and so do the genres chosen in its Genre list; leaving
 // the list clears both. Opening a result remembers the search, and Back returns to it.
 import { useEffect, useRef, useState } from "react";
 import { splitArtists } from "../lib/tracks";
+import { createNavHistory, samePlace, type Place } from "./navHistory";
 import type { Library } from "./useLibrary";
 
 export type TopTab = "playlists" | "artists" | "folders";
@@ -72,6 +76,23 @@ export function useNavigation({ lib, hasTrack, onListChange }: NavigationArgs) {
   // The search the open list was reached from (its text and the tab under it), restored by Back.
   const [returnTo, setReturnTo] = useState<{ query: string; tab: TopTab } | null>(null);
   const [source, setSource] = useState<Detail | null>(null);
+  const [history] = useState(createNavHistory);
+
+  /** Where the user is; a list's own search is left with it. */
+  const here = (): Place => ({ tab, detail, query: detail ? "" : query, returnTo, playing });
+  /** The list is still there (`here` may be about one that was renamed or deleted since). */
+  function exists({ detail: d }: Place): boolean {
+    switch (d?.kind) {
+      case "playlist":
+        return lib.playlistFiles.some((p) => p.name === d.name);
+      case "artist":
+        return lib.artists.some((a) => a.name === d.name);
+      case "folder":
+        return lib.folders.includes(d.name);
+      default:
+        return true;
+    }
+  }
 
   /** Points the library's view at `d` (what the list shows and what the player steps through). */
   function showInLibrary(d: Detail) {
@@ -85,23 +106,41 @@ export function useNavigation({ lib, hasTrack, onListChange }: NavigationArgs) {
   }
 
   function openDetail(d: Detail) {
-    showInLibrary(d);
+    const from = detail ? returnTo : query.trim() ? { query, tab } : null;
+    const to: Place = { tab: TAB_OF[d.kind], detail: d, query: "", returnTo: from, playing: false };
+    history.go(here(), to);
+    show(to);
+  }
+
+  /** Puts the app at `p`. */
+  function show(p: Place) {
+    if (p.detail) showInLibrary(p.detail);
     lib.clearFilters();
-    if (!detail) setReturnTo(query.trim() ? { query, tab } : null);
-    setQueryText("");
-    setDetail(d);
-    setTab(TAB_OF[d.kind]);
-    setPlaying(false);
+    setReturnTo(p.returnTo);
+    setQueryText(p.query);
+    setDetail(p.detail);
+    setTab(p.tab);
+    setPlaying(p.playing && hasTrack);
     onListChange();
   }
 
-  function back() {
-    lib.clearFilters();
-    setQueryText(returnTo?.query ?? "");
-    if (returnTo) setTab(returnTo.tab);
-    setReturnTo(null);
-    setDetail(null);
-    onListChange();
+  /** The page before; false when there is none (a tab's own screen with nothing to come back to). */
+  function back(): boolean {
+    if (playing) {
+      setPlaying(false);
+      return true;
+    }
+    if (!detail && query.trim()) {
+      setQueryText("");
+      return true;
+    }
+    // With the player emptied, Playing over this page would be this page.
+    const asShown = (p: Place) => ({ ...p, playing: p.playing && hasTrack });
+    const before = history.back(here(), (p) => exists(p) && !samePlace(asShown(p), here()));
+    if (before) show(before);
+    else if (detail) show({ tab: returnTo?.tab ?? tab, detail: null, query: returnTo?.query ?? "", returnTo: null, playing: false });
+    else return false;
+    return true;
   }
 
   /**
@@ -117,6 +156,10 @@ export function useNavigation({ lib, hasTrack, onListChange }: NavigationArgs) {
       setPlaying(false);
       return;
     }
+    const to: Place = { tab: id, detail: null, query: "", returnTo: null, playing: false };
+    // The open tab again leaves its list or its search: those are closed, not gone from.
+    if (id === tab && !playing) history.up(to);
+    else history.go(here(), to);
     if (detail || query) lib.clearFilters();
     setTab(id);
     setDetail(null);

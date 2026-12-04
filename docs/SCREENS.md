@@ -55,6 +55,14 @@ line. On the right the [equalizer](#equalizer) button, the queue button, mute an
 the button that opens or closes Playing while a song is loaded. On a tablet the times, the volume and Add to playlist are
 left out. Play with nothing loaded starts the queue, or else the list on screen.
 
+## Back on the phone
+
+The swipe from the edge of the screen (Android's Back) takes one step: it closes an open list or menu, else the sheet on
+top (as its close button does), else the lyrics in Playing, else Playing, else Select mode, else it clears a search on a
+tab, else it goes to the page before, as the Back arrow of a list does. Each page comes once, and a list that is gone is
+left out. The open tab pressed again closes what was opened in it. With nothing left the app leaves the screen and the music
+plays on. In the first-launch setup it does that at once. The keyboard closes first (Android does that itself).
+
 ## Playlists
 
 A card per playlist file: the cover you chose for it ([Playlist cover](#playlist-cover)), else the default
@@ -82,7 +90,8 @@ quick.
 A playlist, an artist, a folder or All songs, opened from its screen, the sidebar, a search result or
 a song's "Go to artist".
 
-**Header.** Back (narrower shells; the desktop moves on from the sidebar), the title, "N songs,
+**Header.** Back (narrower shells; the desktop moves on from the sidebar; it goes to the page you came from, see
+[Back](#back-on-the-phone)), the title, "N songs,
 length" (of the songs shown, so it follows the genres; "N found" while the search field filters it), and
 "Test library" while the test library is shown. A playlist has a "more" menu with Change cover and
 Delete playlist; the phone also has the gear. Under the header: **Play**, **Shuffle** and **Select**, then the **Genre** list

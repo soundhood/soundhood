@@ -502,6 +502,15 @@ step("https youtube robots", lambda: urllib.request.urlopen("https://www.youtube
     invoke.resolve(JSObject().apply { put("ok", true) })
   }
 
+  /** Back with nothing left to go back to: the app leaves the screen and is not ended, so the music plays on. */
+  @Command
+  fun leaveApp(invoke: Invoke) {
+    activity.runOnUiThread {
+      activity.moveTaskToBack(true)
+      invoke.resolve(JSObject().apply { put("ok", true) })
+    }
+  }
+
   /** The player started, paused, ended or moved within a song (PlaybackService). */
   @Command
   fun playback(invoke: Invoke) {

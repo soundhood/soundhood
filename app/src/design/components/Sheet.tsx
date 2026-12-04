@@ -82,7 +82,11 @@ function SheetPanel({
   const panel = useRef<HTMLElement>(null);
   const swipe = useSwipe({ axis: "down", onSwipe: onClose });
   const last = useRef<HTMLElement>(null);
-  const [self] = useState<OpenSheet>(() => ({ panel, last }));
+  const closing = useRef(onClose);
+  useLayoutEffect(() => {
+    closing.current = onClose;
+  });
+  const [self] = useState<OpenSheet>(() => ({ panel, last, close: () => closing.current() }));
   const layer = Math.min(
     useSyncExternalStore(openSheets.subscribe, () => openSheets.layer(self)),
     MAX_LAYER,

@@ -10,9 +10,10 @@ import { createSheetStack } from "./sheetStack";
 
 /**
  * An open sheet, as the stack holds it: its panel, where the focus goes when the one above closes,
- * and what last had the focus inside it, where the focus goes back when something took it away.
+ * what last had the focus inside it, where the focus goes back when something took it away, and what
+ * its close button does.
  */
-export type OpenSheet = { panel: RefObject<HTMLElement | null>; last: RefObject<HTMLElement | null> };
+export type OpenSheet = { panel: RefObject<HTMLElement | null>; last: RefObject<HTMLElement | null>; close: () => void };
 
 /** Every open sheet in the app, oldest first. */
 export const openSheets = createSheetStack<OpenSheet>();
@@ -80,6 +81,24 @@ export function topLayer(): HTMLElement | null {
   const setup = setupDialog();
   if (popover?.panel.current && (!setup || popoverIn(setup, popover))) return popover.panel.current;
   return setup ?? topSheet();
+}
+
+/**
+ * Closes what is on top, as Esc does: the open list or menu, else the sheet on top. "setup": the first-launch setup is
+ * on top, which does not close; "none": nothing is open.
+ */
+export function closeTopLayer(): "closed" | "setup" | "none" {
+  const setup = setupDialog();
+  const popover = topPopover();
+  if (popover && (!setup || popoverIn(setup, popover))) {
+    popover.close(true);
+    return "closed";
+  }
+  if (setup) return "setup";
+  const sheet = openSheets.top();
+  if (!sheet) return "none";
+  sheet.close();
+  return "closed";
 }
 
 /** True when a key heard on the window must leave `el` alone: something is open over it. */

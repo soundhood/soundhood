@@ -293,4 +293,12 @@ For the first try, copy a few songs to a folder of their own and open that folde
     lock screen. Another time wait an hour, and press your headphones' button.
     *Expected:* the controls are still there, and the song goes on with sound.
 
+## 0.3.11: the swipe back
+
+49. **The swipe back on the phone.** Playlists, a playlist, a song's three dots, Go to artist: swipe from the edge of the
+    screen until you are back on Playlists. The same from Artists and Folders. Open Playing, its lyrics, Settings, a menu, Select,
+    a search with the keyboard open, and swipe back each time. Swipe once more on Playlists while music plays.
+    *Expected:* each swipe goes back one step and never leaves the app before Playlists; there the home screen comes, the
+    music plays on, and the app is as you left it when you open it again.
+
 When a test fails, open Settings, Log, **Copy log** on that device and send the log with the test number.

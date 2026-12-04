@@ -222,6 +222,23 @@ pub(crate) async fn playback<R: Runtime>(app: AppHandle<R>, args: PlaybackArgs) 
   }
 }
 
+/// Back with nothing left to go back to: the app leaves the screen, as with the Home gesture. It is not ended, so the
+/// music plays on.
+#[command]
+pub(crate) async fn leave_app<R: Runtime>(app: AppHandle<R>) -> Result<()> {
+  #[cfg(mobile)]
+  {
+    run_kotlin::<R, (), serde_json::Value>(&app, "leaveApp", ())
+      .await
+      .map(|_| ())
+  }
+  #[cfg(desktop)]
+  {
+    let _ = app;
+    Ok(())
+  }
+}
+
 /// Android's own folder picker (the PC has the dialog plugin's). No worker waits while it is open: the
 /// user may take any time, and Android may end the app meanwhile.
 #[command]

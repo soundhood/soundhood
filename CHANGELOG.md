@@ -9,6 +9,7 @@ phase's number, and only Phase 7 sets 1.0.0 ([DEV](docs/DEV.md#versions-and-rele
 
 | Version | Phase | Tagged |
 |---|---|---|
+| 0.3.11 | Back on the phone goes to the page before | not tagged yet |
 | 0.3.10 | the equalizer in the playing song's menu, longer lock screen controls on the phone | not tagged yet |
 | 0.3.9 | an equalizer | not tagged yet |
 | 0.3.8 | downloads that YouTube refuses wait and go on by themselves, a clearer Settings | not tagged yet |
@@ -25,6 +26,13 @@ phase's number, and only Phase 7 sets 1.0.0 ([DEV](docs/DEV.md#versions-and-rele
 | 0.1.0 | the app before the rebuild | never tagged |
 
 ## [Unreleased]
+
+## [0.3.11]
+
+### Changed
+
+- Phone: the swipe from the edge of the screen (Android's Back) goes back one step instead of leaving the app. It closes a menu, a sheet, the lyrics, Playing or Select mode, clears a search, and then goes to the page before. On the first page, with nothing left to go back to, the app leaves the screen and the music plays on.
+- The Back arrow of a list goes to the page you came from: from an artist reached by Go to artist, back to the playlist.
 
 ## [0.3.10]
 

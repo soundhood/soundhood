@@ -31,13 +31,15 @@ Undo, the log, or nowhere (progress words that have their own indicator).
 - `detail`: an open list of songs (`playlist`, `artist`, `folder` or `all`), opened from a tab, the
   sidebar, a search result or a row's "Go to artist". Opening one points the library's view
   (`useLibrary`: `plView`, `artistView`, `playlist`) at it, so the songs shown are the songs Next and
-  Previous step through, as before the rebuild. Back (narrower shells) closes it; the view stays, so
-  the music goes on. When the library stops showing it (its playlist deleted, another library) it
+  Previous step through, as before the rebuild. Back goes to the page before (see below). When the library stops showing it (its playlist deleted, another library) it
   closes by itself.
 - `playing`: the Playing screen over whatever is open. Closing it returns there.
 - `query`: the search field. With no list open, text shows the **Search** screen; with a list
   open, the same field filters that list (`lib.query`). Opening a search result remembers the
   search and its tab; Back returns to both.
+- Back (the arrow of a list on narrower shells, Android's swipe: `hooks/useBack.ts`) goes to the page the user came from
+  (`hooks/navHistory.ts`: each place once, lists that are gone left out), else from a list to its tab, where the view
+  stays, so the music goes on.
 - `source`: the list the playing song was started from ("Playing from", the aqua playlist).
 - `screen`: what `MainArea` shows, derived from the above.
 

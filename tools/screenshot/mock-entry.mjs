@@ -47,7 +47,8 @@ const FIXTURE_ROOT =
  * - `deleteRefused`: file names delete_track refuses ("file in use"); `writeTagsError`: the reason
  *   write_tags refuses with;
  * - `playback`: what the phone's playback service was told, oldest first;
- *   __soundhoodMock.pluginEvent("media", { action: "next" }) is a press on Android's media controls;
+ *   __soundhoodMock.pluginEvent("media", { action: "next" }) is a press on Android's media controls,
+ *   pluginEvent("back-button", {}) Android's Back; `left`: how often the app left the screen for it;
  * - `holdPhoneDownload`: the phone's download runs until `finishPhoneDownload()`; `cancels`: every
  *   cancel call; `pickFolder`: the folder the picker gives, null = closed (plugin:dialog|open on the PC,
  *   pick_folder on the phone); `pickRefused`: { why, typePath } the phone's pick_folder refuses with,
@@ -110,6 +111,7 @@ const mock = {
     },
   },
   listeners: [],
+  left: 0,
   pluginEvent: (event, payload) => mock.listeners.filter((l) => l.event === event).forEach((l) => l.handler.onmessage(payload)),
 };
 window.__soundhoodMock = mock;
@@ -492,9 +494,14 @@ function answer(cmd, args) {
     case "plugin:soundhood-ytdl|playback":
       mock.playback.push(structuredClone(args.args));
       return null;
+    case "plugin:soundhood-ytdl|leave_app":
+      mock.left++;
+      return null;
+    case "plugin:app|register_listener":
     case "plugin:soundhood-ytdl|register_listener":
       mock.listeners.push({ event: args.event, handler: args.handler });
       return null;
+    case "plugin:app|remove_listener":
     case "plugin:soundhood-ytdl|remove_listener":
       mock.listeners = mock.listeners.filter((l) => l.handler.id !== args.channelId);
       return null;

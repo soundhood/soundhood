@@ -19,6 +19,8 @@ import {
   type SelectAction,
 } from "../../design";
 import { useApp } from "../../app/context";
+import { onSecondPress } from "../../design/lib/secondPress";
+import { useBackStep } from "../../hooks/useBack";
 import type { Detail } from "../../hooks/useNavigation";
 import type { SortMode } from "../../lib/tracks";
 import { artistLabel } from "../artists/ArtistsScreen";
@@ -44,6 +46,7 @@ function SelectionBar({ detail }: { detail: Detail }) {
     sel.clear();
     phone.setMSelectMode(false);
   };
+  useBackStep(true, exit);
 
   // Most used first: a button each on the desktop.
   const main: SelectAction[] = [
@@ -153,7 +156,16 @@ export function TrackListScreen({ detail, scroller }: { detail: Detail; scroller
     <div className={cx("Screen", "TrackScreen", selecting && "is-selecting")}>
       <div className="Screen-head">
         <div className="Screen-back is-narrow-only">
-          <IconButton icon="back" label="Back" strong onClick={nav.back} />
+          <IconButton
+            icon="back"
+            label="Back"
+            strong
+            onClick={(e) => {
+              nav.back();
+              // The page before may have its own Back, or Playing's Close, in the same place.
+              onSecondPress(e.nativeEvent);
+            }}
+          />
         </div>
         <ScreenHeader
           title={title}

@@ -16,6 +16,7 @@ Soundhood's on-device downloader: start/cancel a yt-dlp download, read/update th
 - `allow-proton-logout`
 - `allow-playback`
 - `allow-pick-folder`
+- `allow-leave-app`
 - `allow-register-listener`
 - `allow-remove-listener`
 
@@ -76,6 +77,32 @@ Enables the download command without any pre-configured scope.
 <td>
 
 Denies the download command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`soundhood-ytdl:allow-leave-app`
+
+</td>
+<td>
+
+Enables the leave_app command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`soundhood-ytdl:deny-leave-app`
+
+</td>
+<td>
+
+Denies the leave_app command without any pre-configured scope.
 
 </td>
 </tr>

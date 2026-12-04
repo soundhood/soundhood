@@ -57,7 +57,8 @@ pub fn init<R: Runtime>() -> TauriPlugin<R> {
       commands::proton_check_stop,
       commands::proton_logout,
       commands::playback,
-      commands::pick_folder
+      commands::pick_folder,
+      commands::leave_app
     ])
     .setup(|app, api| {
       #[cfg(mobile)]

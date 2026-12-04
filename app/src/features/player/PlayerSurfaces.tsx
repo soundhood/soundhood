@@ -9,6 +9,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { FullPlayer, MenuButton, MiniPlayer, PlayerBar } from "../../design";
 import { useApp } from "../../app/context";
+import { useBackStep } from "../../hooks/useBack";
 import { libraryView, type Detail } from "../../hooks/useNavigation";
 import type { Track } from "../../lib/types";
 import { reducedMotion } from "../../design/lib/dom";
@@ -156,6 +157,9 @@ export function PlayingScreen() {
     setLeaving(true);
     done.current = window.setTimeout(() => nav.setPlaying(false), 400);
   };
+  // Where the lyrics have a place of their own there is no Lyrics button, and nothing to close.
+  const lyricsCover = () => !!lyrics && lyricsOpen && !!document.querySelector(".FullPlayer-lyricsButton")?.getClientRects().length;
+  useBackStep(true, () => (lyricsCover() ? setLyricsOpen(false) : close()));
 
   return (
     <FullPlayer
