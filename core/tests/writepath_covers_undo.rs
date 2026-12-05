@@ -5,6 +5,7 @@
 #[path = "writepath_support.rs"]
 mod support;
 
+#[cfg(windows)]
 use soundhood_core::api::Core;
 use soundhood_core::ingest::tagwrite::{apply, ApplyOptions};
 use soundhood_core::ingest::{undo, BatchReport, NewCover, Op};

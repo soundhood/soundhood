@@ -4,7 +4,7 @@
 use crate::error::{Error, Result};
 use crate::model::path_key;
 use rusqlite::{params, Connection, OptionalExtension};
-use std::path::{Path, PathBuf};
+use std::path::{Component, Path, PathBuf};
 
 /// The file inside the folder the caller gives.
 pub const CACHE_FILE: &str = "enrich-cache.sqlite";
@@ -140,22 +140,29 @@ fn is_inside(dir: &Path, root: &Path) -> bool {
 
 /// A path with links resolved as far as it exists, in comparison form.
 fn real_key(p: &Path) -> String {
-  let mut tail = Vec::new();
-  let mut head: PathBuf = std::path::absolute(p).unwrap_or_else(|_| p.to_path_buf());
-  let real = loop {
-    if let Ok(real) = head.canonicalize() {
-      break real;
-    }
-    match (head.file_name().map(|n| n.to_os_string()), head.parent()) {
-      (Some(name), Some(parent)) => {
-        tail.push(name);
-        head = parent.to_path_buf();
-      }
-      _ => break head,
-    }
-  };
-  let full = tail.iter().rev().fold(real, |p, name| p.join(name));
+  let full = resolve(&std::path::absolute(p).unwrap_or_else(|_| p.to_path_buf()));
   path_key(&full.to_string_lossy()).trim_end_matches('/').to_string()
+}
+
+/// Walks an absolute path from its root: links are resolved where it exists, and ".." goes up from where the walk really
+/// is, also out of a folder that does not exist yet (only Windows takes ".." out of an absolute path by itself).
+fn resolve(abs: &Path) -> PathBuf {
+  let mut real = PathBuf::new();
+  for part in abs.components() {
+    match part {
+      Component::CurDir => {}
+      Component::ParentDir => {
+        real.pop();
+      }
+      part => {
+        real.push(part);
+        if let Ok(there) = real.canonicalize() {
+          real = there;
+        }
+      }
+    }
+  }
+  real
 }
 
 #[cfg(test)]
@@ -184,6 +191,20 @@ mod tests {
       Cache::open(&tmp.path().join("Music data"), &root).is_ok(),
       "a longer name is not inside"
     );
+  }
+
+  /// The walk itself, which Windows' own handling of ".." hides in the test above.
+  #[test]
+  fn dots_are_followed_on_every_system() {
+    let tmp = tempfile::tempdir().unwrap();
+    let base = tmp.path().canonicalize().unwrap();
+    std::fs::create_dir_all(base.join("Music/Album")).unwrap();
+    let at = |rest: &str| resolve(&tmp.path().join(rest));
+    assert_eq!(at("other/../Music/x"), base.join("Music").join("x"));
+    assert_eq!(at("a/b/../../Music/Album"), base.join("Music").join("Album"));
+    assert_eq!(at("Music/Album/../../other"), base.join("other"));
+    assert_eq!(at("Music/./Album"), base.join("Music").join("Album"));
+    assert_eq!(at("Music/../Music data"), base.join("Music data"));
   }
 
   #[test]
