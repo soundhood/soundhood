@@ -1,0 +1,26 @@
+# Rebuilds the website (soundhood.app) when a release is published: the site reads the latest release
+# and its changelog while it is built. It only calls Netlify's build hook, kept in the secret
+# SITE_DEPLOY_HOOK; without that secret it does nothing and passes.
+name: Site
+
+on:
+  release:
+    types: [published]
+
+permissions: {}
+
+jobs:
+  rebuild:
+    name: rebuild the website
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - name: Call the build hook
+        env:
+          SITE_DEPLOY_HOOK: ${{ secrets.SITE_DEPLOY_HOOK }}
+        run: |
+          if [ -z "$SITE_DEPLOY_HOOK" ]; then
+            echo "SITE_DEPLOY_HOOK is not set: the website is not rebuilt"
+            exit 0
+          fi
+          curl --fail --silent --show-error --max-time 60 --retry 3 --output /dev/null -X POST -d '{}' "$SITE_DEPLOY_HOOK"

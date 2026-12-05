@@ -1,0 +1,51 @@
+name: Report a bug
+description: Something does not work as it should.
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thank you. This page is public, so please leave out passwords and anything private.
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened?
+      description: What you did, what you saw, and what you expected instead.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: How can we see it too?
+      placeholder: |
+        1. Open a playlist
+        2. Double click a song
+        3. ...
+  - type: dropdown
+    id: device
+    attributes:
+      label: Where?
+      options:
+        - Windows
+        - Android
+        - Linux
+    validations:
+      required: true
+  - type: input
+    id: system
+    attributes:
+      label: Which device and system?
+      placeholder: Windows 11, or the phone and its Android version
+  - type: input
+    id: version
+    attributes:
+      label: Which version of Soundhood?
+      description: In Settings, About.
+    validations:
+      required: true
+  - type: textarea
+    id: log
+    attributes:
+      label: The log, if it helps
+      description: In Settings, Log, press Copy log and paste it here. It never holds your passwords or your cookie file, but it can name your songs and folders. Read it first.
+      render: text
