@@ -1,16 +1,21 @@
 //! The one write path (`tagwrite`), the per-device journal and undo.
 //! Zone: core-writepath. Contract: core/CONTRACT.md.
 //!
-//! Every change to a user file (audio files and `_Playlists/**/*.m3u8`) is an [`Op`] applied by
+//! Every change to a user file (audio files, `_Playlists/**/*.m3u8`, playlist covers) is an [`Op`] applied by
 //! [`tagwrite::apply`]: journal pre-image first, then the change, then a commit line. Undo replays a
 //! batch in reverse through the same mechanics.
 
-mod companions;
+mod back;
+mod clean;
+pub(crate) mod companions;
+mod cover;
 mod decode;
+mod enrich;
 pub mod fault;
 pub mod journal;
 mod recover;
 pub mod tagwrite;
+mod titles;
 pub mod undo;
 
 use crate::error::{Error, Result};
@@ -19,7 +24,19 @@ use crate::model::{DeviceId, RelPath, TagSet};
 use serde::{Deserialize, Serialize};
 use std::path::Path;
 
+pub use clean::{
+  clean_library, last_clean, scan_extras, CleanExample, CleanOptions, CleanReport, CleanScan, CleanedFile, KindCount,
+  KindsCount, NamedCount,
+};
+pub use enrich::{
+  enrich_songs, enrichments_taken_back, last_enrich, look_at_songs, upload_date, year_tag, EnrichOptions, EnrichReport,
+  EnrichedSong, GenreWrite, NewLyrics, SongChange, SongLook, SongsLook, TakenBack, YearTag, YearWrite, ENRICH_SOURCE,
+  LYRICS_FROM,
+};
 pub use tagwrite::ApplyOptions;
+pub use titles::{
+  correct_new_titles, new_titles, NewTitles, TitleChange, TitleProposal, TitledSong, DOWNLOAD_SOURCE, TITLES_SOURCE,
+};
 
 /// One line of the journal. A pre-image line (`committed: false`) is written before a user file is
 /// touched; a commit line with the same `id` (`committed: true`, after hashes) once it is in place.
@@ -51,7 +68,7 @@ pub struct JournalEntry {
   pub playlists_touched: Vec<PlaylistChange>,
   #[serde(default)]
   pub bin: Option<BinRecord>,
-  /// `"user"`, `"undo:<batch>"`, `"cleanup"`, ...
+  /// `"user"`, `"undo:<batch>"`, `"cleanup"`, `"enrich"`, `"titles"`, `"download"`, ...
   pub source: String,
   pub batch: String,
   /// Plain words for the UI, e.g. "Edited tags of Song - Artist.m4a".
@@ -63,10 +80,44 @@ pub struct JournalEntry {
   /// startup recovery finished it. Never an absolute path.
   #[serde(default, skip_serializing_if = "Option::is_none")]
   pub note: Option<String>,
+  /// A clean-up ([`Kind::Clean`]) and a corrected title: what was taken out of the file and how to put it back exactly.
+  /// On its ready line only; the fold keeps it from there.
+  #[serde(default, skip_serializing_if = "Option::is_none")]
+  pub removed: Option<Removed>,
+  /// A playlist's delete: the name of the cover file it had, or `"mix"` when it had none. Its undo puts that
+  /// cover back when another playlist of the name was made in between.
+  #[serde(default, skip_serializing_if = "Option::is_none")]
+  pub cover: Option<String>,
+}
+
+/// What a change took out of a file, on its ready line.
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
+pub struct Removed {
+  /// The items a clean-up took, in words.
+  pub items: Vec<crate::tags::Extra>,
+  /// The file as it was, built from the changed one: these pieces in order. The whole file's hash is
+  /// the entry's `file_hash_before`.
+  pub back: Vec<BackPiece>,
+  /// Where the removed bytes are when they are too many for a journal line: a file under
+  /// `_Soundhood/removed/<device>/`, by name.
+  #[serde(default, skip_serializing_if = "Option::is_none")]
+  pub stored: Option<String>,
+}
+
+/// One piece of a file being put back.
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
+#[serde(rename_all = "snake_case")]
+pub enum BackPiece {
+  /// This many bytes of the cleaned file, from this offset: `[offset, length]`.
+  Keep(u64, u64),
+  /// Removed bytes, base64.
+  Add(String),
+  /// Removed bytes from the stored file: `[offset, length]`.
+  Stored(u64, u64),
 }
 
 /// What an entry changed.
-#[derive(Serialize, Deserialize, Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Serialize, Deserialize, Clone, Copy, Debug, PartialEq, Eq, Hash)]
 #[serde(rename_all = "snake_case")]
 pub enum Kind {
   Tags,
@@ -80,6 +131,13 @@ pub enum Kind {
   Ingest,
   /// An orphaned temp file removed at startup.
   Cleanup,
+  /// Extras taken out of a song file ("Clean up song files"), or put back by its undo.
+  Clean,
+  /// A new lyrics file beside a song ("Enrich songs"); its undo is a [`Kind::Delete`].
+  Lyrics,
+  /// A new cover file of a playlist (`path_after`; `path_before` the one before it). Its undo is another one.
+  /// `playlists_touched` names the playlist, whose lines are not touched.
+  PlaylistCover,
 }
 
 /// One playlist rewritten by an entry. `before`/`after` are entry lists; `None` = file absent.
@@ -128,7 +186,30 @@ pub enum Op {
   PlaylistDelete {
     name: String,
   },
+  /// Into a new file; no other file is touched (`playlist::covers`).
+  PlaylistCover {
+    name: String,
+    cover: NewCover,
+  },
   PlaylistsFromFolders,
+}
+
+/// What a playlist's cover becomes.
+#[derive(Clone, PartialEq)]
+pub enum NewCover {
+  /// A JPEG within the limits of `playlist::covers`.
+  Picture(Vec<u8>),
+  /// The default: the first different covers of its songs.
+  Mix,
+}
+
+impl std::fmt::Debug for NewCover {
+  fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+    match self {
+      NewCover::Picture(bytes) => write!(f, "Picture({} bytes)", bytes.len()),
+      NewCover::Mix => f.write_str("Mix"),
+    }
+  }
 }
 
 /// The receipt of one batch through the write path; hosts show it, the UI offers Undo from it.
@@ -167,6 +248,9 @@ pub struct ChangeSummary {
   pub ts: i64,
   pub label: String,
   pub count: usize,
+  /// Another device made it (or this one, under an id it no longer has). Only [`last_clean`] looks there.
+  #[serde(skip_serializing_if = "std::ops::Not::not")]
+  pub other_device: bool,
 }
 
 /// Names the user types for a folder (a move target, a download folder) all go through here. A
@@ -251,11 +335,15 @@ pub(crate) fn message(e: &Error) -> String {
 /// The words of a report row for `e` on the file (or playlist) `path`: the error's own message,
 /// an I/O error in plain words, and no absolute path (see [`scrub`]).
 pub(crate) fn report_text(e: &Error, root: &Path, path: &str) -> String {
-  let text = match e {
+  scrub(&plain(e), root, path)
+}
+
+/// [`message`], with an I/O error in plain words.
+pub(crate) fn plain(e: &Error) -> String {
+  match e {
     Error::Io(io) => plain_io(io),
     other => message(other),
-  };
-  scrub(&text, root, path)
+  }
 }
 
 /// `e` with its message scrubbed (see [`scrub`]), same variant, so a host that shows a single op's
@@ -404,7 +492,7 @@ fn temp_name_len(text: &str, path: &str) -> Option<usize> {
 }
 
 /// An I/O error in plain words, without the OS error number.
-fn plain_io(e: &std::io::Error) -> String {
+pub(crate) fn plain_io(e: &std::io::Error) -> String {
   use std::io::ErrorKind as K;
   match e.kind() {
     K::NotFound => "it is not there any more".into(),
@@ -602,11 +690,13 @@ mod tests {
       label: "Created playlist A".into(),
       committed: false,
       note: None,
+      removed: None,
+      cover: None,
     };
     let json = serde_json::to_string(&e).unwrap();
     assert!(json.contains("\"kind\":\"playlist_create\""), "{json}");
     assert!(json.contains("\"path_before\":null"), "{json}");
-    assert!(!json.contains("note"), "{json}");
+    assert!(["note", "removed", "cover"].iter().all(|f| !json.contains(f)), "{json}");
     let back: JournalEntry = serde_json::from_str(&json).unwrap();
     assert_eq!(back, e);
   }

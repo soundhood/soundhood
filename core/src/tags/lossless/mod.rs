@@ -13,16 +13,23 @@
 //! - after the write, the file is parsed again and every untouched item, the container structure
 //!   and the audio bytes must equal the snapshot taken before (else `Error::Verify`).
 //!
+//! A field is edited only while Undo could bring its items back: the items the file holds for it must be the ones
+//! this writer would make of the value the app read from them (`Format::exact`), since that value is all the
+//! journal keeps. A year in a frame the app does not read, an album of another data type or a genre as a number is
+//! refused.
+//!
 //! The snapshots come from small parsers here (MP4 boxes, ID3v2 frames, FLAC blocks, Ogg pages),
 //! not from lofty, so a lofty parse that drops something cannot hide its own loss.
 
 mod bytes;
+pub(crate) mod clean;
 mod id3;
 mod mp4;
 mod vorbis;
 
 use crate::error::{Error, Result};
 use crate::model::TagSet;
+use bytes::Source;
 use lofty::config::{ParseOptions, WriteOptions};
 use lofty::file::FileType;
 use std::path::Path;
@@ -253,24 +260,79 @@ impl Format {
       Format::Mp4 => {
         let meta = mp4::parse(path)?;
         ensure_single(meta.several(&wanted))?;
+        ensure_exact(path, &wanted, |f, v| meta.exact(f, v))?;
         (meta.items(), mp4::write(path, &meta, wanted)?)
       }
       Format::Id3(host) => {
         let meta = id3::parse(path, host)?;
         ensure_single(meta.several(&wanted))?;
+        ensure_exact(path, &wanted, |f, v| meta.exact(f, v))?;
         (meta.items(), id3::write(path, &meta, wanted)?)
       }
       Format::Flac => {
         let meta = vorbis::parse_flac(path)?;
         ensure_single(meta.several(&wanted))?;
+        ensure_exact(path, &wanted, |f, v| meta.exact(f, v))?;
         (meta.items(), vorbis::write_flac(path, &meta, wanted)?)
       }
       Format::Ogg(codec) => {
         let meta = vorbis::parse_ogg(path, codec)?;
         ensure_single(meta.several(&wanted))?;
+        ensure_exact(path, &wanted, |f, v| meta.exact(f, v))?;
         (meta.items(), vorbis::write_ogg(path, &meta, codec, wanted)?)
       }
     })
+  }
+
+  /// Whether the items of each of `fields` are the ones the writer makes of the value the app read from them, so
+  /// that writing that value again brings them back. Reads the tag alone.
+  fn exact<const N: usize>(self, path: &Path, fields: [(Field, &str); N]) -> Result<[bool; N]> {
+    let src = Source::skim(path)?;
+    Ok(match self {
+      Format::Mp4 => {
+        let meta = mp4::parse_from(src)?;
+        fields.map(|(f, v)| meta.exact(f, v))
+      }
+      Format::Id3(host) => {
+        let meta = id3::parse_from(src, host)?;
+        fields.map(|(f, v)| meta.exact(f, v))
+      }
+      Format::Flac => {
+        let meta = vorbis::parse_flac_from(src)?;
+        fields.map(|(f, v)| meta.exact(f, v))
+      }
+      Format::Ogg(codec) => {
+        let meta = vorbis::parse_ogg_from(src, codec)?;
+        fields.map(|(f, v)| meta.exact(f, v))
+      }
+    })
+  }
+}
+
+/// Whether the year, the album and the genre of the file at `path` are held just as the app reads them (`read`). A
+/// file the tag writer does not change at all holds nothing it could lose.
+pub(super) fn found_fields_exact(path: &Path, read: &super::TagRead) -> Result<[bool; 3]> {
+  let fields = [
+    (Field::Year, read.year.as_str()),
+    (Field::Album, &read.album),
+    (Field::Genre, &read.genre),
+  ];
+  super::guarded(path, || match Format::of(path) {
+    Ok(format) => match format.exact(path, fields) {
+      Err(Error::Refused(_) | Error::Tag(_)) => Ok([true; 3]),
+      exact => exact,
+    },
+    Err(Error::Refused(_)) => Ok([true; 3]),
+    Err(e) => Err(e),
+  })
+}
+
+/// `held` is the text the writer would make of `value`. A year, an album and a genre must be it to the letter; around
+/// the other fields' text spaces may be lost, as the app has always trimmed them.
+fn same_text(f: Field, held: &str, value: &str) -> bool {
+  match f {
+    Field::Year | Field::Album | Field::Genre => held == value,
+    _ => held.trim() == value,
   }
 }
 
@@ -320,6 +382,27 @@ fn ensure_single(several: Option<Field>) -> Result<()> {
   match several {
     Some(f) => Err(Error::Refused(format!(
       "this file has several {} values; edit it in a tag editor so nothing is lost",
+      f.plain()
+    ))),
+    None => Ok(()),
+  }
+}
+
+/// Refuses an edit of a field whose items are not what the writer makes of the value read from them: the journal
+/// keeps that value, so undo could not bring the items back. Nothing is written.
+fn ensure_exact(path: &Path, wanted: &Wanted, exact: impl Fn(Field, &str) -> bool) -> Result<()> {
+  let r = super::read(path)?;
+  let read = [
+    (Field::Title, &r.title),
+    (Field::Artist, &r.artist),
+    (Field::Album, &r.album),
+    (Field::AlbumArtist, &r.album_artist),
+    (Field::Genre, &r.genre),
+    (Field::Year, &r.year),
+  ];
+  match read.iter().find(|(f, v)| wanted.touches(*f) && !exact(*f, v)) {
+    Some((f, _)) => Err(Error::Refused(format!(
+      "this file's {} is stored in a way that Undo could not put back exactly, so nothing was changed",
       f.plain()
     ))),
     None => Ok(()),

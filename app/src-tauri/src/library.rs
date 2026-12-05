@@ -9,6 +9,7 @@
 //! in <folder>") as the call's error; an op that was already in effect is success, as it was before
 //! the rebuild.
 
+use crate::clean::undo_progress;
 use crate::state::{emit_batch, emit_change, is_library_dir, reason, track_in_library, with_core};
 use serde::Deserialize;
 use soundhood_core::api::Core;
@@ -18,13 +19,16 @@ use soundhood_core::{PlaylistFile, Track};
 use std::path::PathBuf;
 use tauri::AppHandle;
 
-/// Refreshes the index from disk (only changed files are re-read) and returns the track list.
+/// Refreshes the index from disk (only changed files are re-read) and returns the track list. The
+/// details the list does not need are read in the background after it.
 #[tauri::command]
 pub async fn scan_music_folder(app: AppHandle, dir: String) -> Result<Vec<Track>, String> {
   if !is_library_dir(&dir) {
     return Err("Selected path is not a directory".into());
   }
-  with_core(&app, dir, |_, core| core.scan().map_err(reason)).await
+  let tracks = with_core(&app, dir.clone(), |_, core| core.scan().map_err(reason)).await?;
+  crate::details::start(&app, dir);
+  Ok(tracks)
 }
 
 /// Every playlist file in `_Playlists/`, sorted by name; none when the folder is missing.
@@ -245,6 +249,37 @@ pub async fn undo_last(app: AppHandle, library_dir: String) -> Result<BatchRepor
   .await
 }
 
+/// Undoes the change with this batch id (the `batch` of the report its own command sent), whether
+/// or not newer changes came after it. The report lists what was restored and what was refused (a
+/// file or playlist changed since); a change already undone, or not found, is refused as the error.
+#[tauri::command]
+pub async fn undo_batch(app: AppHandle, library_dir: String, batch: String) -> Result<BatchReport, String> {
+  with_core(&app, library_dir, move |app, core| {
+    undo_change(core, &batch, &undo_progress(app), |r| emit_batch(app, r))
+  })
+  .await
+}
+
+/// What an Undo says for a batch id the journal does not hold (the core's words carry the raw id).
+pub(crate) const NO_RECORD: &str = "no record of this change";
+
+/// `undo_batch`: like `undo_last`, its report is always sent, refusals and all. An unknown id is
+/// refused in plain words, never with the id itself. `progress` is called for a clean-up or an enrichment
+/// only.
+pub(crate) fn undo_change(
+  core: &Core,
+  batch: &str,
+  progress: &(dyn Fn(usize, usize) + Sync),
+  emit: impl FnOnce(&BatchReport),
+) -> Result<BatchReport, String> {
+  let report = core.undo_batch_with(batch, progress).map_err(|e| match e {
+    soundhood_core::Error::NotFound(_) => NO_RECORD.to_string(),
+    e => reason(e),
+  })?;
+  emit(&report);
+  Ok(report)
+}
+
 /// "Rebuild index": drops this device's index and rebuilds it from the files alone.
 #[tauri::command]
 pub async fn rebuild_index(app: AppHandle, library_dir: String) -> Result<RefreshReport, String> {
@@ -400,6 +435,67 @@ mod tests {
     let sent = Cell::new(None);
     create_playlist(&core, &playlist_args(&core, "Brand New", &[]), recorder(&sent)).unwrap();
     assert_eq!(sent.get(), Some(true));
+  }
+
+  #[test]
+  fn undo_batch_undoes_that_change_and_leaves_a_newer_one() {
+    let (_tmp, fixture, core) = library();
+    let t = fixture
+      .tracks
+      .iter()
+      .find(|t| !t.title.is_empty() && !t.artist.is_empty())
+      .unwrap();
+    let file = core.lib.root.join(&t.rel);
+    let title_now = |core: &Core| {
+      let tracks = core.scan().unwrap();
+      let track = tracks.iter().find(|x| Path::new(&x.path) == file.as_path()).unwrap();
+      track.title.clone()
+    };
+    // The tag edit's own report carries its batch id (the UI keeps it from the core:batch event).
+    let edit = std::cell::RefCell::new(None);
+    let args = WriteTagsArgs {
+      path: abs(&core, &t.rel),
+      library_dir: core.lib.root.to_string_lossy().into_owned(),
+      title: "Another Title".into(),
+      artist: t.artist.clone(),
+    };
+    write_tags_of(&core, &args, |r| *edit.borrow_mut() = Some(r.batch.clone())).unwrap();
+    let edit = edit.into_inner().expect("the tag edit sent its report");
+    assert_eq!(title_now(&core), "Another Title");
+    // A newer change on top: a playlist add.
+    let fav = fixture.playlists.iter().find(|p| p.name == "Favourites").unwrap();
+    let outsider = fixture
+      .tracks
+      .iter()
+      .find(|t| !fav.entries.iter().any(|e| e.eq_ignore_ascii_case(&t.rel)))
+      .unwrap();
+    let m3u8 = core.lib.root.join("_Playlists/Favourites.m3u8");
+    add_to_playlist(&core, &playlist_args(&core, "Favourites", &[&outsider.rel]), |_| {}).unwrap();
+    let added = bytes(&m3u8);
+    let newest = core.last_change().unwrap().unwrap().batch;
+    assert_ne!(newest, edit);
+
+    let sent = Cell::new(None);
+    let quiet = |_, _| panic!("only a clean-up counts");
+    let report = undo_change(&core, &edit, &quiet, recorder(&sent)).expect("an older change can be undone by its id");
+    assert_eq!(sent.get(), Some(true), "the undo's report goes to the UI");
+    assert_eq!(report.applied.len(), 1);
+    assert!(report.skipped.is_empty() && report.failed.is_empty());
+    assert_eq!(title_now(&core), t.title, "the tags are back");
+    assert_eq!(bytes(&m3u8), added, "the newer change is left as it is");
+    assert_eq!(core.last_change().unwrap().unwrap().batch, newest);
+
+    // Twice is refused with a plain reason, and so is an id the journal does not know.
+    let sent = Cell::new(None);
+    let err = undo_change(&core, &edit, &quiet, recorder(&sent)).unwrap_err();
+    assert_eq!(err, "this change was undone already");
+    assert_eq!(sent.get(), None);
+    // An id shaped like a real one (32 hex digits) that the journal does not hold: plain words only.
+    let unknown = "0123456789abcdef0123456789abcdef";
+    let err = undo_change(&core, unknown, &quiet, |_| panic!("nothing to send")).unwrap_err();
+    assert_eq!(err, NO_RECORD);
+    assert!(!err.contains(unknown));
+    assert_eq!(bytes(&m3u8), added);
   }
 
   #[test]

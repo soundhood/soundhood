@@ -33,6 +33,8 @@ thiserror = "2"
 lofty = "0.25.5"
 rusqlite = { version = "0.41", features = ["bundled"] }
 blake3 = "1.8"
+# Proton Drive keeps a SHA1 per file: only for comparing with that.
+sha1 = "0.11"
 unicode-normalization = "0.1.26"
 walkdir = "2.5"
 rayon = "1"

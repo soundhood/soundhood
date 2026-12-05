@@ -5,13 +5,13 @@ use crate::paths::tilde;
 use crate::state::{app_cache_dir, app_data_dir, home_dir, reason, Cores};
 use serde::Serialize;
 use soundhood_core::api::{Core, SelfTestReport};
-use soundhood_core::fixtures::{generate, FixtureSpec, MARKER};
+use soundhood_core::fixtures::{generate, FixtureSpec, MARKER, VERSION};
 use soundhood_core::Platform;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use tauri::{AppHandle, Manager};
 
-/// Folder under the app data dir that holds the generated fixture library.
-const FIXTURE_DIR: &str = "fixture-library";
+/// Folder under the app data dir that holds the generated fixture library, as the first version made it.
+const FIRST_FIXTURE_DIR: &str = "fixture-library";
 
 /// The answer of `dev_fixture_root`.
 #[derive(Serialize, Clone, Debug)]
@@ -20,27 +20,45 @@ pub struct FixtureRoot {
   pub root: String,
 }
 
-/// "Use fixture root": generates the fixture library under `<app data>/fixture-library` when it is
-/// not there yet and returns its path; `enable: false` returns "". The UI switches its library root
+/// "Use fixture root": generates the fixture library under `<app data>/fixture-library-<version>` when it
+/// is not there yet and returns its path; `enable: false` returns "". The UI switches its library root
 /// to the answer, so screenshots and device tests never show a real library.
 #[tauri::command]
 pub async fn dev_fixture_root(app: AppHandle, enable: bool) -> Result<FixtureRoot, String> {
   if !enable {
     return Ok(FixtureRoot { root: String::new() });
   }
-  let dest = app_data_dir(&app)?.join(FIXTURE_DIR);
+  let data_dir = app_data_dir(&app)?;
   tauri::async_runtime::spawn_blocking(move || {
-    // The marker is written first by `generate`, so a folder with it is a fixture library, even
-    // when the app has since added its own `_Soundhood/` bookkeeping to it.
-    if !dest.join(MARKER).is_file() {
-      generate(&dest, &FixtureSpec::default()).map_err(reason)?;
-    }
+    let root = fixture_root(&data_dir)?;
     Ok(FixtureRoot {
-      root: dest.to_string_lossy().into_owned(),
+      root: root.to_string_lossy().into_owned(),
     })
   })
   .await
   .map_err(|e| format!("internal error: {e}"))?
+}
+
+/// The fixture library of this version under `data_dir`, made when it is not there. A folder of its own
+/// per version: the index of an older one (with its dates) never meets it, and a file of the old one that
+/// is open holds nothing up. The old ones are removed, as far as they can be.
+fn fixture_root(data_dir: &Path) -> Result<PathBuf, String> {
+  let dir = |v: u32| match v {
+    1 => data_dir.join(FIRST_FIXTURE_DIR),
+    v => data_dir.join(format!("{FIRST_FIXTURE_DIR}-{v}")),
+  };
+  let dest = dir(VERSION);
+  // The marker is written first by `generate`, so a folder with it is a fixture library, even
+  // when the app has since added its own `_Soundhood/` bookkeeping to it.
+  if !dest.join(MARKER).is_file() {
+    generate(&dest, &FixtureSpec::default()).map_err(reason)?;
+  }
+  for old in (1..VERSION).map(dir) {
+    if old.join(MARKER).is_file() {
+      let _ = std::fs::remove_dir_all(old);
+    }
+  }
+  Ok(dest)
 }
 
 /// "Run self-test": the bundled fixture checks, run in a scratch folder under the app cache dir.
@@ -148,5 +166,26 @@ mod tests {
   #[test]
   fn the_plugin_knows_the_fixture_marker() {
     assert_eq!(tauri_plugin_soundhood_ytdl::FIXTURE_MARKER, MARKER);
+  }
+
+  #[test]
+  fn a_test_library_of_an_older_version_is_made_again() {
+    let tmp = tempfile::tempdir().unwrap();
+    let old = tmp.path().join(FIRST_FIXTURE_DIR);
+    std::fs::create_dir_all(&old).unwrap();
+    std::fs::write(old.join(MARKER), b"").unwrap();
+    std::fs::write(old.join("a.mp3"), b"").unwrap();
+    let root = fixture_root(tmp.path()).unwrap();
+    assert!(root.join(MARKER).is_file() && root.join("_Playlists").is_dir());
+    assert!(!old.exists());
+    // It stays as the owner left it, also when he changed something in it.
+    let mine = root.join("mine.txt");
+    std::fs::write(&mine, b"x").unwrap();
+    assert_eq!(fixture_root(tmp.path()).unwrap(), root);
+    assert!(mine.is_file());
+    // A folder of that name that the app did not make is not touched.
+    std::fs::create_dir_all(&old).unwrap();
+    fixture_root(tmp.path()).unwrap();
+    assert!(old.is_dir());
   }
 }

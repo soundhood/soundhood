@@ -192,8 +192,10 @@ impl Library {
 }
 
 /// The track shape the current UI consumes (`scan_music_folder`, `move_track`, `write_tags`).
-/// Unchanged in Phase 0: `path` is absolute, `name` the file name with extension, `playlist` the
-/// first-level folder or `"(root)"`, `duration_secs` snake_case on the wire.
+/// `path` is absolute, `name` the file name with extension, `playlist` the first-level folder or
+/// `"(root)"`, `duration_secs` and `added_at` snake_case on the wire. A reader that does not know the
+/// dates and the genres leaves them out, and a value written without them reads as 0, no year and no
+/// genre.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct Track {
   pub path: String,
@@ -202,6 +204,16 @@ pub struct Track {
   pub title: String,
   pub artist: String,
   pub duration_secs: u64,
+  /// When the song was added, unix seconds (`index::dates`).
+  #[serde(default)]
+  pub added_at: i64,
+  /// The year of its release date tag, if it has one.
+  #[serde(default)]
+  pub year: Option<i64>,
+  /// What it is listed under (`genres::listed_genres` of its tag); empty when that is nothing, and while the
+  /// file was not read yet.
+  #[serde(default)]
+  pub genres: Vec<String>,
 }
 
 /// The playlist shape the current UI consumes: entries are root-relative, forward slashes, in order.
@@ -209,6 +221,10 @@ pub struct Track {
 pub struct PlaylistFile {
   pub name: String,
   pub entries: Vec<String>,
+  /// The picture the user chose (`playlist::covers`), by its file name; none = the default mix. Only the api
+  /// facade fills it in.
+  #[serde(default, skip_serializing_if = "Option::is_none")]
+  pub cover: Option<String>,
 }
 
 /// Tag fields the write path can change. `None` = leave untouched; `Some("")` = clear the field.
@@ -254,6 +270,17 @@ mod tests {
     assert_ne!(nfd, nfc);
     assert_eq!(nfd.key(), nfc.key());
     assert_eq!(RelPath::new("A/B.MP3").unwrap().key(), "a/b.mp3");
+  }
+
+  #[test]
+  fn a_track_without_dates_and_genres_still_reads() {
+    let old = r#"{"path":"/m/a.mp3","name":"a.mp3","playlist":"(root)","title":"A","artist":"B","duration_secs":3}"#;
+    let t: Track = serde_json::from_str(old).unwrap();
+    assert_eq!((t.added_at, t.year), (0, None));
+    assert!(t.genres.is_empty());
+    let json = serde_json::to_value(&t).unwrap();
+    assert_eq!((json["added_at"].as_i64(), json["year"].is_null()), (Some(0), true));
+    assert_eq!(json["genres"], serde_json::json!([]));
   }
 
   #[test]

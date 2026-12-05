@@ -18,6 +18,9 @@ pub struct YtDlpArgs {
   /// A playlist link downloads every entry (the UI sets this for pure playlist URLs).
   #[serde(default)]
   playlist: bool,
+  /// The songs this link brought already (core `ytdlp::record`): they are left alone. None: no record is kept.
+  #[serde(default)]
+  done: Option<Vec<String>>,
 }
 
 /// The phone's download is the soundhood-ytdl plugin's `download`; this command is desktop-only.
@@ -33,6 +36,23 @@ pub async fn ytdlp_download_audio(_app: AppHandle, _args: YtDlpArgs) -> Result<(
 #[tauri::command]
 pub async fn ytdlp_download_audio(app: AppHandle, args: YtDlpArgs) -> Result<(), String> {
   desktop::start(app, args)
+}
+
+/// The full path of the downloader in use, for a VPN that is told to leave it out ("Why?" at a refusal). Shown only.
+#[cfg(desktop)]
+#[tauri::command]
+pub async fn downloader_path(app: AppHandle) -> Result<String, String> {
+  use tauri::Manager;
+  let home = crate::state::home_dir(&app);
+  let sidecars = crate::sidecar::resolve(app.path().app_data_dir().ok().as_deref(), home.as_deref())?;
+  Ok(sidecars.ytdlp.path.to_string_lossy().into_owned())
+}
+
+/// On the phone it is the app itself that the VPN leaves out.
+#[cfg(mobile)]
+#[tauri::command]
+pub async fn downloader_path(_app: AppHandle) -> Result<String, String> {
+  Err("The phone's downloader is inside the app.".into())
 }
 
 /// A target folder is a single folder NAME under the library root, never a path.
@@ -73,7 +93,9 @@ mod desktop {
   use crate::sidecar;
   use crate::state::{home_dir, reason};
   use soundhood_core::ytdlp::args::{build, DownloadArgs};
-  use std::path::{Path, PathBuf};
+  use soundhood_core::ytdlp::files::Claim;
+  use soundhood_core::ytdlp::record;
+  use std::path::PathBuf;
   use tauri::{AppHandle, Emitter, Manager};
   use tauri_plugin_shell::process::CommandEvent;
   use tauri_plugin_shell::ShellExt;
@@ -112,12 +134,14 @@ mod desktop {
       let _ = app.emit("ytdlp:stdout", "[soundhood] using cookies: <app config>/cookies.txt");
     }
 
+    let record = args.done.as_deref().and_then(|done| begin_record(&app, done));
     let argv = build(&DownloadArgs {
       url,
       playlist: args.playlist,
       deno: sidecars.deno.path.clone(),
       ffmpeg: sidecars.ffmpeg.as_ref().map(|f| f.path.clone()),
       cookies,
+      record: record.clone(),
       out_dir: out_dir.clone(),
     })
     .map_err(reason)?;
@@ -133,7 +157,8 @@ mod desktop {
       .args(argv)
       .current_dir(out_dir.clone());
 
-    let started = std::time::SystemTime::now();
+    // What is there before the helper starts: a song the app rewrites meanwhile is no file of this download.
+    let mut claim = Claim::begin(&out_dir).map_err(|e| format!("Failed to read folder {}: {e}", out_dir.display()))?;
     let (mut rx, _child) = cmd.spawn().map_err(|e| format!("Failed to spawn yt-dlp: {e}"))?;
 
     tauri::async_runtime::spawn(async move {
@@ -143,6 +168,7 @@ mod desktop {
       while let Some(event) = rx.recv().await {
         match event {
           CommandEvent::Stdout(line) => {
+            claim.line(&String::from_utf8_lossy(&line));
             let _ = app.emit("ytdlp:stdout", line_of(&line));
           }
           CommandEvent::Stderr(line) => {
@@ -150,14 +176,19 @@ mod desktop {
           }
           CommandEvent::Terminated(payload) => {
             let code = payload.code.unwrap_or(1);
-            // Tell the UI which files this download produced: the audio files in the target folder
-            // written since we started (no log parsing). Always before `ytdlp:done`.
-            if code == 0 {
-              let files: Vec<String> = audio_files_since(&out_dir, started)
-                .into_iter()
-                .map(|p| p.to_string_lossy().to_string())
-                .collect();
-              let _ = app.emit("ytdlp:files", files);
+            // Tell the UI which files this download produced: the new ones in the target folder, and those
+            // yt-dlp says it wrote over. Always before `ytdlp:done`, as is its record, also when it failed: a playlist link with one
+            // video that is gone ends with an error, and the other songs are there.
+            let files: Vec<String> = claim
+              .files()
+              .into_iter()
+              .map(|p| p.to_string_lossy().to_string())
+              .collect();
+            let _ = app.emit("ytdlp:files", files);
+            if let Some(record) = &record {
+              let text = std::fs::read_to_string(record).unwrap_or_default();
+              let _ = std::fs::remove_file(record);
+              let _ = app.emit("ytdlp:record", record::lines(&text));
             }
             let _ = app.emit("ytdlp:done", code);
           }
@@ -169,33 +200,13 @@ mod desktop {
     Ok(())
   }
 
-  /// Every audio file in `dir` written since `since` (a playlist link yields several), oldest first.
-  fn audio_files_since(dir: &Path, since: std::time::SystemTime) -> Vec<PathBuf> {
-    // A little slack for file-time granularity.
-    let floor = since.checked_sub(std::time::Duration::from_secs(5)).unwrap_or(since);
-    let mut found: Vec<(std::time::SystemTime, PathBuf)> = Vec::new();
-    let Ok(rd) = std::fs::read_dir(dir) else {
-      return Vec::new();
-    };
-    for e in rd.flatten() {
-      let p = e.path();
-      let is_audio = p
-        .file_name()
-        .map(|n| soundhood_core::fs::is_audio_file(&n.to_string_lossy()))
-        .unwrap_or(false);
-      if !p.is_file() || !is_audio {
-        continue;
-      }
-      let Ok(m) = e.metadata().and_then(|m| m.modified()) else {
-        continue;
-      };
-      if m < floor {
-        continue;
-      }
-      found.push((m, p));
-    }
-    found.sort_by(|a, b| a.0.cmp(&b.0));
-    found.into_iter().map(|(_, p)| p).collect()
+  /// The record's file, written for one download. Without it the download goes on as one with no record.
+  fn begin_record(app: &AppHandle, done: &[String]) -> Option<PathBuf> {
+    let dir = app.path().app_cache_dir().ok()?;
+    std::fs::create_dir_all(&dir).ok()?;
+    let file = dir.join(format!("download-record-{}.txt", std::process::id()));
+    std::fs::write(&file, record::text(done)).ok()?;
+    Some(file)
   }
 }
 

@@ -279,6 +279,8 @@ fn fake_entry(lib: &Library, id: &str, committed: bool) -> JournalEntry {
     label: "Edited tags of x.m4a".into(),
     committed,
     note: None,
+    removed: None,
+    cover: None,
   }
 }
 

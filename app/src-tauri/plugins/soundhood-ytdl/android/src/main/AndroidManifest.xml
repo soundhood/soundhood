@@ -5,6 +5,9 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
     <uses-permission android:name="android.permission.INTERNET" />
 
+    <!-- Whether a VPN is on, after YouTube refused a download (Vpn.kt). Android asks the user nothing for it. -->
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+
     <!-- The library is a real folder tree the user owns (default /storage/emulated/0/Music): Rust reads
          and writes it directly (m3u8 playlists included), yt-dlp lands files in it, rclone syncs it.
          On Android 11+ that needs "All files access", which MainActivity asks for. -->
@@ -13,15 +16,31 @@
     <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" android:maxSdkVersion="32" />
     <uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE" android:maxSdkVersion="29" />
 
-    <!-- Background work, declared ahead of the foreground services: downloads and sync here, playback
-         in the Phase 3 player plugin (the media-playback ones move there with it). -->
+    <!-- Background work: the playback service below, and the download and sync services to come (the
+         media-playback ones move to the Phase 3 player plugin). -->
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <uses-permission android:name="android.permission.WAKE_LOCK" />
 
+    <!-- "Take a picture" (a playlist's cover) opens the phone's camera app. Android 11 and later hide other apps
+         from one another: without this the web view finds no camera app and opens the file picker instead.
+         The CAMERA permission is not declared on purpose: with it, opening the camera app would need a grant. -->
+    <queries>
+        <intent>
+            <action android:name="android.media.action.IMAGE_CAPTURE" />
+        </intent>
+    </queries>
+
     <!-- youtubedl-android and rclone run python, ffmpeg and rclone as executables from the native
          library folder, so the .so files must be extracted at install time. The app's Gradle
          `useLegacyPackaging = true` (patch-android.py) is what stores them that way in the APK. -->
-    <application android:extractNativeLibs="true" />
+    <application android:extractNativeLibs="true">
+        <!-- Runs while music plays, so Android lets the next song start with the phone locked. -->
+        <service
+            android:name="com.mgmat.soundhood.ytdl.PlaybackService"
+            android:exported="false"
+            android:foregroundServiceType="mediaPlayback"
+            android:stopWithTask="false" />
+    </application>
 </manifest>

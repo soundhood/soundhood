@@ -9,6 +9,7 @@
 
 use super::artists::{artist_from_filename, legacy_split};
 use crate::error::Result;
+use crate::genres::{listed_genres, SongNames};
 use crate::model::{path_key, Library, RelPath, Track};
 use rusqlite::{Connection, OptionalExtension};
 use std::collections::HashSet;
@@ -20,25 +21,51 @@ struct Row {
   rel: RelPath,
   title: String,
   artist: String,
+  album: String,
   duration_ms: i64,
+  added_at: i64,
+  year: Option<i64>,
+  genre: String,
 }
 
-const SELECT: &str = "SELECT rel_path, title, artist, duration_ms FROM tracks";
+const SELECT: &str = "SELECT rel_path, title, artist, duration_ms, added_at, year, genre, album FROM tracks";
 
 /// One `SELECT` row before validation.
-type Raw = (String, Option<String>, Option<String>, Option<i64>);
+type Raw = (
+  String,
+  Option<String>,
+  Option<String>,
+  Option<i64>,
+  i64,
+  Option<i64>,
+  Option<String>,
+  Option<String>,
+);
 
 fn row(r: &rusqlite::Row<'_>) -> rusqlite::Result<Raw> {
-  Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?))
+  Ok((
+    r.get(0)?,
+    r.get(1)?,
+    r.get(2)?,
+    r.get(3)?,
+    r.get(4)?,
+    r.get(5)?,
+    r.get(6)?,
+    r.get(7)?,
+  ))
 }
 
 fn to_row(raw: Raw) -> Result<Row> {
-  let (rel, title, artist, duration_ms) = raw;
+  let (rel, title, artist, duration_ms, added_at, year, genre, album) = raw;
   Ok(Row {
     rel: RelPath::new(&rel)?,
     title: title.unwrap_or_default(),
     artist: artist.unwrap_or_default(),
+    album: album.unwrap_or_default(),
     duration_ms: duration_ms.unwrap_or(0),
+    added_at,
+    year,
+    genre: genre.unwrap_or_default(),
   })
 }
 
@@ -102,6 +129,20 @@ pub(super) fn track(conn: &Connection, lib: &Library, rel: &RelPath) -> Result<O
   Ok(Some(to_track(lib, &r, &known)))
 }
 
+/// The artist tags of all songs but `except`, one for each song that has one.
+pub(super) fn artists(conn: &Connection, except: &HashSet<String>) -> Result<Vec<String>> {
+  let mut stmt = conn.prepare("SELECT rel_path, artist FROM tracks WHERE artist <> ''")?;
+  let rows = stmt.query_map([], |r| Ok((r.get::<_, String>(0)?, r.get::<_, String>(1)?)))?;
+  let mut out = Vec::new();
+  for row in rows {
+    let (rel, artist) = row?;
+    if !except.contains(&path_key(&rel)) {
+      out.push(artist);
+    }
+  }
+  Ok(out)
+}
+
 /// Every artist named by a tag, lower-cased, split the way the old host split them.
 fn known_artists<'a>(tags: impl Iterator<Item = &'a str>) -> HashSet<String> {
   tags.flat_map(legacy_split).map(|a| a.to_lowercase()).collect()
@@ -114,6 +155,14 @@ fn to_track(lib: &Library, r: &Row, known: &HashSet<String>) -> Track {
   } else {
     r.artist.clone()
   };
+  let genres = listed_genres(
+    &r.genre,
+    &SongNames {
+      title: &r.title,
+      artist: &artist,
+      album: &r.album,
+    },
+  );
   Track {
     // PathBuf joins, as the old walk built them: backslashes after the root on Windows
     path: lib.abs(&r.rel).to_string_lossy().into_owned(),
@@ -123,5 +172,8 @@ fn to_track(lib: &Library, r: &Row, known: &HashSet<String>) -> Track {
     artist,
     // truncated seconds, like the old `duration().as_secs()`
     duration_secs: u64::try_from(r.duration_ms).unwrap_or(0) / 1000,
+    added_at: r.added_at,
+    year: r.year,
+    genres,
   }
 }

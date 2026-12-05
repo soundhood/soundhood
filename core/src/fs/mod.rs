@@ -11,15 +11,16 @@ pub(crate) use bin::{find_in_app_bin, find_in_app_bin_by, find_in_os_bin, restor
 pub use bin::{BinKind, BinRecord};
 #[allow(unused_imports)] // the write helpers are reached from ingest::tagwrite (zone core-writepath)
 pub(crate) use write::{
-  atomic_replace, case_twin, copy_to_tmp, create_hidden, folders_as_on_disk, fsync, is_locked, name_free, place_new,
-  remove_file, rename_no_clobber, stage_copy, stage_finish, stage_move, temp_entry_id, tmp_path, Twin,
+  atomic_replace, build_tmp, case_twin, copy_to_tmp, create_hidden, folders_as_on_disk, fsync, is_locked, name_free,
+  new_tmp, place_new, remove_file, rename_no_clobber, stage_copy, stage_finish, stage_move, temp_entry_id, tmp_path,
+  Twin,
 };
 
 use crate::error::{Error, Result};
 use crate::model::{DeviceId, RelPath};
 use std::io::Write as _;
 use std::path::Path;
-use std::time::UNIX_EPOCH;
+use std::time::{SystemTime, UNIX_EPOCH};
 use walkdir::WalkDir;
 
 /// App bookkeeping inside the root (synced, one file per device). Never scanned as music.
@@ -46,6 +47,8 @@ pub struct FileStamp {
   pub rel: RelPath,
   /// Modification time, unix seconds.
   pub mtime: i64,
+  /// Creation time, unix seconds; `None` where the platform or file system keeps none.
+  pub created: Option<i64>,
   pub size: u64,
 }
 
@@ -99,6 +102,7 @@ pub fn scan_report(root: &Path) -> Result<(Vec<FileStamp>, Vec<String>)> {
       Ok(rel) => out.push(FileStamp {
         rel,
         mtime: unix_secs(&meta),
+        created: meta.created().ok().map(unix_of),
         size: meta.len(),
       }),
       Err(e) => skipped.push(skip_line(root, Some(entry.path()), &e.to_string())),
@@ -138,11 +142,14 @@ fn walk_error(e: walkdir::Error) -> Error {
 }
 
 fn unix_secs(meta: &std::fs::Metadata) -> i64 {
-  match meta.modified().map(|t| t.duration_since(UNIX_EPOCH)) {
-    Ok(Ok(d)) => d.as_secs() as i64,
+  meta.modified().map(unix_of).unwrap_or(0)
+}
+
+fn unix_of(t: SystemTime) -> i64 {
+  match t.duration_since(UNIX_EPOCH) {
+    Ok(d) => d.as_secs() as i64,
     // before 1970: negative seconds rather than a bogus large number
-    Ok(Err(e)) => -(e.duration().as_secs() as i64),
-    Err(_) => 0,
+    Err(e) => -(e.duration().as_secs() as i64),
   }
 }
 
@@ -150,6 +157,26 @@ fn unix_secs(meta: &std::fs::Metadata) -> i64 {
 pub fn stamp(abs: &Path) -> Result<(i64, u64)> {
   let meta = std::fs::metadata(abs)?;
   Ok((unix_secs(&meta), meta.len()))
+}
+
+/// [`stamp`], or `None` for a file whose bytes are not on this device: reading it would make the
+/// sync client download it.
+pub fn stamp_if_local(abs: &Path) -> Result<Option<(i64, u64)>> {
+  let meta = std::fs::metadata(abs)?;
+  Ok((!is_online_only(&meta)).then(|| (unix_secs(&meta), meta.len())))
+}
+
+/// Windows marks a cloud placeholder with the attributes that make a read fetch it first. Elsewhere
+/// a file that is listed is there.
+#[cfg(windows)]
+fn is_online_only(meta: &std::fs::Metadata) -> bool {
+  use std::os::windows::fs::MetadataExt;
+  win::online_only(meta.file_attributes())
+}
+
+#[cfg(not(windows))]
+fn is_online_only(_meta: &std::fs::Metadata) -> bool {
+  false
 }
 
 /// blake3 of the file's bytes, lowercase hex. Streams the file; never loads it whole.

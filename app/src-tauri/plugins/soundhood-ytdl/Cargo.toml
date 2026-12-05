@@ -19,3 +19,6 @@ thiserror = "2"
 # The channel rule (`ytdlp::args::is_channel_link`), so the phone refuses exactly what the desktop
 # refuses. Default features only (no HTTP client); the host already builds the core for Android.
 soundhood-core = { path = "../../../../core" }
+
+[dev-dependencies]
+tempfile = "3"

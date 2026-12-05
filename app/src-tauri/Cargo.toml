@@ -1,6 +1,6 @@
 [package]
 name = "soundhood"
-version = "0.2.1"
+version = "0.3.11"
 description = "Soundhood: local-first music player + downloader"
 authors = ["Soundhood contributors"]
 edition.workspace = true
@@ -25,6 +25,7 @@ tauri-build = { version = "~2.7.4", features = [] }
 [dependencies]
 tauri = { version = "~2.12.5", features = ["protocol-asset"] }
 serde = { version = "1", features = ["derive"] }
+serde_json = "1"
 tauri-plugin-dialog = "~2.8.3"
 tauri-plugin-store = "~2.5.0"
 # Rust-only: spawns the desktop sidecars; the webview never calls it.
@@ -32,13 +33,22 @@ tauri-plugin-shell = "~2.5.0"
 # Soundhood's own mobile plugin: yt-dlp on the phone (no-op on desktop, which has the sidecar)
 tauri-plugin-soundhood-ytdl = { path = "plugins/soundhood-ytdl" }
 
-# The core does every library read and write. Desktop adds the sidecar manager (fetch + verify
-# yt-dlp and deno); the phone runs yt-dlp through the plugin and needs no HTTP client in Rust.
+# The core does every library read and write. Both look songs up (`online`; off until the user turns it on).
+# Desktop adds the sidecar manager (fetch + verify yt-dlp and deno); the phone runs yt-dlp through the plugin.
 [target.'cfg(not(any(target_os = "android", target_os = "ios")))'.dependencies]
-soundhood-core = { path = "../../core", features = ["sidecars"] }
+soundhood-core = { path = "../../core", features = ["online", "sidecars"] }
 
 [target.'cfg(any(target_os = "android", target_os = "ios"))'.dependencies]
-soundhood-core = { path = "../../core" }
+soundhood-core = { path = "../../core", features = ["online"] }
+
+# Which adapter the way to the internet goes through (vpn.rs). The version other crates here already use.
+[target.'cfg(windows)'.dependencies]
+windows-sys = { version = "0.61", features = [
+  "Win32_Foundation",
+  "Win32_NetworkManagement_IpHelper",
+  "Win32_NetworkManagement_Ndis",
+  "Win32_Networking_WinSock",
+] }
 
 [dev-dependencies]
 tempfile = "3"

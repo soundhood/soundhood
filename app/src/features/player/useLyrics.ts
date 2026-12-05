@@ -1,0 +1,63 @@
+// The playing song's lyrics, from the host (`lyrics`: a .lrc or .txt beside the file, else its tags).
+// Read when the song changes while the Playing screen is open, and kept with the path they belong to,
+// so a slow answer never shows under another song; and read again after a change to the library, which may
+// have brought them or taken them away. Nothing is looked up online here.
+import { useEffect, useState } from "react";
+import { invoke } from "@tauri-apps/api/core";
+import { listen } from "@tauri-apps/api/event";
+import type { BatchReport } from "../../coreIpc";
+import type { LyricLine } from "../../design";
+import { isEnrichment } from "../enrich/enrichWords";
+
+/** What the host answers; null when the song has no lyrics. */
+type HostLyrics = { kind: "timed" | "plain"; generated: boolean; lines: { time: number | null; text: string }[] };
+
+export interface SongLyrics {
+  timed: boolean;
+  /** No person wrote them (a speech recogniser did). */
+  generated: boolean;
+  lines: LyricLine[];
+}
+
+const fromHost = (l: HostLyrics): SongLyrics => ({
+  timed: l.kind === "timed",
+  generated: l.generated,
+  lines: l.lines.map((x) => ({ time: x.time ?? undefined, text: x.text })),
+});
+
+/**
+ * The lyrics of the song at `path`, null when it has none or they are still being read. `waiting`:
+ * they are being read, and the song before had lyrics (their place can stay, empty, meanwhile).
+ */
+export function useLyrics(path: string, libraryDir: string): { lyrics: SongLyrics | null; waiting: boolean } {
+  const [read, setRead] = useState<{ path: string; lyrics: SongLyrics | null } | null>(null);
+  const [changes, setChanges] = useState(0);
+  useEffect(() => {
+    let off: (() => void) | undefined;
+    let live = true;
+    // Lyrics files come with an enrichment and go with its undo.
+    const touches = (r: BatchReport) => r.applied?.some((a) => isEnrichment(a.label) || /\.(lrc|txt)$/i.test(a.path_before ?? ""));
+    listen<BatchReport>("core:batch", (e) => touches(e.payload) && setChanges((n) => n + 1))
+      .then((u) => (live ? (off = u) : u()))
+      .catch(() => {});
+    return () => {
+      live = false;
+      off?.();
+    };
+  }, []);
+  useEffect(() => {
+    if (!path || !libraryDir) return;
+    let cancelled = false;
+    const done = (lyrics: SongLyrics | null) => {
+      if (!cancelled) setRead({ path, lyrics });
+    };
+    invoke<HostLyrics | null>("lyrics", { path, libraryDir })
+      .then((l) => done(l && fromHost(l)))
+      .catch(() => done(null));
+    return () => {
+      cancelled = true;
+    };
+  }, [path, libraryDir, changes]);
+  if (!path || !read) return { lyrics: null, waiting: false };
+  return read.path === path ? { lyrics: read.lyrics, waiting: false } : { lyrics: null, waiting: !!read.lyrics };
+}

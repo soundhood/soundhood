@@ -461,7 +461,7 @@ fn a_chunk_offset_that_points_elsewhere_is_caught() {
 }
 
 #[test]
-fn m4a_genre_edit_replaces_the_numeric_gnre_atom() {
+fn m4a_a_genre_as_a_number_is_not_edited() {
   let (_dir, path) = copy_of("m4a");
   let file = Mp4File::read_from(&mut File::open(&path).unwrap(), LoftyParse::new()).unwrap();
   let mut ilst = file.ilst().cloned().unwrap_or_default();
@@ -476,13 +476,17 @@ fn m4a_genre_edit_replaces_the_numeric_gnre_atom() {
   ilst.save_to_path(&path, WriteOptions::default()).unwrap();
   assert_eq!(read(&path).unwrap().genre, "Rock");
 
-  write_and_check(&path, &set(|t| t.genre = Some("Jazz".into())), &[Field::Genre]);
-  let labels: Vec<String> = mp4::raw_atoms(&path).into_iter().map(|(l, _)| l).collect();
+  // Undo would write the name, not the number: it is left as it is.
+  let bytes = fs::read(&path).unwrap();
+  let err = write(&path, &set(|t| t.genre = Some("Jazz".into()))).unwrap_err();
   assert!(
-    labels.contains(&"\u{a9}gen".to_string()) && !labels.contains(&"gnre".to_string()),
-    "{labels:?}"
+    matches!(&err, Error::Refused(m) if m.contains("this file's genre is stored in a way that Undo could not put back")),
+    "{err}"
   );
-  assert_eq!(read(&path).unwrap().genre, "Jazz");
+  assert!(fs::read(&path).unwrap() == bytes);
+  // Another edit carries it along.
+  write_and_check(&path, &title_and_artist(), &[Field::Title, Field::Artist]);
+  assert_eq!(read(&path).unwrap().genre, "Rock");
 }
 
 #[test]
@@ -718,6 +722,42 @@ fn wav_with_id3_is_written_and_without_is_refused() {
     &fs::read(&path).unwrap(),
     b"INFOISFT\x06\x00\x00\x00tests\x00"
   ));
+}
+
+/// The genre goes there and back through a WAV's own ID3 chunk, and one Undo could not bring back is refused.
+#[test]
+fn wav_genre_goes_there_and_back() {
+  let dir = tempfile::tempdir().unwrap();
+  let path = wav(dir.path());
+  let tcon = |path: &Path| -> Vec<Vec<u8>> {
+    let (_, frames) = id3::raw_frames(path, id3::Host::Riff);
+    frames.into_iter().filter(|(id, _)| id == "TCON").map(|f| f.1).collect()
+  };
+  for (genre, fine) in [
+    ("Music", true),
+    ("Some Band, Some Album, dj set", true),
+    ("a\0b\0c", false),
+    ("17", false),
+  ] {
+    let mut tag = Id3v2Tag::new();
+    let _ = tag.insert(text("TIT2", TextEncoding::Latin1, "A Title"));
+    let _ = tag.insert(text("TCON", TextEncoding::Latin1, genre));
+    tag.save_to_path(&path, WriteOptions::default()).unwrap();
+    let was = read(&path).unwrap();
+    let closer = crate::tags::read_closer(&path).unwrap();
+    assert_eq!(closer.genre_exact, fine, "{genre:?}");
+    let (bytes, frames) = (fs::read(&path).unwrap(), tcon(&path));
+    let edit = set(|t| t.genre = Some("Rock".into()));
+    if fine {
+      write_and_check(&path, &edit, &[Field::Genre]);
+      let back = set(|t| t.genre = Some(was.genre.clone()));
+      write_and_check(&path, &back, &[Field::Genre]);
+      assert_eq!(tcon(&path), frames);
+    } else {
+      assert!(matches!(write(&path, &edit), Err(Error::Refused(_))), "{genre:?}");
+      assert!(fs::read(&path).unwrap() == bytes);
+    }
+  }
 }
 
 #[test]

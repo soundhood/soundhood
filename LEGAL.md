@@ -67,25 +67,56 @@ On the PC the helper is yt-dlp plus deno (the JavaScript runtime yt-dlp needs).
 
 The Android download library, youtubedl-android, carries yt-dlp inside the app (together with Python,
 ffmpeg and QuickJS). Soundhood accepts that and says so here. Its yt-dlp changes only when the user
-taps **Update yt-dlp** in the settings sheet. That update is youtubedl-android's own: it downloads the
-newest yt-dlp release from GitHub over HTTPS and checks no checksum, so it rests on TLS alone. From
-Phase 2 the downloaded version is also checked against the pinned minimum.
+taps **Update** on the **Download helper** row in the settings sheet (Settings, YouTube). That update
+is youtubedl-android's own: it downloads the newest yt-dlp release from GitHub over HTTPS and checks
+no checksum, so it rests on TLS alone. From Phase 2 the downloaded version is also checked against
+the pinned minimum.
 
 ## When Soundhood uses the network
 
 Only for:
 
-- downloads the user started;
-- on the phone, **Update yt-dlp** when tapped; on the PC from Phase 2, **Update download helper**,
-  **Repair helper** and the version check described above;
+- downloads the user started. One that YouTube refuses is tried again by itself, when a VPN that was on is off and after
+  15, 30 and 60 minutes (2 minutes after a try that met no internet): at most three times, while the screen says so and
+  **Stop** ends it. Whether a VPN is on is asked of
+  the system, not of the network;
+- on the phone, **Update** on the **Download helper** row when tapped; on the PC from Phase 2,
+  **Update download helper**, **Repair helper** and the version check described above;
 - on the phone, **Network check** when tapped: a diagnostic that looks up and connects to YouTube, to
   Cloudflare's public test hosts (`1.1.1.1`, `one.one.one.one`) and to one fixed Google address, partly
   outside the app's own relay, to tell a network problem from a YouTube one;
-- Proton Drive on the phone (log in, Sync now, Get new, Send new), when the user runs it. From Phase 6
-  rclone identifies itself to Proton as a third-party client (`--protondrive-app-version`); until then
+- Proton Drive on the phone, when the user presses **Connect** or **Check**. **Check Proton Drive** asks for the
+  list of the files in the Music folder there (names, sizes, SHA1) and copies, changes and deletes nothing. Before
+  each list it opens a connection to `drive-api.proton.me`, sends nothing over it and closes it again, to see whether
+  Proton can be reached; sync is being rebuilt and off. From Phase 6 rclone identifies itself to Proton as a third-party client (`--protondrive-app-version`); until then
   it sends rclone's built-in default identification;
-- from Phases 4 and 5, online lookups behind the **Online lookups** switch (off on first run, each
-  service with its own switch): AcoustID, MusicBrainz, Cover Art Archive, iTunes Search and LRCLIB.
+- online lookups, behind the **Online lookups** switch (off until the user turns it on; each service has
+  a switch of its own under it). Only when the user starts **Enrich songs**, or after a download while
+  **Enrich new downloads** is on (off until the user turns it on):
+  - **MusicBrainz** (`https://musicbrainz.org`): the title, artist and length of a song, for its release
+    year, album and genre, and the public ids of albums and artists MusicBrainz itself answered with;
+  - **LRCLIB** (`https://lrclib.net`): the title, artist, album and length of a song, for its lyrics.
+
+  Both also see the device's internet address and the app's name and version, as every web server does.
+  No account, no key, no file, no file name, no list of the library. One request at a time per service, no
+  redirects, nothing else is asked there. Switching off ends a lookup that is under way;
+- from Phases 4 and 5, behind the same switch: AcoustID, Cover Art Archive and iTunes Search.
+
+**Where the answers come from.** Years and albums: MusicBrainz, the open music encyclopedia
+(musicbrainz.org), whose core data is in the public domain (CC0). Genres: also MusicBrainz. The names are core data (CC0).
+Which genre a song has is worked out from the votes of MusicBrainz' users. Those votes are supplementary data under
+CC BY-NC-SA 3.0, as MusicBrainz' own documentation says ("tags (including genre associations)",
+`https://musicbrainz.readthedocs.io/en/latest/musicbrainz_database/`). Soundhood asks for them only for the songs the user
+looks up, keeps them for at most 180 days in the app's own data on that device, and writes only the resulting genre name
+into the user's own file; no votes are in a file, in the library or in this repository, and none are passed on. Lyrics: LRCLIB (lrclib.net), a free
+database its users fill; lyrics belong to their authors, and Soundhood keeps them in the user's own library
+for the user's own use, with their origin in the file (`[re:lrclib.net]`). The app names both in Settings,
+About.
+
+**Genre names.** The app ships the list of genre names of MusicBrainz (`core/src/genres/musicbrainz.txt`), fetched once
+on 2 December 2026 from `https://musicbrainz.org/ws/2/genre/all?fmt=txt`. Genre names are core data of MusicBrainz, in
+the public domain (CC0). Which broad genre each belongs to (`table.tsv`, `more.tsv`) is Soundhood's own work. No votes
+or other data of MusicBrainz are shipped, and the app does not fetch the list.
 
 Nothing else: no analytics, no telemetry, no crash reports, no update pings. The interface loads
 nothing from the internet: it uses the system's fonts, and from Phase 1 the bundled Inter typeface.
@@ -110,10 +141,11 @@ build script and the release workflow download yt-dlp and deno as described abov
 | QuickJS | JavaScript runtime yt-dlp needs | phone (inside youtubedl-android) |
 | ffmpeg | audio extraction and tagging | PC: the system's own on `PATH` (Phase 0), a bundled LGPL build (from Phase 2). Phone: inside youtubedl-android |
 | youtubedl-android | runs yt-dlp on Android | phone |
-| rclone | Proton Drive sync | phone |
+| rclone | Proton Drive: the login and Check Proton Drive (sync is being rebuilt) | phone |
 | WebView2 | draws the window | PC (Windows), part of Windows |
 | Tauri, React, SQLite, lofty | the app itself | both |
 | Inter | the typeface (from Phase 1) | both (bundled) |
 
-Each component keeps its own licence. From Phase 1 the About section of the settings lists them with
-their licence notices.
+Soundhood's own code is under the MIT licence ([LICENSE](LICENSE)). Each component keeps its own
+licence; the About group in Settings names them, and Inter's licence ships with the font
+(`app/src/design/fonts/OFL.txt`).

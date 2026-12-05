@@ -1,0 +1,1705 @@
+{
+ "created": "2026-12-02T14:50:12.046Z",
+ "count": 16,
+ "offset": 0,
+ "recordings": [
+  {
+   "id": "df3543df-dd02-4415-a92b-15ee3e3da451",
+   "score": 100,
+   "title": "Bohemian Rhapsody",
+   "length": 356000,
+   "disambiguation": "2001 5.1 mix",
+   "video": null,
+   "first-release-date": "2001",
+   "artist-credit": [
+    {
+     "name": "Queen",
+     "artist": {
+      "id": "0383dadf-2a4e-4d10-a46a-e9e041da8eb3",
+      "name": "Queen",
+      "aliases": [
+       {
+        "name": "Queen",
+        "type": "Artist name"
+       },
+       {
+        "name": "\u7687\u540e\u4e50\u961f",
+        "type": "Artist name"
+       },
+       {
+        "name": "\u30af\u30a4\u30fc\u30f3",
+        "type": "Artist name"
+       }
+      ]
+     }
+    }
+   ],
+   "releases": [
+    {
+     "id": "96e5dc55-fa8b-483e-a673-e04e1f4cfd2b",
+     "title": "A Night at the Opera",
+     "status": "Official",
+     "date": "2001",
+     "artist-credit": [
+      {
+       "name": "Queen",
+       "artist": {
+        "id": "0383dadf-2a4e-4d10-a46a-e9e041da8eb3"
+       }
+      }
+     ],
+     "release-group": {
+      "id": "6b47c9a0-b9e1-3df9-a5e8-50a6ce0dbdbd",
+      "title": "A Night at the Opera",
+      "primary-type": "Album"
+     }
+    }
+   ]
+  },
+  {
+   "id": "8493644d-4f83-41f8-b3cc-00543dd25283",
+   "score": 100,
+   "title": "Bohemian Rhapsody",
+   "length": 359000,
+   "video": null,
+   "first-release-date": "2002",
+   "artist-credit": [
+    {
+     "name": "Queen",
+     "artist": {
+      "id": "0383dadf-2a4e-4d10-a46a-e9e041da8eb3",
+      "name": "Queen",
+      "aliases": [
+       {
+        "name": "Queen",
+        "type": "Artist name"
+       },
+       {
+        "name": "\u7687\u540e\u4e50\u961f",
+        "type": "Artist name"
+       },
+       {
+        "name": "\u30af\u30a4\u30fc\u30f3",
+        "type": "Artist name"
+       }
+      ]
+     }
+    }
+   ],
+   "releases": [
+    {
+     "id": "f8b9df9b-eea0-4c26-82ae-f0d719132cf8",
+     "title": "Millennium Guitar",
+     "status": "Official",
+     "date": "2002",
+     "artist-credit": [
+      {
+       "name": "Various Artists",
+       "artist": {
+        "id": "89ad4ac3-39f7-470e-963a-56509c546377"
+       }
+      }
+     ],
+     "release-group": {
+      "id": "6e8d7c86-e939-4202-98f5-1f47ac1e595b",
+      "title": "Millennium Guitar",
+      "primary-type": "Album",
+      "secondary-types": [
+       "Compilation"
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "id": "3d33d5e4-4a5d-4fff-ac8a-dcf44c6e7d40",
+   "score": 100,
+   "title": "Bohemian Rhapsody",
+   "length": 358133,
+   "disambiguation": "karaoke version",
+   "video": null,
+   "first-release-date": "1998-11-18",
+   "artist-credit": [
+    {
+     "name": "Queen",
+     "artist": {
+      "id": "0383dadf-2a4e-4d10-a46a-e9e041da8eb3",
+      "name": "Queen",
+      "aliases": [
+       {
+        "name": "Queen",
+        "type": "Artist name"
+       },
+       {
+        "name": "\u7687\u540e\u4e50\u961f",
+        "type": "Artist name"
+       },
+       {
+        "name": "\u30af\u30a4\u30fc\u30f3",
+        "type": "Artist name"
+       }
+      ]
+     }
+    }
+   ],
+   "releases": [
+    {
+     "id": "b4ee6596-643a-4baf-861b-bd5934c21bd0",
+     "title": "Greatest Karaoke Hits",
+     "status": "Official",
+     "date": "1998-11-18",
+     "artist-credit": [
+      {
+       "name": "Queen",
+       "artist": {
+        "id": "0383dadf-2a4e-4d10-a46a-e9e041da8eb3"
+       }
+      }
+     ],
+     "release-group": {
+      "id": "302d7356-2057-3f60-80a1-97dc31160164",
+      "title": "Greatest Karaoke Hits",
+      "primary-type": "Album",
+      "secondary-types": [
+       "Compilation"
+      ]
+     }
+    },
+    {
+     "id": "5fd21a83-12fc-47aa-b6dc-2bf74ff4feb8",
+     "title": "Greatest Karaoke Hits",
+     "status": "Official",
+     "date": "2004",
+     "artist-credit": [
+      {
+       "name": "Queen",
+       "artist": {
+        "id": "0383dadf-2a4e-4d10-a46a-e9e041da8eb3"
+       }
+      }
+     ],
+     "release-group": {
+      "id": "302d7356-2057-3f60-80a1-97dc31160164",
+      "title": "Greatest Karaoke Hits",
+      "primary-type": "Album",
+      "secondary-types": [
+       "Compilation"
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "id": "e39e6974-1fc9-4a96-9dc3-44abf5b0c888",
+   "score": 100,
+   "title": "Bohemian Rhapsody",
+   "length": 354000,
+   "video": null,
+   "first-release-date": "2023-08-11",
+   "artist-credit": [
+    {
+     "name": "Queen",
+     "artist": {
+      "id": "0383dadf-2a4e-4d10-a46a-e9e041da8eb3",
+      "name": "Queen",
+      "aliases": [
+       {
+        "name": "Queen",
+        "type": "Artist name"
+       },
+       {
+        "name": "\u7687\u540e\u4e50\u961f",
+        "type": "Artist name"
+       },
+       {
+        "name": "\u30af\u30a4\u30fc\u30f3",
+        "type": "Artist name"
+       }
+      ]
+     }
+    }
+   ],
+   "releases": [
+    {
+     "id": "873301c5-0f9b-4659-8c03-caceb1abfd4c",
+     "title": "Rock of the 20th Century",
+     "status": "Official",
+     "date": "2023-08-11",
+     "artist-credit": [
+      {
+       "name": "Various Artists",
+       "artist": {
+        "id": "89ad4ac3-39f7-470e-963a-56509c546377"
+       }
+      }
+     ],
+     "release-group": {
+      "id": "6684c52b-7c6b-4eb0-9e78-968ef262c53b",
+      "title": "Rock of the 20th Century",
+      "primary-type": "Album",
+      "secondary-types": [
+       "Compilation"
+      ]
+     }
+    },
+    {
+     "id": "d0325e60-65f2-4c56-9b16-f2f636d64fe6",
+     "title": "Anthems",
+     "status": "Official",
+     "artist-credit": [
+      {
+       "name": "Queen",
+       "artist": {
+        "id": "0383dadf-2a4e-4d10-a46a-e9e041da8eb3"
+       }
+      }
+     ],
+     "release-group": {
+      "id": "20189d76-8b4f-454d-9fc3-fe4e14d9c2bb",
+      "title": "Anthems",
+      "primary-type": "Album",
+      "secondary-types": [
+       "Compilation"
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "id": "75cccbc9-a7f7-48d8-8182-76e939603432",
+   "score": 100,
+   "title": "Bohemian Rhapsody",
+   "length": 353000,
+   "disambiguation": "We Will Rock You, 2002 original London cast",
+   "video": null,
+   "first-release-date": "2002",
+   "artist-credit": [
+    {
+     "name": "Queen",
+     "artist": {
+      "id": "0383dadf-2a4e-4d10-a46a-e9e041da8eb3",
+      "name": "Queen",
+      "aliases": [
+       {
+        "name": "Queen",
+        "type": "Artist name"
+       },
+       {
+        "name": "\u7687\u540e\u4e50\u961f",
+        "type": "Artist name"
+       },
+       {
+        "name": "\u30af\u30a4\u30fc\u30f3",
+        "type": "Artist name"
+       }
+      ]
+     }
+    }
+   ],
+   "releases": [
+    {
+     "id": "e97ca066-8453-499a-8b82-a5bc51f983cc",
+     "title": "We Will Rock You",
+     "status": "Official",
+     "date": "2002",
+     "artist-credit": [
+      {
+       "name": "Queen",
+       "artist": {
+        "id": "0383dadf-2a4e-4d10-a46a-e9e041da8eb3"
+       }
+      }
+     ],
+     "release-group": {
+      "id": "13a178b2-7554-3686-963b-d02282f6e9e7",
+      "title": "We Will Rock You",
+      "primary-type": "Album",
+      "secondary-types": [
+       "Soundtrack",
+       "Live"
+      ]
+     }
+    },
+    {
+     "id": "162f80db-5d91-4176-b8f4-4efee88cc65f",
+     "title": "We Will Rock You",
+     "status": "Official",
+     "date": "2003-05-26",
+     "artist-credit": [
+      {
+       "name": "Queen",
+       "artist": {
+        "id": "0383dadf-2a4e-4d10-a46a-e9e041da8eb3"
+       }
+      }
+     ],
+     "release-group": {
+      "id": "13a178b2-7554-3686-963b-d02282f6e9e7",
+      "title": "We Will Rock You",
+      "primary-type": "Album",
+      "secondary-types": [
+       "Soundtrack",
+       "Live"
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "id": "41371bec-026d-4870-be67-625f9b2551ca",
+   "score": 100,
+   "title": "Bohemian Rhapsody",
+   "length": 356000,
+   "disambiguation": "2002 5.1 mix",
+   "video": null,
+   "first-release-date": "2002",
+   "artist-credit": [
+    {
+     "name": "Queen",
+     "artist": {
+      "id": "0383dadf-2a4e-4d10-a46a-e9e041da8eb3",
+      "name": "Queen",
+      "aliases": [
+       {
+        "name": "Queen",
+        "type": "Artist name"
+       },
+       {
+        "name": "\u7687\u540e\u4e50\u961f",
+        "type": "Artist name"
+       },
+       {
+        "name": "\u30af\u30a4\u30fc\u30f3",
+        "type": "Artist name"
+       }
+      ]
+     }
+    }
+   ],
+   "releases": [
+    {
+     "id": "a8f9aae5-4b43-3729-bfa0-890e639ddec2",
+     "title": "A Night at the Opera",
+     "status": "Official",
+     "date": "2002",
+     "artist-credit": [
+      {
+       "name": "Queen",
+       "artist": {
+        "id": "0383dadf-2a4e-4d10-a46a-e9e041da8eb3"
+       }
+      }
+     ],
+     "release-group": {
+      "id": "6b47c9a0-b9e1-3df9-a5e8-50a6ce0dbdbd",
+      "title": "A Night at the Opera",
+      "primary-type": "Album"
+     }
+    },
+    {
+     "id": "4dff2c59-0907-4a36-b18b-462a17909d35",
+     "title": "A Night at the Opera",
+     "status": "Official",
+     "date": "2013",
+     "artist-credit": [
+      {
+       "name": "Queen",
+       "artist": {
+        "id": "0383dadf-2a4e-4d10-a46a-e9e041da8eb3"
+       }
+      }
+     ],
+     "release-group": {
+      "id": "6b47c9a0-b9e1-3df9-a5e8-50a6ce0dbdbd",
+      "title": "A Night at the Opera",
+      "primary-type": "Album"
+     }
+    }
+   ]
+  },
+  {
+   "id": "df9696f8-3804-442b-941f-7a4eb84e89f9",
+   "score": 100,
+   "title": "Bohemian Rhapsody",
+   "length": 352000,
+   "video": null,
+   "first-release-date": "2023",
+   "artist-credit": [
+    {
+     "name": "Queen",
+     "artist": {
+      "id": "0383dadf-2a4e-4d10-a46a-e9e041da8eb3",
+      "name": "Queen",
+      "aliases": [
+       {
+        "name": "Queen",
+        "type": "Artist name"
+       },
+       {
+        "name": "\u7687\u540e\u4e50\u961f",
+        "type": "Artist name"
+       },
+       {
+        "name": "\u30af\u30a4\u30fc\u30f3",
+        "type": "Artist name"
+       }
+      ]
+     }
+    }
+   ],
+   "releases": [
+    {
+     "id": "78b44592-6a05-4bea-8511-528b7b70a6a7",
+     "title": "Greatest Hits",
+     "status": "Official",
+     "date": "2023",
+     "artist-credit": [
+      {
+       "name": "Queen",
+       "artist": {
+        "id": "0383dadf-2a4e-4d10-a46a-e9e041da8eb3"
+       }
+      }
+     ],
+     "release-group": {
+      "id": "ee87a455-debf-467e-89a3-027c1cf6d9a2",
+      "title": "Greatest Hits",
+      "primary-type": "Album",
+      "secondary-types": [
+       "Compilation"
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "id": "2bb98783-c4e2-49a3-af3b-650ba7a8ec14",
+   "score": 100,
+   "title": "Bohemian Rhapsody",
+   "length": 353000,
+   "disambiguation": "karaoke",
+   "video": null,
+   "first-release-date": "2007-10-02",
+   "artist-credit": [
+    {
+     "name": "Queen",
+     "artist": {
+      "id": "0383dadf-2a4e-4d10-a46a-e9e041da8eb3",
+      "name": "Queen",
+      "aliases": [
+       {
+        "name": "Queen",
+        "type": "Artist name"
+       },
+       {
+        "name": "\u7687\u540e\u4e50\u961f",
+        "type": "Artist name"
+       },
+       {
+        "name": "\u30af\u30a4\u30fc\u30f3",
+        "type": "Artist name"
+       }
+      ]
+     }
+    }
+   ],
+   "releases": [
+    {
+     "id": "93e87ebe-5a66-4793-a962-30691956bda9",
+     "title": "Artist Karaoke Series: Queen",
+     "status": "Official",
+     "date": "2007-10-02",
+     "artist-credit": [
+      {
+       "name": "Queen",
+       "artist": {
+        "id": "0383dadf-2a4e-4d10-a46a-e9e041da8eb3"
+       }
+      }
+     ],
+     "release-group": {
+      "id": "1ceb3060-5907-4aa3-a44f-465221439e89",
+      "title": "Artist Karaoke Series: Queen",
+      "primary-type": "Album",
+      "secondary-types": [
+       "Compilation"
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "id": "759d23d2-f48b-4197-a364-d9e00aa27bed",
+   "score": 100,
+   "title": "Bohemian Rhapsody",
+   "length": 354320,
+   "video": null,
+   "first-release-date": "2024-10-29",
+   "artist-credit": [
+    {
+     "name": "Queen",
+     "artist": {
+      "id": "0383dadf-2a4e-4d10-a46a-e9e041da8eb3",
+      "name": "Queen",
+      "aliases": [
+       {
+        "name": "Queen",
+        "type": "Artist name"
+       },
+       {
+        "name": "\u7687\u540e\u4e50\u961f",
+        "type": "Artist name"
+       },
+       {
+        "name": "\u30af\u30a4\u30fc\u30f3",
+        "type": "Artist name"
+       }
+      ]
+     }
+    }
+   ],
+   "releases": [
+    {
+     "id": "0cad5787-6259-44d1-8146-16b57592c386",
+     "title": "Halloween 2026",
+     "status": "Official",
+     "artist-credit": [
+      {
+       "name": "Various Artists",
+       "artist": {
+        "id": "89ad4ac3-39f7-470e-963a-56509c546377"
+       }
+      }
+     ],
+     "release-group": {
+      "id": "7e489503-f3f2-42b3-9345-6d48f9f9daa2",
+      "title": "Halloween 2026",
+      "primary-type": "Album",
+      "secondary-types": [
+       "Compilation"
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "id": "e53edec4-4e56-4543-8737-2a25be46ba2d",
+   "score": 99,
+   "title": "Bohemian Rhapsody",
+   "length": 354000,
+   "video": true,
+   "first-release-date": "2005-11-18",
+   "artist-credit": [
+    {
+     "name": "Queen",
+     "artist": {
+      "id": "0383dadf-2a4e-4d10-a46a-e9e041da8eb3",
+      "name": "Queen",
+      "aliases": [
+       {
+        "name": "Queen",
+        "type": "Artist name"
+       },
+       {
+        "name": "\u7687\u540e\u4e50\u961f",
+        "type": "Artist name"
+       },
+       {
+        "name": "\u30af\u30a4\u30fc\u30f3",
+        "type": "Artist name"
+       }
+      ]
+     }
+    }
+   ],
+   "releases": [
+    {
+     "id": "291507be-c8b7-4bd3-b8bc-a83754733931",
+     "title": "A Night at the Opera",
+     "status": "Official",
+     "date": "2005",
+     "artist-credit": [
+      {
+       "name": "Queen",
+       "artist": {
+        "id": "0383dadf-2a4e-4d10-a46a-e9e041da8eb3"
+       }
+      }
+     ],
+     "release-group": {
+      "id": "6b47c9a0-b9e1-3df9-a5e8-50a6ce0dbdbd",
+      "title": "A Night at the Opera",
+      "primary-type": "Album"
+     }
+    },
+    {
+     "id": "e6e65f75-da51-4592-b629-c93a573575d0",
+     "title": "The Making of Plus 30th Anniversary DVD Edition of A Night at the Opera",
+     "status": "Official",
+     "date": "2005",
+     "artist-credit": [
+      {
+       "name": "Queen",
+       "artist": {
+        "id": "0383dadf-2a4e-4d10-a46a-e9e041da8eb3"
+       }
+      }
+     ],
+     "release-group": {
+      "id": "bb347a71-939f-4f26-a8fc-e9df8dc427f6",
+      "title": "The Making of A Night at the Opera",
+      "primary-type": "Other",
+      "secondary-types": [
+       "Interview"
+      ]
+     }
+    },
+    {
+     "id": "e2aae911-acbc-4f3b-a554-99a9c708cd8e",
+     "title": "A Night at the Opera",
+     "status": "Official",
+     "date": "2005-11-18",
+     "artist-credit": [
+      {
+       "name": "Queen",
+       "artist": {
+        "id": "0383dadf-2a4e-4d10-a46a-e9e041da8eb3"
+       }
+      }
+     ],
+     "release-group": {
+      "id": "6b47c9a0-b9e1-3df9-a5e8-50a6ce0dbdbd",
+      "title": "A Night at the Opera",
+      "primary-type": "Album"
+     }
+    },
+    {
+     "id": "90ee3dda-176e-4666-807f-db6602531961",
+     "title": "Best 200 Hits of the 90\u2019s",
+     "status": "Bootleg",
+     "artist-credit": [
+      {
+       "name": "Various Artists",
+       "artist": {
+        "id": "89ad4ac3-39f7-470e-963a-56509c546377"
+       }
+      }
+     ],
+     "release-group": {
+      "id": "4208e8cc-2b72-4f65-b1b4-7af18c874082",
+      "title": "Best 200 Hits of the 90\u2019s",
+      "primary-type": "Album",
+      "secondary-types": [
+       "Compilation"
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "id": "b1a9c0e9-d987-4042-ae91-78d6a3267d69",
+   "score": 99,
+   "title": "Bohemian Rhapsody",
+   "length": 355106,
+   "video": null,
+   "first-release-date": "1975-11-21",
+   "artist-credit": [
+    {
+     "name": "Queen",
+     "artist": {
+      "id": "0383dadf-2a4e-4d10-a46a-e9e041da8eb3",
+      "name": "Queen",
+      "aliases": [
+       {
+        "name": "Queen",
+        "type": "Artist name"
+       },
+       {
+        "name": "\u7687\u540e\u4e50\u961f",
+        "type": "Artist name"
+       },
+       {
+        "name": "\u30af\u30a4\u30fc\u30f3",
+        "type": "Artist name"
+       }
+      ]
+     }
+    }
+   ],
+   "releases": [
+    {
+     "id": "c7b58f24-5758-41a2-a918-8fd793785b91",
+     "title": "A Night at the Opera",
+     "status": "Official",
+     "date": "1975",
+     "artist-credit": [
+      {
+       "name": "Queen",
+       "artist": {
+        "id": "0383dadf-2a4e-4d10-a46a-e9e041da8eb3"
+       }
+      }
+     ],
+     "release-group": {
+      "id": "6b47c9a0-b9e1-3df9-a5e8-50a6ce0dbdbd",
+      "title": "A Night at the Opera",
+      "primary-type": "Album"
+     }
+    },
+    {
+     "id": "fecc857d-61fd-4ecf-8b3c-d101952c202d",
+     "title": "Bohemian Rhapsody / I\u2019m in Love With My Car",
+     "status": "Official",
+     "date": "1975",
+     "artist-credit": [
+      {
+       "name": "Queen",
+       "artist": {
+        "id": "0383dadf-2a4e-4d10-a46a-e9e041da8eb3"
+       }
+      }
+     ],
+     "release-group": {
+      "id": "361a28b7-4588-44a6-8c96-86c1efb8258f",
+      "title": "Bohemian Rhapsody",
+      "primary-type": "Single"
+     }
+    },
+    {
+     "id": "3f8de1ad-8578-4378-8817-a192e974dfe3",
+     "title": "Bohemian Rhapsody",
+     "status": "Official",
+     "date": "1975",
+     "artist-credit": [
+      {
+       "name": "Queen",
+       "artist": {
+        "id": "0383dadf-2a4e-4d10-a46a-e9e041da8eb3"
+       }
+      }
+     ],
+     "release-group": {
+      "id": "361a28b7-4588-44a6-8c96-86c1efb8258f",
+      "title": "Bohemian Rhapsody",
+      "primary-type": "Single"
+     }
+    },
+    {
+     "id": "b31739ea-db2f-4fa2-aa22-9a99e1543376",
+     "title": "A Night at the Opera",
+     "status": "Official",
+     "date": "1975",
+     "artist-credit": [
+      {
+       "name": "Queen",
+       "artist": {
+        "id": "0383dadf-2a4e-4d10-a46a-e9e041da8eb3"
+       }
+      }
+     ],
+     "release-group": {
+      "id": "6b47c9a0-b9e1-3df9-a5e8-50a6ce0dbdbd",
+      "title": "A Night at the Opera",
+      "primary-type": "Album"
+     }
+    },
+    {
+     "id": "24af3cd5-e54b-46e8-9c65-c98ad935818a",
+     "title": "Queen",
+     "status": "Official",
+     "date": "1981",
+     "artist-credit": [
+      {
+       "name": "Queen",
+       "artist": {
+        "id": "0383dadf-2a4e-4d10-a46a-e9e041da8eb3"
+       }
+      }
+     ],
+     "release-group": {
+      "id": "e7ad7dc7-2605-4e4d-9ce1-84a6392b33ca",
+      "title": "Queen",
+      "primary-type": "Album",
+      "secondary-types": [
+       "Compilation"
+      ]
+     }
+    },
+    {
+     "id": "1eeecbde-a411-451f-9360-7f92e9878485",
+     "title": "Greatest Hits",
+     "status": "Official",
+     "date": "1981",
+     "artist-credit": [
+      {
+       "name": "Queen",
+       "artist": {
+        "id": "0383dadf-2a4e-4d10-a46a-e9e041da8eb3"
+       }
+      }
+     ],
+     "release-group": {
+      "id": "69ce61c8-127f-3809-95d8-62fdf3ae1347",
+      "title": "Greatest Hits",
+      "primary-type": "Album",
+      "secondary-types": [
+       "Compilation"
+      ]
+     }
+    },
+    {
+     "id": "39323b23-f3d6-4735-b296-60eaa721b1c5",
+     "title": "Queen Collection: 15 of the Best",
+     "date": "1984",
+     "artist-credit": [
+      {
+       "name": "Queen",
+       "artist": {
+        "id": "0383dadf-2a4e-4d10-a46a-e9e041da8eb3"
+       }
+      }
+     ],
+     "release-group": {
+      "id": "9b7cb7dd-62ad-4efe-9d46-673a5bf1b349",
+      "title": "Queen Collection: 15 of the Best",
+      "primary-type": "Album",
+      "secondary-types": [
+       "Compilation"
+      ]
+     }
+    },
+    {
+     "id": "bda7dae2-1212-40e6-83f6-ebbca5e2e569",
+     "title": "Pop Classics",
+     "status": "Official",
+     "date": "1987",
+     "artist-credit": [
+      {
+       "name": "Various Artists",
+       "artist": {
+        "id": "89ad4ac3-39f7-470e-963a-56509c546377"
+       }
+      }
+     ],
+     "release-group": {
+      "id": "5679aa05-3efc-4bdf-ac5b-084800a5f14f",
+      "title": "Pop Classics",
+      "secondary-types": [
+       "Compilation"
+      ]
+     }
+    },
+    {
+     "id": "792af1b3-eb09-4e51-85f7-562c791b1f55",
+     "title": "Ones on 1",
+     "status": "Official",
+     "date": "1988",
+     "artist-credit": [
+      {
+       "name": "Various Artists",
+       "artist": {
+        "id": "89ad4ac3-39f7-470e-963a-56509c546377"
+       }
+      }
+     ],
+     "release-group": {
+      "id": "d13f8ca0-1938-30e8-b4bd-7eefd40ecb59",
+      "title": "Ones on 1",
+      "primary-type": "Album",
+      "secondary-types": [
+       "Compilation"
+      ]
+     }
+    },
+    {
+     "id": "c3d9105d-072c-4d84-b62d-8eddaa3e89b2",
+     "title": "The 3\u2033 CD\u2010Singles",
+     "status": "Official",
+     "date": "1988",
+     "artist-credit": [
+      {
+       "name": "Queen",
+       "artist": {
+        "id": "0383dadf-2a4e-4d10-a46a-e9e041da8eb3"
+       }
+      }
+     ],
+     "release-group": {
+      "id": "b3c88843-e7f8-4ad2-b554-7862b56f0332",
+      "title": "The 3\u2033 CD\u2010Singles",
+      "primary-type": "Single",
+      "secondary-types": [
+       "Compilation"
+      ]
+     }
+    },
+    {
+     "id": "1ee4e1fd-133f-4c20-b488-4849d5422d74",
+     "title": "Pop Classics, Volume 1",
+     "status": "Official",
+     "date": "1988",
+     "artist-credit": [
+      {
+       "name": "Various Artists",
+       "artist": {
+        "id": "89ad4ac3-39f7-470e-963a-56509c546377"
+       }
+      }
+     ],
+     "release-group": {
+      "id": "eb52bec5-5be1-33fb-af41-5c97092cfb53",
+      "title": "Pop Classics, Volume 1",
+      "primary-type": "Album",
+      "secondary-types": [
+       "Compilation"
+      ]
+     }
+    },
+    {
+     "id": "4c10c905-c6cd-4d30-9831-cc51df751d4e",
+     "title": "Classic Queen",
+     "status": "Promotion",
+     "date": "1989",
+     "artist-credit": [
+      {
+       "name": "Queen",
+       "artist": {
+        "id": "0383dadf-2a4e-4d10-a46a-e9e041da8eb3"
+       }
+      }
+     ],
+     "release-group": {
+      "id": "30b1b5f5-e425-35f2-a74d-22e973e7d748",
+      "title": "Classic Queen",
+      "primary-type": "Album",
+      "secondary-types": [
+       "Compilation"
+      ]
+     }
+    },
+    {
+     "id": "c5af1c69-40a6-4ed2-9ef7-c20c742a1e15",
+     "title": "CD Single Box",
+     "status": "Official",
+     "date": "1991-04-26",
+     "artist-credit": [
+      {
+       "name": "Queen",
+       "artist": {
+        "id": "0383dadf-2a4e-4d10-a46a-e9e041da8eb3"
+       }
+      }
+     ],
+     "release-group": {
+      "id": "b3c88843-e7f8-4ad2-b554-7862b56f0332",
+      "title": "The 3\u2033 CD\u2010Singles",
+      "primary-type": "Single",
+      "secondary-types": [
+       "Compilation"
+      ]
+     }
+    },
+    {
+     "id": "b2c1a274-9943-420b-acb1-bff2f8871316",
+     "title": "Classic Queen, Volume 1",
+     "status": "Bootleg",
+     "date": "1992",
+     "artist-credit": [
+      {
+       "name": "Queen",
+       "artist": {
+        "id": "0383dadf-2a4e-4d10-a46a-e9e041da8eb3"
+       }
+      }
+     ],
+     "release-group": {
+      "id": "da964716-990d-3d41-86f3-7755d8bccc6e",
+      "title": "Classic Queen",
+      "primary-type": "Album",
+      "secondary-types": [
+       "Compilation"
+      ]
+     }
+    },
+    {
+     "id": "f0196bd6-35d5-4ef9-803a-2512fb01e70c",
+     "title": "Wayne\u2019s World: Music From the Motion Picture",
+     "status": "Official",
+     "date": "1992",
+     "artist-credit": [
+      {
+       "name": "Various Artists",
+       "artist": {
+        "id": "89ad4ac3-39f7-470e-963a-56509c546377"
+       }
+      }
+     ],
+     "release-group": {
+      "id": "b2a87987-5010-3b0c-a57c-e749f8eda288",
+      "title": "Wayne\u2019s World: Music From the Motion Picture",
+      "primary-type": "Album",
+      "secondary-types": [
+       "Compilation",
+       "Soundtrack"
+      ]
+     }
+    },
+    {
+     "id": "47ed0d2d-c296-460a-b814-064db58237a9",
+     "title": "Wayne\u2019s World",
+     "status": "Official",
+     "date": "1992",
+     "artist-credit": [
+      {
+       "name": "Various Artists",
+       "artist": {
+        "id": "89ad4ac3-39f7-470e-963a-56509c546377"
+       }
+      }
+     ],
+     "release-group": {
+      "id": "b2a87987-5010-3b0c-a57c-e749f8eda288",
+      "title": "Wayne\u2019s World: Music From the Motion Picture",
+      "primary-type": "Album",
+      "secondary-types": [
+       "Compilation",
+       "Soundtrack"
+      ]
+     }
+    },
+    {
+     "id": "da8390b8-3d45-4cfd-b3da-f5bf82c4b82d",
+     "title": "Absolute Cinema",
+     "status": "Official",
+     "date": "1992-10-05",
+     "artist-credit": [
+      {
+       "name": "Various Artists",
+       "artist": {
+        "id": "89ad4ac3-39f7-470e-963a-56509c546377"
+       }
+      }
+     ],
+     "release-group": {
+      "id": "513bcf76-abdc-3244-bed9-02cdaa9ebec9",
+      "title": "Absolute Cinema",
+      "primary-type": "Album",
+      "secondary-types": [
+       "Soundtrack"
+      ]
+     }
+    },
+    {
+     "id": "3d48bd01-16b7-4fdb-a61a-269b37e1ed61",
+     "title": "A Night at the Opera",
+     "status": "Bootleg",
+     "date": "1994",
+     "artist-credit": [
+      {
+       "name": "Queen",
+       "artist": {
+        "id": "0383dadf-2a4e-4d10-a46a-e9e041da8eb3"
+       }
+      }
+     ],
+     "release-group": {
+      "id": "6b47c9a0-b9e1-3df9-a5e8-50a6ce0dbdbd",
+      "title": "A Night at the Opera",
+      "primary-type": "Album"
+     }
+    },
+    {
+     "id": "ab7527e7-68a2-43ad-a407-e69eb5b4e0ac",
+     "title": "Complete Rare Singles",
+     "status": "Bootleg",
+     "date": "1996",
+     "artist-credit": [
+      {
+       "name": "Queen",
+       "artist": {
+        "id": "0383dadf-2a4e-4d10-a46a-e9e041da8eb3"
+       }
+      }
+     ],
+     "release-group": {
+      "id": "d6266971-eaf0-4a32-ad8e-f551fcd81e80",
+      "title": "Complete Rare Singles",
+      "primary-type": "Album",
+      "secondary-types": [
+       "Compilation"
+      ]
+     }
+    },
+    {
+     "id": "72445176-37e5-479e-ba7f-e1c5f6c16b37",
+     "title": "The Radio Essential Series",
+     "status": "Promotion",
+     "date": "2000",
+     "artist-credit": [
+      {
+       "name": "Various Artists",
+       "artist": {
+        "id": "89ad4ac3-39f7-470e-963a-56509c546377"
+       }
+      }
+     ],
+     "release-group": {
+      "id": "db3380c7-102c-482f-84dd-35b18d927cd0",
+      "title": "The Radio Essential Series",
+      "primary-type": "Album",
+      "secondary-types": [
+       "Compilation"
+      ]
+     }
+    },
+    {
+     "id": "516bc4e1-2358-4bd0-982c-49d2c808be18",
+     "title": "Classic Cuts Presents: 70s Theme Nights",
+     "status": "Promotion",
+     "date": "2001",
+     "artist-credit": [
+      {
+       "name": "Various Artists",
+       "artist": {
+        "id": "89ad4ac3-39f7-470e-963a-56509c546377"
+       }
+      }
+     ],
+     "release-group": {
+      "id": "85b21893-1381-4e5f-b363-8298c1be5970",
+      "title": "Classic Cuts Presents: 70s Theme Nights",
+      "primary-type": "Album",
+      "secondary-types": [
+       "Compilation"
+      ]
+     }
+    },
+    {
+     "id": "989dad65-737b-477d-956c-a66725283bd9",
+     "title": "A Night at the Opera / A Day at the Races",
+     "date": "2002-09-27",
+     "artist-credit": [
+      {
+       "name": "Queen",
+       "artist": {
+        "id": "0383dadf-2a4e-4d10-a46a-e9e041da8eb3"
+       }
+      }
+     ],
+     "release-group": {
+      "id": "75388498-5628-4b01-bcd8-1c97f35cc7c9",
+      "title": "A Night at the Opera / A Day at the Races",
+      "primary-type": "Album",
+      "secondary-types": [
+       "Compilation"
+      ]
+     }
+    },
+    {
+     "id": "8b844fa9-eed8-4c2f-93c1-cf5ff1f65fa9",
+     "title": "Jewels",
+     "status": "Promotion",
+     "date": "2004-01-28",
+     "artist-credit": [
+      {
+       "name": "Queen",
+       "artist": {
+        "id": "0383dadf-2a4e-4d10-a46a-e9e041da8eb3"
+       }
+      }
+     ],
+     "release-group": {
+      "id": "210cdf99-c42c-3220-88c9-b9b63842140d",
+      "title": "Jewels",
+      "primary-type": "Album",
+      "secondary-types": [
+       "Compilation"
+      ]
+     }
+    },
+    {
+     "id": "ff334f19-ffc6-4d7c-899c-90542578d7b8",
+     "title": "Bacobens Rock Top 500",
+     "status": "Bootleg",
+     "date": "2007",
+     "artist-credit": [
+      {
+       "name": "Various Artists",
+       "artist": {
+        "id": "89ad4ac3-39f7-470e-963a-56509c546377"
+       }
+      }
+     ],
+     "release-group": {
+      "id": "c069a7c9-07e5-4c39-b81f-6383a8cc1612",
+      "title": "Bacobens Rock Top 500",
+      "primary-type": "Album",
+      "secondary-types": [
+       "Compilation"
+      ]
+     }
+    },
+    {
+     "id": "c50a77fa-55de-4f4b-85ae-889109111e11",
+     "title": "YTMND Soundtrack, Volume 15",
+     "status": "Bootleg",
+     "date": "2007-03-12",
+     "artist-credit": [
+      {
+       "name": "Various Artists",
+       "artist": {
+        "id": "89ad4ac3-39f7-470e-963a-56509c546377"
+       }
+      }
+     ],
+     "release-group": {
+      "id": "2933eea5-200d-3341-a0a7-868f413a49a2",
+      "title": "YTMND Soundtrack, Volume 15",
+      "primary-type": "Album",
+      "secondary-types": [
+       "Compilation",
+       "Soundtrack"
+      ]
+     }
+    },
+    {
+     "id": "73dc756c-e9dc-4368-95c2-c1b1ff688960",
+     "title": "Lulz: A Corruption of LOL (Over) #IX: Thousand",
+     "status": "Bootleg",
+     "date": "2009",
+     "artist-credit": [
+      {
+       "name": "Various Artists",
+       "artist": {
+        "id": "89ad4ac3-39f7-470e-963a-56509c546377"
+       }
+      }
+     ],
+     "release-group": {
+      "id": "049d072f-4385-4772-91d8-444ca8cd14e7",
+      "title": "Lulz: A Corruption of LOL (Over) #IX: Thousand",
+      "primary-type": "Album",
+      "secondary-types": [
+       "Compilation"
+      ]
+     }
+    },
+    {
+     "id": "ba28ce04-3bd1-4c64-973a-eed4182c3165",
+     "title": "A Night at the Opera",
+     "date": "2011-12-14",
+     "artist-credit": [
+      {
+       "name": "Queen",
+       "artist": {
+        "id": "0383dadf-2a4e-4d10-a46a-e9e041da8eb3"
+       }
+      }
+     ],
+     "release-group": {
+      "id": "6b47c9a0-b9e1-3df9-a5e8-50a6ce0dbdbd",
+      "title": "A Night at the Opera",
+      "primary-type": "Album"
+     }
+    },
+    {
+     "id": "dd51f3ae-daa9-4457-9d31-d41238abbded",
+     "title": "A Night at the Opera",
+     "status": "Promotion",
+     "date": "2012",
+     "artist-credit": [
+      {
+       "name": "Queen",
+       "artist": {
+        "id": "0383dadf-2a4e-4d10-a46a-e9e041da8eb3"
+       }
+      }
+     ],
+     "release-group": {
+      "id": "6b47c9a0-b9e1-3df9-a5e8-50a6ce0dbdbd",
+      "title": "A Night at the Opera",
+      "primary-type": "Album"
+     }
+    },
+    {
+     "id": "f71b5300-21e3-4383-bb5c-9aad7c82060e",
+     "title": "Bohemian Rhapsody: The Original Soundtrack",
+     "status": "Official",
+     "date": "2018",
+     "artist-credit": [
+      {
+       "name": "Queen",
+       "artist": {
+        "id": "0383dadf-2a4e-4d10-a46a-e9e041da8eb3"
+       }
+      }
+     ],
+     "release-group": {
+      "id": "dad96738-7212-4ce1-a9e1-c6b84c97ff1a",
+      "title": "Bohemian Rhapsody: The Original Soundtrack",
+      "primary-type": "Album",
+      "secondary-types": [
+       "Soundtrack"
+      ]
+     }
+    },
+    {
+     "id": "0170d2eb-fa1a-40bd-ab57-6560d3f1625b",
+     "title": "Bohemian Rhapsody: The Original Soundtrack",
+     "status": "Official",
+     "date": "2018",
+     "artist-credit": [
+      {
+       "name": "Queen",
+       "artist": {
+        "id": "0383dadf-2a4e-4d10-a46a-e9e041da8eb3"
+       }
+      }
+     ],
+     "release-group": {
+      "id": "dad96738-7212-4ce1-a9e1-c6b84c97ff1a",
+      "title": "Bohemian Rhapsody: The Original Soundtrack",
+      "primary-type": "Album",
+      "secondary-types": [
+       "Soundtrack"
+      ]
+     }
+    },
+    {
+     "id": "57aaba4c-3d2b-4f5d-9294-9cf7bd2e8bc2",
+     "title": "Bohemian Rhapsody: The Original Soundtrack",
+     "status": "Withdrawn",
+     "date": "2018-10-19",
+     "artist-credit": [
+      {
+       "name": "Queen",
+       "artist": {
+        "id": "0383dadf-2a4e-4d10-a46a-e9e041da8eb3"
+       }
+      }
+     ],
+     "release-group": {
+      "id": "dad96738-7212-4ce1-a9e1-c6b84c97ff1a",
+      "title": "Bohemian Rhapsody: The Original Soundtrack",
+      "primary-type": "Album",
+      "secondary-types": [
+       "Soundtrack"
+      ]
+     }
+    },
+    {
+     "id": "b9c462d4-182a-44d3-bab4-c64e1f236b51",
+     "title": "Bohemian Rhapsody: The Original Soundtrack",
+     "status": "Withdrawn",
+     "date": "2018-10-19",
+     "artist-credit": [
+      {
+       "name": "Queen",
+       "artist": {
+        "id": "0383dadf-2a4e-4d10-a46a-e9e041da8eb3"
+       }
+      }
+     ],
+     "release-group": {
+      "id": "dad96738-7212-4ce1-a9e1-c6b84c97ff1a",
+      "title": "Bohemian Rhapsody: The Original Soundtrack",
+      "primary-type": "Album",
+      "secondary-types": [
+       "Soundtrack"
+      ]
+     }
+    },
+    {
+     "id": "f8a47827-ca49-4e49-ac7b-67c49e8ec64b",
+     "title": "Greatest Hits of the 70s",
+     "artist-credit": [
+      {
+       "name": "Various Artists",
+       "artist": {
+        "id": "89ad4ac3-39f7-470e-963a-56509c546377"
+       }
+      }
+     ],
+     "release-group": {
+      "id": "fcc0acfc-ed97-44da-b932-06c733cfcb33",
+      "title": "Greatest Hits of the 70s",
+      "primary-type": "Album",
+      "secondary-types": [
+       "Compilation"
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "id": "335aa240-2921-4afb-aa40-2a6fa5069d29",
+   "score": 89,
+   "title": "Bohemian Rhapsody (Remastered 2011)",
+   "length": 356000,
+   "disambiguation": "Dolby Atmos Mix",
+   "video": null,
+   "first-release-date": "2021-07-02",
+   "artist-credit": [
+    {
+     "name": "Queen",
+     "artist": {
+      "id": "0383dadf-2a4e-4d10-a46a-e9e041da8eb3",
+      "name": "Queen",
+      "aliases": [
+       {
+        "name": "Queen",
+        "type": "Artist name"
+       },
+       {
+        "name": "\u7687\u540e\u4e50\u961f",
+        "type": "Artist name"
+       },
+       {
+        "name": "\u30af\u30a4\u30fc\u30f3",
+        "type": "Artist name"
+       }
+      ]
+     }
+    }
+   ],
+   "releases": [
+    {
+     "id": "597afbec-4ab5-427b-ad49-7203259f798a",
+     "title": "Greatest Hits",
+     "status": "Official",
+     "artist-credit": [
+      {
+       "name": "Queen",
+       "artist": {
+        "id": "0383dadf-2a4e-4d10-a46a-e9e041da8eb3"
+       }
+      }
+     ],
+     "release-group": {
+      "id": "69ce61c8-127f-3809-95d8-62fdf3ae1347",
+      "title": "Greatest Hits",
+      "primary-type": "Album",
+      "secondary-types": [
+       "Compilation"
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "id": "a16bc45e-bb20-4b1a-afc6-d0f23463d67f",
+   "score": 89,
+   "title": "Bohemian Rhapsody (alternate video)",
+   "length": 357000,
+   "video": true,
+   "artist-credit": [
+    {
+     "name": "Queen",
+     "artist": {
+      "id": "0383dadf-2a4e-4d10-a46a-e9e041da8eb3",
+      "name": "Queen",
+      "aliases": [
+       {
+        "name": "Queen",
+        "type": "Artist name"
+       },
+       {
+        "name": "\u7687\u540e\u4e50\u961f",
+        "type": "Artist name"
+       },
+       {
+        "name": "\u30af\u30a4\u30fc\u30f3",
+        "type": "Artist name"
+       }
+      ]
+     }
+    }
+   ],
+   "releases": [
+    {
+     "id": "eff41d9f-0cd1-49f7-be2f-8e881e8182ae",
+     "title": "Greatest Video Hits 1",
+     "status": "Official",
+     "date": "",
+     "artist-credit": [
+      {
+       "name": "Queen",
+       "artist": {
+        "id": "0383dadf-2a4e-4d10-a46a-e9e041da8eb3"
+       }
+      }
+     ],
+     "release-group": {
+      "id": "513f0d0f-6a96-35fb-94e8-3621b1ca04a3",
+      "title": "Greatest Video Hits 1",
+      "primary-type": "Album",
+      "secondary-types": [
+       "Compilation"
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "id": "dc2f9b64-2e3f-4a13-a89f-6a1bded55c6f",
+   "score": 85,
+   "title": "Bohemian Rhapsody - Digital (remaster)",
+   "length": 353653,
+   "video": null,
+   "first-release-date": "2025-06-12",
+   "artist-credit": [
+    {
+     "name": "Queen",
+     "artist": {
+      "id": "0383dadf-2a4e-4d10-a46a-e9e041da8eb3",
+      "name": "Queen",
+      "aliases": [
+       {
+        "name": "Queen",
+        "type": "Artist name"
+       },
+       {
+        "name": "\u7687\u540e\u4e50\u961f",
+        "type": "Artist name"
+       },
+       {
+        "name": "\u30af\u30a4\u30fc\u30f3",
+        "type": "Artist name"
+       }
+      ]
+     }
+    }
+   ],
+   "releases": [
+    {
+     "id": "572d7082-6793-4212-ad83-4a5cfaca5af7",
+     "title": "Epic",
+     "status": "Official",
+     "artist-credit": [
+      {
+       "name": "Queen",
+       "artist": {
+        "id": "0383dadf-2a4e-4d10-a46a-e9e041da8eb3"
+       }
+      }
+     ],
+     "release-group": {
+      "id": "ab819ba0-0db3-4877-a691-13108d925906",
+      "title": "Epic",
+      "primary-type": "Album",
+      "secondary-types": [
+       "Compilation"
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "id": "8643731a-644d-425c-a655-80cf3e98ebd3",
+   "score": 82,
+   "title": "Bohemian Rhapsody (no flames version, 1975)",
+   "length": 357000,
+   "video": true,
+   "first-release-date": "2014",
+   "artist-credit": [
+    {
+     "name": "Queen",
+     "artist": {
+      "id": "0383dadf-2a4e-4d10-a46a-e9e041da8eb3",
+      "name": "Queen",
+      "aliases": [
+       {
+        "name": "Queen",
+        "type": "Artist name"
+       },
+       {
+        "name": "\u7687\u540e\u4e50\u961f",
+        "type": "Artist name"
+       },
+       {
+        "name": "\u30af\u30a4\u30fc\u30f3",
+        "type": "Artist name"
+       }
+      ]
+     }
+    }
+   ],
+   "releases": [
+    {
+     "id": "3dd56cca-6ae0-4b59-9c22-b77e5688e18b",
+     "title": "A Night at the Opera",
+     "status": "Official",
+     "date": "2014",
+     "artist-credit": [
+      {
+       "name": "Queen",
+       "artist": {
+        "id": "0383dadf-2a4e-4d10-a46a-e9e041da8eb3"
+       }
+      }
+     ],
+     "release-group": {
+      "id": "6b47c9a0-b9e1-3df9-a5e8-50a6ce0dbdbd",
+      "title": "A Night at the Opera",
+      "primary-type": "Album"
+     }
+    }
+   ]
+  },
+  {
+   "id": "8cc98996-7246-4a15-ba50-b0e6b3dd7896",
+   "score": 79,
+   "title": "Bohemian Rhapsody (Live, European Tour / 1979)",
+   "length": 352000,
+   "video": null,
+   "first-release-date": "2026-10-10",
+   "artist-credit": [
+    {
+     "name": "Queen",
+     "artist": {
+      "id": "0383dadf-2a4e-4d10-a46a-e9e041da8eb3",
+      "name": "Queen",
+      "aliases": [
+       {
+        "name": "Queen",
+        "type": "Artist name"
+       },
+       {
+        "name": "\u7687\u540e\u4e50\u961f",
+        "type": "Artist name"
+       },
+       {
+        "name": "\u30af\u30a4\u30fc\u30f3",
+        "type": "Artist name"
+       }
+      ]
+     }
+    }
+   ],
+   "releases": [
+    {
+     "id": "9ea6c432-5afd-4ff2-a628-4e1717d5a6ae",
+     "title": "Live Killers",
+     "status": "Official",
+     "date": "2026-10-10",
+     "artist-credit": [
+      {
+       "name": "Queen",
+       "artist": {
+        "id": "0383dadf-2a4e-4d10-a46a-e9e041da8eb3"
+       }
+      }
+     ],
+     "release-group": {
+      "id": "c8425a2f-c6fd-3656-aeda-162bf996b622",
+      "title": "Live Killers",
+      "primary-type": "Album",
+      "secondary-types": [
+       "Live"
+      ]
+     }
+    }
+   ]
+  }
+ ]
+}

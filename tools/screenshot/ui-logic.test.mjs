@@ -1,12 +1,13 @@
-// Unit tests for the UI's pure helpers in app/src (links, download output, the test library, the
+// Unit tests for the UI's pure helpers in app/src (links, download output, genre names, the test library, the
 // log the "Copy log" button builds, undo wording, folder names). They sit next to the screenshot
 // harness because both test the UI; vitest compiles the TypeScript sources directly.
 import { readFileSync } from "node:fs";
 import { describe, expect, test } from "vitest";
 import { batchLogLines, copyLogText, undoStatus } from "../../app/src/coreIpc.ts";
-import { CHANNEL_REFUSAL, isChannelLink, lastErrorLine, queueStopStatus } from "../../app/src/downloads.ts";
+import { CHANNEL_REFUSAL, filedStatus, isCancel, isChannelLink, lastErrorLine, queueEndStatus, stopReason } from "../../app/src/downloads.ts";
 import { checkFolderName, folderNameRefusal } from "../../app/src/folderName.ts";
-import { SYNC_OFF_LINE, TEST_LIBRARY_LABEL, isTestLibrary, sameFolder, shownFolder } from "../../app/src/testLibrary.ts";
+import { genreKey } from "../../app/src/lib/genres.ts";
+import { CHECK_OFF_LINE, TEST_LIBRARY_LABEL, isTestLibrary, sameFolder, shownFolder } from "../../app/src/testLibrary.ts";
 
 // Every string the UI shows must be plain: no en or em dash.
 const DASHES = /[\u2013\u2014]/;
@@ -35,6 +36,15 @@ describe("isChannelLink", () => {
   });
 });
 
+// The shared genre names: the core's tests hold its own rule to the same file.
+const GENRES = JSON.parse(readFileSync(new URL("./genre-keys.json", import.meta.url), "utf8"));
+
+describe("genreKey", () => {
+  test.each(GENRES.keys)("%s is %s, as in the core", (name, key) => {
+    expect(genreKey(name)).toBe(key);
+  });
+});
+
 describe("queue stop reason", () => {
   test("the last ERROR line, without its prefix", () => {
     const out = [
@@ -46,16 +56,45 @@ describe("queue stop reason", () => {
       "[done] exit code: 1",
     ].join("\n");
     expect(lastErrorLine(out)).toBe("[youtube] abc: Sign in to confirm you're not a bot");
-    expect(queueStopStatus(out, 1)).toBe("Queue stopped: [youtube] abc: Sign in to confirm you're not a bot");
+    expect(stopReason(out, 1)).toBe("[youtube] abc: Sign in to confirm you're not a bot");
+    // What the phone says after Cancel.
+    expect(isCancel(stopReason("[download] 12%\nERROR: cancelled", 1))).toBe(true);
+    expect(isCancel(stopReason(out, 1))).toBe(false);
   });
 
   test("the app's own [error] lines count too, and CRLF output is read", () => {
     expect(lastErrorLine("line\r\n[error] the relay could not start\r\n")).toBe("the relay could not start");
   });
 
+  test("the queue's end: Queue done after a run, else how many links still wait", () => {
+    expect(queueEndStatus(true, 0)).toBe("Queue done");
+    expect(queueEndStatus(true, 1)).toBe("1 link still waiting in the queue");
+    expect(queueEndStatus(false, 2)).toBe("2 links still waiting in the queue");
+    expect(queueEndStatus(false, 0)).toBeNull();
+  });
+
+  test("a download filed: how many songs and playlists, and each playlist that refused them, in plain words", () => {
+    expect(filedStatus(1, 2, [])).toBe("Downloaded 1 and added to 2 playlists");
+    expect(filedStatus(1, 1, [{ name: "Late Night", reason: "file in use" }])).toBe("Downloaded 1 and added to 1 playlist. Not added to Late Night: file in use");
+    expect(filedStatus(2, 0, [{ name: "Late Night", reason: "file in use" }])).toBe("Downloaded 2. Not added to Late Night: file in use");
+    expect(
+      filedStatus(1, 0, [
+        { name: "Late Night", reason: "file in use" },
+        { name: "Focus", reason: "file in use" },
+      ]),
+    ).toBe("Downloaded 1. Not added to Late Night, Focus: file in use");
+    expect(
+      filedStatus(1, 1, [
+        { name: "Late Night", reason: "file in use" },
+        { name: "Focus", reason: "access denied" },
+      ]),
+    ).toBe("Downloaded 1 and added to 1 playlist. Not added to Late Night: file in use; Focus: access denied");
+    expect(filedStatus(1, 1, [{ name: "Late Night", reason: "file in use" }])).not.toMatch(DASHES);
+  });
+
   test("no error line: the exit code, in plain words", () => {
     expect(lastErrorLine("[download] 100%\n")).toBe("");
-    expect(queueStopStatus("", 2)).toBe("Queue stopped: the download did not finish (code 2)");
+    expect(stopReason("", 2)).toBe("the download did not finish (code 2)");
   });
 
   test("a long reason is cut to 160 characters", () => {
@@ -71,6 +110,15 @@ describe("test library", () => {
     expect(sameFolder("/data/user/0/app/fixture-library/", "/data/user/0/app/fixture-library")).toBe(true);
     // Android paths keep their case.
     expect(sameFolder("/storage/emulated/0/Music", "/storage/emulated/0/music")).toBe(false);
+    // Its other names for the phone's storage are one folder; another user's storage is not.
+    expect(sameFolder("/sdcard/Music", "/storage/emulated/0/Music/")).toBe(true);
+    expect(sameFolder("/storage/emulated/10/Music", "/sdcard/Music")).toBe(true);
+    expect(sameFolder("/storage/self/primary/Music", "/sdcard/Music")).toBe(true);
+    expect(sameFolder("/sdcard", "/storage/emulated/0")).toBe(true);
+    expect(sameFolder("/storage/emulated/0/Music", "/storage/emulated/10/Music")).toBe(false);
+    expect(sameFolder("/sdcard/Music", "/storage/emulated/0/Podcasts")).toBe(false);
+    expect(sameFolder("/sdcardx/Music", "/sdcard/Music")).toBe(false);
+    expect(sameFolder("/sdcard/Music", "/storage/1A2B-3C4D/Music")).toBe(false);
     expect(sameFolder(root, "C:/Music")).toBe(false);
     expect(sameFolder("", "")).toBe(false);
     expect(sameFolder("C:/Music", "")).toBe(false);
@@ -87,7 +135,7 @@ describe("test library", () => {
     expect(shownFolder(root, root)).toBe(TEST_LIBRARY_LABEL);
     expect(`Folder: ${shownFolder(root, root)}`).toBe("Folder: test library");
     expect(shownFolder("C:/Music", root)).toBe("C:/Music");
-    expect(SYNC_OFF_LINE).toBe("Sync is off while the test library is shown");
+    expect(CHECK_OFF_LINE).toBe("The check is off while the test library is shown");
   });
 });
 

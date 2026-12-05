@@ -1,0 +1,3335 @@
+{
+ "created": "2026-12-02T14:51:05.923Z",
+ "count": 35,
+ "offset": 0,
+ "recordings": [
+  {
+   "id": "d68fc9b1-878f-415d-a610-4de08ac22e7c",
+   "score": 100,
+   "title": "Hotel California",
+   "length": 382000,
+   "video": null,
+   "artist-credit": [
+    {
+     "name": "Eagles",
+     "artist": {
+      "id": "f46bd570-5768-462e-b84c-c7c993bbf47e",
+      "name": "Eagles",
+      "aliases": [
+       {
+        "name": "\u8001\u9e70\u4e50\u961f",
+        "type": "Artist name"
+       },
+       {
+        "name": "Eagles",
+        "type": "Artist name"
+       },
+       {
+        "name": "Eagels",
+        "type": "Search hint"
+       },
+       {
+        "name": "The Eagles",
+        "type": "Artist name"
+       },
+       {
+        "name": "\u30a4\u30fc\u30b0\u30eb\u30b9",
+        "type": "Artist name"
+       },
+       {
+        "name": "Eagles, The",
+        "type": "Search hint"
+       }
+      ]
+     }
+    }
+   ],
+   "releases": [
+    {
+     "id": "bab6fd0f-1ba2-4a46-bfe9-371e2b1118be",
+     "title": "Drive Time USA",
+     "status": "Official",
+     "artist-credit": [
+      {
+       "name": "Various Artists",
+       "artist": {
+        "id": "89ad4ac3-39f7-470e-963a-56509c546377"
+       }
+      }
+     ],
+     "release-group": {
+      "id": "d82989aa-ee17-3f60-ae4d-2b887222f09f",
+      "title": "Drive Time USA",
+      "primary-type": "Album",
+      "secondary-types": [
+       "Compilation"
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "id": "7638299c-d5cb-4b28-bf09-0f9497e01b97",
+   "score": 100,
+   "title": "Hotel California",
+   "length": 450746,
+   "video": null,
+   "artist-credit": [
+    {
+     "name": "Eagles",
+     "artist": {
+      "id": "f46bd570-5768-462e-b84c-c7c993bbf47e",
+      "name": "Eagles",
+      "aliases": [
+       {
+        "name": "\u8001\u9e70\u4e50\u961f",
+        "type": "Artist name"
+       },
+       {
+        "name": "Eagles",
+        "type": "Artist name"
+       },
+       {
+        "name": "Eagels",
+        "type": "Search hint"
+       },
+       {
+        "name": "The Eagles",
+        "type": "Artist name"
+       },
+       {
+        "name": "\u30a4\u30fc\u30b0\u30eb\u30b9",
+        "type": "Artist name"
+       },
+       {
+        "name": "Eagles, The",
+        "type": "Search hint"
+       }
+      ]
+     }
+    }
+   ],
+   "releases": [
+    {
+     "id": "cfcedb7c-f9b9-4ab2-aaec-52ccb210e2c8",
+     "title": "Hell Freezes Over",
+     "status": "Official",
+     "date": "",
+     "artist-credit": [
+      {
+       "name": "Eagles",
+       "artist": {
+        "id": "f46bd570-5768-462e-b84c-c7c993bbf47e"
+       }
+      }
+     ],
+     "release-group": {
+      "id": "690132da-dcf0-3805-b4ed-b4ec4392ae01",
+      "title": "Hell Freezes Over",
+      "primary-type": "Album",
+      "secondary-types": [
+       "Live"
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "id": "724c52c9-0fb6-490a-b576-903fa6e8f74f",
+   "score": 100,
+   "title": "Hotel California",
+   "length": 441000,
+   "video": null,
+   "first-release-date": "2016-07-01",
+   "artist-credit": [
+    {
+     "name": "Eagles",
+     "artist": {
+      "id": "f46bd570-5768-462e-b84c-c7c993bbf47e",
+      "name": "Eagles",
+      "aliases": [
+       {
+        "name": "\u8001\u9e70\u4e50\u961f",
+        "type": "Artist name"
+       },
+       {
+        "name": "Eagles",
+        "type": "Artist name"
+       },
+       {
+        "name": "Eagels",
+        "type": "Search hint"
+       },
+       {
+        "name": "The Eagles",
+        "type": "Artist name"
+       },
+       {
+        "name": "\u30a4\u30fc\u30b0\u30eb\u30b9",
+        "type": "Artist name"
+       },
+       {
+        "name": "Eagles, The",
+        "type": "Search hint"
+       }
+      ]
+     }
+    }
+   ],
+   "releases": [
+    {
+     "id": "6afe4e35-daab-4e8c-992b-0b5e5af5fb35",
+     "title": "Unplugged 1994: The Second Night",
+     "status": "Official",
+     "date": "2016-07-01",
+     "artist-credit": [
+      {
+       "name": "Eagles",
+       "artist": {
+        "id": "f46bd570-5768-462e-b84c-c7c993bbf47e"
+       }
+      }
+     ],
+     "release-group": {
+      "id": "ca23929c-539c-4503-9d6e-bd7ab3fe98c0",
+      "title": "Unplugged 1994: The Second Night",
+      "primary-type": "Album",
+      "secondary-types": [
+       "Live"
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "id": "95119bfe-f147-4879-8fa7-ba71ad50fcf8",
+   "score": 100,
+   "title": "Hotel California",
+   "length": 409000,
+   "video": null,
+   "first-release-date": "2021-11-12",
+   "artist-credit": [
+    {
+     "name": "Eagles",
+     "artist": {
+      "id": "f46bd570-5768-462e-b84c-c7c993bbf47e",
+      "name": "Eagles",
+      "aliases": [
+       {
+        "name": "\u8001\u9e70\u4e50\u961f",
+        "type": "Artist name"
+       },
+       {
+        "name": "Eagles",
+        "type": "Artist name"
+       },
+       {
+        "name": "Eagels",
+        "type": "Search hint"
+       },
+       {
+        "name": "The Eagles",
+        "type": "Artist name"
+       },
+       {
+        "name": "\u30a4\u30fc\u30b0\u30eb\u30b9",
+        "type": "Artist name"
+       },
+       {
+        "name": "Eagles, The",
+        "type": "Search hint"
+       }
+      ]
+     }
+    }
+   ],
+   "releases": [
+    {
+     "id": "d66d909a-9aa0-4978-ae67-4b98d97ff50f",
+     "title": "Live at the Forum \u201976",
+     "status": "Official",
+     "date": "2021-11-12",
+     "artist-credit": [
+      {
+       "name": "Eagles",
+       "artist": {
+        "id": "f46bd570-5768-462e-b84c-c7c993bbf47e"
+       }
+      }
+     ],
+     "release-group": {
+      "id": "59032808-4e25-41c3-825a-aac5a3035659",
+      "title": "Live at the Forum \u201976",
+      "primary-type": "Album",
+      "secondary-types": [
+       "Live"
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "id": "6b1e8472-18d1-4433-a858-3c806653d234",
+   "score": 100,
+   "title": "Hotel California",
+   "length": 387000,
+   "video": null,
+   "first-release-date": "1990",
+   "artist-credit": [
+    {
+     "name": "Eagles",
+     "artist": {
+      "id": "f46bd570-5768-462e-b84c-c7c993bbf47e",
+      "name": "Eagles",
+      "aliases": [
+       {
+        "name": "\u8001\u9e70\u4e50\u961f",
+        "type": "Artist name"
+       },
+       {
+        "name": "Eagles",
+        "type": "Artist name"
+       },
+       {
+        "name": "Eagels",
+        "type": "Search hint"
+       },
+       {
+        "name": "The Eagles",
+        "type": "Artist name"
+       },
+       {
+        "name": "\u30a4\u30fc\u30b0\u30eb\u30b9",
+        "type": "Artist name"
+       },
+       {
+        "name": "Eagles, The",
+        "type": "Search hint"
+       }
+      ]
+     }
+    }
+   ],
+   "releases": [
+    {
+     "id": "0bff6fb9-f142-4634-bde8-bccd372cec72",
+     "title": "Rediscover the 70\u2019s (1968\u201381): You Ain\u2019t Seen Nothin\u2019 Yet (24 Rock Greats)",
+     "status": "Official",
+     "date": "1990",
+     "artist-credit": [
+      {
+       "name": "Various Artists",
+       "artist": {
+        "id": "89ad4ac3-39f7-470e-963a-56509c546377"
+       }
+      }
+     ],
+     "release-group": {
+      "id": "f7ddebdf-6ef4-4cbf-ae76-f200757593b7",
+      "title": "Rediscover the 70\u2019s (1968\u201381): You Ain\u2019t Seen Nothin\u2019 Yet (24 Rock Greats)",
+      "primary-type": "Album",
+      "secondary-types": [
+       "Compilation"
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "id": "db75f0ed-2307-4334-aa27-5a3fa4b9005e",
+   "score": 100,
+   "title": "Hotel California",
+   "length": 421320,
+   "disambiguation": "live, 1980-07-29: Santa Monica Civic Auditorium, Santa Monica, CA, USA",
+   "video": null,
+   "first-release-date": "1980-11-07",
+   "artist-credit": [
+    {
+     "name": "Eagles",
+     "artist": {
+      "id": "f46bd570-5768-462e-b84c-c7c993bbf47e",
+      "name": "Eagles",
+      "aliases": [
+       {
+        "name": "\u8001\u9e70\u4e50\u961f",
+        "type": "Artist name"
+       },
+       {
+        "name": "Eagles",
+        "type": "Artist name"
+       },
+       {
+        "name": "Eagels",
+        "type": "Search hint"
+       },
+       {
+        "name": "The Eagles",
+        "type": "Artist name"
+       },
+       {
+        "name": "\u30a4\u30fc\u30b0\u30eb\u30b9",
+        "type": "Artist name"
+       },
+       {
+        "name": "Eagles, The",
+        "type": "Search hint"
+       }
+      ]
+     }
+    }
+   ],
+   "releases": [
+    {
+     "id": "7918ab08-3d8d-4eff-a253-78fb894a9f8a",
+     "title": "Eagles Live",
+     "status": "Official",
+     "date": "1980",
+     "artist-credit": [
+      {
+       "name": "Eagles",
+       "artist": {
+        "id": "f46bd570-5768-462e-b84c-c7c993bbf47e"
+       }
+      }
+     ],
+     "release-group": {
+      "id": "3eb36b77-1be2-335d-80cb-c41260856e6a",
+      "title": "Eagles Live",
+      "primary-type": "Album",
+      "secondary-types": [
+       "Live"
+      ]
+     }
+    },
+    {
+     "id": "d5e7dd4c-1944-3712-87d8-3dfa234b2bbd",
+     "title": "Eagles Live",
+     "status": "Official",
+     "date": "1980-11-07",
+     "artist-credit": [
+      {
+       "name": "Eagles",
+       "artist": {
+        "id": "f46bd570-5768-462e-b84c-c7c993bbf47e"
+       }
+      }
+     ],
+     "release-group": {
+      "id": "3eb36b77-1be2-335d-80cb-c41260856e6a",
+      "title": "Eagles Live",
+      "primary-type": "Album",
+      "secondary-types": [
+       "Live"
+      ]
+     }
+    },
+    {
+     "id": "fff6f377-c735-30c5-974e-088f09a5a836",
+     "title": "Eagles",
+     "status": "Official",
+     "date": "2005-03-15",
+     "artist-credit": [
+      {
+       "name": "Eagles",
+       "artist": {
+        "id": "f46bd570-5768-462e-b84c-c7c993bbf47e"
+       }
+      }
+     ],
+     "release-group": {
+      "id": "5d4feb91-14d4-4b92-9524-60fdd6b3b15e",
+      "title": "Eagles",
+      "primary-type": "Album",
+      "secondary-types": [
+       "Compilation"
+      ]
+     }
+    },
+    {
+     "id": "91fb4f72-561a-437a-b31f-a18e8b0b66a8",
+     "title": "Eagles",
+     "status": "Official",
+     "date": "2005-03-15",
+     "artist-credit": [
+      {
+       "name": "Eagles",
+       "artist": {
+        "id": "f46bd570-5768-462e-b84c-c7c993bbf47e"
+       }
+      }
+     ],
+     "release-group": {
+      "id": "5d4feb91-14d4-4b92-9524-60fdd6b3b15e",
+      "title": "Eagles",
+      "primary-type": "Album",
+      "secondary-types": [
+       "Compilation"
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "id": "da9f10bc-53f0-4108-a0b5-0171707aa87e",
+   "score": 100,
+   "title": "Hotel California",
+   "length": 403600,
+   "video": null,
+   "first-release-date": "2017-11-04",
+   "artist-credit": [
+    {
+     "name": "Eagles",
+     "artist": {
+      "id": "f46bd570-5768-462e-b84c-c7c993bbf47e",
+      "name": "Eagles",
+      "aliases": [
+       {
+        "name": "\u8001\u9e70\u4e50\u961f",
+        "type": "Artist name"
+       },
+       {
+        "name": "Eagles",
+        "type": "Artist name"
+       },
+       {
+        "name": "Eagels",
+        "type": "Search hint"
+       },
+       {
+        "name": "The Eagles",
+        "type": "Artist name"
+       },
+       {
+        "name": "\u30a4\u30fc\u30b0\u30eb\u30b9",
+        "type": "Artist name"
+       },
+       {
+        "name": "Eagles, The",
+        "type": "Search hint"
+       }
+      ]
+     }
+    }
+   ],
+   "releases": [
+    {
+     "id": "c8f72774-e546-43f0-b4e5-42b998814e7d",
+     "title": "Acoustic the Eagles & James Taylor",
+     "status": "Official",
+     "date": "2017-11-04",
+     "artist-credit": [
+      {
+       "name": "Eagles",
+       "artist": {
+        "id": "f46bd570-5768-462e-b84c-c7c993bbf47e"
+       }
+      },
+      {
+       "name": "James Taylor",
+       "artist": {
+        "id": "107d0c22-d051-4d98-8206-4e14de02132a"
+       }
+      }
+     ],
+     "release-group": {
+      "id": "cc589ec0-06c2-4fb6-a2c7-71bb251f26d1",
+      "title": "Acoustic the Eagles & James Taylor",
+      "primary-type": "Album",
+      "secondary-types": [
+       "Compilation"
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "id": "b6f5e467-02a7-42f3-b235-0b1e37b14699",
+   "score": 100,
+   "title": "Hotel California",
+   "length": 361360,
+   "video": null,
+   "first-release-date": "1992",
+   "artist-credit": [
+    {
+     "name": "Eagles",
+     "artist": {
+      "id": "f46bd570-5768-462e-b84c-c7c993bbf47e",
+      "name": "Eagles",
+      "aliases": [
+       {
+        "name": "\u8001\u9e70\u4e50\u961f",
+        "type": "Artist name"
+       },
+       {
+        "name": "Eagles",
+        "type": "Artist name"
+       },
+       {
+        "name": "Eagels",
+        "type": "Search hint"
+       },
+       {
+        "name": "The Eagles",
+        "type": "Artist name"
+       },
+       {
+        "name": "\u30a4\u30fc\u30b0\u30eb\u30b9",
+        "type": "Artist name"
+       },
+       {
+        "name": "Eagles, The",
+        "type": "Search hint"
+       }
+      ]
+     }
+    }
+   ],
+   "releases": [
+    {
+     "id": "fde1d0de-7f0c-485c-aab3-610dfd8da452",
+     "title": "Summer in the City",
+     "status": "Official",
+     "date": "1992",
+     "artist-credit": [
+      {
+       "name": "Various Artists",
+       "artist": {
+        "id": "89ad4ac3-39f7-470e-963a-56509c546377"
+       }
+      }
+     ],
+     "release-group": {
+      "id": "b6f4271f-e672-43f7-8977-c7874801af3d",
+      "title": "Summer in the City",
+      "primary-type": "Album",
+      "secondary-types": [
+       "Compilation"
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "id": "980d4a96-3ae1-4858-bb5b-3a24d8b55189",
+   "score": 100,
+   "title": "Hotel California",
+   "length": 451000,
+   "video": null,
+   "first-release-date": "1994-10-26",
+   "artist-credit": [
+    {
+     "name": "Eagles",
+     "artist": {
+      "id": "f46bd570-5768-462e-b84c-c7c993bbf47e",
+      "name": "Eagles",
+      "aliases": [
+       {
+        "name": "\u8001\u9e70\u4e50\u961f",
+        "type": "Artist name"
+       },
+       {
+        "name": "Eagles",
+        "type": "Artist name"
+       },
+       {
+        "name": "Eagels",
+        "type": "Search hint"
+       },
+       {
+        "name": "The Eagles",
+        "type": "Artist name"
+       },
+       {
+        "name": "\u30a4\u30fc\u30b0\u30eb\u30b9",
+        "type": "Artist name"
+       },
+       {
+        "name": "Eagles, The",
+        "type": "Search hint"
+       }
+      ]
+     }
+    }
+   ],
+   "releases": [
+    {
+     "id": "94580290-b2d9-4f6d-8b84-b2f4fb492057",
+     "title": "Hell Freezes Over (Live MTV Concert)",
+     "status": "Official",
+     "date": "1994-10-26",
+     "artist-credit": [
+      {
+       "name": "Eagles",
+       "artist": {
+        "id": "f46bd570-5768-462e-b84c-c7c993bbf47e"
+       }
+      }
+     ],
+     "release-group": {
+      "id": "690132da-dcf0-3805-b4ed-b4ec4392ae01",
+      "title": "Hell Freezes Over",
+      "primary-type": "Album",
+      "secondary-types": [
+       "Live"
+      ]
+     }
+    },
+    {
+     "id": "40346968-aceb-4294-b0c8-b2b0a868bd15",
+     "title": "Hell Freezes Over",
+     "status": "Official",
+     "date": "1998",
+     "artist-credit": [
+      {
+       "name": "Eagles",
+       "artist": {
+        "id": "f46bd570-5768-462e-b84c-c7c993bbf47e"
+       }
+      }
+     ],
+     "release-group": {
+      "id": "690132da-dcf0-3805-b4ed-b4ec4392ae01",
+      "title": "Hell Freezes Over",
+      "primary-type": "Album",
+      "secondary-types": [
+       "Live"
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "id": "93286917-06af-4de0-842a-f54853391224",
+   "score": 100,
+   "title": "Hotel california",
+   "length": 435730,
+   "video": null,
+   "first-release-date": "2023-08-21",
+   "artist-credit": [
+    {
+     "name": "Eagles",
+     "artist": {
+      "id": "f46bd570-5768-462e-b84c-c7c993bbf47e",
+      "name": "Eagles",
+      "aliases": [
+       {
+        "name": "\u8001\u9e70\u4e50\u961f",
+        "type": "Artist name"
+       },
+       {
+        "name": "Eagles",
+        "type": "Artist name"
+       },
+       {
+        "name": "Eagels",
+        "type": "Search hint"
+       },
+       {
+        "name": "The Eagles",
+        "type": "Artist name"
+       },
+       {
+        "name": "\u30a4\u30fc\u30b0\u30eb\u30b9",
+        "type": "Artist name"
+       },
+       {
+        "name": "Eagles, The",
+        "type": "Search hint"
+       }
+      ]
+     }
+    }
+   ],
+   "releases": [
+    {
+     "id": "cbc77f6a-2a47-4b6c-8a42-d889e0ea5951",
+     "title": "Coracoes a Mil - Vol. 05",
+     "status": "Official",
+     "date": "2023-08-21",
+     "artist-credit": [
+      {
+       "name": "Various Artists",
+       "artist": {
+        "id": "89ad4ac3-39f7-470e-963a-56509c546377"
+       }
+      }
+     ],
+     "release-group": {
+      "id": "bb0835be-0fd5-4e7f-9c54-85afb0183590",
+      "title": "Coracoes a Mil - Vol. 05",
+      "primary-type": "Album"
+     }
+    }
+   ]
+  },
+  {
+   "id": "61ea234f-2145-4516-9179-0db49d05bb70",
+   "score": 100,
+   "title": "Hotel California",
+   "length": 428946,
+   "disambiguation": "live, 1977\u201003\u201021/22: Capital Centre, Landover, MD, USA",
+   "video": null,
+   "first-release-date": "2013",
+   "artist-credit": [
+    {
+     "name": "Eagles",
+     "artist": {
+      "id": "f46bd570-5768-462e-b84c-c7c993bbf47e",
+      "name": "Eagles",
+      "aliases": [
+       {
+        "name": "\u8001\u9e70\u4e50\u961f",
+        "type": "Artist name"
+       },
+       {
+        "name": "Eagles",
+        "type": "Artist name"
+       },
+       {
+        "name": "Eagels",
+        "type": "Search hint"
+       },
+       {
+        "name": "The Eagles",
+        "type": "Artist name"
+       },
+       {
+        "name": "\u30a4\u30fc\u30b0\u30eb\u30b9",
+        "type": "Artist name"
+       },
+       {
+        "name": "Eagles, The",
+        "type": "Search hint"
+       }
+      ]
+     }
+    }
+   ],
+   "releases": [
+    {
+     "id": "48077c12-f269-4525-a313-b68479a49553",
+     "title": "History of the Eagles: The Story of an American Band",
+     "status": "Official",
+     "date": "2013",
+     "artist-credit": [
+      {
+       "name": "Eagles",
+       "artist": {
+        "id": "f46bd570-5768-462e-b84c-c7c993bbf47e"
+       }
+      }
+     ],
+     "release-group": {
+      "id": "394f940b-9b87-4484-be57-dfc23137d0b3",
+      "title": "History of the Eagles: The Story of an American Band",
+      "primary-type": "Album",
+      "secondary-types": [
+       "Live"
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "id": "27293199-a113-4004-b81f-bd83aa09c13a",
+   "score": 100,
+   "title": "Hotel California",
+   "length": 419960,
+   "video": null,
+   "first-release-date": "1994",
+   "artist-credit": [
+    {
+     "name": "Eagles",
+     "artist": {
+      "id": "f46bd570-5768-462e-b84c-c7c993bbf47e",
+      "name": "Eagles",
+      "aliases": [
+       {
+        "name": "\u8001\u9e70\u4e50\u961f",
+        "type": "Artist name"
+       },
+       {
+        "name": "Eagles",
+        "type": "Artist name"
+       },
+       {
+        "name": "Eagels",
+        "type": "Search hint"
+       },
+       {
+        "name": "The Eagles",
+        "type": "Artist name"
+       },
+       {
+        "name": "\u30a4\u30fc\u30b0\u30eb\u30b9",
+        "type": "Artist name"
+       },
+       {
+        "name": "Eagles, The",
+        "type": "Search hint"
+       }
+      ]
+     }
+    }
+   ],
+   "releases": [
+    {
+     "id": "04e87b86-b9ef-4c3d-bcb8-4e1b531889ab",
+     "title": "Current Versions of Eagles Singles",
+     "status": "Official",
+     "artist-credit": [
+      {
+       "name": "Eagles",
+       "artist": {
+        "id": "f46bd570-5768-462e-b84c-c7c993bbf47e"
+       }
+      }
+     ],
+     "release-group": {
+      "id": "e49ca1fd-68ef-42eb-b70b-3fb2bd3bc832",
+      "title": "Current Versions of Eagles Singles",
+      "primary-type": "Album",
+      "secondary-types": [
+       "Compilation"
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "id": "f18334f8-a985-4719-b14a-d4e54572ee1f",
+   "score": 100,
+   "title": "Hotel California",
+   "length": 375000,
+   "video": null,
+   "first-release-date": "1977-04",
+   "artist-credit": [
+    {
+     "name": "Eagles",
+     "artist": {
+      "id": "f46bd570-5768-462e-b84c-c7c993bbf47e",
+      "name": "Eagles",
+      "aliases": [
+       {
+        "name": "\u8001\u9e70\u4e50\u961f",
+        "type": "Artist name"
+       },
+       {
+        "name": "Eagles",
+        "type": "Artist name"
+       },
+       {
+        "name": "Eagels",
+        "type": "Search hint"
+       },
+       {
+        "name": "The Eagles",
+        "type": "Artist name"
+       },
+       {
+        "name": "\u30a4\u30fc\u30b0\u30eb\u30b9",
+        "type": "Artist name"
+       },
+       {
+        "name": "Eagles, The",
+        "type": "Search hint"
+       }
+      ]
+     }
+    }
+   ],
+   "releases": [
+    {
+     "id": "9d78b5e9-5bc8-468a-8b64-7f1d78e91782",
+     "title": "Hotel California",
+     "status": "Official",
+     "date": "1977-04",
+     "artist-credit": [
+      {
+       "name": "Eagles",
+       "artist": {
+        "id": "f46bd570-5768-462e-b84c-c7c993bbf47e"
+       }
+      }
+     ],
+     "release-group": {
+      "id": "d9797f23-a517-498c-be57-960d656a633f",
+      "title": "Hotel California",
+      "primary-type": "Single"
+     }
+    },
+    {
+     "id": "c0e8399d-e57a-4755-9392-ab2b8bddd7b4",
+     "title": "Classic \u201970s Rock: 30 Super Hits",
+     "status": "Official",
+     "date": "2013-01-31",
+     "artist-credit": [
+      {
+       "name": "Various Artists",
+       "artist": {
+        "id": "89ad4ac3-39f7-470e-963a-56509c546377"
+       }
+      }
+     ],
+     "release-group": {
+      "id": "1e56e6f3-8223-44f3-9d75-2e2464126959",
+      "title": "Classic \u201970s Rock: 30 Super Hits",
+      "primary-type": "Album",
+      "secondary-types": [
+       "Compilation"
+      ]
+     }
+    },
+    {
+     "id": "2d0df49c-5e7e-4474-9430-99065ab537fe",
+     "title": "TM Century: GoldDisc 229",
+     "status": "Official",
+     "date": "",
+     "artist-credit": [
+      {
+       "name": "Various Artists",
+       "artist": {
+        "id": "89ad4ac3-39f7-470e-963a-56509c546377"
+       }
+      }
+     ],
+     "release-group": {
+      "id": "4c090e00-6725-4567-8be4-1848e9ed7131",
+      "title": "TM Century: GoldDisc 229",
+      "primary-type": "Album",
+      "secondary-types": [
+       "Compilation"
+      ]
+     }
+    },
+    {
+     "id": "25537794-7813-48e2-a655-5649d1bf4b75",
+     "title": "Hotel California / New Kid in Town",
+     "status": "Official",
+     "artist-credit": [
+      {
+       "name": "Eagles",
+       "artist": {
+        "id": "f46bd570-5768-462e-b84c-c7c993bbf47e"
+       }
+      }
+     ],
+     "release-group": {
+      "id": "5d35cdcf-76d1-4ccf-b412-526ad4419df6",
+      "title": "Hotel California / New Kid in Town",
+      "primary-type": "Single"
+     }
+    },
+    {
+     "id": "63471532-4c2c-4a59-9acc-3c49a0666ce6",
+     "title": "Their Very Best Through the Years",
+     "artist-credit": [
+      {
+       "name": "Eagles",
+       "artist": {
+        "id": "f46bd570-5768-462e-b84c-c7c993bbf47e"
+       }
+      }
+     ],
+     "release-group": {
+      "id": "2375deac-1d51-3619-adcd-13346f9e2932",
+      "title": "Their Very Best Through the Years",
+      "primary-type": "Album",
+      "secondary-types": [
+       "Compilation"
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "id": "5e2a521d-25cb-437e-a839-9e5d4d9f3684",
+   "score": 100,
+   "title": "Hotel California",
+   "length": 425000,
+   "video": null,
+   "artist-credit": [
+    {
+     "name": "Eagles",
+     "artist": {
+      "id": "f46bd570-5768-462e-b84c-c7c993bbf47e",
+      "name": "Eagles",
+      "aliases": [
+       {
+        "name": "\u8001\u9e70\u4e50\u961f",
+        "type": "Artist name"
+       },
+       {
+        "name": "Eagles",
+        "type": "Artist name"
+       },
+       {
+        "name": "Eagels",
+        "type": "Search hint"
+       },
+       {
+        "name": "The Eagles",
+        "type": "Artist name"
+       },
+       {
+        "name": "\u30a4\u30fc\u30b0\u30eb\u30b9",
+        "type": "Artist name"
+       },
+       {
+        "name": "Eagles, The",
+        "type": "Search hint"
+       }
+      ]
+     }
+    }
+   ],
+   "releases": [
+    {
+     "id": "dfa4551e-06e3-4d34-b8d6-682cc2f2621a",
+     "title": "What You Want to Hear",
+     "status": "Official",
+     "artist-credit": [
+      {
+       "name": "Various Artists",
+       "artist": {
+        "id": "89ad4ac3-39f7-470e-963a-56509c546377"
+       }
+      }
+     ],
+     "release-group": {
+      "id": "a1028969-b5cc-4055-aa1f-beef160c535a",
+      "title": "What You Want to Hear",
+      "primary-type": "Album",
+      "secondary-types": [
+       "Compilation"
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "id": "a040140d-e18d-4a65-ac8c-e81f1dbdf022",
+   "score": 100,
+   "title": "Hotel California",
+   "length": 383399,
+   "video": null,
+   "first-release-date": "1989",
+   "artist-credit": [
+    {
+     "name": "Eagles",
+     "artist": {
+      "id": "f46bd570-5768-462e-b84c-c7c993bbf47e",
+      "name": "Eagles",
+      "aliases": [
+       {
+        "name": "\u8001\u9e70\u4e50\u961f",
+        "type": "Artist name"
+       },
+       {
+        "name": "Eagles",
+        "type": "Artist name"
+       },
+       {
+        "name": "Eagels",
+        "type": "Search hint"
+       },
+       {
+        "name": "The Eagles",
+        "type": "Artist name"
+       },
+       {
+        "name": "\u30a4\u30fc\u30b0\u30eb\u30b9",
+        "type": "Artist name"
+       },
+       {
+        "name": "Eagles, The",
+        "type": "Search hint"
+       }
+      ]
+     }
+    }
+   ],
+   "releases": [
+    {
+     "id": "6aa6953e-0eb5-4c0e-ab41-a2cfb4526f26",
+     "title": "La Compil\u2019, Volume 2",
+     "status": "Official",
+     "date": "1989",
+     "artist-credit": [
+      {
+       "name": "Various Artists",
+       "artist": {
+        "id": "89ad4ac3-39f7-470e-963a-56509c546377"
+       }
+      }
+     ],
+     "release-group": {
+      "id": "c26cb1a4-bd3a-406f-bbb9-024046a9fb0a",
+      "title": "La Compil\u2019, Volume 2",
+      "primary-type": "Album",
+      "secondary-types": [
+       "Compilation"
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "id": "14126611-94fc-45df-9b2a-e6d3a98d2e46",
+   "score": 100,
+   "title": "Hotel California",
+   "length": 368000,
+   "disambiguation": "US 7\" version",
+   "video": null,
+   "first-release-date": "1976",
+   "artist-credit": [
+    {
+     "name": "Eagles",
+     "artist": {
+      "id": "f46bd570-5768-462e-b84c-c7c993bbf47e",
+      "name": "Eagles",
+      "aliases": [
+       {
+        "name": "\u8001\u9e70\u4e50\u961f",
+        "type": "Artist name"
+       },
+       {
+        "name": "Eagles",
+        "type": "Artist name"
+       },
+       {
+        "name": "Eagels",
+        "type": "Search hint"
+       },
+       {
+        "name": "The Eagles",
+        "type": "Artist name"
+       },
+       {
+        "name": "\u30a4\u30fc\u30b0\u30eb\u30b9",
+        "type": "Artist name"
+       },
+       {
+        "name": "Eagles, The",
+        "type": "Search hint"
+       }
+      ]
+     }
+    }
+   ],
+   "releases": [
+    {
+     "id": "9849fdb4-9168-4589-b19f-b062d8f2d313",
+     "title": "Hotel California",
+     "status": "Official",
+     "date": "1976",
+     "artist-credit": [
+      {
+       "name": "Eagles",
+       "artist": {
+        "id": "f46bd570-5768-462e-b84c-c7c993bbf47e"
+       }
+      }
+     ],
+     "release-group": {
+      "id": "d9797f23-a517-498c-be57-960d656a633f",
+      "title": "Hotel California",
+      "primary-type": "Single"
+     }
+    },
+    {
+     "id": "a76c3290-aca6-4308-a0fa-d75e24ba6177",
+     "title": "Hotel California",
+     "status": "Official",
+     "date": "1977",
+     "artist-credit": [
+      {
+       "name": "Eagles",
+       "artist": {
+        "id": "f46bd570-5768-462e-b84c-c7c993bbf47e"
+       }
+      }
+     ],
+     "release-group": {
+      "id": "d9797f23-a517-498c-be57-960d656a633f",
+      "title": "Hotel California",
+      "primary-type": "Single"
+     }
+    }
+   ]
+  },
+  {
+   "id": "7d2580a1-fc16-4a29-a6fd-02dbba0c3439",
+   "score": 100,
+   "title": "Hotel California",
+   "length": 450746,
+   "disambiguation": "live, 1994-04: Warner Bros. Studios, Burbank, California, USA",
+   "video": true,
+   "first-release-date": "1998",
+   "artist-credit": [
+    {
+     "name": "Eagles",
+     "artist": {
+      "id": "f46bd570-5768-462e-b84c-c7c993bbf47e",
+      "name": "Eagles",
+      "aliases": [
+       {
+        "name": "\u8001\u9e70\u4e50\u961f",
+        "type": "Artist name"
+       },
+       {
+        "name": "Eagles",
+        "type": "Artist name"
+       },
+       {
+        "name": "Eagels",
+        "type": "Search hint"
+       },
+       {
+        "name": "The Eagles",
+        "type": "Artist name"
+       },
+       {
+        "name": "\u30a4\u30fc\u30b0\u30eb\u30b9",
+        "type": "Artist name"
+       },
+       {
+        "name": "Eagles, The",
+        "type": "Search hint"
+       }
+      ]
+     }
+    }
+   ],
+   "releases": [
+    {
+     "id": "488d7758-0100-4adb-af77-843aa7194c5b",
+     "title": "Hell Freezes Over",
+     "status": "Official",
+     "date": "1998",
+     "artist-credit": [
+      {
+       "name": "Eagles",
+       "artist": {
+        "id": "f46bd570-5768-462e-b84c-c7c993bbf47e"
+       }
+      }
+     ],
+     "release-group": {
+      "id": "690132da-dcf0-3805-b4ed-b4ec4392ae01",
+      "title": "Hell Freezes Over",
+      "primary-type": "Album",
+      "secondary-types": [
+       "Live"
+      ]
+     }
+    },
+    {
+     "id": "2270fca3-5e54-4c19-b0c7-2485c0cbed75",
+     "title": "Hell Freezes Over",
+     "status": "Official",
+     "date": "2005-05-09",
+     "artist-credit": [
+      {
+       "name": "Eagles",
+       "artist": {
+        "id": "f46bd570-5768-462e-b84c-c7c993bbf47e"
+       }
+      }
+     ],
+     "release-group": {
+      "id": "690132da-dcf0-3805-b4ed-b4ec4392ae01",
+      "title": "Hell Freezes Over",
+      "primary-type": "Album",
+      "secondary-types": [
+       "Live"
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "id": "831af421-9489-4808-b41f-017dca910001",
+   "score": 100,
+   "title": "Hotel California",
+   "length": 428533,
+   "disambiguation": "5.1 mix",
+   "video": null,
+   "first-release-date": "1997",
+   "artist-credit": [
+    {
+     "name": "Eagles",
+     "artist": {
+      "id": "f46bd570-5768-462e-b84c-c7c993bbf47e",
+      "name": "Eagles",
+      "aliases": [
+       {
+        "name": "\u8001\u9e70\u4e50\u961f",
+        "type": "Artist name"
+       },
+       {
+        "name": "Eagles",
+        "type": "Artist name"
+       },
+       {
+        "name": "Eagels",
+        "type": "Search hint"
+       },
+       {
+        "name": "The Eagles",
+        "type": "Artist name"
+       },
+       {
+        "name": "\u30a4\u30fc\u30b0\u30eb\u30b9",
+        "type": "Artist name"
+       },
+       {
+        "name": "Eagles, The",
+        "type": "Search hint"
+       }
+      ]
+     }
+    }
+   ],
+   "releases": [
+    {
+     "id": "1cc1c50f-b6d2-4c48-b70b-93fef471a3fb",
+     "title": "Hell Freezes Over",
+     "status": "Official",
+     "date": "1997",
+     "artist-credit": [
+      {
+       "name": "Eagles",
+       "artist": {
+        "id": "f46bd570-5768-462e-b84c-c7c993bbf47e"
+       }
+      }
+     ],
+     "release-group": {
+      "id": "690132da-dcf0-3805-b4ed-b4ec4392ae01",
+      "title": "Hell Freezes Over",
+      "primary-type": "Album",
+      "secondary-types": [
+       "Live"
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "id": "92d85811-3a73-4109-b598-86dde9b34efa",
+   "score": 100,
+   "title": "Hotel California",
+   "length": 412000,
+   "video": true,
+   "first-release-date": "2018-11-02",
+   "artist-credit": [
+    {
+     "name": "Eagles",
+     "artist": {
+      "id": "f46bd570-5768-462e-b84c-c7c993bbf47e",
+      "name": "Eagles",
+      "aliases": [
+       {
+        "name": "\u8001\u9e70\u4e50\u961f",
+        "type": "Artist name"
+       },
+       {
+        "name": "Eagles",
+        "type": "Artist name"
+       },
+       {
+        "name": "Eagels",
+        "type": "Search hint"
+       },
+       {
+        "name": "The Eagles",
+        "type": "Artist name"
+       },
+       {
+        "name": "\u30a4\u30fc\u30b0\u30eb\u30b9",
+        "type": "Artist name"
+       },
+       {
+        "name": "Eagles, The",
+        "type": "Search hint"
+       }
+      ]
+     }
+    }
+   ],
+   "releases": [
+    {
+     "id": "3ce56722-0c30-4c88-a6ae-d8570285c5c2",
+     "title": "Legacy",
+     "status": "Official",
+     "date": "2018-11-02",
+     "artist-credit": [
+      {
+       "name": "Eagles",
+       "artist": {
+        "id": "f46bd570-5768-462e-b84c-c7c993bbf47e"
+       }
+      }
+     ],
+     "release-group": {
+      "id": "62e788dd-8415-4bdb-a4ad-4fbbbf507f72",
+      "title": "Legacy",
+      "primary-type": "Album",
+      "secondary-types": [
+       "Compilation"
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "id": "078d7367-829e-4b6a-a9f2-98e2bfc25aef",
+   "score": 100,
+   "title": "Hotel California",
+   "length": 446000,
+   "video": null,
+   "first-release-date": "2024-10-01",
+   "artist-credit": [
+    {
+     "name": "Eagles",
+     "artist": {
+      "id": "f46bd570-5768-462e-b84c-c7c993bbf47e",
+      "name": "Eagles",
+      "aliases": [
+       {
+        "name": "\u8001\u9e70\u4e50\u961f",
+        "type": "Artist name"
+       },
+       {
+        "name": "Eagles",
+        "type": "Artist name"
+       },
+       {
+        "name": "Eagels",
+        "type": "Search hint"
+       },
+       {
+        "name": "The Eagles",
+        "type": "Artist name"
+       },
+       {
+        "name": "\u30a4\u30fc\u30b0\u30eb\u30b9",
+        "type": "Artist name"
+       },
+       {
+        "name": "Eagles, The",
+        "type": "Search hint"
+       }
+      ]
+     }
+    }
+   ],
+   "releases": [
+    {
+     "id": "ecbba949-1562-4a45-af6a-93c34085add1",
+     "title": "MTV Unplugged, Second Night, 1994",
+     "status": "Official",
+     "date": "2024-10-01",
+     "artist-credit": [
+      {
+       "name": "Eagles",
+       "artist": {
+        "id": "f46bd570-5768-462e-b84c-c7c993bbf47e"
+       }
+      }
+     ],
+     "release-group": {
+      "id": "ca23929c-539c-4503-9d6e-bd7ab3fe98c0",
+      "title": "Unplugged 1994: The Second Night",
+      "primary-type": "Album",
+      "secondary-types": [
+       "Live"
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "id": "87fb315f-826d-4424-a45b-29dd9fd166a2",
+   "score": 100,
+   "title": "Hotel California",
+   "length": 409520,
+   "disambiguation": "live, 1976-10-20/22: Los Angeles Forum, Inglewood, CA, USA",
+   "video": null,
+   "first-release-date": "2017-11-24",
+   "artist-credit": [
+    {
+     "name": "Eagles",
+     "artist": {
+      "id": "f46bd570-5768-462e-b84c-c7c993bbf47e",
+      "name": "Eagles",
+      "aliases": [
+       {
+        "name": "\u8001\u9e70\u4e50\u961f",
+        "type": "Artist name"
+       },
+       {
+        "name": "Eagles",
+        "type": "Artist name"
+       },
+       {
+        "name": "Eagels",
+        "type": "Search hint"
+       },
+       {
+        "name": "The Eagles",
+        "type": "Artist name"
+       },
+       {
+        "name": "\u30a4\u30fc\u30b0\u30eb\u30b9",
+        "type": "Artist name"
+       },
+       {
+        "name": "Eagles, The",
+        "type": "Search hint"
+       }
+      ]
+     }
+    }
+   ],
+   "releases": [
+    {
+     "id": "465ed28c-6799-4bb3-b78c-1673d8c4b4b1",
+     "title": "Hotel California",
+     "status": "Official",
+     "date": "2017-11-24",
+     "artist-credit": [
+      {
+       "name": "Eagles",
+       "artist": {
+        "id": "f46bd570-5768-462e-b84c-c7c993bbf47e"
+       }
+      }
+     ],
+     "release-group": {
+      "id": "836f349a-0434-3e8b-a0bc-261f77a9f99c",
+      "title": "Hotel California",
+      "primary-type": "Album"
+     }
+    },
+    {
+     "id": "dc827812-24e7-4578-b3ec-93e8e6b39ef4",
+     "title": "Hotel California",
+     "status": "Official",
+     "date": "2017-11-24",
+     "artist-credit": [
+      {
+       "name": "Eagles",
+       "artist": {
+        "id": "f46bd570-5768-462e-b84c-c7c993bbf47e"
+       }
+      }
+     ],
+     "release-group": {
+      "id": "836f349a-0434-3e8b-a0bc-261f77a9f99c",
+      "title": "Hotel California",
+      "primary-type": "Album"
+     }
+    },
+    {
+     "id": "86711958-a7e7-4614-8842-57ebee8bcc5b",
+     "title": "To the Limit: The Essential Collection (Backstage Pass)",
+     "status": "Official",
+     "date": "2024-04-12",
+     "artist-credit": [
+      {
+       "name": "Eagles",
+       "artist": {
+        "id": "f46bd570-5768-462e-b84c-c7c993bbf47e"
+       }
+      }
+     ],
+     "release-group": {
+      "id": "2ac4e4d8-f45e-447c-a13b-4c09a24a796b",
+      "title": "To the Limit: The Essential Collection",
+      "primary-type": "Album",
+      "secondary-types": [
+       "Compilation"
+      ]
+     }
+    },
+    {
+     "id": "13fae715-71e5-4889-978c-2296836df21b",
+     "title": "To the Limit: The Essential Collection",
+     "status": "Official",
+     "date": "2024-04-24",
+     "artist-credit": [
+      {
+       "name": "Eagles",
+       "artist": {
+        "id": "f46bd570-5768-462e-b84c-c7c993bbf47e"
+       }
+      }
+     ],
+     "release-group": {
+      "id": "2ac4e4d8-f45e-447c-a13b-4c09a24a796b",
+      "title": "To the Limit: The Essential Collection",
+      "primary-type": "Album",
+      "secondary-types": [
+       "Compilation"
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "id": "00af1659-2adb-4f39-9e5f-5f2586625710",
+   "score": 99,
+   "title": "Hotel California",
+   "length": 415000,
+   "video": null,
+   "first-release-date": "1980",
+   "artist-credit": [
+    {
+     "name": "Eagles",
+     "artist": {
+      "id": "f46bd570-5768-462e-b84c-c7c993bbf47e",
+      "name": "Eagles",
+      "aliases": [
+       {
+        "name": "\u8001\u9e70\u4e50\u961f",
+        "type": "Artist name"
+       },
+       {
+        "name": "Eagles",
+        "type": "Artist name"
+       },
+       {
+        "name": "Eagels",
+        "type": "Search hint"
+       },
+       {
+        "name": "The Eagles",
+        "type": "Artist name"
+       },
+       {
+        "name": "\u30a4\u30fc\u30b0\u30eb\u30b9",
+        "type": "Artist name"
+       },
+       {
+        "name": "Eagles, The",
+        "type": "Search hint"
+       }
+      ]
+     }
+    }
+   ],
+   "releases": [
+    {
+     "id": "1ef9a081-4b4c-460c-8581-a03ccb7b5d01",
+     "title": "Hotel California",
+     "status": "Official",
+     "date": "1980",
+     "artist-credit": [
+      {
+       "name": "Eagles",
+       "artist": {
+        "id": "f46bd570-5768-462e-b84c-c7c993bbf47e"
+       }
+      }
+     ],
+     "release-group": {
+      "id": "0005a2cb-fb46-4407-ac1b-fcb0932ae50a",
+      "title": "Hotel California",
+      "primary-type": "Single"
+     }
+    },
+    {
+     "id": "676e71ee-9b12-4928-b838-dd188c41be77",
+     "title": "Wasted Time (Minneapolis 25-02-1995)",
+     "status": "Bootleg",
+     "artist-credit": [
+      {
+       "name": "Eagles",
+       "artist": {
+        "id": "f46bd570-5768-462e-b84c-c7c993bbf47e"
+       }
+      }
+     ],
+     "release-group": {
+      "id": "20e84858-325a-411f-a17b-29f25bbd7ceb",
+      "title": "Wasted Time (Minneapolis 25-02-1995)",
+      "primary-type": "Album",
+      "secondary-types": [
+       "Live"
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "id": "a482ed37-9214-4bde-82ac-40984417106f",
+   "score": 99,
+   "title": "Hotel California",
+   "length": 409000,
+   "disambiguation": "live, 1976-10: LA Forum, Inglewood, CA, USA",
+   "video": null,
+   "first-release-date": "2014",
+   "artist-credit": [
+    {
+     "name": "Eagles",
+     "artist": {
+      "id": "f46bd570-5768-462e-b84c-c7c993bbf47e",
+      "name": "Eagles",
+      "aliases": [
+       {
+        "name": "\u8001\u9e70\u4e50\u961f",
+        "type": "Artist name"
+       },
+       {
+        "name": "Eagles",
+        "type": "Artist name"
+       },
+       {
+        "name": "Eagels",
+        "type": "Search hint"
+       },
+       {
+        "name": "The Eagles",
+        "type": "Artist name"
+       },
+       {
+        "name": "\u30a4\u30fc\u30b0\u30eb\u30b9",
+        "type": "Artist name"
+       },
+       {
+        "name": "Eagles, The",
+        "type": "Search hint"
+       }
+      ]
+     }
+    }
+   ],
+   "releases": [
+    {
+     "id": "c6151b8a-2980-431a-b713-abe2ed49d8a9",
+     "title": "Hotel California",
+     "status": "Official",
+     "date": "2017",
+     "artist-credit": [
+      {
+       "name": "Eagles",
+       "artist": {
+        "id": "f46bd570-5768-462e-b84c-c7c993bbf47e"
+       }
+      }
+     ],
+     "release-group": {
+      "id": "836f349a-0434-3e8b-a0bc-261f77a9f99c",
+      "title": "Hotel California",
+      "primary-type": "Album"
+     }
+    },
+    {
+     "id": "02bd7362-25e2-4c0f-b34e-726e7a6c4329",
+     "title": "Hotel California",
+     "status": "Official",
+     "date": "2017",
+     "artist-credit": [
+      {
+       "name": "Eagles",
+       "artist": {
+        "id": "f46bd570-5768-462e-b84c-c7c993bbf47e"
+       }
+      }
+     ],
+     "release-group": {
+      "id": "836f349a-0434-3e8b-a0bc-261f77a9f99c",
+      "title": "Hotel California",
+      "primary-type": "Album"
+     }
+    },
+    {
+     "id": "5b8af8fd-2637-408f-af44-bf51e87b7096",
+     "title": "Greatest Hits 2014",
+     "status": "Bootleg",
+     "artist-credit": [
+      {
+       "name": "Eagles",
+       "artist": {
+        "id": "f46bd570-5768-462e-b84c-c7c993bbf47e"
+       }
+      }
+     ],
+     "release-group": {
+      "id": "0dcbded2-d435-4887-a7b3-d9a2ab4755be",
+      "title": "Greatest Hits 2014",
+      "primary-type": "Album",
+      "secondary-types": [
+       "Compilation"
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "id": "e499dbdf-044e-4668-b5b8-c9b981606125",
+   "score": 99,
+   "title": "Hotel California",
+   "length": 416987,
+   "disambiguation": "live, 1999-12-31: Staples Centre, Los Angeles, CA, USA",
+   "video": null,
+   "first-release-date": "2000-11-14",
+   "artist-credit": [
+    {
+     "name": "Eagles",
+     "artist": {
+      "id": "f46bd570-5768-462e-b84c-c7c993bbf47e",
+      "name": "Eagles",
+      "aliases": [
+       {
+        "name": "\u8001\u9e70\u4e50\u961f",
+        "type": "Artist name"
+       },
+       {
+        "name": "Eagles",
+        "type": "Artist name"
+       },
+       {
+        "name": "Eagels",
+        "type": "Search hint"
+       },
+       {
+        "name": "The Eagles",
+        "type": "Artist name"
+       },
+       {
+        "name": "\u30a4\u30fc\u30b0\u30eb\u30b9",
+        "type": "Artist name"
+       },
+       {
+        "name": "Eagles, The",
+        "type": "Search hint"
+       }
+      ]
+     }
+    }
+   ],
+   "releases": [
+    {
+     "id": "7b7901c7-2acb-4167-a30c-c1d55b14f7a4",
+     "title": "Selected Works 1972\u20131999",
+     "status": "Official",
+     "date": "2000",
+     "artist-credit": [
+      {
+       "name": "Eagles",
+       "artist": {
+        "id": "f46bd570-5768-462e-b84c-c7c993bbf47e"
+       }
+      }
+     ],
+     "release-group": {
+      "id": "27c63ab1-0976-3f95-954b-089272288903",
+      "title": "Selected Works 1972\u20131999",
+      "primary-type": "Album",
+      "secondary-types": [
+       "Compilation"
+      ]
+     }
+    },
+    {
+     "id": "c8d8ab86-29b0-4228-8323-9131ac3ef25e",
+     "title": "A Night to Remember (live)",
+     "status": "Promotion",
+     "date": "2000",
+     "artist-credit": [
+      {
+       "name": "Eagles",
+       "artist": {
+        "id": "f46bd570-5768-462e-b84c-c7c993bbf47e"
+       }
+      }
+     ],
+     "release-group": {
+      "id": "fb1e9c12-56bc-416a-b552-89490426a5f1",
+      "title": "A Night to Remember (live)",
+      "primary-type": "Album",
+      "secondary-types": [
+       "Live"
+      ]
+     }
+    },
+    {
+     "id": "12eeaa2d-8704-44c8-aaac-92541f34790b",
+     "title": "Selected Works 1972\u20131999",
+     "status": "Official",
+     "date": "2000-11-14",
+     "artist-credit": [
+      {
+       "name": "Eagles",
+       "artist": {
+        "id": "f46bd570-5768-462e-b84c-c7c993bbf47e"
+       }
+      }
+     ],
+     "release-group": {
+      "id": "27c63ab1-0976-3f95-954b-089272288903",
+      "title": "Selected Works 1972\u20131999",
+      "primary-type": "Album",
+      "secondary-types": [
+       "Compilation"
+      ]
+     }
+    },
+    {
+     "id": "a18906d3-46aa-404c-9369-071f640b301a",
+     "title": "The Millennium Concert",
+     "status": "Official",
+     "date": "2021-04-02",
+     "artist-credit": [
+      {
+       "name": "Eagles",
+       "artist": {
+        "id": "f46bd570-5768-462e-b84c-c7c993bbf47e"
+       }
+      }
+     ],
+     "release-group": {
+      "id": "022c1702-759a-401c-a289-0424304ae5ac",
+      "title": "The Millennium Concert",
+      "primary-type": "Album",
+      "secondary-types": [
+       "Live"
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "id": "320d22f3-d87c-40a7-848e-60000d3f896a",
+   "score": 99,
+   "title": "Hotel California",
+   "length": 432040,
+   "disambiguation": "live, 1994-04: Burbank, CA, USA",
+   "video": null,
+   "first-release-date": "1976-12-08",
+   "artist-credit": [
+    {
+     "name": "Eagles",
+     "artist": {
+      "id": "f46bd570-5768-462e-b84c-c7c993bbf47e",
+      "name": "Eagles",
+      "aliases": [
+       {
+        "name": "\u8001\u9e70\u4e50\u961f",
+        "type": "Artist name"
+       },
+       {
+        "name": "Eagles",
+        "type": "Artist name"
+       },
+       {
+        "name": "Eagels",
+        "type": "Search hint"
+       },
+       {
+        "name": "The Eagles",
+        "type": "Artist name"
+       },
+       {
+        "name": "\u30a4\u30fc\u30b0\u30eb\u30b9",
+        "type": "Artist name"
+       },
+       {
+        "name": "Eagles, The",
+        "type": "Search hint"
+       }
+      ]
+     }
+    }
+   ],
+   "releases": [
+    {
+     "id": "9d080d3a-e41b-4662-a86c-6a79804308d6",
+     "title": "Hell Freezes Over",
+     "status": "Official",
+     "date": "1994",
+     "artist-credit": [
+      {
+       "name": "Eagles",
+       "artist": {
+        "id": "f46bd570-5768-462e-b84c-c7c993bbf47e"
+       }
+      }
+     ],
+     "release-group": {
+      "id": "690132da-dcf0-3805-b4ed-b4ec4392ae01",
+      "title": "Hell Freezes Over",
+      "primary-type": "Album",
+      "secondary-types": [
+       "Live"
+      ]
+     }
+    },
+    {
+     "id": "a7299ecd-00ad-4f33-b84e-e6b7bf269803",
+     "title": "Hell Freezes Over",
+     "status": "Official",
+     "date": "1994",
+     "artist-credit": [
+      {
+       "name": "Eagles",
+       "artist": {
+        "id": "f46bd570-5768-462e-b84c-c7c993bbf47e"
+       }
+      }
+     ],
+     "release-group": {
+      "id": "690132da-dcf0-3805-b4ed-b4ec4392ae01",
+      "title": "Hell Freezes Over",
+      "primary-type": "Album",
+      "secondary-types": [
+       "Live"
+      ]
+     }
+    },
+    {
+     "id": "4a72f9f9-4e88-427d-9143-823f369b8aeb",
+     "title": "Hell Freezes Over",
+     "status": "Bootleg",
+     "date": "2018",
+     "artist-credit": [
+      {
+       "name": "Eagles",
+       "artist": {
+        "id": "f46bd570-5768-462e-b84c-c7c993bbf47e"
+       }
+      }
+     ],
+     "release-group": {
+      "id": "690132da-dcf0-3805-b4ed-b4ec4392ae01",
+      "title": "Hell Freezes Over",
+      "primary-type": "Album",
+      "secondary-types": [
+       "Live"
+      ]
+     }
+    },
+    {
+     "id": "1d7004a8-66bf-4f11-ac97-000b50bb53ee",
+     "title": "Legacy",
+     "status": "Official",
+     "date": "2018-11-02",
+     "artist-credit": [
+      {
+       "name": "Eagles",
+       "artist": {
+        "id": "f46bd570-5768-462e-b84c-c7c993bbf47e"
+       }
+      }
+     ],
+     "release-group": {
+      "id": "62e788dd-8415-4bdb-a4ad-4fbbbf507f72",
+      "title": "Legacy",
+      "primary-type": "Album",
+      "secondary-types": [
+       "Compilation"
+      ]
+     }
+    },
+    {
+     "id": "3ce56722-0c30-4c88-a6ae-d8570285c5c2",
+     "title": "Legacy",
+     "status": "Official",
+     "date": "2018-11-02",
+     "artist-credit": [
+      {
+       "name": "Eagles",
+       "artist": {
+        "id": "f46bd570-5768-462e-b84c-c7c993bbf47e"
+       }
+      }
+     ],
+     "release-group": {
+      "id": "62e788dd-8415-4bdb-a4ad-4fbbbf507f72",
+      "title": "Legacy",
+      "primary-type": "Album",
+      "secondary-types": [
+       "Compilation"
+      ]
+     }
+    },
+    {
+     "id": "e5272004-79c7-4fe0-84fa-f30e3825f7e7",
+     "title": "Feeling Rock Today",
+     "status": "Official",
+     "date": "2020-10-21",
+     "artist-credit": [
+      {
+       "name": "Various Artists",
+       "artist": {
+        "id": "89ad4ac3-39f7-470e-963a-56509c546377"
+       }
+      }
+     ],
+     "release-group": {
+      "id": "8a72ab5b-252b-484f-a2c0-63b08b350d7a",
+      "title": "Feeling Rock Today",
+      "primary-type": "Album",
+      "secondary-types": [
+       "Compilation"
+      ]
+     }
+    },
+    {
+     "id": "6e5f183e-d90c-4bba-8396-0b1ce0e2fa97",
+     "title": "Rock en Ingl\u00e9s",
+     "status": "Official",
+     "date": "2021-04-02",
+     "artist-credit": [
+      {
+       "name": "Various Artists",
+       "artist": {
+        "id": "89ad4ac3-39f7-470e-963a-56509c546377"
+       }
+      }
+     ],
+     "release-group": {
+      "id": "e5934321-674d-46d1-b7c6-6b57623688ba",
+      "title": "Rock en Ingl\u00e9s",
+      "primary-type": "Album",
+      "secondary-types": [
+       "Compilation"
+      ]
+     }
+    },
+    {
+     "id": "d40b64e6-fbe4-4b7f-b740-63706bc0cbaa",
+     "title": "Acoustic Rock",
+     "status": "Withdrawn",
+     "artist-credit": [
+      {
+       "name": "Various Artists",
+       "artist": {
+        "id": "89ad4ac3-39f7-470e-963a-56509c546377"
+       }
+      }
+     ],
+     "release-group": {
+      "id": "78125863-471e-48e2-ac4c-689fe1db2d46",
+      "title": "Acoustic Rock",
+      "primary-type": "Album",
+      "secondary-types": [
+       "Compilation"
+      ]
+     }
+    },
+    {
+     "id": "469b7571-430f-49c7-ab81-b427f2911290",
+     "title": "Hotel California",
+     "status": "Bootleg",
+     "artist-credit": [
+      {
+       "name": "Eagles",
+       "artist": {
+        "id": "f46bd570-5768-462e-b84c-c7c993bbf47e"
+       }
+      }
+     ],
+     "release-group": {
+      "id": "3fbcdb1c-27be-4a83-bc92-377dfa23aef9",
+      "title": "Hotel California",
+      "primary-type": "Album",
+      "secondary-types": [
+       "Compilation",
+       "Live"
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "id": "40bd0203-bc3f-4b15-9ab3-ceeb2ef35d7a",
+   "score": 99,
+   "title": "Hotel California",
+   "length": 390266,
+   "video": null,
+   "first-release-date": "1976-12-08",
+   "artist-credit": [
+    {
+     "name": "Eagles",
+     "artist": {
+      "id": "f46bd570-5768-462e-b84c-c7c993bbf47e",
+      "name": "Eagles",
+      "aliases": [
+       {
+        "name": "\u8001\u9e70\u4e50\u961f",
+        "type": "Artist name"
+       },
+       {
+        "name": "Eagles",
+        "type": "Artist name"
+       },
+       {
+        "name": "Eagels",
+        "type": "Search hint"
+       },
+       {
+        "name": "The Eagles",
+        "type": "Artist name"
+       },
+       {
+        "name": "\u30a4\u30fc\u30b0\u30eb\u30b9",
+        "type": "Artist name"
+       },
+       {
+        "name": "Eagles, The",
+        "type": "Search hint"
+       }
+      ]
+     }
+    }
+   ],
+   "releases": [
+    {
+     "id": "9156d20d-d5af-4854-9ac8-f5ee953b8fca",
+     "title": "Hotel California",
+     "status": "Official",
+     "date": "1976",
+     "artist-credit": [
+      {
+       "name": "Eagles",
+       "artist": {
+        "id": "f46bd570-5768-462e-b84c-c7c993bbf47e"
+       }
+      }
+     ],
+     "release-group": {
+      "id": "836f349a-0434-3e8b-a0bc-261f77a9f99c",
+      "title": "Hotel California",
+      "primary-type": "Album"
+     }
+    },
+    {
+     "id": "c6239502-0471-46a4-987b-dadf8673715b",
+     "title": "Hotel California",
+     "status": "Official",
+     "date": "1976",
+     "artist-credit": [
+      {
+       "name": "Eagles",
+       "artist": {
+        "id": "f46bd570-5768-462e-b84c-c7c993bbf47e"
+       }
+      }
+     ],
+     "release-group": {
+      "id": "836f349a-0434-3e8b-a0bc-261f77a9f99c",
+      "title": "Hotel California",
+      "primary-type": "Album"
+     }
+    },
+    {
+     "id": "b297dd22-bf87-42a7-96c8-cec38c137b94",
+     "title": "Hotel California",
+     "date": "1981",
+     "artist-credit": [
+      {
+       "name": "Eagles",
+       "artist": {
+        "id": "f46bd570-5768-462e-b84c-c7c993bbf47e"
+       }
+      }
+     ],
+     "release-group": {
+      "id": "836f349a-0434-3e8b-a0bc-261f77a9f99c",
+      "title": "Hotel California",
+      "primary-type": "Album"
+     }
+    },
+    {
+     "id": "d0852163-d8c0-4758-8225-e1a128d02c59",
+     "title": "Eagles Greatest Hits, Volume 2",
+     "status": "Official",
+     "date": "1982",
+     "artist-credit": [
+      {
+       "name": "Eagles",
+       "artist": {
+        "id": "f46bd570-5768-462e-b84c-c7c993bbf47e"
+       }
+      }
+     ],
+     "release-group": {
+      "id": "ca2ad5b9-a52d-32d8-a717-e41d7facd2c0",
+      "title": "Greatest Hits, Volume 2",
+      "primary-type": "Album",
+      "secondary-types": [
+       "Compilation"
+      ]
+     }
+    },
+    {
+     "id": "67affe6b-849a-333d-88a3-b33eaa0f7219",
+     "title": "Eagles Greatest Hits, Volume 2",
+     "status": "Official",
+     "date": "1982",
+     "artist-credit": [
+      {
+       "name": "Eagles",
+       "artist": {
+        "id": "f46bd570-5768-462e-b84c-c7c993bbf47e"
+       }
+      }
+     ],
+     "release-group": {
+      "id": "ca2ad5b9-a52d-32d8-a717-e41d7facd2c0",
+      "title": "Greatest Hits, Volume 2",
+      "primary-type": "Album",
+      "secondary-types": [
+       "Compilation"
+      ]
+     }
+    },
+    {
+     "id": "b3f0f637-d11f-4d55-b8c6-96e106c499b3",
+     "title": "Stereoplay Highlights CD 11",
+     "status": "Official",
+     "date": "1986",
+     "artist-credit": [
+      {
+       "name": "Various Artists",
+       "artist": {
+        "id": "89ad4ac3-39f7-470e-963a-56509c546377"
+       }
+      }
+     ],
+     "release-group": {
+      "id": "70165eb0-742f-4f38-b764-380cbd4f6f06",
+      "title": "Stereoplay Highlights CD 11",
+      "primary-type": "Album",
+      "secondary-types": [
+       "Compilation"
+      ]
+     }
+    },
+    {
+     "id": "bda7dae2-1212-40e6-83f6-ebbca5e2e569",
+     "title": "Pop Classics",
+     "status": "Official",
+     "date": "1987",
+     "artist-credit": [
+      {
+       "name": "Various Artists",
+       "artist": {
+        "id": "89ad4ac3-39f7-470e-963a-56509c546377"
+       }
+      }
+     ],
+     "release-group": {
+      "id": "5679aa05-3efc-4bdf-ac5b-084800a5f14f",
+      "title": "Pop Classics",
+      "secondary-types": [
+       "Compilation"
+      ]
+     }
+    },
+    {
+     "id": "93a2f0f6-75b2-48d6-9082-0b704527d4f9",
+     "title": "Top Hits \u201988, Volume 1",
+     "status": "Official",
+     "date": "1988",
+     "artist-credit": [
+      {
+       "name": "Various Artists",
+       "artist": {
+        "id": "89ad4ac3-39f7-470e-963a-56509c546377"
+       }
+      }
+     ],
+     "release-group": {
+      "id": "d3535b98-9f68-4daa-9e3c-5717b2bc9b3b",
+      "title": "Top Hits \u201988, Volume 1",
+      "primary-type": "Album",
+      "secondary-types": [
+       "Compilation"
+      ]
+     }
+    },
+    {
+     "id": "7f2b5742-2826-4127-afe1-a729551c889b",
+     "title": "CD Price Attack! Extraprice on CD",
+     "status": "Promotion",
+     "date": "1988",
+     "artist-credit": [
+      {
+       "name": "Various Artists",
+       "artist": {
+        "id": "89ad4ac3-39f7-470e-963a-56509c546377"
+       }
+      }
+     ],
+     "release-group": {
+      "id": "7bcd89ff-6dcf-4b63-b6b6-9746f340f228",
+      "title": "CD Price Attack! Extraprice on CD",
+      "primary-type": "Album",
+      "secondary-types": [
+       "Compilation"
+      ]
+     }
+    },
+    {
+     "id": "3d3dab70-9db7-424c-b0d8-5161769ec22a",
+     "title": "Hotel California",
+     "status": "Official",
+     "date": "1988",
+     "artist-credit": [
+      {
+       "name": "Eagles",
+       "artist": {
+        "id": "f46bd570-5768-462e-b84c-c7c993bbf47e"
+       }
+      }
+     ],
+     "release-group": {
+      "id": "b85c13de-264e-46af-9626-68e3b6cdf541",
+      "title": "Hotel California",
+      "primary-type": "Single"
+     }
+    },
+    {
+     "id": "1b661365-9838-4d8a-9087-d9fd9ae617c5",
+     "title": "Rub\u00e1iy\u00e1t: The Originals",
+     "status": "Promotion",
+     "date": "1990",
+     "artist-credit": [
+      {
+       "name": "Various Artists",
+       "artist": {
+        "id": "89ad4ac3-39f7-470e-963a-56509c546377"
+       }
+      }
+     ],
+     "release-group": {
+      "id": "456e7bc2-7bdd-4649-b1b8-e17cf008e66a",
+      "title": "Rub\u00e1iy\u00e1t: The Originals",
+      "primary-type": "Album",
+      "secondary-types": [
+       "Compilation"
+      ]
+     }
+    },
+    {
+     "id": "df3ff63d-3f0a-4adf-8155-55edb42f0fda",
+     "title": "Hotel California",
+     "status": "Bootleg",
+     "date": "1993",
+     "artist-credit": [
+      {
+       "name": "Eagles",
+       "artist": {
+        "id": "f46bd570-5768-462e-b84c-c7c993bbf47e"
+       }
+      }
+     ],
+     "release-group": {
+      "id": "836f349a-0434-3e8b-a0bc-261f77a9f99c",
+      "title": "Hotel California",
+      "primary-type": "Album"
+     }
+    },
+    {
+     "id": "dac88238-4895-44ec-8ae0-55674b74ce07",
+     "title": "Romantic Collection, Volume 1",
+     "status": "Bootleg",
+     "date": "1995",
+     "artist-credit": [
+      {
+       "name": "Various Artists",
+       "artist": {
+        "id": "89ad4ac3-39f7-470e-963a-56509c546377"
+       }
+      }
+     ],
+     "release-group": {
+      "id": "0287aa0c-5599-35eb-8197-cfe979ee46f6",
+      "title": "Romantic Collection, Volume 1",
+      "primary-type": "Album",
+      "secondary-types": [
+       "Compilation"
+      ]
+     }
+    },
+    {
+     "id": "96025d60-2937-47b3-a6dd-c446858e61e5",
+     "title": "Hotel California",
+     "status": "Official",
+     "date": "1995",
+     "artist-credit": [
+      {
+       "name": "Eagles",
+       "artist": {
+        "id": "f46bd570-5768-462e-b84c-c7c993bbf47e"
+       }
+      }
+     ],
+     "release-group": {
+      "id": "d9797f23-a517-498c-be57-960d656a633f",
+      "title": "Hotel California",
+      "primary-type": "Single"
+     }
+    },
+    {
+     "id": "9bab38e4-c51b-467d-a811-c776496e8bc6",
+     "title": "Golden Rock Ballads",
+     "status": "Bootleg",
+     "date": "1996-12",
+     "artist-credit": [
+      {
+       "name": "Various Artists",
+       "artist": {
+        "id": "89ad4ac3-39f7-470e-963a-56509c546377"
+       }
+      }
+     ],
+     "release-group": {
+      "id": "d6801fcc-b1fe-310c-a10a-c29c7b6131bc",
+      "title": "19 Golden Rock Ballads",
+      "primary-type": "Album",
+      "secondary-types": [
+       "Compilation"
+      ]
+     }
+    },
+    {
+     "id": "43954b40-3585-4738-890f-cecdceb318e1",
+     "title": "Guitar Hero: World Tour",
+     "status": "Official",
+     "date": "2008-10-27",
+     "artist-credit": [
+      {
+       "name": "Various Artists",
+       "artist": {
+        "id": "89ad4ac3-39f7-470e-963a-56509c546377"
+       }
+      }
+     ],
+     "release-group": {
+      "id": "cf7a757f-d061-4ac5-bdfe-4d32f7d3f553",
+      "title": "Guitar Hero: World Tour",
+      "primary-type": "Album",
+      "secondary-types": [
+       "Compilation",
+       "Soundtrack"
+      ]
+     }
+    },
+    {
+     "id": "60b6be62-fd04-4409-83ee-fd9760a7d8b4",
+     "title": "Greatest Hits",
+     "status": "Bootleg",
+     "date": "2010",
+     "artist-credit": [
+      {
+       "name": "Eagles",
+       "artist": {
+        "id": "f46bd570-5768-462e-b84c-c7c993bbf47e"
+       }
+      }
+     ],
+     "release-group": {
+      "id": "2c5555c5-ffc0-4bf3-9ab7-ea9a597a36b4",
+      "title": "Greatest Hits",
+      "primary-type": "Album",
+      "secondary-types": [
+       "Compilation"
+      ]
+     }
+    },
+    {
+     "id": "e6babdb1-0aff-4eae-ac0a-7062385e89c6",
+     "title": "Grand Collection",
+     "status": "Bootleg",
+     "artist-credit": [
+      {
+       "name": "Eagles",
+       "artist": {
+        "id": "f46bd570-5768-462e-b84c-c7c993bbf47e"
+       }
+      }
+     ],
+     "release-group": {
+      "id": "4ac5f978-635f-4e76-8cba-d823c3fc765e",
+      "title": "Grand Collection",
+      "primary-type": "Album",
+      "secondary-types": [
+       "Compilation"
+      ]
+     }
+    },
+    {
+     "id": "2e434056-549d-4051-a131-a2608816e1be",
+     "title": "Eagles",
+     "date": "",
+     "artist-credit": [
+      {
+       "name": "Eagles",
+       "artist": {
+        "id": "f46bd570-5768-462e-b84c-c7c993bbf47e"
+       }
+      }
+     ],
+     "release-group": {
+      "id": "c110e76d-e7f3-46e8-99a3-45b599e41c64",
+      "title": "Eagles",
+      "primary-type": "Album",
+      "secondary-types": [
+       "Compilation"
+      ]
+     }
+    },
+    {
+     "id": "29dca388-db69-4387-ba67-dee453fce1b6",
+     "title": "Greatest Hits, Vol.2",
+     "artist-credit": [
+      {
+       "name": "Eagles",
+       "artist": {
+        "id": "f46bd570-5768-462e-b84c-c7c993bbf47e"
+       }
+      }
+     ],
+     "release-group": {
+      "id": "ca2ad5b9-a52d-32d8-a717-e41d7facd2c0",
+      "title": "Greatest Hits, Volume 2",
+      "primary-type": "Album",
+      "secondary-types": [
+       "Compilation"
+      ]
+     }
+    },
+    {
+     "id": "457c7cdb-fa2a-4a74-b4e5-f9cba628c423",
+     "title": "Classic Rock Hits!",
+     "artist-credit": [
+      {
+       "name": "Various Artists",
+       "artist": {
+        "id": "89ad4ac3-39f7-470e-963a-56509c546377"
+       }
+      }
+     ],
+     "release-group": {
+      "id": "37e9d50d-d830-3e20-923e-179fbe474802",
+      "title": "Classic Rock Hits!",
+      "primary-type": "Album",
+      "secondary-types": [
+       "Compilation"
+      ]
+     }
+    },
+    {
+     "id": "0ea3b00b-a9a3-46e1-b1e2-f1e7697e8878",
+     "title": "Hotel California",
+     "status": "Bootleg",
+     "date": "",
+     "artist-credit": [
+      {
+       "name": "Eagles",
+       "artist": {
+        "id": "f46bd570-5768-462e-b84c-c7c993bbf47e"
+       }
+      }
+     ],
+     "release-group": {
+      "id": "836f349a-0434-3e8b-a0bc-261f77a9f99c",
+      "title": "Hotel California",
+      "primary-type": "Album"
+     }
+    },
+    {
+     "id": "9a881120-6baf-4b1d-b8be-51e8d4c09660",
+     "title": "Songs from the 70\u2019s: All Time Greatest Hits",
+     "artist-credit": [
+      {
+       "name": "Various Artists",
+       "artist": {
+        "id": "89ad4ac3-39f7-470e-963a-56509c546377"
+       }
+      }
+     ],
+     "release-group": {
+      "id": "1a0807b3-a00d-30e0-8ef6-8b323bdf8b9a",
+      "title": "Songs from the 70\u2019s: All Time Greatest Hits",
+      "primary-type": "Album",
+      "secondary-types": [
+       "Compilation"
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "id": "5ba50062-2bca-450c-9e20-2ba674bc991c",
+   "score": 94,
+   "title": "Hotel California (live)",
+   "length": 440706,
+   "video": null,
+   "first-release-date": "2023-08-25",
+   "artist-credit": [
+    {
+     "name": "Eagles",
+     "artist": {
+      "id": "f46bd570-5768-462e-b84c-c7c993bbf47e",
+      "name": "Eagles",
+      "aliases": [
+       {
+        "name": "\u8001\u9e70\u4e50\u961f",
+        "type": "Artist name"
+       },
+       {
+        "name": "Eagles",
+        "type": "Artist name"
+       },
+       {
+        "name": "Eagels",
+        "type": "Search hint"
+       },
+       {
+        "name": "The Eagles",
+        "type": "Artist name"
+       },
+       {
+        "name": "\u30a4\u30fc\u30b0\u30eb\u30b9",
+        "type": "Artist name"
+       },
+       {
+        "name": "Eagles, The",
+        "type": "Search hint"
+       }
+      ]
+     }
+    }
+   ],
+   "releases": [
+    {
+     "id": "a0b741cc-7e10-4fe0-a8ba-c5913c8d39fd",
+     "title": "Live on MTV 1994",
+     "status": "Official",
+     "artist-credit": [
+      {
+       "name": "Eagles",
+       "artist": {
+        "id": "f46bd570-5768-462e-b84c-c7c993bbf47e"
+       }
+      }
+     ],
+     "release-group": {
+      "id": "701d4b0e-1136-464d-a367-532e6bab7eb4",
+      "title": "Live on MTV 1994",
+      "primary-type": "Broadcast",
+      "secondary-types": [
+       "Live"
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "id": "98754a2c-32b7-4dd6-baee-d9242218f0fe",
+   "score": 94,
+   "title": "Hotel California (unplugged)",
+   "length": 419000,
+   "video": null,
+   "artist-credit": [
+    {
+     "name": "Eagles",
+     "artist": {
+      "id": "f46bd570-5768-462e-b84c-c7c993bbf47e",
+      "name": "Eagles",
+      "aliases": [
+       {
+        "name": "\u8001\u9e70\u4e50\u961f",
+        "type": "Artist name"
+       },
+       {
+        "name": "Eagles",
+        "type": "Artist name"
+       },
+       {
+        "name": "Eagels",
+        "type": "Search hint"
+       },
+       {
+        "name": "The Eagles",
+        "type": "Artist name"
+       },
+       {
+        "name": "\u30a4\u30fc\u30b0\u30eb\u30b9",
+        "type": "Artist name"
+       },
+       {
+        "name": "Eagles, The",
+        "type": "Search hint"
+       }
+      ]
+     }
+    }
+   ],
+   "releases": [
+    {
+     "id": "3fefbf63-79fd-4f97-bfa3-a0cd57769e38",
+     "title": "Rock Legend",
+     "status": "Official",
+     "artist-credit": [
+      {
+       "name": "Eagles",
+       "artist": {
+        "id": "f46bd570-5768-462e-b84c-c7c993bbf47e"
+       }
+      }
+     ],
+     "release-group": {
+      "id": "5ac7fda2-6fd7-3170-bb90-79a9a3e441f4",
+      "title": "Rock Legend",
+      "primary-type": "Album",
+      "secondary-types": [
+       "Compilation"
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "id": "4d096233-df32-4802-a312-957cd37202d4",
+   "score": 91,
+   "title": "Hotel California (mix -95)",
+   "length": 433666,
+   "video": null,
+   "artist-credit": [
+    {
+     "name": "Eagles",
+     "artist": {
+      "id": "f46bd570-5768-462e-b84c-c7c993bbf47e",
+      "name": "Eagles",
+      "aliases": [
+       {
+        "name": "\u8001\u9e70\u4e50\u961f",
+        "type": "Artist name"
+       },
+       {
+        "name": "Eagles",
+        "type": "Artist name"
+       },
+       {
+        "name": "Eagels",
+        "type": "Search hint"
+       },
+       {
+        "name": "The Eagles",
+        "type": "Artist name"
+       },
+       {
+        "name": "\u30a4\u30fc\u30b0\u30eb\u30b9",
+        "type": "Artist name"
+       },
+       {
+        "name": "Eagles, The",
+        "type": "Search hint"
+       }
+      ]
+     }
+    }
+   ],
+   "releases": [
+    {
+     "id": "ee63f62a-96e5-4b19-bedb-9d7437c85e5d",
+     "title": "The Very Best Of",
+     "status": "Official",
+     "artist-credit": [
+      {
+       "name": "Eagles",
+       "artist": {
+        "id": "f46bd570-5768-462e-b84c-c7c993bbf47e"
+       }
+      }
+     ],
+     "release-group": {
+      "id": "2d4c7c22-8903-399a-937a-673f961bd728",
+      "title": "The Very Best Of",
+      "primary-type": "Album",
+      "secondary-types": [
+       "Compilation"
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "id": "c2df9027-6b3a-4e41-adc9-dc774c57e751",
+   "score": 91,
+   "title": "Hotel California (Live Version)",
+   "length": 423026,
+   "video": null,
+   "first-release-date": "1995",
+   "artist-credit": [
+    {
+     "name": "Eagles",
+     "artist": {
+      "id": "f46bd570-5768-462e-b84c-c7c993bbf47e",
+      "name": "Eagles",
+      "aliases": [
+       {
+        "name": "\u8001\u9e70\u4e50\u961f",
+        "type": "Artist name"
+       },
+       {
+        "name": "Eagles",
+        "type": "Artist name"
+       },
+       {
+        "name": "Eagels",
+        "type": "Search hint"
+       },
+       {
+        "name": "The Eagles",
+        "type": "Artist name"
+       },
+       {
+        "name": "\u30a4\u30fc\u30b0\u30eb\u30b9",
+        "type": "Artist name"
+       },
+       {
+        "name": "Eagles, The",
+        "type": "Search hint"
+       }
+      ]
+     }
+    }
+   ],
+   "releases": [
+    {
+     "id": "96025d60-2937-47b3-a6dd-c446858e61e5",
+     "title": "Hotel California",
+     "status": "Official",
+     "date": "1995",
+     "artist-credit": [
+      {
+       "name": "Eagles",
+       "artist": {
+        "id": "f46bd570-5768-462e-b84c-c7c993bbf47e"
+       }
+      }
+     ],
+     "release-group": {
+      "id": "d9797f23-a517-498c-be57-960d656a633f",
+      "title": "Hotel California",
+      "primary-type": "Single"
+     }
+    }
+   ]
+  },
+  {
+   "id": "5fcd644a-e77b-46c8-b4d9-5517f4b666e3",
+   "score": 91,
+   "title": "Hotel California (5.1 mix)",
+   "length": 390000,
+   "video": null,
+   "first-release-date": "2001-12-11",
+   "artist-credit": [
+    {
+     "name": "Eagles",
+     "artist": {
+      "id": "f46bd570-5768-462e-b84c-c7c993bbf47e",
+      "name": "Eagles",
+      "aliases": [
+       {
+        "name": "\u8001\u9e70\u4e50\u961f",
+        "type": "Artist name"
+       },
+       {
+        "name": "Eagles",
+        "type": "Artist name"
+       },
+       {
+        "name": "Eagels",
+        "type": "Search hint"
+       },
+       {
+        "name": "The Eagles",
+        "type": "Artist name"
+       },
+       {
+        "name": "\u30a4\u30fc\u30b0\u30eb\u30b9",
+        "type": "Artist name"
+       },
+       {
+        "name": "Eagles, The",
+        "type": "Search hint"
+       }
+      ]
+     }
+    }
+   ],
+   "releases": [
+    {
+     "id": "14a2a203-c6d9-4ca7-ad1d-c5a7b94e3124",
+     "title": "Hotel California",
+     "status": "Official",
+     "date": "2001-12-11",
+     "artist-credit": [
+      {
+       "name": "Eagles",
+       "artist": {
+        "id": "f46bd570-5768-462e-b84c-c7c993bbf47e"
+       }
+      }
+     ],
+     "release-group": {
+      "id": "836f349a-0434-3e8b-a0bc-261f77a9f99c",
+      "title": "Hotel California",
+      "primary-type": "Album"
+     }
+    },
+    {
+     "id": "b42f7f38-22da-4aae-9ae6-3e0f9752f4c4",
+     "title": "Hotel California",
+     "status": "Official",
+     "date": "2011-08-17",
+     "artist-credit": [
+      {
+       "name": "Eagles",
+       "artist": {
+        "id": "f46bd570-5768-462e-b84c-c7c993bbf47e"
+       }
+      }
+     ],
+     "release-group": {
+      "id": "836f349a-0434-3e8b-a0bc-261f77a9f99c",
+      "title": "Hotel California",
+      "primary-type": "Album"
+     }
+    }
+   ]
+  },
+  {
+   "id": "2fe9ec2c-b2d1-4dcf-a7a4-a169825941ab",
+   "score": 85,
+   "title": "Hotel California (live on MTV, 1994)",
+   "length": 432066,
+   "video": null,
+   "first-release-date": "2020-07-15",
+   "artist-credit": [
+    {
+     "name": "Eagles",
+     "artist": {
+      "id": "f46bd570-5768-462e-b84c-c7c993bbf47e",
+      "name": "Eagles",
+      "aliases": [
+       {
+        "name": "\u8001\u9e70\u4e50\u961f",
+        "type": "Artist name"
+       },
+       {
+        "name": "Eagles",
+        "type": "Artist name"
+       },
+       {
+        "name": "Eagels",
+        "type": "Search hint"
+       },
+       {
+        "name": "The Eagles",
+        "type": "Artist name"
+       },
+       {
+        "name": "\u30a4\u30fc\u30b0\u30eb\u30b9",
+        "type": "Artist name"
+       },
+       {
+        "name": "Eagles, The",
+        "type": "Search hint"
+       }
+      ]
+     }
+    }
+   ],
+   "releases": [
+    {
+     "id": "24b7e456-0cc7-4dd9-9958-284358c092e4",
+     "title": "\u5728\u5b85\u30c1\u30eb",
+     "status": "Official",
+     "date": "2020-07-15",
+     "artist-credit": [
+      {
+       "name": "Various Artists",
+       "artist": {
+        "id": "89ad4ac3-39f7-470e-963a-56509c546377"
+       }
+      }
+     ],
+     "release-group": {
+      "id": "07e0ee3d-b4fd-45dd-b6d7-83c9716fa661",
+      "title": "\u5728\u5b85\u30c1\u30eb",
+      "primary-type": "Album",
+      "secondary-types": [
+       "Compilation"
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "id": "f64060c9-04ca-4991-a5f7-6650c3089b0b",
+   "score": 84,
+   "title": "Hotel California",
+   "length": 383000,
+   "video": null,
+   "first-release-date": "2006",
+   "artist-credit": [
+    {
+     "name": "The New Eagles",
+     "artist": {
+      "id": "3a36289e-a3c0-40c0-8d50-435ee2c2297b",
+      "name": "The New Eagles"
+     }
+    }
+   ],
+   "releases": [
+    {
+     "id": "3ded86d9-08fe-43a1-924e-d4666c68432e",
+     "title": "Rock Highlights",
+     "status": "Official",
+     "date": "2006",
+     "artist-credit": [
+      {
+       "name": "Various Artists",
+       "artist": {
+        "id": "89ad4ac3-39f7-470e-963a-56509c546377"
+       }
+      }
+     ],
+     "release-group": {
+      "id": "cb4a71dd-d329-4978-a0d9-85e411e93e86",
+      "title": "Rock Highlights",
+      "primary-type": "Album",
+      "secondary-types": [
+       "Compilation"
+      ]
+     }
+    },
+    {
+     "id": "33ff9e42-c3a6-4536-bc54-ab6737b623af",
+     "title": "Das ist Kult III",
+     "date": "",
+     "artist-credit": [
+      {
+       "name": "Various Artists",
+       "artist": {
+        "id": "89ad4ac3-39f7-470e-963a-56509c546377"
+       }
+      }
+     ],
+     "release-group": {
+      "id": "b2443073-d9f0-4cd7-ac65-a02145ca3ca9",
+      "title": "Das ist Kult III",
+      "secondary-types": [
+       "Compilation"
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "id": "1f4bba6c-718f-4221-98b2-96bde041de6e",
+   "score": 84,
+   "title": "Hotel California",
+   "length": 384000,
+   "video": null,
+   "first-release-date": "1999",
+   "artist-credit": [
+    {
+     "name": "The New Eagles",
+     "artist": {
+      "id": "3a36289e-a3c0-40c0-8d50-435ee2c2297b",
+      "name": "The New Eagles"
+     }
+    }
+   ],
+   "releases": [
+    {
+     "id": "f256777d-2a4b-45ae-bec7-56ead8463833",
+     "title": "200 Internationale Hits, Volume 2",
+     "status": "Official",
+     "date": "1999",
+     "artist-credit": [
+      {
+       "name": "Various Artists",
+       "artist": {
+        "id": "89ad4ac3-39f7-470e-963a-56509c546377"
+       }
+      }
+     ],
+     "release-group": {
+      "id": "186a2dc6-5d0b-3f40-9c4a-aa18a140f68d",
+      "title": "200 Internationale Hits, Volume 2",
+      "primary-type": "Album",
+      "secondary-types": [
+       "Compilation"
+      ]
+     }
+    },
+    {
+     "id": "ce880c0f-29e3-4076-8bbb-bb1dbc0c1ed7",
+     "title": "California Dreamin'",
+     "artist-credit": [
+      {
+       "name": "Various Artists",
+       "artist": {
+        "id": "89ad4ac3-39f7-470e-963a-56509c546377"
+       }
+      }
+     ],
+     "release-group": {
+      "id": "234de724-b39e-4411-a195-2b00ec58e1d5",
+      "title": "California Dreamin'",
+      "primary-type": "Album",
+      "secondary-types": [
+       "Compilation"
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "id": "234ab861-20dc-4aa7-8c71-e1a7f17e52ca",
+   "score": 72,
+   "title": "Hotel California",
+   "length": 399040,
+   "video": null,
+   "first-release-date": "2013",
+   "artist-credit": [
+    {
+     "name": "7 Bridges: The Ultimate Eagles Experience",
+     "artist": {
+      "id": "dbf2ce7e-73c2-4c9c-961e-92103ee6bbd9",
+      "name": "7 Bridges: The Ultimate Eagles Experience"
+     }
+    }
+   ],
+   "releases": [
+    {
+     "id": "b4118e12-3488-43f0-aeb2-c9f0590d2d00",
+     "title": "Live in the Studio, Volume One",
+     "status": "Official",
+     "date": "2013",
+     "release-group": {
+      "id": "e926de13-54fe-458c-a01b-d0f4a28e2841",
+      "title": "Live in the Studio, Volume One",
+      "primary-type": "Album",
+      "secondary-types": [
+       "Live"
+      ]
+     }
+    }
+   ]
+  }
+ ]
+}

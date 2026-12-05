@@ -3,4 +3,7 @@
 
 pub mod args;
 pub mod errors;
+pub mod files;
 pub mod pins;
+pub mod record;
+pub mod refusal;

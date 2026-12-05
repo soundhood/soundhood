@@ -1,8 +1,15 @@
 package com.mgmat.soundhood.ytdl
 
 import android.app.Activity
+import android.content.Intent
+import android.os.Handler
+import android.os.Looper
 import android.util.Log
+import android.view.View
+import android.view.WindowManager
 import android.webkit.WebView
+import androidx.activity.result.ActivityResult
+import app.tauri.annotation.ActivityCallback
 import app.tauri.annotation.Command
 import app.tauri.annotation.InvokeArg
 import app.tauri.annotation.TauriPlugin
@@ -12,6 +19,7 @@ import app.tauri.plugin.JSObject
 import app.tauri.plugin.Plugin
 import com.yausername.ffmpeg.FFmpeg
 import com.yausername.youtubedl_android.YoutubeDL
+import com.yausername.youtubedl_android.YoutubeDLException
 import com.yausername.youtubedl_android.YoutubeDLRequest
 import java.io.File
 import kotlin.concurrent.thread
@@ -22,6 +30,8 @@ class DownloadArgs {
   lateinit var outDir: String
   var playlist: Boolean = false
   var id: String = "dl"
+  /** The songs this link brought already, as yt-dlp's record names them: left alone. null = no record is kept. */
+  var done: List<String>? = null
 }
 
 @InvokeArg
@@ -33,11 +43,36 @@ class ProtonLoginArgs {
 }
 
 @InvokeArg
-class ProtonSyncArgs {
-  lateinit var libraryDir: String
-  var remoteDir: String = "Music"
-  /** "down" (Proton → phone), "up" (phone → Proton) or "both" (down, then up). Nothing is ever deleted. */
-  var direction: String = "both"
+class ProtonLookArgs {
+  /** Which check; a Cancel names the same one. */
+  var run: Long = 0
+  /** rclone's words, as the Rust side worked them out (src/look.rs). */
+  var words: List<String> = emptyList()
+}
+
+@InvokeArg
+class PickFolderArgs {
+  /** Where the picker opens, as Rust worked it out (src/folder.rs); "" = where it was last. */
+  var start: String = ""
+}
+
+@InvokeArg
+class KeepScreenOnArgs {
+  var on: Boolean = false
+}
+
+@InvokeArg
+class PlaybackArgs {
+  /** "playing", "paused", "loading" (the next song is on its way) or "none". */
+  var state: String = "none"
+  var title: String = ""
+  var artist: String = ""
+  var album: String = ""
+  /** The song's file: its cover is read from it. */
+  var path: String = ""
+  /** Seconds; 0 = unknown. */
+  var duration: Double = 0.0
+  var position: Double = 0.0
 }
 
 @InvokeArg
@@ -52,8 +87,8 @@ class CancelArgs {
  */
 private const val TAG = "SoundhoodYtdl"
 
-/** The file that marks a generated fixture library (soundhood_core::fixtures::MARKER). */
-private const val FIXTURE_MARKER = ".soundhood-fixture"
+/** How long a press on Android's media controls keeps a hidden page awake: time to load a song. */
+private const val PAGE_AWAKE_MS = 10_000L
 
 @TauriPlugin
 class YtdlPlugin(private val activity: Activity) : Plugin(activity) {
@@ -61,7 +96,59 @@ class YtdlPlugin(private val activity: Activity) : Plugin(activity) {
   @Volatile private var initError: String? = null
   private val initLock = Object()
 
+  private val main = Handler(Looper.getMainLooper())
+  private var page: WebView? = null
+  private var resumed = false
+  private val hidePage = Runnable {
+    val view = page
+    if (view != null && !onScreen(view)) {
+      view.dispatchWindowVisibilityChanged(view.windowVisibility)
+      view.onPause()
+    }
+  }
+
+  /**
+   * A page that is hidden and silent for some minutes is put to sleep by the WebView: whatever is sent
+   * to it waits until the app is opened. So before a press is handed to it, the page is told it is
+   * visible for a moment; once it plays, its sound keeps it awake.
+   */
+  private fun wakePage() {
+    val view = page ?: return
+    if (onScreen(view)) return
+    view.onResume()
+    view.dispatchWindowVisibilityChanged(View.VISIBLE)
+    main.removeCallbacks(hidePage)
+    main.postDelayed(hidePage, PAGE_AWAKE_MS)
+  }
+
+  /**
+   * The app is open in front of the user. The window is asked too: the plugin is loaded after the
+   * app's first onResume, which it therefore never hears of, and a page hidden by mistake stops
+   * drawing while its music plays on.
+   */
+  private fun onScreen(view: WebView) = resumed || view.windowVisibility == View.VISIBLE
+
+  @Deprecated("Tauri's newer overload takes an AppCompatActivity, which this module does not see")
+  override fun onResume() {
+    resumed = true
+    main.removeCallbacks(hidePage)
+  }
+
+  @Deprecated("Tauri's newer overload takes an AppCompatActivity, which this module does not see")
+  override fun onPause() {
+    resumed = false
+  }
+
   override fun load(webView: WebView) {
+    page = webView
+    // A press on Android's media controls goes to the page, which holds the player and the queue.
+    PlaybackService.onAsk = { what, positionMs ->
+      wakePage()
+      trigger("media", JSObject().apply {
+        put("action", what)
+        if (positionMs != null) put("position", positionMs / 1000.0)
+      })
+    }
     // Unpacking python on first run takes a few seconds, so never on the UI thread.
     thread(name = "ytdl-init") { ensureInit() }
   }
@@ -89,6 +176,9 @@ class YtdlPlugin(private val activity: Activity) : Plugin(activity) {
     val ext = f.name.substringAfterLast('.', "").lowercase()
     return ext in setOf("m4a", "mp3", "opus", "ogg", "oga", "flac", "wav", "aac", "webm", "mp4")
   }
+
+  /** The audio files directly in `dir`. */
+  private fun audioIn(dir: File): List<File> = dir.listFiles()?.filter { it.isFile && isAudio(it) } ?: emptyList()
 
   private fun emit(event: String, obj: JSObject) {
     activity.runOnUiThread { trigger(event, obj) }
@@ -124,18 +214,53 @@ class YtdlPlugin(private val activity: Activity) : Plugin(activity) {
         invoke.reject("Cannot create folder ${outDir.absolutePath}")
         return@thread
       }
-      val started = System.currentTimeMillis() - 5000
+      // What is there before yt-dlp starts: a song the app rewrites meanwhile is no file of this download.
+      val since = System.currentTimeMillis()
+      val before = DownloadFiles.keys(audioIn(outDir).map { it.name })
+      val said = java.util.Collections.synchronizedSet(HashSet<String>())
       val lines = ArrayDeque<String>()
+      val record = args.done?.let { DownloadRecord.begin(activity.cacheDir, it) }
+      // What it brought, also when it failed: a playlist link may have brought some.
+      fun result(exitCode: Int, log: String): JSObject {
+        val files = JSArray()
+        val now = audioIn(outDir).associate { it.name to it.lastModified() }
+        val mine = DownloadFiles.claimed(before, since, now, said.toList())
+        audioIn(outDir)
+          .filter { it.name in mine }
+          .sortedBy { it.lastModified() }
+          .forEach { files.put(it.absolutePath) }
+        Log.i(TAG, "download done: exit $exitCode, ${files.length()} file(s)")
+        return JSObject().apply {
+          put("exitCode", exitCode)
+          put("files", files)
+          put("log", log)
+          put("done", JSArray().apply { record?.let(DownloadRecord::read)?.forEach { put(it) } })
+        }
+      }
+      // A playlist link with one video that is gone (or a Cancel) ends with an error, and the other songs are there:
+      // the page is told of them, as on the PC. Nothing came: only the error, as before.
+      fun endedEarly(error: String, log: String) {
+        val res = result(1, log)
+        if (res.getJSONArray("files").length() == 0) invoke.reject(error) else invoke.resolve(res)
+      }
       try {
-        val titleJunk = "(?i)\\s*[\\(\\[][^\\)\\]]*\\b(official|lyrics?|audio|visuali[sz]er|4k|hd|hq|music video|video|clip|full album|full)\\b[^\\)\\]]*[\\)\\]]"
+        // Brackets about the video, but not those that name a version (core/src/ytdlp/args.rs TITLE_JUNK).
+        val titleJunk = "(?i)\\s*[\\(\\[](?![^\\)\\]]*\\b(live|acoustic|unplugged|sessions?|remix|mix|edit|(?<!video )(?<!audio )version|cover|demo|instrumental|karaoke|dub|bootleg|mashup|extended(?! album))\\b)[^\\)\\]]*\\b(official|lyrics?|audio|visuali[sz]er|4k|hd|hq|music video|video|clip|full album|full song)\\b[^\\)\\]]*[\\)\\]]"
         val mhNameParse = "%(track)s - %(artist)s:(?P<mh_name>(?!NA - ).+ - (?!NA\$).+)"
+        // A video's category and its keywords are no genre (core/src/ytdlp/args.rs NO_JUNK_GENRE).
+        val noJunkGenre = ":(?P<categories>)(?P<tags>)"
+        // Nor is a video's description written into the song (NO_DESCRIPTION there).
+        val noDescription = ":(?P<meta_description>)(?P<meta_synopsis>)"
         val req = YoutubeDLRequest(args.url)
         if (args.playlist) req.addOption("--yes-playlist") else req.addOption("--no-playlist")
+        record?.let { req.addOption("--download-archive", it.absolutePath) }
         req.addOption("-f", "bestaudio[ext=m4a]/bestaudio")
         // three-argument options go in as raw command words
         req.addCommands(listOf("--replace-in-metadata", "title", titleJunk, ""))
         req.addCommands(listOf("--replace-in-metadata", "title", "\\s{2,}", " "))
         req.addOption("--parse-metadata", mhNameParse)
+        req.addCommands(listOf("--parse-metadata", noJunkGenre))
+        req.addCommands(listOf("--parse-metadata", noDescription))
         req.addOption("-o", File(outDir, "%(mh_name,title)s.%(ext)s").absolutePath)
         req.addOption("--windows-filenames")
         req.addOption("--trim-filenames", "200")
@@ -157,26 +282,27 @@ class YtdlPlugin(private val activity: Activity) : Plugin(activity) {
         val resp = YoutubeDL.getInstance().execute(req, args.id, true) { progress, eta, line ->
           if (lines.size > 200) lines.removeFirst()
           lines.addLast(line)
+          // One callback may carry several lines.
+          line.lineSequence().forEach { one -> DownloadFiles.writtenName(one)?.let { said.add(it) } }
           Log.i(TAG, "yt-dlp: $line")
           emit("progress", JSObject().apply { put("id", args.id); put("progress", progress); put("eta", eta); put("line", line) })
         }
-        val files = JSArray()
-        outDir.listFiles()
-          ?.filter { it.isFile && it.lastModified() >= started && isAudio(it) }
-          ?.sortedBy { it.lastModified() }
-          ?.forEach { files.put(it.absolutePath) }
-        val res = JSObject()
-        res.put("exitCode", resp.exitCode)
-        res.put("files", files)
-        res.put("log", (lines.joinToString("\n") + "\n" + resp.err).takeLast(6000))
-        Log.i(TAG, "download done: exit ${resp.exitCode}, ${files.length()} file(s)")
-        invoke.resolve(res)
+        invoke.resolve(result(resp.exitCode, (lines.joinToString("\n") + "\n" + resp.err).takeLast(6000)))
       } catch (e: YoutubeDL.CanceledException) {
-        invoke.reject("cancelled")
+        endedEarly("cancelled", "ERROR: cancelled")
+      } catch (e: YoutubeDLException) {
+        // yt-dlp's own end with an error.
+        Log.e(TAG, "download failed", e)
+        val tail = lines.joinToString("\n").takeLast(3000)
+        val words = ((e.message ?: e.toString()) + "\n" + tail).take(6000)
+        invoke.resolve(result(1, "").apply { put("error", words) })
       } catch (e: Throwable) {
         Log.e(TAG, "download failed", e)
         val tail = lines.joinToString("\n").takeLast(3000)
-        invoke.reject(((e.message ?: e.toString()) + "\n" + tail).take(6000))
+        val why = e.message ?: e.toString()
+        endedEarly((why + "\n" + tail).take(6000), (tail + "\n" + why).takeLast(6000))
+      } finally {
+        record?.delete()
       }
     }
   }
@@ -285,6 +411,12 @@ step("https youtube robots", lambda: urllib.request.urlopen("https://www.youtube
     }
   }
 
+  /** Called by the Rust side only (src/mobile.rs). */
+  @Command
+  fun vpnState(invoke: Invoke) {
+    invoke.resolve(JSObject().apply { put("vpn", Vpn.state(activity.applicationContext)) })
+  }
+
   // ---------- Proton Drive via rclone ----------
 
   private fun rcloneLine(kind: String, line: String) {
@@ -306,8 +438,11 @@ step("https youtube robots", lambda: urllib.request.urlopen("https://www.youtube
     val args = invoke.parseArgs(ProtonLoginArgs::class.java)
     thread(name = "proton-login") {
       val ctx = activity.applicationContext
+      var taken = false
       try {
         if (!Rclone.isBundled(ctx)) { invoke.reject("rclone is not bundled in this build"); return@thread }
+        if (!Rclone.take()) { invoke.reject(Rclone.TAKEN); return@thread }
+        taken = true
         val obscured = Rclone.obscure(ctx, args.password)
         if (obscured.isNullOrEmpty()) { invoke.reject("could not prepare the password (rclone obscure failed)"); return@thread }
         val env = HashMap<String, String>()
@@ -334,68 +469,158 @@ step("https youtube robots", lambda: urllib.request.urlopen("https://www.youtube
       } catch (e: Throwable) {
         Log.e(TAG, "proton login failed", e)
         invoke.reject(e.message ?: e.toString())
+      } finally {
+        if (taken) Rclone.release()
       }
     }
   }
 
+  /** One list of Proton Drive, for "Check Proton Drive". Called by the Rust side only (src/mobile.rs). */
   @Command
-  fun protonSync(invoke: Invoke) {
-    val args = invoke.parseArgs(ProtonSyncArgs::class.java)
-    // The fixture library ("Use fixture root") must never meet the real Proton Drive library: an
-    // upload would put test tracks and playlists into it, a download would pull the whole library in.
-    if (File(args.libraryDir, FIXTURE_MARKER).isFile) {
-      invoke.reject("Sync is off while the test library is shown")
-      return
-    }
-    thread(name = "proton-sync") {
-      val ctx = activity.applicationContext
+  fun protonLook(invoke: Invoke) {
+    val args = invoke.parseArgs(ProtonLookArgs::class.java)
+    thread(name = "proton-look") {
       try {
-        if (!Rclone.isConnected(ctx)) { invoke.reject("Not connected to Proton Drive"); return@thread }
-        val remote = "${Rclone.REMOTE}:" + args.remoteDir.trim('/')
-        val local = args.libraryDir.trimEnd('/')
-        val common = listOf(
-          // size-only: the phone's copy of the library was not made by rclone, so file times differ
-          // everywhere; comparing by size avoids re-copying thousands of identical files.
-          "--size-only", "--transfers", "2", "--checkers", "2",
-          // Proton throttles bursts (429): keep well under its rate and let rclone retry patiently.
-          "--tpslimit", "4", "--tpslimit-burst", "8", "--retries", "5", "--low-level-retries", "20",
-          "--stats", "2s", "--stats-one-line", "--stats-log-level", "NOTICE", "-v",
-          // A pattern without a "/" matches its name in every folder, the library root included. A
-          // leading "**/" would need a folder in front, so root-level files would slip through.
-          "--exclude", ".thumbnails/**", "--exclude", ".nomedia", "--exclude", "*.tmp", "--exclude", "*.part",
-          "--exclude", ".stfolder/**", "--exclude", ".stignore", "--exclude", "desktop.ini", "--exclude", "Thumbs.db",
-          // Soundhood's own per-device files that must never travel: the phone's bin (deleted
-          // tracks), conflict copies and snapshots, and the hidden temp files of an in-progress write.
-          "--exclude", "_Soundhood/.bin/**", "--exclude", "_Soundhood/conflicts/**",
-          "--exclude", "_Soundhood/snapshots/**", "--exclude", ".soundhood-tmp-*"
-        )
-        val steps = ArrayList<Pair<String, List<String>>>()
-        if (args.direction == "down" || args.direction == "both") steps.add("down" to (listOf("copy", remote, local) + common))
-        if (args.direction == "up" || args.direction == "both") steps.add("up" to (listOf("copy", local, remote) + common))
-        val log = StringBuilder()
-        var failed: String? = null
-        for ((kind, cmd) in steps) {
-          rcloneLine(kind, "[soundhood] ${if (kind == "down") "Proton Drive → phone" else "phone → Proton Drive"} …")
-          val r = Rclone.run(ctx, cmd, timeoutSec = 6 * 3600) { rcloneLine(kind, it) }
-          log.append("[$kind] exit ${r.exitCode}\n").append(r.output.takeLast(3000)).append('\n')
-          if (r.exitCode != 0) { failed = kind; break }
-        }
-        if (failed != null) {
-          val needsLogin = log.contains("401") || log.contains("authentication", true) || log.contains("login", true) && log.contains("fail", true)
-          invoke.reject((if (needsLogin) "Proton session expired. Connect again.\n" else "Sync failed ($failed).\n") + log.toString().takeLast(3000))
-          return@thread
-        }
-        invoke.resolve(JSObject().apply { put("ok", true); put("log", log.toString().takeLast(4000)) })
+        val r = Rclone.look(activity.applicationContext, args.run, args.words)
+        invoke.resolve(JSObject().apply {
+          put("end", r.end)
+          put("exitCode", r.exitCode)
+          put("millis", r.millis)
+          put("list", r.list?.absolutePath ?: "")
+          put("log", r.log?.absolutePath ?: "")
+        })
       } catch (e: Throwable) {
-        Log.e(TAG, "proton sync failed", e)
+        Log.e(TAG, "proton look failed", e)
         invoke.reject(e.message ?: e.toString())
       }
     }
   }
 
   @Command
+  fun protonLookStop(invoke: Invoke) {
+    Rclone.stopLook(invoke.parseArgs(ProtonLookArgs::class.java).run)
+    invoke.resolve(JSObject().apply { put("ok", true) })
+  }
+
+  /** Back with nothing left to go back to: the app leaves the screen and is not ended, so the music plays on. */
+  @Command
+  fun leaveApp(invoke: Invoke) {
+    activity.runOnUiThread {
+      activity.moveTaskToBack(true)
+      invoke.resolve(JSObject().apply { put("ok", true) })
+    }
+  }
+
+  /** The player started, paused, ended or moved within a song (PlaybackService). */
+  @Command
+  fun playback(invoke: Invoke) {
+    val args = invoke.parseArgs(PlaybackArgs::class.java)
+    val now = NowPlaying(
+      state = when (args.state) {
+        "playing" -> NowPlaying.State.PLAYING
+        "paused" -> NowPlaying.State.PAUSED
+        "loading" -> NowPlaying.State.LOADING
+        else -> NowPlaying.State.NONE
+      },
+      title = args.title,
+      artist = args.artist,
+      album = args.album,
+      path = args.path,
+      durationMs = (args.duration * 1000).toLong().coerceAtLeast(0),
+      positionMs = (args.position * 1000).toLong().coerceAtLeast(0),
+    )
+    activity.runOnUiThread {
+      PlaybackService.update(activity.applicationContext, now)
+      invoke.resolve(JSObject().apply { put("ok", true) })
+    }
+  }
+
+  /**
+   * The screen stays on while the host rewrites song files (a clean-up, its undo): without it Android
+   * would put the app to sleep in the middle. Called by the Rust side only (src/mobile.rs).
+   */
+  @Command
+  fun keepScreenOn(invoke: Invoke) {
+    val args = invoke.parseArgs(KeepScreenOnArgs::class.java)
+    activity.runOnUiThread {
+      val flag = WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON
+      if (args.on) activity.window.addFlags(flag) else activity.window.clearFlags(flag)
+      invoke.resolve(JSObject().apply { put("ok", true) })
+    }
+  }
+
+  // ---------- The music folder ----------
+
+  /** The folder picker, or the question before it, is open. Main thread only. */
+  private var picking = false
+
+  /**
+   * Android's folder picker. The app works on paths, so all-files access comes first: without it the
+   * screen that gives it opens, and the picker by itself when the user comes back with it. No lasting
+   * right to the folder is taken. A page that went to sleep behind the picker hears the answer as the
+   * app comes back in front; if Android ended the app meanwhile, nothing was chosen.
+   */
+  @Command
+  fun pickFolder(invoke: Invoke) {
+    activity.runOnUiThread {
+      if (picking) {
+        invoke.resolve(FolderPicker.answer("closed"))
+      } else {
+        picking = true
+        if (FolderPicker.mayReadFiles()) openPicker(invoke)
+        else show(invoke, FolderPicker.accessScreens(activity.packageName), "accessAnswered", "noAccess")
+      }
+    }
+  }
+
+  private fun openPicker(invoke: Invoke) {
+    val start = invoke.parseArgs(PickFolderArgs::class.java).start
+    show(invoke, listOf(FolderPicker.screen(start)), "folderPicked", "noPicker")
+  }
+
+  /** Opens the first of `screens` this phone has; `none` is the answer when it has none of them. */
+  private fun show(invoke: Invoke, screens: List<Intent>, callback: String, none: String) {
+    for (screen in screens) {
+      try {
+        startActivityForResult(invoke, screen, callback)
+        return
+      } catch (e: Exception) {
+        Log.w(TAG, "pickFolder: no screen for ${screen.action}", e)
+      }
+    }
+    picked(invoke, FolderPicker.answer(none))
+  }
+
+  private fun picked(invoke: Invoke, answer: JSObject) {
+    picking = false
+    invoke.resolve(answer)
+  }
+
+  @ActivityCallback
+  fun accessAnswered(invoke: Invoke, @Suppress("UNUSED_PARAMETER") result: ActivityResult) {
+    if (FolderPicker.mayReadFiles()) openPicker(invoke) else picked(invoke, FolderPicker.answer("noAccess"))
+  }
+
+  @ActivityCallback
+  fun folderPicked(invoke: Invoke, result: ActivityResult) {
+    val tree = if (result.resultCode == Activity.RESULT_OK) result.data?.data else null
+    picked(invoke, if (tree == null) FolderPicker.answer("closed") else FolderPicker.answer("picked", tree))
+  }
+
+  /** The page that plays the music goes with the app's screen; so do the controls. */
+  @Deprecated("Tauri's newer overload takes an AppCompatActivity, which this module does not see")
+  override fun onDestroy() {
+    main.removeCallbacks(hidePage)
+    picking = false
+    page = null
+    PlaybackService.update(activity.applicationContext, NowPlaying(NowPlaying.State.NONE))
+  }
+
+  @Command
   fun protonLogout(invoke: Invoke) {
-    Rclone.forget(activity.applicationContext)
+    // Not under a running rclone, which still writes its tokens into that file.
+    if (!Rclone.take()) { invoke.reject(Rclone.TAKEN); return }
+    try { Rclone.forget(activity.applicationContext) } finally { Rclone.release() }
     invoke.resolve(JSObject().apply { put("connected", false) })
   }
 }

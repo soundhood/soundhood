@@ -1,14 +1,17 @@
 //! The change journal: `<root>/_Soundhood/journal/<device-id>/YYYY-MM.jsonl`. Append-only JSON
 //! Lines, fsync after every line, one folder per device so two devices never write one file.
-//! Readers fold lines by `id`: the last line for an id wins.
+//! Readers fold lines by `id`: the last line for an id wins. What a clean-up removed stands on one line
+//! only (its ready line) and is kept from there.
 
-use super::JournalEntry;
+use super::{JournalEntry, Kind, PlaylistChange};
 use crate::error::{Error, Result};
-use crate::fs::APP_DIR;
-use crate::model::{DeviceId, Library};
+use crate::fs::{BinRecord, APP_DIR};
+use crate::model::{DeviceId, Library, RelPath, TagSet};
+use serde::de::DeserializeOwned;
+use serde::Deserialize;
 use std::collections::HashMap;
 use std::fs::{File, OpenOptions};
-use std::io::{Read, Seek, SeekFrom, Write};
+use std::io::{BufRead, BufReader, Read, Seek, SeekFrom, Write};
 use std::path::{Path, PathBuf};
 
 /// `<root>/_Soundhood/journal`.
@@ -16,14 +19,19 @@ fn journal_dir(root: &Path) -> PathBuf {
   root.join(APP_DIR).join("journal")
 }
 
-/// The device's own folder. The id becomes a folder name, so anything that could leave the
-/// journal folder (a separator, a leading dot) is refused.
+/// The device's own folder.
 fn device_dir(root: &Path, device: &DeviceId) -> Result<PathBuf> {
+  device_folder(&journal_dir(root), device)
+}
+
+/// The folder of one device inside `dir`. The id becomes a folder name, so anything that could leave
+/// `dir` (a separator, a leading dot) is refused.
+pub(crate) fn device_folder(dir: &Path, device: &DeviceId) -> Result<PathBuf> {
   let id = device.0.as_str();
   if id.is_empty() || id.starts_with('.') || id.contains(['/', '\\', ':']) || id.chars().any(char::is_control) {
     return Err(Error::InvalidPath(format!("device id cannot name a folder: {id:?}")));
   }
-  Ok(journal_dir(root).join(id))
+  Ok(dir.join(id))
 }
 
 /// `YYYY-MM` (UTC) of a unix-milliseconds time: the month file an entry goes to.
@@ -70,9 +78,69 @@ fn last_byte(file: &mut File, len: u64) -> Result<u8> {
   Ok(b[0])
 }
 
+/// A line read without what a clean-up removed, which can be most of it. Every other field is there.
+#[derive(Deserialize)]
+struct Light {
+  id: String,
+  ts: i64,
+  device: DeviceId,
+  kind: Kind,
+  path_before: Option<RelPath>,
+  path_after: Option<RelPath>,
+  tags_before: Option<TagSet>,
+  tags_after: Option<TagSet>,
+  file_hash_before: Option<String>,
+  file_hash_after: Option<String>,
+  #[serde(default)]
+  playlists_touched: Vec<PlaylistChange>,
+  #[serde(default)]
+  bin: Option<BinRecord>,
+  source: String,
+  batch: String,
+  label: String,
+  committed: bool,
+  #[serde(default)]
+  note: Option<String>,
+  #[serde(default)]
+  cover: Option<String>,
+}
+
+impl From<Light> for JournalEntry {
+  fn from(l: Light) -> JournalEntry {
+    JournalEntry {
+      id: l.id,
+      ts: l.ts,
+      device: l.device,
+      kind: l.kind,
+      path_before: l.path_before,
+      path_after: l.path_after,
+      tags_before: l.tags_before,
+      tags_after: l.tags_after,
+      file_hash_before: l.file_hash_before,
+      file_hash_after: l.file_hash_after,
+      playlists_touched: l.playlists_touched,
+      bin: l.bin,
+      source: l.source,
+      batch: l.batch,
+      label: l.label,
+      committed: l.committed,
+      note: l.note,
+      removed: None,
+      cover: l.cover,
+    }
+  }
+}
+
 /// This device's entries, folded by id, in the order they were first written (oldest first).
 /// A device with no journal yet has no entries.
 pub fn read_device(root: &Path, device: &DeviceId) -> Result<Vec<JournalEntry>> {
+  device_entries::<JournalEntry>(root, device)
+}
+
+fn device_entries<L>(root: &Path, device: &DeviceId) -> Result<Vec<JournalEntry>>
+where
+  L: DeserializeOwned + Into<JournalEntry>,
+{
   let dir = device_dir(root, device)?;
   let mut files = match std::fs::read_dir(&dir) {
     Ok(rd) => rd
@@ -86,13 +154,26 @@ pub fn read_device(root: &Path, device: &DeviceId) -> Result<Vec<JournalEntry>> 
   files.sort();
   let mut lines = Vec::new();
   for f in files {
-    lines.extend(read_lines(&f)?);
+    lines.extend(read_lines::<L>(&f)?);
   }
   Ok(fold(lines))
 }
 
 /// Every device's entries (each device folded on its own), oldest first by time.
 pub fn read_all(root: &Path) -> Result<Vec<JournalEntry>> {
+  all_entries::<JournalEntry>(root)
+}
+
+/// [`read_all`] without what clean-ups removed (`removed` is `None` on every entry): all that a list of
+/// changes needs, read after every edit and at every start.
+pub(crate) fn read_all_light(root: &Path) -> Result<Vec<JournalEntry>> {
+  all_entries::<Light>(root)
+}
+
+fn all_entries<L>(root: &Path) -> Result<Vec<JournalEntry>>
+where
+  L: DeserializeOwned + Into<JournalEntry>,
+{
   let rd = match std::fs::read_dir(journal_dir(root)) {
     Ok(rd) => rd,
     Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(Vec::new()),
@@ -108,7 +189,7 @@ pub fn read_all(root: &Path) -> Result<Vec<JournalEntry>> {
     let Ok(device) = device_dir(root, &DeviceId(name.clone())).map(|_| DeviceId(name)) else {
       continue; // not a folder this module would have written
     };
-    out.extend(read_device(root, &device)?);
+    out.extend(device_entries::<L>(root, &device)?);
   }
   // Stable: entries of one device keep their order when times tie.
   out.sort_by_key(|e| e.ts);
@@ -117,24 +198,36 @@ pub fn read_all(root: &Path) -> Result<Vec<JournalEntry>> {
 
 /// The entries of one file. A line that does not parse is skipped: the only one the core can
 /// produce is the torn tail of an append that a crash interrupted, which never committed.
-fn read_lines(path: &Path) -> Result<Vec<JournalEntry>> {
-  let bytes = std::fs::read(path)?;
-  Ok(
-    bytes
-      .split(|b| *b == b'\n')
-      .filter(|l| !l.iter().all(u8::is_ascii_whitespace))
-      .filter_map(|l| serde_json::from_slice::<JournalEntry>(l).ok())
-      .collect(),
-  )
+fn read_lines<L>(path: &Path) -> Result<Vec<JournalEntry>>
+where
+  L: DeserializeOwned + Into<JournalEntry>,
+{
+  let mut file = BufReader::new(File::open(path)?);
+  let mut line = Vec::new();
+  let mut out = Vec::new();
+  while file.read_until(b'\n', &mut line)? > 0 {
+    if let Ok(e) = serde_json::from_slice::<L>(&line) {
+      out.push(e.into());
+    }
+    line.clear();
+  }
+  Ok(out)
 }
 
-/// Last line per id wins; ids keep the position of their first line.
+/// Last line per id wins; ids keep the position of their first line. What a clean-up removed is kept
+/// from the line that has it.
 fn fold(lines: Vec<JournalEntry>) -> Vec<JournalEntry> {
   let mut at: HashMap<String, usize> = HashMap::new();
   let mut out: Vec<JournalEntry> = Vec::new();
   for e in lines {
     match at.get(&e.id) {
-      Some(&i) => out[i] = e,
+      Some(&i) => {
+        let removed = out[i].removed.take();
+        out[i] = e;
+        if out[i].removed.is_none() {
+          out[i].removed = removed;
+        }
+      }
       None => {
         at.insert(e.id.clone(), out.len());
         out.push(e);
@@ -177,6 +270,8 @@ mod tests {
       label: format!("entry {id}"),
       committed,
       note: None,
+      removed: None,
+      cover: None,
     }
   }
 
@@ -199,6 +294,35 @@ mod tests {
     assert_eq!(got[0].file_hash_after.as_deref(), Some("h1"));
     assert_eq!(got[1].id, "e2");
     assert!(!got[1].committed);
+  }
+
+  /// What a clean-up removed is on its ready line only: the fold keeps it, and a reader that does not
+  /// need it is not handed it.
+  #[test]
+  fn what_was_removed_is_kept_from_the_line_that_has_it() {
+    let d = tempfile::tempdir().unwrap();
+    let l = lib(d.path(), "dev-1");
+    let ts = 1_761_573_600_000;
+    let removed = crate::ingest::Removed {
+      items: vec![],
+      back: vec![crate::ingest::BackPiece::Add("QUJD".into())],
+      stored: None,
+    };
+    let line = |committed: bool, removed: Option<crate::ingest::Removed>| JournalEntry {
+      kind: Kind::Clean,
+      removed,
+      ..entry(&l, "e1", ts, committed)
+    };
+    append(&l, &line(false, None)).unwrap();
+    append(&l, &line(false, Some(removed.clone()))).unwrap();
+    append(&l, &line(true, None)).unwrap();
+    let got = read_device(d.path(), &l.device).unwrap();
+    assert_eq!(got, [line(true, Some(removed.clone()))]);
+    assert_eq!(read_all(d.path()).unwrap(), got);
+    assert_eq!(read_all_light(d.path()).unwrap(), [line(true, None)]);
+    // A commit line that carries it too (an earlier build wrote it twice) reads the same.
+    append(&l, &line(true, Some(removed.clone()))).unwrap();
+    assert_eq!(read_device(d.path(), &l.device).unwrap(), got);
   }
 
   #[test]

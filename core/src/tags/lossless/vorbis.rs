@@ -7,7 +7,9 @@
 //! alone would delete them); Ogg pictures stay in the comments lofty parsed.
 
 use super::bytes::{be24, le32, syncsafe, Source};
-use super::{crowded, ensure_kept, lofty_error, parse_options, refused, write_options, Field, Group, Item, Wanted};
+use super::{
+  crowded, ensure_kept, lofty_error, parse_options, refused, same_text, write_options, Field, Group, Item, Wanted,
+};
 use crate::error::Result;
 use lofty::config::WriteOptions;
 use lofty::file::AudioFile;
@@ -115,6 +117,27 @@ fn several(c: Option<&Comments>, wanted: &Wanted) -> Option<Field> {
   })
 }
 
+/// The comments of `f` are the one the writer makes of `value`, which the app read from them.
+fn exact(c: Option<&Comments>, f: Field, value: &str) -> bool {
+  let Some(c) = c.filter(|_| f != Field::Comment) else {
+    return true;
+  };
+  let mut held = Vec::new();
+  for raw in c.items.iter().filter(|raw| classify(raw).1 == Some(f)) {
+    let from = key(raw).map_or(0, |k| k.len() + 1);
+    match std::str::from_utf8(&raw[from..]) {
+      Ok(text) if text.trim().is_empty() => {}
+      Ok(text) => held.push(text),
+      Err(_) => return false,
+    }
+  }
+  match held.as_slice() {
+    [] => value.is_empty(),
+    [one] => same_text(f, one, value),
+    _ => false,
+  }
+}
+
 fn comment_items(c: &Comments, kind: &str) -> Vec<Item> {
   let mut items = vec![Item::of(
     Group::Header,
@@ -220,7 +243,10 @@ fn block_name(ty: u8) -> String {
 }
 
 pub(super) fn parse_flac(path: &Path) -> Result<FlacMeta> {
-  let mut src = Source::open(path)?;
+  parse_flac_from(Source::open(path)?)
+}
+
+pub(super) fn parse_flac_from(mut src: Source) -> Result<FlacMeta> {
   let mut container = Vec::new();
   let mut pos = 0u64;
   let head = src.peek(0, 10)?;
@@ -281,6 +307,11 @@ impl FlacMeta {
     several(self.comments.as_ref(), wanted)
   }
 
+  /// See [`exact`].
+  pub(super) fn exact(&self, f: Field, value: &str) -> bool {
+    exact(self.comments.as_ref(), f, value)
+  }
+
   pub(super) fn items(&self) -> Vec<Item> {
     let mut items = self.container.clone();
     if let Some(c) = &self.comments {
@@ -339,7 +370,10 @@ pub(super) struct OggMeta {
 }
 
 pub(super) fn parse_ogg(path: &Path, codec: Codec) -> Result<OggMeta> {
-  let mut src = Source::open(path)?;
+  parse_ogg_from(Source::open(path)?, codec)
+}
+
+pub(super) fn parse_ogg_from(mut src: Source, codec: Codec) -> Result<OggMeta> {
   let headers = if codec == Codec::Vorbis { 3 } else { 2 };
   let (mut packets, mut partial) = (Vec::<Vec<u8>>::new(), Vec::new());
   let mut serial = None;
@@ -425,6 +459,11 @@ impl OggMeta {
   /// See [`several`].
   pub(super) fn several(&self, wanted: &Wanted) -> Option<Field> {
     several(Some(&self.comments), wanted)
+  }
+
+  /// See [`exact`].
+  pub(super) fn exact(&self, f: Field, value: &str) -> bool {
+    exact(Some(&self.comments), f, value)
   }
 
   pub(super) fn items(&self) -> Vec<Item> {

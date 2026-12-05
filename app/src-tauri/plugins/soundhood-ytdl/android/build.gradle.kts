@@ -32,6 +32,8 @@ dependencies {
     implementation("io.github.junkfood02.youtubedl-android:library:$youtubedlAndroid")
     implementation("io.github.junkfood02.youtubedl-android:ffmpeg:$youtubedlAndroid")
     implementation("androidx.core:core-ktx:1.13.1")
+    // ActivityResult, what the folder picker answers with; the version the app itself has.
+    implementation("androidx.activity:activity:1.10.1")
     implementation("com.fasterxml.jackson.core:jackson-databind:2.15.3")
     implementation(project(":tauri-android"))
 }

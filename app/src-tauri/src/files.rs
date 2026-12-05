@@ -3,10 +3,12 @@
 //! Tauri runs a synchronous command on the main thread, which on the phone is the UI thread, so
 //! every command here that touches the disk is `async` and does the work in `spawn_blocking`.
 
+use crate::paths::clean_root;
+use soundhood_core::lyrics::Lyrics;
 use std::path::Path;
 
 /// Runs blocking file work on a worker thread, never the main thread.
-async fn off_main<T, F>(f: F) -> Result<T, String>
+pub(crate) async fn off_main<T, F>(f: F) -> Result<T, String>
 where
   T: Send + 'static,
   F: FnOnce() -> Result<T, String> + Send + 'static,
@@ -36,6 +38,14 @@ pub async fn cover_art(path: String) -> Result<tauri::ipc::Response, String> {
     Ok(tauri::ipc::Response::new(art.unwrap_or_default()))
   })
   .await
+}
+
+/// The lyrics of a track in the library at `library_dir` (a `.lrc` or `.txt` beside it, else its
+/// tags); `null` when it has none.
+#[tauri::command]
+pub async fn lyrics(path: String, library_dir: String) -> Result<Option<Lyrics>, String> {
+  off_main(move || soundhood_core::lyrics::find(&clean_root(&library_dir), Path::new(&path)).map_err(|e| e.reason()))
+    .await
 }
 
 /// The download queue lives as a small JSON file inside the library (`_Soundhood/download-queue.json`),
@@ -94,6 +104,27 @@ mod tests {
     assert_eq!(block_on(queue_read(dir.clone())), Ok(r#"{"items":[]}"#.to_string()));
     // Write-then-rename: no temp file is left next to it.
     assert!(!tmp.path().join("_Soundhood/download-queue.json.tmp").exists());
+  }
+
+  #[test]
+  fn lyrics_answer_for_songs_in_the_library_only() {
+    let tmp = tempfile::tempdir().unwrap();
+    let root = tmp.path().join("lib");
+    std::fs::create_dir(&root).unwrap();
+    // Not real audio: the file beside it is enough, and a song without one has no lyrics.
+    std::fs::write(root.join("a.mp3"), b"x").unwrap();
+    std::fs::write(root.join("b.mp3"), b"x").unwrap();
+    std::fs::write(root.join("a.lrc"), "[00:01.50]One").unwrap();
+    std::fs::write(tmp.path().join("out.mp3"), b"x").unwrap();
+    let of = |name: &str, dir: &Path| {
+      let path = root.join(name).to_string_lossy().into_owned();
+      block_on(lyrics(path, format!("{}/", dir.display())))
+    };
+    let found = of("a.mp3", &root).unwrap().expect("lyrics");
+    assert_eq!(found.lines[0].time, Some(1.5));
+    assert_eq!(of("b.mp3", &root), Ok(None));
+    assert!(of("../out.mp3", &root).is_err());
+    assert!(of("a.mp3", &tmp.path().join("other")).is_err());
   }
 
   #[test]

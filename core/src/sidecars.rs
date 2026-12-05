@@ -577,11 +577,11 @@ mod tests {
     let y = Asset::ytdlp_bootstrap("x86_64-pc-windows-msvc").unwrap();
     assert_eq!(
       y.asset_url(RELEASES_BASE),
-      "https://github.com/yt-dlp/yt-dlp/releases/download/2026.10.26/yt-dlp.exe"
+      "https://github.com/yt-dlp/yt-dlp/releases/download/2026.11.23/yt-dlp.exe"
     );
     assert_eq!(
       y.checksum_url("http://127.0.0.1:9/"),
-      "http://127.0.0.1:9/yt-dlp/yt-dlp/releases/download/2026.10.26/SHA2-256SUMS"
+      "http://127.0.0.1:9/yt-dlp/yt-dlp/releases/download/2026.11.23/SHA2-256SUMS"
     );
     assert_eq!(y.install_name, "yt-dlp.exe");
     assert!(y.pinned_sha256.is_some());

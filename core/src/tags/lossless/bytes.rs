@@ -11,13 +11,23 @@ use std::path::Path;
 pub(super) struct Source {
   file: File,
   pub len: u64,
+  /// Only the tag is wanted: nothing is hashed.
+  skim: bool,
 }
 
 impl Source {
   pub fn open(path: &Path) -> Result<Self> {
     let file = File::open(path)?;
     let len = file.metadata()?.len();
-    Ok(Source { file, len })
+    Ok(Source { file, len, skim: false })
+  }
+
+  /// For a look at the tag alone: the audio is not read, and every hash is that of nothing.
+  pub fn skim(path: &Path) -> Result<Self> {
+    Ok(Source {
+      skim: true,
+      ..Source::open(path)?
+    })
   }
 
   /// Exactly `len` bytes at `pos`; an error when they lie past the end of the file.
@@ -42,6 +52,9 @@ impl Source {
   pub fn hash_into(&mut self, hasher: &mut blake3::Hasher, pos: u64, end: u64) -> Result<()> {
     if pos > end || end > self.len {
       return Err(self.malformed(format!("range {pos}..{end} lies past the end of the file")));
+    }
+    if self.skim {
+      return Ok(());
     }
     self.file.seek(SeekFrom::Start(pos))?;
     let mut left = end - pos;

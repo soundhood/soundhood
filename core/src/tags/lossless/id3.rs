@@ -8,7 +8,7 @@
 //! and is left alone. A 2.3 tag stays 2.3; a new tag is 2.4.
 
 use super::bytes::{be16, be32, le32, syncsafe, Source};
-use super::{crowded, ensure_kept, lofty_error, refused, write_options, Field, Group, Item, Wanted};
+use super::{crowded, ensure_kept, lofty_error, refused, same_text, write_options, Field, Group, Item, Wanted};
 use crate::error::{Error, Result};
 use lofty::id3::v2::{
   BinaryFrame, CommentFrame, Frame, FrameFlags, FrameId, Id3v2Tag, Id3v2Version, TextInformationFrame,
@@ -57,7 +57,10 @@ struct RawFrame {
 const OUTSIDE: &str = "the audio and other tags outside the ID3v2 tag";
 
 pub(super) fn parse(path: &Path, host: Host) -> Result<Meta> {
-  let mut src = Source::open(path)?;
+  parse_from(Source::open(path)?, host)
+}
+
+pub(super) fn parse_from(mut src: Source, host: Host) -> Result<Meta> {
   let mut container = Vec::new();
   let tag_bytes = match host {
     Host::Leading => {
@@ -144,7 +147,7 @@ fn deunsync(b: &[u8]) -> Vec<u8> {
   out
 }
 
-fn valid_id(id: &[u8]) -> bool {
+pub(super) fn valid_id(id: &[u8]) -> bool {
   id.iter().all(|c| c.is_ascii_uppercase() || c.is_ascii_digit())
 }
 
@@ -155,7 +158,7 @@ fn lands(body: &[u8], pos: usize) -> bool {
 
 /// The size of the frame at `pos`. ID3v2.4 sizes are synchsafe, but some writers (old iTunes) wrote
 /// plain integers: like TagLib, the plain reading wins when only it lands on the next frame.
-fn frame_size(body: &[u8], pos: usize, major: u8) -> usize {
+pub(super) fn frame_size(body: &[u8], pos: usize, major: u8) -> usize {
   let plain = be32(&body[pos + 4..pos + 8]) as usize;
   // A byte with its top bit set cannot be synchsafe.
   if major == 3 || plain & 0x8080_8080 != 0 {
@@ -233,7 +236,7 @@ fn parse_tag(bytes: &[u8]) -> Result<RawTag> {
 }
 
 /// The status flags and the plain content of one frame.
-fn frame_content(major: u8, id: &str, raw: u16, data: &[u8]) -> Result<(FrameFlags, Vec<u8>)> {
+pub(super) fn frame_content(major: u8, id: &str, raw: u16, data: &[u8]) -> Result<(FrameFlags, Vec<u8>)> {
   let mut flags = FrameFlags::default();
   let (grouped, packed, unsync, dli);
   if major == 4 {
@@ -287,8 +290,29 @@ pub(super) fn text_values(content: &[u8]) -> usize {
   }
 }
 
+/// What a text frame says, its terminators left out; `None` when its bytes are no text.
+fn frame_text(content: &[u8]) -> Option<String> {
+  let Some((&encoding, text)) = content.split_first() else {
+    return Some(String::new());
+  };
+  let units = |t: &[u8], unit: fn([u8; 2]) -> u16| -> Option<String> {
+    let u: Vec<u16> = t.chunks_exact(2).map(|c| unit([c[0], c[1]])).collect();
+    String::from_utf16(&u).ok()
+  };
+  let text = match encoding {
+    0 => Some(text.iter().map(|&b| char::from(b)).collect()),
+    1 if text.starts_with(&[0xfe, 0xff]) => units(&text[2..], u16::from_be_bytes),
+    1 if text.starts_with(&[0xff, 0xfe]) => units(&text[2..], u16::from_le_bytes),
+    1 => units(text, u16::from_le_bytes),
+    2 => units(text, u16::from_be_bytes),
+    3 => std::str::from_utf8(text).ok().map(str::to_string),
+    _ => None,
+  }?;
+  Some(text.trim_end_matches('\0').to_string())
+}
+
 /// A COMM frame whose description is empty: the plain comment field.
-fn empty_description(content: &[u8]) -> bool {
+pub(super) fn empty_description(content: &[u8]) -> bool {
   let rest = content.get(4..).unwrap_or_default();
   match content.first() {
     Some(1) => {
@@ -338,6 +362,40 @@ impl Meta {
     })
   }
 
+  /// The frames of `f` are the ones [`write`] makes of `value`, which the app read from them.
+  pub(super) fn exact(&self, f: Field, value: &str) -> bool {
+    let Some(tag) = &self.tag else {
+      return true; // a new tag takes the value over, and nothing goes
+    };
+    let mut held: Vec<(&str, String)> = Vec::new();
+    for frame in tag.frames.iter().filter(|r| r.field == Some(f)) {
+      match frame_text(&frame.content) {
+        Some(text) if text.trim().is_empty() => {}
+        Some(text) => held.push((&frame.id, text)),
+        None => return false,
+      }
+    }
+    let made = match f {
+      _ if value.is_empty() => Vec::new(),
+      Field::Title => vec![("TIT2", value.to_string())],
+      Field::Artist => vec![("TPE1", value.to_string())],
+      Field::Album => vec![("TALB", value.to_string())],
+      Field::AlbumArtist => vec![("TPE2", value.to_string())],
+      Field::Year if tag.major == 3 => match v23_date(value) {
+        Some(frames) => frames,
+        None => return false,
+      },
+      Field::Year => vec![("TDRC", value.to_string())],
+      Field::Genre if tag.major == 3 && !plain_in_v23(value) => return false,
+      Field::Genre => vec![("TCON", value.to_string())],
+      Field::Comment => return true,
+    };
+    held.len() == made.len()
+      && made
+        .iter()
+        .all(|(id, text)| held.iter().any(|(had, was)| had == id && same_text(f, was, text)))
+  }
+
   pub(super) fn items(&self) -> Vec<Item> {
     let mut items = self.container.clone();
     if let Some(tag) = &self.tag {
@@ -375,6 +433,12 @@ fn encoding(value: &str, id3v23: bool) -> TextEncoding {
   } else {
     TextEncoding::UTF8
   }
+}
+
+/// A genre lofty writes into an ID3v2.3 tag as it is: a number would go into brackets, "Remix" and "Cover" become
+/// codes, and a bracket at the start is read as one.
+fn plain_in_v23(genre: &str) -> bool {
+  genre.parse::<u8>().is_err() && !matches!(genre, "Remix" | "Cover") && !genre.starts_with('(')
 }
 
 /// An ID3v2.3 date: TYER, plus TDAT (DDMM) and TIME (HHMM) for "YYYY-MM-DD[THH:MM]". `None` when 2.3

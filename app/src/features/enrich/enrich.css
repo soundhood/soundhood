@@ -1,0 +1,15 @@
+/* Enrich songs: the rows of results. The groups, the rows and the bar are those of the clean-up (clean.css). Tokens only. */
+
+.EnrichChoice {
+  padding-top: var(--sp-2);
+}
+
+/* What would change reads before why. */
+.EnrichRow-change,
+.EnrichRow-why {
+  display: block;
+}
+
+.EnrichRow-change {
+  color: var(--fg-0);
+}

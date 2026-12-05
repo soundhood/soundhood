@@ -6,7 +6,7 @@
 //! unknown `covr` type is dropped). Edited atoms keep their position; new ones go at the end.
 
 use super::bytes::{be24, be32, be64, Source};
-use super::{crowded, ensure_kept, lofty_error, refused, write_options, Field, Group, Item, Wanted};
+use super::{crowded, ensure_kept, lofty_error, refused, same_text, write_options, Field, Group, Item, Wanted};
 use crate::error::Result;
 use lofty::mp4::{Atom, AtomData, AtomIdent, DataType, Ilst};
 use lofty::tag::TagExt;
@@ -32,15 +32,15 @@ struct RawAtom {
 }
 
 /// One box inside a buffer: `start..end` is the whole box, `body` the offset after its header.
-struct BoxRef {
-  kind: [u8; 4],
-  start: usize,
-  body: usize,
-  end: usize,
+pub(super) struct BoxRef {
+  pub(super) kind: [u8; 4],
+  pub(super) start: usize,
+  pub(super) body: usize,
+  pub(super) end: usize,
 }
 
 /// The boxes laid out back to back in `buf[from..to]`.
-fn children(buf: &[u8], from: usize, to: usize) -> std::result::Result<Vec<BoxRef>, String> {
+pub(super) fn children(buf: &[u8], from: usize, to: usize) -> std::result::Result<Vec<BoxRef>, String> {
   let mut out = Vec::new();
   let mut pos = from;
   while pos + 8 <= to {
@@ -69,7 +69,7 @@ fn children(buf: &[u8], from: usize, to: usize) -> std::result::Result<Vec<BoxRe
 }
 
 /// A fourcc for messages: `©` for 0xA9, `?` for anything unprintable.
-fn fourcc(kind: [u8; 4]) -> String {
+pub(super) fn fourcc(kind: [u8; 4]) -> String {
   kind
     .iter()
     .map(|&b| match b {
@@ -80,7 +80,7 @@ fn fourcc(kind: [u8; 4]) -> String {
     .collect()
 }
 
-const FREEFORM: [u8; 4] = *b"----";
+pub(super) const FREEFORM: [u8; 4] = *b"----";
 
 /// The atoms behind each `TagSet` field. `gnre` (the numeric ID3v1 genre) is read as the genre, so a
 /// genre edit replaces it with `©gen`.
@@ -112,7 +112,7 @@ fn kind_of(field: Field) -> [u8; 4] {
 
 /// The `mean` and `name` strings of a freeform (`----`) atom, as raw bytes after their version and
 /// flags.
-fn freeform_names(atom: &[u8], body: usize) -> (Option<&[u8]>, Option<&[u8]>) {
+pub(super) fn freeform_names(atom: &[u8], body: usize) -> (Option<&[u8]>, Option<&[u8]>) {
   let (mut mean, mut name) = (None, None);
   for k in children(atom, body, atom.len()).unwrap_or_default() {
     let payload = atom.get(k.body + 4..k.end);
@@ -125,6 +125,16 @@ fn freeform_names(atom: &[u8], body: usize) -> (Option<&[u8]>, Option<&[u8]>) {
   (mean, name)
 }
 
+/// How an `ilst` atom (its whole box; `body` is where its header ends) is named in messages.
+pub(super) fn atom_label(kind: [u8; 4], bytes: &[u8], body: usize) -> String {
+  if kind != FREEFORM {
+    return fourcc(kind);
+  }
+  let (mean, name) = freeform_names(bytes, body);
+  let text = |s: Option<&[u8]>| String::from_utf8_lossy(s.unwrap_or_default()).into_owned();
+  format!("----:{}:{}", text(mean), text(name))
+}
+
 /// The `ilst` children in `buf[from..to]`.
 fn atoms(buf: &[u8], from: usize, to: usize) -> std::result::Result<Vec<RawAtom>, String> {
   let mut out = Vec::new();
@@ -133,13 +143,7 @@ fn atoms(buf: &[u8], from: usize, to: usize) -> std::result::Result<Vec<RawAtom>
       continue;
     }
     let bytes = buf[b.start..b.end].to_vec();
-    let label = if b.kind == FREEFORM {
-      let (mean, name) = freeform_names(&bytes, b.body - b.start);
-      let text = |s: Option<&[u8]>| String::from_utf8_lossy(s.unwrap_or_default()).into_owned();
-      format!("----:{}:{}", text(mean), text(name))
-    } else {
-      fourcc(b.kind)
-    };
+    let label = atom_label(b.kind, &bytes, b.body - b.start);
     out.push(RawAtom {
       kind: b.kind,
       bytes,
@@ -152,7 +156,10 @@ fn atoms(buf: &[u8], from: usize, to: usize) -> std::result::Result<Vec<RawAtom>
 
 /// The atoms of `moov.udta.meta.ilst` (the only `ilst` lofty reads and writes).
 pub(super) fn parse(path: &Path) -> Result<Meta> {
-  let mut src = Source::open(path)?;
+  parse_from(Source::open(path)?)
+}
+
+pub(super) fn parse_from(mut src: Source) -> Result<Meta> {
   let mut container = Vec::new();
   let mut moov = None;
   let mut pos = 0u64;
@@ -353,6 +360,52 @@ impl Meta {
         .sum()
     })
   }
+
+  /// The atoms of `f` are the one [`write`] makes of `value`, which the app read from them.
+  pub(super) fn exact(&self, f: Field, value: &str) -> bool {
+    if !self.has_ilst || f == Field::Comment {
+      return true;
+    }
+    let mut held = Vec::new();
+    for atom in self.atoms.iter().filter(|a| a.field == Some(f)) {
+      // A genre as a number is not what the writer makes, whatever its data says.
+      if atom.kind != kind_of(f) {
+        return false;
+      }
+      match texts(&atom.bytes) {
+        Some(texts) => held.extend(texts.into_iter().filter(|t| !t.trim().is_empty())),
+        None => return false,
+      }
+    }
+    match held.as_slice() {
+      [] => value.is_empty(),
+      [one] => same_text(f, one, value),
+      _ => false,
+    }
+  }
+}
+
+/// The texts of an `ilst` atom's `data` boxes; `None` when one is no text as the writer stores it.
+fn texts(atom: &[u8]) -> Option<Vec<String>> {
+  let header = if be32(atom) == 1 { 16 } else { 8 };
+  let mut out = Vec::new();
+  for k in children(atom, header.min(atom.len()), atom.len()).ok()? {
+    let data = atom.get(k.body..k.end)?;
+    let (head, text) = (data.get(..8)?, data.get(8..)?);
+    if text.iter().all(|b| matches!(b, 0 | b' ')) {
+      continue; // nothing is said here, whatever its type
+    }
+    // Text in UTF-8 (1) or UTF-16 (2) of the well-known type set, for every country and language.
+    out.push(match (&k.kind, be32(head), &head[4..]) {
+      (b"data", 1, [0, 0, 0, 0]) => String::from_utf8(text.to_vec()).ok()?,
+      (b"data", 2, [0, 0, 0, 0]) => {
+        let units: Vec<u16> = text.chunks_exact(2).map(|c| u16::from_be_bytes([c[0], c[1]])).collect();
+        String::from_utf16(&units).ok()?
+      }
+      _ => return None,
+    });
+  }
+  Some(out)
 }
 
 /// How many `data` boxes an `ilst` atom holds.

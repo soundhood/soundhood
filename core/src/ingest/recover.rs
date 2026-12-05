@@ -17,7 +17,8 @@
 //!   playlists it
 //!   was about to rewrite get their journaled lines (only where they are still as the entry found
 //!   them) and the commit line is written, source `"recovery"` (an undo keeps its
-//!   `"undo:<batch>"`, which the undo bookkeeping keys on), note [`RECOVERED`].
+//!   `"undo:<batch>"`, an enrichment its `"enrich"` and a corrected title its `"titles"` or `"download"`, which the
+//!   undo bookkeeping keys on), note [`RECOVERED`].
 //! - The disk does not: one more open line closes the entry, note [`INTERRUPTED`] when the disk
 //!   still shows the state from before the change, [`NOT_ON_DISK`] otherwise. Either way no later
 //!   start looks at it again, so a change made some other way afterwards (by hand, or the other
@@ -31,7 +32,8 @@
 //! next). Recovery is best effort and never fails the start.
 
 use super::tagwrite::{content_hash, now_ms, NOT_APPLIED};
-use super::{journal, JournalEntry, Kind, PlaylistChange};
+use super::titles::is_title_source;
+use super::{journal, JournalEntry, Kind, PlaylistChange, ENRICH_SOURCE};
 use crate::error::Error;
 use crate::fs::{self, BinRecord};
 use crate::model::{Library, Platform, RelPath};
@@ -67,9 +69,11 @@ pub(crate) fn recover(lib: &Library) -> Option<String> {
   match finished(lib, last.clone())? {
     Found::Done(mut e) => {
       e.committed = true;
+      e.removed = None; // on record on the ready line
       e.ts = now_ms();
       e.note = Some(RECOVERED.to_string());
-      if !e.source.starts_with("undo:") {
+      // The undo bookkeeping keys on these: an undo, the songs of one enrichment, corrected titles.
+      if !e.source.starts_with("undo:") && e.source != ENRICH_SOURCE && !is_title_source(&e.source) {
         e.source = "recovery".to_string();
       }
       journal::append(lib, &e).ok()?;
@@ -77,6 +81,7 @@ pub(crate) fn recover(lib: &Library) -> Option<String> {
     }
     Found::NotApplied(note) => {
       let mut e = last;
+      e.removed = None;
       e.ts = now_ms();
       e.note = Some(note.to_string());
       let _ = journal::append(lib, &e);
@@ -89,7 +94,8 @@ pub(crate) fn recover(lib: &Library) -> Option<String> {
 fn finished(lib: &Library, mut e: JournalEntry) -> Option<Found> {
   let not = |note| Some(Found::NotApplied(note));
   match e.kind {
-    Kind::Tags => {
+    // A clean-up and its undo rewrite the file just as a tag edit does.
+    Kind::Tags | Kind::Clean => {
       let rel = e.path_after.clone()?;
       // The checked copy's hash, journaled right before the rename. Without it the rename never
       // ran, whatever the file shows now.
@@ -171,6 +177,15 @@ fn finished(lib: &Library, mut e: JournalEntry) -> Option<Found> {
       }
       e.file_hash_after = Some(hash);
       finish_playlists(lib, &mut e);
+    }
+    // A new file, lyrics or a cover: the pre-image holds the hash of what was to be written.
+    Kind::Lyrics | Kind::PlaylistCover => {
+      let rel = e.path_after.clone()?;
+      match hash_exactly(lib, &rel)? {
+        Some(now) if e.file_hash_after.as_deref() == Some(now.as_str()) => {}
+        Some(_) => return not(NOT_ON_DISK),
+        None => return not(INTERRUPTED),
+      }
     }
     Kind::Playlist | Kind::PlaylistCreate | Kind::PlaylistDelete => {
       let ts = e.ts;

@@ -1,18 +1,32 @@
 //! The desktop yt-dlp argument list, ported verbatim from the pre-rebuild host
 //! (`ytdlp_download_audio`). Phase 2 replaces the arg set (build brief 5.6); until then this
-//! reproduces the old argv exactly, plus two safety changes (`--` before the URL with only http(s)
-//! links accepted, and channel links refused), and the tests below pin it.
+//! reproduces the old argv, plus two safety changes (`--` before the URL with only http(s) links
+//! accepted, and channel links refused), [`NO_JUNK_GENRE`] and [`NO_DESCRIPTION`], and with a [`TITLE_JUNK`]
+//! that leaves versions alone. The tests below pin it, and the phone passes the same (`YtdlPlugin.kt`;
+//! `tools/lint/download-tags.test.mjs` and `download-genre.test.mjs` compare them).
 
 use crate::error::{Error, Result};
 use std::path::PathBuf;
 
 /// Drops bracketed junk groups ("(Official Video)", "[Lyrics]", "(4K)", ...) from the title before
-/// the file name is assembled.
-pub const TITLE_JUNK: &str = r"(?i)\s*[\(\[][^\)\]]*\b(official|lyrics?|audio|visuali[sz]er|4k|hd|hq|music video|video|clip|full album|full)\b[^\)\]]*[\)\]]";
+/// the file name is assembled. A group that names a version ("(Official Live Video)", "(Cover Video)") is
+/// part of the title and stays: without it a live recording or a cover would pass for the song itself. "Official Video
+/// Version" and an "Extended Album" name none.
+pub const TITLE_JUNK: &str = r"(?i)\s*[\(\[](?![^\)\]]*\b(live|acoustic|unplugged|sessions?|remix|mix|edit|(?<!video )(?<!audio )version|cover|demo|instrumental|karaoke|dub|bootleg|mashup|extended(?! album))\b)[^\)\]]*\b(official|lyrics?|audio|visuali[sz]er|4k|hd|hq|music video|video|clip|full album|full song)\b[^\)\]]*[\)\]]";
 
 /// Sets `mh_name` to "Track - Artist" only when YouTube knows both fields: a missing field renders
 /// as "NA", which the lookaheads reject, so the output template falls back to the cleaned title.
 pub const MH_NAME_PARSE: &str = r"%(track)s - %(artist)s:(?P<mh_name>(?!NA - ).+ - (?!NA$).+)";
+
+/// `--embed-metadata` fills the genre with the first that is there of `genre`, `genres`, `categories`
+/// and `tags`. The last two are a video's category and its keywords, which are no genre: emptied, they
+/// write none, and a genre the site itself gives, or one the downloaded file already has, stays. The phone
+/// passes the same (`YtdlPlugin.kt`; `tools/lint/download-genre.test.mjs` compares them).
+pub const NO_JUNK_GENRE: &str = ":(?P<categories>)(?P<tags>)";
+
+/// `--embed-metadata` writes a video's description twice, as `description` and as `synopsis`. Emptied here, they are
+/// not written; the link stays in the comment, where the app sees that a song is a download.
+pub const NO_DESCRIPTION: &str = ":(?P<meta_description>)(?P<meta_synopsis>)";
 
 /// File name template, joined onto the output folder.
 pub const OUTPUT_TEMPLATE: &str = "%(mh_name,title)s.%(ext)s";
@@ -31,6 +45,8 @@ pub struct DownloadArgs {
   pub ffmpeg: Option<PathBuf>,
   /// `<app config>/cookies.txt`, only when that file exists.
   pub cookies: Option<PathBuf>,
+  /// The songs this link brought already, left alone (`record.rs`): only when there is such a record.
+  pub record: Option<PathBuf>,
   /// Absolute output folder (`<root>/<target folder>`).
   pub out_dir: PathBuf,
 }
@@ -65,6 +81,10 @@ pub fn build(a: &DownloadArgs) -> Result<Vec<String>> {
     argv.push("--cookies".into());
     argv.push(cookies.to_string_lossy().to_string());
   }
+  if let Some(record) = &a.record {
+    argv.push("--download-archive".into());
+    argv.push(record.to_string_lossy().to_string());
+  }
   let output_template = a.out_dir.join(OUTPUT_TEMPLATE).to_string_lossy().to_string();
   // Order matters: clean the title first, then parse it into `mh_name`.
   argv.extend(
@@ -81,6 +101,10 @@ pub fn build(a: &DownloadArgs) -> Result<Vec<String>> {
       " ",
       "--parse-metadata",
       MH_NAME_PARSE,
+      "--parse-metadata",
+      NO_JUNK_GENRE,
+      "--parse-metadata",
+      NO_DESCRIPTION,
       "-o",
       output_template.as_str(),
       "--windows-filenames",
@@ -93,6 +117,9 @@ pub fn build(a: &DownloadArgs) -> Result<Vec<String>> {
       "m4a",
       "--no-progress",
       "--console-title",
+      // Else yt-dlp prints in Windows' local code page, and other letters of a name are lost in its lines.
+      "--encoding",
+      "utf-8",
       // End of options: whatever follows is a URL, never a flag.
       "--",
       a.url.as_str(),
@@ -257,6 +284,7 @@ mod tests {
       deno: PathBuf::from("/b/deno.exe"),
       ffmpeg: None,
       cookies: None,
+      record: None,
       out_dir: PathBuf::from(DIR),
     }
   }
@@ -267,7 +295,7 @@ mod tests {
       "bestaudio[ext=m4a]/bestaudio",
       "--replace-in-metadata",
       "title",
-      r"(?i)\s*[\(\[][^\)\]]*\b(official|lyrics?|audio|visuali[sz]er|4k|hd|hq|music video|video|clip|full album|full)\b[^\)\]]*[\)\]]",
+      r"(?i)\s*[\(\[](?![^\)\]]*\b(live|acoustic|unplugged|sessions?|remix|mix|edit|(?<!video )(?<!audio )version|cover|demo|instrumental|karaoke|dub|bootleg|mashup|extended(?! album))\b)[^\)\]]*\b(official|lyrics?|audio|visuali[sz]er|4k|hd|hq|music video|video|clip|full album|full song)\b[^\)\]]*[\)\]]",
       "",
       "--replace-in-metadata",
       "title",
@@ -275,6 +303,10 @@ mod tests {
       " ",
       "--parse-metadata",
       r"%(track)s - %(artist)s:(?P<mh_name>(?!NA - ).+ - (?!NA$).+)",
+      "--parse-metadata",
+      ":(?P<categories>)(?P<tags>)",
+      "--parse-metadata",
+      ":(?P<meta_description>)(?P<meta_synopsis>)",
       "-o",
       OUT,
       "--windows-filenames",
@@ -287,13 +319,15 @@ mod tests {
       "m4a",
       "--no-progress",
       "--console-title",
+      "--encoding",
+      "utf-8",
       "--",
       URL,
     ]
   }
 
   #[test]
-  fn single_link_without_extras_is_the_old_argv() {
+  fn single_link_without_extras_is_the_pinned_argv() {
     let mut want = vec!["--no-playlist", "--js-runtimes", "deno:/b/deno.exe"];
     want.extend(tail());
     assert_eq!(build(&base()).unwrap(), want);
@@ -338,6 +372,23 @@ mod tests {
       ]
     );
     assert_eq!(argv.len(), 3 + 2 + tail().len());
+  }
+
+  #[test]
+  fn songs_that_came_are_left_alone_only_with_a_record() {
+    let a = DownloadArgs {
+      record: Some(PathBuf::from("/cache/record.txt")),
+      ..base()
+    };
+    let mut want = vec![
+      "--no-playlist",
+      "--js-runtimes",
+      "deno:/b/deno.exe",
+      "--download-archive",
+      "/cache/record.txt",
+    ];
+    want.extend(tail());
+    assert_eq!(build(&a).unwrap(), want);
   }
 
   #[test]
@@ -511,8 +562,10 @@ mod tests {
   }
 
   #[test]
-  fn constants_are_the_old_host_strings() {
+  fn constants_are_what_is_passed() {
     assert_eq!(TITLE_JUNK, tail()[4]);
     assert_eq!(MH_NAME_PARSE, tail()[11]);
+    assert_eq!(NO_JUNK_GENRE, tail()[13]);
+    assert_eq!(NO_DESCRIPTION, tail()[15]);
   }
 }

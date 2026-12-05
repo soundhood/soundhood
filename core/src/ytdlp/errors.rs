@@ -46,11 +46,9 @@ pub struct Classified {
 pub fn classify(line: &str) -> Classified {
   let trimmed = line.trim();
   let error = trimmed.starts_with("ERROR:");
-  // yt-dlp prints YouTube's typographic apostrophe ("you’re") in some messages.
-  let l = trimmed.to_lowercase().replace('\u{2019}', "'");
   let kind = if error || trimmed.starts_with("WARNING:") || trimmed.starts_with("[download] Got error:") {
-    message_kind(&l)
-  } else if let Some(status) = l.strip_prefix("[download] ") {
+    message_kind(&plain(trimmed))
+  } else if let Some(status) = trimmed.to_lowercase().strip_prefix("[download] ") {
     // "[download] <id>: <title> has already been recorded in the archive": the title sits in
     // the middle, so only the fixed ending decides.
     if status.ends_with("has already been recorded in the archive") {
@@ -66,24 +64,35 @@ pub fn classify(line: &str) -> Classified {
   Classified { kind, error }
 }
 
-/// The kind of one of yt-dlp's own messages (lower-cased, straight apostrophes).
+/// A message as the needles below are written: small letters, and no apostrophe. YouTube's is typographic
+/// ("you’re"), and yt-dlp on Windows may print it in the local code page: it arrives as another letter, as U+FFFD, as
+/// a question mark or not at all.
+fn plain(message: &str) -> String {
+  let kept = |c: &char| (' '..='~').contains(c) && !matches!(c, '\'' | '`' | '?');
+  message.chars().filter(kept).collect::<String>().to_ascii_lowercase()
+}
+
+/// The kind of one of yt-dlp's own messages (as [`plain`] leaves it).
 fn message_kind(l: &str) -> Kind {
   let has = |needles: &[&str]| needles.iter().any(|n| l.contains(n));
+  // An error may name a file, and a file any song. What stands before the first path is yt-dlp's own.
+  let own = l.split(['/', '\\']).next().unwrap_or_default();
+  let says = |needles: &[&str]| needles.iter().any(|n| own.contains(n));
   if has(&["drm protected", "drm-protected"]) {
     Kind::Drm
-  } else if has(&[
+  } else if says(&[
     "http error 429",
-    "too many requests",
-    "rate-limited",
-    "rate limited",
+    "session has been rate-limited",
+    "session has been rate limited",
     // YouTube's session rate limit, also without yt-dlp's explanation after it. Checked before
     // the generic "try again later" (transient) and "video unavailable" needles below.
-    "content isn't available, try again later",
+    "content isnt available, try again later",
     "content is not available, try again later",
   ]) {
     Kind::RateLimited429
-  } else if has(&[
-    "confirm you're not a bot",
+  } else if says(&[
+    "confirm youre not a bot",
+    "confirm you are not a bot",
     "ip is likely being blocked",
     "all player responses are invalid",
   ]) {

@@ -319,6 +319,18 @@
           "markdownDescription": "Denies the download command without any pre-configured scope."
         },
         {
+          "description": "Enables the leave_app command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-leave-app",
+          "markdownDescription": "Enables the leave_app command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the leave_app command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-leave-app",
+          "markdownDescription": "Denies the leave_app command without any pre-configured scope."
+        },
+        {
           "description": "Enables the netcheck command without any pre-configured scope.",
           "type": "string",
           "const": "allow-netcheck",
@@ -329,6 +341,54 @@
           "type": "string",
           "const": "deny-netcheck",
           "markdownDescription": "Denies the netcheck command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the pick_folder command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-pick-folder",
+          "markdownDescription": "Enables the pick_folder command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the pick_folder command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-pick-folder",
+          "markdownDescription": "Denies the pick_folder command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the playback command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-playback",
+          "markdownDescription": "Enables the playback command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the playback command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-playback",
+          "markdownDescription": "Denies the playback command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the proton_check command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-proton-check",
+          "markdownDescription": "Enables the proton_check command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the proton_check command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-proton-check",
+          "markdownDescription": "Denies the proton_check command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the proton_check_stop command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-proton-check-stop",
+          "markdownDescription": "Enables the proton_check_stop command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the proton_check_stop command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-proton-check-stop",
+          "markdownDescription": "Denies the proton_check_stop command without any pre-configured scope."
         },
         {
           "description": "Enables the proton_login command without any pre-configured scope.",
@@ -365,18 +425,6 @@
           "type": "string",
           "const": "deny-proton-status",
           "markdownDescription": "Denies the proton_status command without any pre-configured scope."
-        },
-        {
-          "description": "Enables the proton_sync command without any pre-configured scope.",
-          "type": "string",
-          "const": "allow-proton-sync",
-          "markdownDescription": "Enables the proton_sync command without any pre-configured scope."
-        },
-        {
-          "description": "Denies the proton_sync command without any pre-configured scope.",
-          "type": "string",
-          "const": "deny-proton-sync",
-          "markdownDescription": "Denies the proton_sync command without any pre-configured scope."
         },
         {
           "description": "Enables the register_listener command without any pre-configured scope.",
@@ -427,10 +475,10 @@
           "markdownDescription": "Denies the ytdlp_version command without any pre-configured scope."
         },
         {
-          "description": "Soundhood's on-device downloader: start/cancel a yt-dlp download, read/update the yt-dlp version.\n#### This default permission set includes:\n\n- `allow-download`\n- `allow-cancel`\n- `allow-ytdlp-version`\n- `allow-ytdlp-update`\n- `allow-netcheck`\n- `allow-proton-status`\n- `allow-proton-login`\n- `allow-proton-sync`\n- `allow-proton-logout`\n- `allow-register-listener`\n- `allow-remove-listener`",
+          "description": "Soundhood's on-device downloader: start/cancel a yt-dlp download, read/update the yt-dlp version.\n#### This default permission set includes:\n\n- `allow-download`\n- `allow-cancel`\n- `allow-ytdlp-version`\n- `allow-ytdlp-update`\n- `allow-netcheck`\n- `allow-proton-status`\n- `allow-proton-login`\n- `allow-proton-check`\n- `allow-proton-check-stop`\n- `allow-proton-logout`\n- `allow-playback`\n- `allow-pick-folder`\n- `allow-leave-app`\n- `allow-register-listener`\n- `allow-remove-listener`",
           "type": "string",
           "const": "default",
-          "markdownDescription": "Soundhood's on-device downloader: start/cancel a yt-dlp download, read/update the yt-dlp version.\n#### This default permission set includes:\n\n- `allow-download`\n- `allow-cancel`\n- `allow-ytdlp-version`\n- `allow-ytdlp-update`\n- `allow-netcheck`\n- `allow-proton-status`\n- `allow-proton-login`\n- `allow-proton-sync`\n- `allow-proton-logout`\n- `allow-register-listener`\n- `allow-remove-listener`"
+          "markdownDescription": "Soundhood's on-device downloader: start/cancel a yt-dlp download, read/update the yt-dlp version.\n#### This default permission set includes:\n\n- `allow-download`\n- `allow-cancel`\n- `allow-ytdlp-version`\n- `allow-ytdlp-update`\n- `allow-netcheck`\n- `allow-proton-status`\n- `allow-proton-login`\n- `allow-proton-check`\n- `allow-proton-check-stop`\n- `allow-proton-logout`\n- `allow-playback`\n- `allow-pick-folder`\n- `allow-leave-app`\n- `allow-register-listener`\n- `allow-remove-listener`"
         }
       ]
     }

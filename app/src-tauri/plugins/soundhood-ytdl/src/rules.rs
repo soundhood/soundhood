@@ -1,7 +1,7 @@
 //! What the phone refuses before Kotlin is asked to do anything. The channel rule is the core's
 //! (`soundhood_core::ytdlp::args::is_channel_link`), the same function the desktop host calls, so
 //! the phone and the PC refuse the same links. Kotlin is reached only through these commands
-//! (`run_kotlin` after the checks); it keeps its own web-link, `..` and fixture-marker checks.
+//! (`run_kotlin` after the checks); it keeps its own web-link and `..` checks.
 
 use std::path::Path;
 
@@ -11,11 +11,11 @@ pub use soundhood_core::ytdlp::args::{is_channel_link, CHANNEL_REFUSED};
 /// `soundhood_core::fixtures::MARKER` (the host's tests check that the two stay equal).
 pub const FIXTURE_MARKER: &str = ".soundhood-fixture";
 
-/// What the UI shows when sync is asked for while the fixture library is the library.
-pub const SYNC_OFF_FOR_FIXTURE: &str = "Sync is off while the test library is shown";
+/// What the UI shows when Proton Drive is asked for while the fixture library is the library.
+pub const CHECK_OFF_FOR_FIXTURE: &str = "The check is off while the test library is shown";
 
-/// True when `library_dir` is a generated fixture library (it holds the marker file). Syncing it
-/// would upload test tracks and playlists into the real Proton Drive library.
+/// True when `library_dir` is a generated fixture library (it holds the marker file). It has nothing to do
+/// with the real Proton Drive library.
 pub fn is_fixture_library(library_dir: &Path) -> bool {
   library_dir.join(FIXTURE_MARKER).is_file()
 }

@@ -1,0 +1,164 @@
+/* Clean up song files: rows with a tick, the progress bar, the warning. Tokens only. */
+
+/* The tick first, then the words; beside a long example the box keeps to the first line. */
+.TickRow {
+  grid-template-columns: auto minmax(0, 1fr);
+  column-gap: var(--sp-3);
+}
+
+.TickRow.has-help .Checkbox {
+  align-self: start;
+}
+
+.TickRow .SettingRow-help {
+  overflow-wrap: anywhere;
+}
+
+.CleanKinds {
+  padding-top: var(--sp-2);
+}
+
+.CleanProgress-bar {
+  height: var(--track-h);
+  margin: var(--sp-4) var(--gutter) 0;
+  border-radius: var(--r-pill);
+  overflow: hidden;
+  background: var(--line-strong);
+}
+
+.CleanProgress-bar > div {
+  height: 100%;
+  background: var(--aqua);
+  transform-origin: left;
+  transform: scaleX(var(--progress, 0));
+}
+
+.CleanProgress-count {
+  font-variant-numeric: tabular-nums;
+}
+
+.CleanWarning {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  column-gap: var(--sp-3);
+  margin: var(--sp-4) var(--gutter) var(--sp-2);
+  padding: var(--sp-3) var(--sp-4);
+  border-radius: var(--r-md);
+  background: var(--bg-2);
+}
+
+.CleanWarning > .Icon {
+  color: var(--warn);
+}
+
+.CleanWarning h3 {
+  margin: 0;
+  font: var(--t-body-strong);
+}
+
+.CleanWarning ul {
+  margin: 0;
+  padding: var(--sp-1) 0 0 var(--sp-4);
+  font: var(--t-body-sm);
+  color: var(--fg-1);
+}
+
+.CleanWarning li + li {
+  padding-top: var(--sp-1);
+}
+
+/* The keyword lists under their tick, in line with its words. Nothing in them is pressed. */
+.CleanTexts {
+  display: grid;
+  gap: var(--sp-2);
+  margin: 0;
+  padding: 0 var(--gutter) var(--sp-3) calc(var(--gutter) + var(--sp-7));
+  list-style: none;
+  color: var(--fg-1);
+  font: var(--t-body-sm);
+}
+
+.CleanTexts li {
+  display: grid;
+  overflow-wrap: anywhere;
+}
+
+.CleanTexts-song {
+  color: var(--fg-0);
+}
+
+/* A group of rows with a tick: its name, its help and the button for all of them. */
+.TickGroup {
+  padding-top: var(--sp-4);
+}
+
+.TickGroup-head {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: start;
+  column-gap: var(--sp-2);
+  padding: 0 var(--sp-2) var(--sp-1) var(--gutter);
+}
+
+.TickGroup-head h3 {
+  margin: 0;
+  font: var(--t-body-strong);
+}
+
+.TickGroup-head p {
+  margin: 0;
+  font: var(--t-body-sm);
+  color: var(--fg-1);
+}
+
+.TickGroup .SettingRow-label {
+  overflow-wrap: anywhere;
+}
+
+.TickGroup-more {
+  padding: var(--sp-2) var(--gutter);
+}
+
+/* Titles and artists: the row that opens it, then per song the title now over the new one. */
+.CleanTitles {
+  padding-top: var(--sp-2);
+}
+
+.CleanTitles + .CleanKinds {
+  box-shadow: inset 0 1px 0 var(--line);
+}
+
+.CleanTitles .TickRow .SettingRow-label {
+  color: var(--fg-1);
+}
+
+.TitleRow-gone {
+  text-decoration: line-through;
+}
+
+.TitleRow-new,
+.TitleRow-artist,
+.TitleRow-why {
+  display: block;
+}
+
+.TitleRow-new {
+  font: var(--t-body-strong);
+  color: var(--fg-0);
+}
+
+.TitleRow-newArtist {
+  color: var(--fg-0);
+}
+
+.TitleRow-new .Icon,
+.TitleRow-artist .Icon {
+  display: inline-block;
+  margin-right: var(--sp-1);
+  vertical-align: -3px;
+  color: var(--fg-1);
+}
+
+.TitleRow-why {
+  padding-top: var(--sp-1);
+}

@@ -161,6 +161,7 @@ fn stamp(r: &str) -> FileStamp {
   FileStamp {
     rel: rel(r),
     mtime: 0,
+    created: None,
     size: 0,
   }
 }
@@ -188,10 +189,12 @@ fn plan_from_folders_one_playlist_per_first_level_folder() {
         name: "Chill".into(),
         // filename order (lower-cased), across sub-folders, like the old host
         entries: strings(&["Chill/Sub/A.mp3", "Chill/b.m4a", "Chill/c.m4a"]),
+        cover: None,
       },
       PlaylistFile {
         name: "Party".into(),
         entries: strings(&["Party/z.mp3"]),
+        cover: None,
       },
     ]
   );
@@ -236,10 +239,12 @@ fn plan_from_folders_makes_one_playlist_of_twin_folders() {
       PlaylistFile {
         name: "Beyonce\u{301}".into(),
         entries: strings(&["Beyonc\u{e9}/a.mp3", "Beyonce\u{301}/b.mp3"]),
+        cover: None,
       },
       PlaylistFile {
         name: "Rock".into(),
         entries: strings(&["rock/A.mp3", "Rock/c.mp3"]),
+        cover: None,
       },
     ],
     "rock/C.mp3 is the same line as Rock/c.mp3; the NFD 'Live' folder already has its playlist in NFC"

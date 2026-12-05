@@ -17,8 +17,8 @@
 //! by startup recovery (`recover`), which [`cleanup_orphans`] runs first.
 
 use super::{
-  companions, decode, fault, folder_label, journal, message, recover, report_text, scrub, scrubbed, tracks,
-  validate_folder_name, validate_segment, Applied, BatchReport, Failed, JournalEntry, Kind, Op, PlaylistChange,
+  back, companions, cover, decode, fault, folder_label, journal, message, plain, recover, report_text, scrub, scrubbed,
+  tracks, validate_folder_name, validate_segment, Applied, BatchReport, Failed, JournalEntry, Kind, Op, PlaylistChange,
   Skipped,
 };
 use crate::error::{Error, Result};
@@ -63,8 +63,10 @@ pub(crate) const CHANGED_SINCE_UNDO: &str = "changed since, not undone";
 /// The file changed a few seconds ago and may still be arriving from the other device.
 pub(crate) const JUST_CHANGED: &str = "changed a few seconds ago, not changed; try again in a moment";
 const NOT_ATTEMPTED: &str = "not attempted: the batch stopped";
-const UNREADABLE_TAGS: &str = "its tags could not be read, so nothing was changed";
-const NOT_CHECKED_OUT: &str = "not changed: the rewritten copy did not check out";
+pub(crate) const UNREADABLE_TAGS: &str = "the tags could not be read, so nothing was changed";
+pub(crate) const NOT_CHECKED_OUT: &str = "not changed: the rewritten copy did not check out";
+/// See [`WayBack::Bytes`].
+const NO_WAY_BACK: &str = "it is stored in a way that Undo could not put back exactly, so nothing was changed";
 /// Start of the note on the line that closes a pre-image the write path gave up on before
 /// changing anything, or that startup recovery found not done; recovery never looks at such an
 /// entry again.
@@ -207,7 +209,7 @@ pub(crate) enum Outcome {
 }
 
 impl Outcome {
-  fn failed(path: &str, err: Error) -> Outcome {
+  pub(crate) fn failed(path: &str, err: Error) -> Outcome {
     Outcome::Failed {
       path: path.to_string(),
       err,
@@ -215,21 +217,21 @@ impl Outcome {
     }
   }
 
-  fn skipped(path: &str, reason: &str) -> Outcome {
+  pub(crate) fn skipped(path: &str, reason: &str) -> Outcome {
     Outcome::Skipped {
       path: path.to_string(),
       reason: reason.to_string(),
     }
   }
 
-  fn no_change(path: &str, reason: &str) -> Outcome {
+  pub(crate) fn no_change(path: &str, reason: &str) -> Outcome {
     Outcome::NoChange {
       path: path.to_string(),
       reason: reason.to_string(),
     }
   }
 
-  fn done(row: Applied, path_after: Option<RelPath>, extra_failed: Vec<Failed>) -> Outcome {
+  pub(crate) fn done(row: Applied, path_after: Option<RelPath>, extra_failed: Vec<Failed>) -> Outcome {
     Outcome::Done {
       rows: vec![row],
       path_after,
@@ -295,7 +297,17 @@ impl<'a> Batch<'a> {
       label,
       committed: false,
       note: None,
+      removed: None,
+      cover: None,
     }
+  }
+
+  /// Runs `f` with another `source` on the entries it makes.
+  pub fn with_source<T>(&mut self, source: &str, f: impl FnOnce(&mut Self) -> T) -> T {
+    let own = std::mem::replace(&mut self.source, source.to_string());
+    let out = f(self);
+    self.source = own;
+    out
   }
 
   /// This batch undoes another one.
@@ -368,6 +380,11 @@ impl<'a> Batch<'a> {
       reason: NOT_ATTEMPTED.to_string(),
     });
     OpResult::Skipped(Error::Refused(NOT_ATTEMPTED.to_string()))
+  }
+
+  /// A file that needed nothing lay between two failures: they are not in a row.
+  pub fn nothing_to_do(&mut self) {
+    self.failures_in_row = 0;
   }
 
   fn is_protected(&self, rel: &RelPath) -> bool {
@@ -447,7 +464,8 @@ fn op_path(op: &Op) -> String {
     Op::PlaylistAdd { name, .. }
     | Op::PlaylistRemove { name, .. }
     | Op::PlaylistCreate { name }
-    | Op::PlaylistDelete { name } => name.clone(),
+    | Op::PlaylistDelete { name }
+    | Op::PlaylistCover { name, .. } => name.clone(),
     Op::PlaylistsFromFolders => fs::PLAYLISTS_DIR.to_string(),
   }
 }
@@ -513,16 +531,22 @@ fn run(b: &mut Batch, op: Op) -> Outcome {
     Op::PlaylistRemove { name, rels } => playlist_remove(b, &name, &rels),
     Op::PlaylistCreate { name } => playlist_create(b, &name),
     Op::PlaylistDelete { name } => playlist_delete(b, &name),
+    Op::PlaylistCover { name, cover } => cover::set(b, &name, &cover),
     Op::PlaylistsFromFolders => playlists_from_folders(b),
   }
 }
 
 /// Refusals shared by every audio op: the track playing now, the app's own files, non-audio paths.
-fn audio_guard(b: &Batch, rel: &RelPath) -> Option<Outcome> {
-  let path = rel.as_str();
+pub(crate) fn audio_guard(b: &Batch, rel: &RelPath) -> Option<Outcome> {
   if b.is_protected(rel) {
-    return Some(Outcome::skipped(path, PLAYING_NOW));
+    return Some(Outcome::skipped(rel.as_str(), PLAYING_NOW));
   }
+  track_guard(rel)
+}
+
+/// [`audio_guard`] for a change that leaves the song's own file alone, so it may be playing.
+pub(crate) fn track_guard(rel: &RelPath) -> Option<Outcome> {
+  let path = rel.as_str();
   if rel.is_app_owned() || !fs::is_audio_file(rel.file_name()) {
     return Some(Outcome::failed(
       path,
@@ -536,7 +560,7 @@ fn audio_guard(b: &Batch, rel: &RelPath) -> Option<Outcome> {
 /// [`SETTLE`] ago is left alone ("try again in a moment"), unless its bytes are ones this device's
 /// write path itself left there (an edit right after an edit, a move right after a download).
 /// A modification time in the future says nothing about that, so it does not hold the file back.
-fn settle_guard(lib: &Library, rel: &RelPath) -> Option<Outcome> {
+pub(crate) fn settle_guard(lib: &Library, rel: &RelPath) -> Option<Outcome> {
   let abs = lib.abs(rel);
   let modified = std::fs::metadata(&abs).and_then(|m| m.modified()).ok()?;
   let age = SystemTime::now().duration_since(modified).ok()?;
@@ -581,19 +605,27 @@ fn validate_target(to: &RelPath) -> Result<()> {
 
 /// `None` when `abs` is a regular, writable file; otherwise the outcome that refuses it. For an
 /// undo (`undoing`), a file that is gone is one that changed since: skipped, not failed.
-fn check_file(abs: &Path, path: &str, undoing: bool) -> Option<Outcome> {
+pub(crate) fn check_file(abs: &Path, path: &str, undoing: bool) -> Option<Outcome> {
+  match check_there(abs, path, undoing) {
+    Ok(m) => m.permissions().readonly().then(|| Outcome::skipped(path, READ_ONLY)),
+    Err(o) => Some(o),
+  }
+}
+
+/// [`check_file`] for a change that leaves the file itself alone: it only has to be there.
+pub(crate) fn check_there(abs: &Path, path: &str, undoing: bool) -> std::result::Result<std::fs::Metadata, Outcome> {
   match std::fs::metadata(abs) {
-    Ok(m) if m.is_file() => m.permissions().readonly().then(|| Outcome::skipped(path, READ_ONLY)),
-    Ok(_) => Some(Outcome::failed(
+    Ok(m) if m.is_file() => Ok(m),
+    Ok(_) => Err(Outcome::failed(
       path,
       Error::InvalidPath(format!("{path} is not a file")),
     )),
-    Err(e) if e.kind() == std::io::ErrorKind::NotFound && undoing => Some(Outcome::skipped(path, CHANGED_SINCE_UNDO)),
-    Err(e) if e.kind() == std::io::ErrorKind::NotFound => Some(Outcome::failed(
+    Err(e) if e.kind() == std::io::ErrorKind::NotFound && undoing => Err(Outcome::skipped(path, CHANGED_SINCE_UNDO)),
+    Err(e) if e.kind() == std::io::ErrorKind::NotFound => Err(Outcome::failed(
       path,
       Error::NotFound(format!("{path} is not there any more")),
     )),
-    Err(e) => Some(skip_or_fail(path, e.into())),
+    Err(e) => Err(skip_or_fail(path, e.into())),
   }
 }
 
@@ -705,7 +737,7 @@ fn twin_outcome(lib: &Library, path: &str, dest: &RelPath, undoing: bool) -> Opt
 /// An error from opening or renaming a file another program holds becomes a skip, never a failure.
 /// That includes a read the OS refuses because a program holds the file exclusively (a sharing or
 /// lock violation, EBUSY): reading tags or hashing the original comes first and hits it first.
-fn skip_or_fail(path: &str, err: Error) -> Outcome {
+pub(crate) fn skip_or_fail(path: &str, err: Error) -> Outcome {
   match err {
     Error::InUse(_) => Outcome::skipped(path, FILE_IN_USE),
     Error::Io(e) if fs::is_locked(&e) => Outcome::skipped(path, FILE_IN_USE),
@@ -737,6 +769,48 @@ pub(crate) fn write_tags(
   label: String,
   expect_hash: Option<&str>,
 ) -> Outcome {
+  write_tags_by(b, rel, label, expect_hash, |_| Ok(changes.clone()))
+}
+
+/// The rewritten copy did not check out: it counts toward the abort rule.
+pub(crate) fn not_checked_out(path: &str) -> Outcome {
+  Outcome::Failed {
+    path: path.to_string(),
+    err: Error::Verify(NOT_CHECKED_OUT.into()),
+    counts: true,
+  }
+}
+
+/// [`write_tags`] with the change decided from what the file says right now (`choose`), whose bytes it is
+/// written over or not at all. `Err` is the reason the file is left alone: a skip.
+pub(crate) fn write_tags_by(
+  b: &mut Batch,
+  rel: &RelPath,
+  label: String,
+  expect_hash: Option<&str>,
+  choose: impl FnOnce(&TagRead) -> std::result::Result<TagSet, String>,
+) -> Outcome {
+  write_tags_back(b, rel, label, expect_hash, WayBack::Tags, choose)
+}
+
+/// What Undo of a tag edit goes by.
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub(crate) enum WayBack {
+  /// The journaled tags, written again.
+  Tags,
+  /// The bytes of the file from before (`ingest::back`), and the tags where those are no longer on record.
+  Bytes,
+}
+
+/// [`write_tags_by`] with the way back chosen.
+pub(crate) fn write_tags_back(
+  b: &mut Batch,
+  rel: &RelPath,
+  label: String,
+  expect_hash: Option<&str>,
+  way_back: WayBack,
+  choose: impl FnOnce(&TagRead) -> std::result::Result<TagSet, String>,
+) -> Outcome {
   let path = rel.as_str();
   let lib = b.lib;
   let abs = lib.abs(rel);
@@ -756,7 +830,10 @@ pub(crate) fn write_tags(
     Err(Error::Tag(_)) => return Outcome::failed(path, Error::Tag(UNREADABLE_TAGS.into())),
     Err(e) => return skip_or_fail(path, e),
   };
-  let changes = effective(changes, &before);
+  let changes = match choose(&before) {
+    Ok(wanted) => effective(&wanted, &before),
+    Err(reason) => return Outcome::skipped(path, &reason),
+  };
   if changes.is_empty() {
     return Outcome::no_change(path, "no change");
   }
@@ -795,44 +872,27 @@ pub(crate) fn write_tags(
     }
     Err(err) => {
       let _ = fs::remove_file(&tmp);
-      let failed = Outcome::Failed {
-        path: path.to_string(),
-        err: Error::Verify(NOT_CHECKED_OUT.into()),
-        counts: true,
-      };
-      return give_up(lib, &mut e, failed, Some(&message(&err)));
+      return give_up(lib, &mut e, not_checked_out(path), Some(&message(&err)));
     }
   };
-  // The checked copy's hash goes on record before anything can replace the file: a second line
-  // for the same id, still open. Startup recovery finishes a tag edit only when the file holds
-  // exactly these bytes, so it never takes a change made some other way for this one. Written
-  // before the last check, so the instant between that check and the rename does not grow.
-  let ready = match fs::file_hash(&tmp) {
-    Ok(h) => h,
-    Err(err) => {
-      let _ = fs::remove_file(&tmp);
-      return give_up(lib, &mut e, skip_or_fail(path, err), None);
+  if way_back == WayBack::Bytes {
+    match back::way_back(lib, &e, &tmp, &abs, &seen.hash) {
+      Ok(removed) => e.removed = Some(removed),
+      Err(err) => {
+        let _ = fs::remove_file(&tmp);
+        let outcome = match err {
+          Error::Io(_) => skip_or_fail(path, err),
+          _ => Outcome::skipped(path, NO_WAY_BACK),
+        };
+        return give_up(lib, &mut e, outcome, None);
+      }
     }
-  };
-  e.file_hash_after = Some(ready);
-  e.note = Some(READY.to_string());
-  if let Err(o) = ready_line(lib, &e, path) {
-    let _ = fs::remove_file(&tmp);
-    return o;
   }
-  if let Some(o) = still_as_seen(&abs, &seen, path, undoing) {
-    let _ = fs::remove_file(&tmp);
-    return give_up(lib, &mut e, o, None);
-  }
-  if let Err(err) = fs::atomic_replace(&tmp, &abs) {
-    let _ = fs::remove_file(&tmp);
-    return give_up(lib, &mut e, skip_or_fail(path, err), None);
-  }
-  fault::point("after_replace");
-  // `file_hash_after` stays the checked copy's hash: the bytes this edit put in place (a version
-  // that lands right after the rename is not ours, and undo must not take it for ours).
-  e.note = note.map(|n| scrub(&n, &lib.root, path));
-  if let Err(o) = commit(lib, &mut e, path) {
+  let stored = e.removed.as_ref().and_then(|r| r.stored.clone());
+  if let Err(o) = put_in_place(lib, &mut e, &tmp, &abs, &seen, undoing, note) {
+    if !matches!(o, Outcome::Stop { .. }) {
+      back::discard(lib, &e, stored.as_deref());
+    }
     return o;
   }
   Outcome::done(
@@ -844,6 +904,54 @@ pub(crate) fn write_tags(
     Some(rel.clone()),
     Vec::new(),
   )
+}
+
+/// The last steps of a rewrite, once its copy `tmp` is checked: the copy's hash on record, the last
+/// look at the original, the rename, the commit line (with `note`). On any way out but success the
+/// temp is removed and the original is untouched.
+pub(crate) fn put_in_place(
+  lib: &Library,
+  e: &mut JournalEntry,
+  tmp: &Path,
+  abs: &Path,
+  seen: &Seen,
+  undoing: bool,
+  note: Option<String>,
+) -> std::result::Result<(), Outcome> {
+  let path = e.path_after.as_ref().map(|p| p.to_string()).unwrap_or_default();
+  let path = path.as_str();
+  // The checked copy's hash goes on record before anything can replace the file: a second line
+  // for the same id, still open. Startup recovery finishes a rewrite only when the file holds
+  // exactly these bytes, so it never takes a change made some other way for this one. Written
+  // before the last check, so the instant between that check and the rename does not grow.
+  let ready = match fs::file_hash(tmp) {
+    Ok(h) => h,
+    Err(err) => {
+      let _ = fs::remove_file(tmp);
+      return Err(give_up(lib, e, skip_or_fail(path, err), None));
+    }
+  };
+  e.file_hash_after = Some(ready);
+  e.note = Some(READY.to_string());
+  if let Err(o) = ready_line(lib, e, path) {
+    let _ = fs::remove_file(tmp);
+    return Err(o);
+  }
+  // What a clean-up removed is on record now, once: the lines after this one do not repeat it.
+  e.removed = None;
+  if let Some(o) = still_as_seen(abs, seen, path, undoing) {
+    let _ = fs::remove_file(tmp);
+    return Err(give_up(lib, e, o, None));
+  }
+  if let Err(err) = fs::atomic_replace(tmp, abs) {
+    let _ = fs::remove_file(tmp);
+    return Err(give_up(lib, e, skip_or_fail(path, err), None));
+  }
+  fault::point("after_replace");
+  // `file_hash_after` stays the checked copy's hash: the bytes this change put in place (a version
+  // that lands right after the rename is not ours, and undo must not take it for ours).
+  e.note = note.map(|n| scrub(&n, &lib.root, path));
+  commit(lib, e, path)
 }
 
 /// Tier 1 move or rename of `from` to `to` (no-clobber), with every playlist naming it rewritten in
@@ -1094,7 +1202,7 @@ pub(crate) fn side_failure(o: Outcome, what: &str) -> Failed {
     },
     Outcome::Failed { path, err, .. } | Outcome::Stop { path, err } => Failed {
       path,
-      error: format!("{what}: {}", message(&err)),
+      error: format!("{what}: {}", plain(&err)),
     },
     Outcome::Done { .. } => Failed {
       path: String::new(),
@@ -1295,6 +1403,9 @@ pub(crate) fn write_playlist(b: &mut Batch, kind: Kind, label: String, pc: Playl
   let mut e = b.entry(kind, label.clone());
   e.path_before = pc.before.is_some().then(|| rel.clone());
   e.path_after = pc.after.is_some().then(|| rel.clone());
+  if kind == Kind::PlaylistDelete && !undoing {
+    e.cover = cover::noted(lib, &pc.name);
+  }
   e.playlists_touched = vec![pc];
   if let Err(o) = preimage(lib, &e, &path) {
     return o;
@@ -1349,6 +1460,39 @@ pub(crate) fn write_playlist(b: &mut Batch, kind: Kind, label: String, pc: Playl
   )
 }
 
+/// [`write_playlist`] for a playlist that is not there yet. An earlier one of its name may have left a picture, and a
+/// new one starts with the default mix: that goes first, in the same batch, so a new playlist is never seen with an
+/// old picture, whenever the app is cut off.
+fn write_new_playlist(b: &mut Batch, kind: Kind, label: String, pc: PlaylistChange) -> Outcome {
+  let reset = cover::reset_for_new(b, &pc.name);
+  write_after_cover(b, reset, "its old cover is still there", kind, label, pc)
+}
+
+/// [`write_playlist`], after `cover`, the write of the cover it comes with. Trouble with a cover never stops a
+/// playlist: it is a row of the report (`what`, why). A playlist that could not be written takes the cover's write
+/// back.
+pub(crate) fn write_after_cover(
+  b: &mut Batch,
+  cover: std::result::Result<Option<JournalEntry>, Outcome>,
+  what: &str,
+  kind: Kind,
+  label: String,
+  pc: PlaylistChange,
+) -> Outcome {
+  let (written, failed) = match cover {
+    Ok(written) => (written, None),
+    Err(stop @ Outcome::Stop { .. }) => return stop,
+    Err(other) => (None, Some(side_failure(other, what))),
+  };
+  let mut outcome = write_playlist(b, kind, label, pc);
+  match (&mut outcome, &written) {
+    (Outcome::Done { extra_failed, .. }, _) => extra_failed.extend(failed),
+    (Outcome::Skipped { .. } | Outcome::Failed { .. }, Some(e)) => cover::take_back(b, e),
+    _ => {}
+  }
+  outcome
+}
+
 /// The name the UI gave, cleaned, then as it is spelled on disk ([`playlist::on_disk_name`]): every
 /// playlist op reads and writes the one file the name means, whatever the case it was typed in.
 /// A playlist whose own file name cleaning changes (`Mix..m3u8`, listed as "Mix.") is refused, the
@@ -1398,7 +1542,11 @@ fn playlist_add(b: &mut Batch, name: &str, rels: &[RelPath]) -> Outcome {
     before_hash,
     after_hash: None,
   };
-  write_playlist(b, Kind::Playlist, label, pc)
+  if pc.before.is_none() {
+    write_new_playlist(b, Kind::Playlist, label, pc)
+  } else {
+    write_playlist(b, Kind::Playlist, label, pc)
+  }
 }
 
 fn playlist_remove(b: &mut Batch, name: &str, rels: &[RelPath]) -> Outcome {
@@ -1449,7 +1597,7 @@ fn playlist_create(b: &mut Batch, name: &str) -> Outcome {
     before_hash: None,
     after_hash: None,
   };
-  write_playlist(b, Kind::PlaylistCreate, label, pc)
+  write_new_playlist(b, Kind::PlaylistCreate, label, pc)
 }
 
 /// To the bin. A playlist another program wrote is refused too: undo would bring back only its
@@ -1512,8 +1660,15 @@ fn playlists_from_folders(b: &mut Batch) -> Outcome {
       before_hash: None,
       after_hash: None,
     };
-    match write_playlist(b, Kind::PlaylistCreate, label, pc) {
-      Outcome::Done { rows: r, .. } => rows.extend(r),
+    match write_new_playlist(b, Kind::PlaylistCreate, label, pc) {
+      Outcome::Done {
+        rows: r,
+        extra_failed: f,
+        ..
+      } => {
+        rows.extend(r);
+        extra_failed.extend(f);
+      }
       Outcome::Stop { path, err } => return Outcome::Stop { path, err },
       other => extra_failed.push(side_failure(other, "playlist not created")),
     }

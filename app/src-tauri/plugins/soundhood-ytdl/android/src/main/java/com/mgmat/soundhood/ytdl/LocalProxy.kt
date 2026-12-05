@@ -7,6 +7,7 @@ import java.net.InetAddress
 import java.net.InetSocketAddress
 import java.net.ServerSocket
 import java.net.Socket
+import java.util.concurrent.atomic.AtomicLong
 import kotlin.concurrent.thread
 
 /**
@@ -19,6 +20,9 @@ object LocalProxy {
   private var server: ServerSocket? = null
   @Volatile var port: Int = 0
     private set
+
+  /** Every byte passed on so far, in either direction. A running rclone that moves none is stuck. */
+  val bytes = AtomicLong()
 
   @Synchronized
   fun start(): Int {
@@ -55,6 +59,7 @@ object LocalProxy {
       while (true) {
         val n = from.read(buf)
         if (n < 0) break
+        bytes.addAndGet(n.toLong())
         to.write(buf, 0, n)
         to.flush()
       }

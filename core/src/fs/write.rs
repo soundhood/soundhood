@@ -71,7 +71,9 @@ pub(crate) fn create_hidden(path: &Path) -> Result<File> {
 }
 
 /// Copies `src` to a hidden temp in the same folder (`.soundhood-tmp-<job>.<ext>`) and fsyncs
-/// it. The copy keeps the source's permissions on unix so the replaced file keeps its mode.
+/// it. The copy keeps the source's permissions on unix so the replaced file keeps its mode, and its
+/// creation time on Windows so a tag edit does not make the song look newly added to an index that
+/// is made afresh.
 #[allow(dead_code)] // reached from ingest::tagwrite (zone core-writepath)
 pub(crate) fn copy_to_tmp(src: &Path, job: &str) -> Result<PathBuf> {
   let dir = src
@@ -86,12 +88,75 @@ pub(crate) fn copy_to_tmp(src: &Path, job: &str) -> Result<PathBuf> {
   let mut out = create_hidden(&tmp)?;
   let copied = (|| {
     io::copy(&mut input, &mut out)?;
+    #[cfg(windows)]
+    keep_created(&input, &out);
     out.sync_all()?;
     #[cfg(unix)]
     std::fs::set_permissions(&tmp, input.metadata()?.permissions())?;
     Ok::<(), io::Error>(())
   })();
   if let Err(e) = copied {
+    drop(out);
+    let _ = std::fs::remove_file(&tmp);
+    return Err(e.into());
+  }
+  Ok(tmp)
+}
+
+/// Gives `out` the creation time of `from`. Best effort: a date is never worth failing an edit for.
+#[cfg(windows)]
+fn keep_created(from: &File, out: &File) {
+  use std::os::windows::fs::FileTimesExt;
+  if let Ok(created) = from.metadata().and_then(|m| m.created()) {
+    let _ = out.set_times(std::fs::FileTimes::new().set_created(created));
+  }
+}
+
+/// A hidden temp next to `src` holding a new version of it, which `fill` writes from the file itself
+/// (opened for reading); fsynced, with the permissions and creation time `copy_to_tmp` keeps. On any
+/// failure the temp is removed.
+pub(crate) fn build_tmp(
+  src: &Path,
+  job: &str,
+  fill: impl FnOnce(&mut File, &mut io::BufWriter<&File>) -> Result<()>,
+) -> Result<PathBuf> {
+  let dir = src
+    .parent()
+    .ok_or_else(|| Error::InvalidPath(src.display().to_string()))?;
+  let ext = src
+    .extension()
+    .map(|e| e.to_string_lossy().to_string())
+    .unwrap_or_default();
+  let tmp = tmp_path(dir, job, &ext);
+  let mut input = File::open(src).map_err(|e| in_use_or_io(e, src))?;
+  let out = create_hidden(&tmp)?;
+  let built = (|| {
+    let mut buffered = io::BufWriter::new(&out);
+    fill(&mut input, &mut buffered)?;
+    io::Write::flush(&mut buffered)?;
+    drop(buffered);
+    #[cfg(windows)]
+    keep_created(&input, &out);
+    out.sync_all()?;
+    #[cfg(unix)]
+    std::fs::set_permissions(&tmp, input.metadata()?.permissions())?;
+    Ok(())
+  })();
+  if let Err(e) = built {
+    drop(out);
+    let _ = std::fs::remove_file(&tmp);
+    return Err(e);
+  }
+  Ok(tmp)
+}
+
+/// A hidden temp in `dir` (`.soundhood-tmp-<job>.<ext>`) holding `bytes`, fsynced. On any failure the temp
+/// is removed.
+pub(crate) fn new_tmp(dir: &Path, job: &str, ext: &str, bytes: &[u8]) -> Result<PathBuf> {
+  let tmp = tmp_path(dir, job, ext);
+  let mut out = create_hidden(&tmp)?;
+  let written = io::Write::write_all(&mut out, bytes).and_then(|()| out.sync_all());
+  if let Err(e) = written {
     drop(out);
     let _ = std::fs::remove_file(&tmp);
     return Err(e.into());
@@ -563,6 +628,24 @@ mod tests {
     assert!(super::super::win::is_hidden(&tmp));
     fsync(&tmp).unwrap();
     fsync(d.path()).unwrap();
+  }
+
+  #[cfg(windows)]
+  #[test]
+  fn a_replaced_file_keeps_its_creation_time() {
+    use std::os::windows::fs::FileTimesExt;
+    let d = tempfile::tempdir().unwrap();
+    let src = d.path().join("a.mp3");
+    fs::write(&src, b"old").unwrap();
+    let old = std::time::UNIX_EPOCH + std::time::Duration::from_secs(1_600_000_000);
+    let f = OpenOptions::new().write(true).open(&src).unwrap();
+    f.set_times(fs::FileTimes::new().set_created(old)).unwrap();
+    drop(f);
+    let tmp = copy_to_tmp(&src, "job8").unwrap();
+    atomic_replace(&tmp, &src).unwrap();
+    let meta = fs::metadata(&src).unwrap();
+    assert_eq!(meta.created().unwrap(), old);
+    assert!(meta.modified().unwrap() > old, "the change itself shows");
   }
 
   #[test]

@@ -1,0 +1,3405 @@
+{
+ "created": "2026-12-02T14:51:56.173Z",
+ "count": 45,
+ "offset": 0,
+ "recordings": [
+  {
+   "id": "df7c4a35-be8c-44be-bb37-466a0ab939a1",
+   "score": 100,
+   "title": "Missing",
+   "length": 232000,
+   "video": null,
+   "first-release-date": "1996",
+   "artist-credit": [
+    {
+     "name": "Everything but the Girl",
+     "artist": {
+      "id": "959cf5bf-ee29-4af6-a85a-0b480181d988",
+      "name": "Everything but the Girl",
+      "aliases": [
+       {
+        "name": "Everthing But The Girl",
+        "type": null
+       },
+       {
+        "name": "EBTG",
+        "type": null
+       },
+       {
+        "name": "Everything But the Girl",
+        "type": null
+       },
+       {
+        "name": "Eyerything But the Girl",
+        "type": null
+       },
+       {
+        "name": "EveryThingButTheGirl",
+        "type": null
+       }
+      ]
+     }
+    }
+   ],
+   "releases": [
+    {
+     "id": "ff84cedb-a1cc-41d7-b6f4-12af80421628",
+     "title": "\u010c\u00e1go belo \u0161\u00edlenci! 5",
+     "status": "Official",
+     "date": "1996",
+     "artist-credit": [
+      {
+       "name": "Various Artists",
+       "artist": {
+        "id": "89ad4ac3-39f7-470e-963a-56509c546377"
+       }
+      }
+     ],
+     "release-group": {
+      "id": "fdb6bb7c-e238-4d6c-a795-dc9ab4100c44",
+      "title": "\u010c\u00e1go belo \u0161\u00edlenci! 5",
+      "primary-type": "Album",
+      "secondary-types": [
+       "Compilation"
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "id": "03963f62-1117-46a5-8869-8ba8014fc4ef",
+   "score": 100,
+   "title": "Missing",
+   "length": 254000,
+   "disambiguation": "part of \u201cDance Hits '96 Supermix\u201d",
+   "video": null,
+   "first-release-date": "1996-08-27",
+   "artist-credit": [
+    {
+     "name": "Everything but the Girl",
+     "artist": {
+      "id": "959cf5bf-ee29-4af6-a85a-0b480181d988",
+      "name": "Everything but the Girl",
+      "aliases": [
+       {
+        "name": "Everthing But The Girl",
+        "type": null
+       },
+       {
+        "name": "EBTG",
+        "type": null
+       },
+       {
+        "name": "Everything But the Girl",
+        "type": null
+       },
+       {
+        "name": "Eyerything But the Girl",
+        "type": null
+       },
+       {
+        "name": "EveryThingButTheGirl",
+        "type": null
+       }
+      ]
+     }
+    }
+   ],
+   "releases": [
+    {
+     "id": "334756ee-e184-4f26-ae5a-0baf7418bcae",
+     "title": "Dance Hits '96 Supermix",
+     "status": "Official",
+     "date": "1996-08-27",
+     "artist-credit": [
+      {
+       "name": "Various Artists",
+       "artist": {
+        "id": "89ad4ac3-39f7-470e-963a-56509c546377"
+       }
+      }
+     ],
+     "release-group": {
+      "id": "e44f2dc6-132f-31e8-a027-812671519baa",
+      "title": "Dance Hits '96 Supermix",
+      "primary-type": "Album",
+      "secondary-types": [
+       "Compilation",
+       "DJ-mix"
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "id": "0b75678c-1edf-4fa1-ad4a-c9eccc725c7f",
+   "score": 100,
+   "title": "Missing",
+   "length": 226000,
+   "video": null,
+   "first-release-date": "1995",
+   "artist-credit": [
+    {
+     "name": "Everything but the Girl",
+     "artist": {
+      "id": "959cf5bf-ee29-4af6-a85a-0b480181d988",
+      "name": "Everything but the Girl",
+      "aliases": [
+       {
+        "name": "Everthing But The Girl",
+        "type": null
+       },
+       {
+        "name": "EBTG",
+        "type": null
+       },
+       {
+        "name": "Everything But the Girl",
+        "type": null
+       },
+       {
+        "name": "Eyerything But the Girl",
+        "type": null
+       },
+       {
+        "name": "EveryThingButTheGirl",
+        "type": null
+       }
+      ]
+     }
+    }
+   ],
+   "releases": [
+    {
+     "id": "a56d1164-a10f-4c7e-9e01-a4c8ba4ae7b0",
+     "title": "This Year's Love Is Forever",
+     "status": "Official",
+     "date": "1995",
+     "artist-credit": [
+      {
+       "name": "Various Artists",
+       "artist": {
+        "id": "89ad4ac3-39f7-470e-963a-56509c546377"
+       }
+      }
+     ],
+     "release-group": {
+      "id": "c96f7b88-3a43-4742-b46f-2e9bbe4eaedb",
+      "title": "This Year's Love Is Forever",
+      "primary-type": "Album",
+      "secondary-types": [
+       "Compilation"
+      ]
+     }
+    },
+    {
+     "id": "5909d07c-2070-4837-b737-b1b0f23f70a6",
+     "title": "Huge Hits 1996",
+     "status": "Official",
+     "date": "1996-10-28",
+     "artist-credit": [
+      {
+       "name": "Various Artists",
+       "artist": {
+        "id": "89ad4ac3-39f7-470e-963a-56509c546377"
+       }
+      }
+     ],
+     "release-group": {
+      "id": "f58f03f0-f38f-36d2-baf8-9136d50037bf",
+      "title": "Huge Hits 1996",
+      "primary-type": "Album",
+      "secondary-types": [
+       "Compilation"
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "id": "60ecda99-3f1e-4ca4-af64-dfa42c8528d3",
+   "score": 100,
+   "title": "Missing",
+   "length": 244680,
+   "video": null,
+   "first-release-date": "2007",
+   "artist-credit": [
+    {
+     "name": "Everything but the Girl",
+     "artist": {
+      "id": "959cf5bf-ee29-4af6-a85a-0b480181d988",
+      "name": "Everything but the Girl",
+      "aliases": [
+       {
+        "name": "Everthing But The Girl",
+        "type": null
+       },
+       {
+        "name": "EBTG",
+        "type": null
+       },
+       {
+        "name": "Everything But the Girl",
+        "type": null
+       },
+       {
+        "name": "Eyerything But the Girl",
+        "type": null
+       },
+       {
+        "name": "EveryThingButTheGirl",
+        "type": null
+       }
+      ]
+     }
+    }
+   ],
+   "releases": [
+    {
+     "id": "df592792-9147-4f0c-86d4-dcc2c363c15e",
+     "title": "Top Hits of the 90s: Absolute Hits",
+     "status": "Official",
+     "date": "2007",
+     "artist-credit": [
+      {
+       "name": "Various Artists",
+       "artist": {
+        "id": "89ad4ac3-39f7-470e-963a-56509c546377"
+       }
+      }
+     ],
+     "release-group": {
+      "id": "d50b431b-4df3-4602-87c4-f979abcf2a06",
+      "title": "Top Hits of the 90s: Absolute Hits",
+      "primary-type": "Album",
+      "secondary-types": [
+       "Compilation"
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "id": "93f87efe-d9bf-4104-af3e-1390b3de358f",
+   "score": 100,
+   "title": "Missing",
+   "length": 250173,
+   "video": null,
+   "first-release-date": "2008-06-30",
+   "artist-credit": [
+    {
+     "name": "Everything but the Girl",
+     "artist": {
+      "id": "959cf5bf-ee29-4af6-a85a-0b480181d988",
+      "name": "Everything but the Girl",
+      "aliases": [
+       {
+        "name": "Everthing But The Girl",
+        "type": null
+       },
+       {
+        "name": "EBTG",
+        "type": null
+       },
+       {
+        "name": "Everything But the Girl",
+        "type": null
+       },
+       {
+        "name": "Eyerything But the Girl",
+        "type": null
+       },
+       {
+        "name": "EveryThingButTheGirl",
+        "type": null
+       }
+      ]
+     }
+    }
+   ],
+   "releases": [
+    {
+     "id": "8bbbeee3-aef4-4607-99a9-870de5060b58",
+     "title": "The Very Best of Pure Moods",
+     "status": "Official",
+     "date": "2008-06-30",
+     "artist-credit": [
+      {
+       "name": "Various Artists",
+       "artist": {
+        "id": "89ad4ac3-39f7-470e-963a-56509c546377"
+       }
+      }
+     ],
+     "release-group": {
+      "id": "f43fe61f-64d5-38db-8868-a891316930a2",
+      "title": "The Very Best of Pure Moods",
+      "primary-type": "Album",
+      "secondary-types": [
+       "Compilation"
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "id": "4bea1166-f54e-4946-8f16-4c68fab1adf2",
+   "score": 100,
+   "title": "Missing",
+   "length": 230000,
+   "video": null,
+   "first-release-date": "1996",
+   "artist-credit": [
+    {
+     "name": "Everything but the Girl",
+     "artist": {
+      "id": "959cf5bf-ee29-4af6-a85a-0b480181d988",
+      "name": "Everything but the Girl",
+      "aliases": [
+       {
+        "name": "Everthing But The Girl",
+        "type": null
+       },
+       {
+        "name": "EBTG",
+        "type": null
+       },
+       {
+        "name": "Everything But the Girl",
+        "type": null
+       },
+       {
+        "name": "Eyerything But the Girl",
+        "type": null
+       },
+       {
+        "name": "EveryThingButTheGirl",
+        "type": null
+       }
+      ]
+     }
+    }
+   ],
+   "releases": [
+    {
+     "id": "f52937bd-0881-4a06-91c3-00f3f2b963e4",
+     "title": "Kuschelrock",
+     "status": "Official",
+     "date": "1996",
+     "artist-credit": [
+      {
+       "name": "Various Artists",
+       "artist": {
+        "id": "89ad4ac3-39f7-470e-963a-56509c546377"
+       }
+      }
+     ],
+     "release-group": {
+      "id": "11a796fb-adff-3f11-bb3c-a52cedc5a85f",
+      "title": "Kuschelrock 10",
+      "primary-type": "Album",
+      "secondary-types": [
+       "Compilation"
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "id": "f5698889-0041-401e-a5df-73169b14b848",
+   "score": 100,
+   "title": "Missing",
+   "length": 245000,
+   "video": null,
+   "first-release-date": "1996",
+   "artist-credit": [
+    {
+     "name": "Everything but the Girl",
+     "artist": {
+      "id": "959cf5bf-ee29-4af6-a85a-0b480181d988",
+      "name": "Everything but the Girl",
+      "aliases": [
+       {
+        "name": "Everthing But The Girl",
+        "type": null
+       },
+       {
+        "name": "EBTG",
+        "type": null
+       },
+       {
+        "name": "Everything But the Girl",
+        "type": null
+       },
+       {
+        "name": "Eyerything But the Girl",
+        "type": null
+       },
+       {
+        "name": "EveryThingButTheGirl",
+        "type": null
+       }
+      ]
+     }
+    }
+   ],
+   "releases": [
+    {
+     "id": "4e53d325-d331-464e-bc2f-e2c9b5e2c834",
+     "title": "Love Over Gold 2",
+     "status": "Official",
+     "date": "1996",
+     "artist-credit": [
+      {
+       "name": "Various Artists",
+       "artist": {
+        "id": "89ad4ac3-39f7-470e-963a-56509c546377"
+       }
+      }
+     ],
+     "release-group": {
+      "id": "514b6515-8e87-4d73-b026-35547a151f70",
+      "title": "Love Over Gold 2",
+      "primary-type": "Album",
+      "secondary-types": [
+       "Compilation"
+      ]
+     }
+    },
+    {
+     "id": "714da2dc-f7fa-4ef2-8785-a1efcc5a6c8a",
+     "title": "Five Years of Hits (disc 1)",
+     "status": "Official",
+     "artist-credit": [
+      {
+       "name": "Various Artists",
+       "artist": {
+        "id": "89ad4ac3-39f7-470e-963a-56509c546377"
+       }
+      }
+     ],
+     "release-group": {
+      "id": "d2f97735-faff-3954-a0b8-2500e3f69cb7",
+      "title": "Five Years of Hits",
+      "primary-type": "Album",
+      "secondary-types": [
+       "Compilation"
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "id": "9530d30c-c570-4313-9aa5-1c9cff04e256",
+   "score": 100,
+   "title": "Missing",
+   "length": 226000,
+   "video": null,
+   "first-release-date": "2008-07-14",
+   "artist-credit": [
+    {
+     "name": "Everything but the Girl",
+     "artist": {
+      "id": "959cf5bf-ee29-4af6-a85a-0b480181d988",
+      "name": "Everything but the Girl",
+      "aliases": [
+       {
+        "name": "Everthing But The Girl",
+        "type": null
+       },
+       {
+        "name": "EBTG",
+        "type": null
+       },
+       {
+        "name": "Everything But the Girl",
+        "type": null
+       },
+       {
+        "name": "Eyerything But the Girl",
+        "type": null
+       },
+       {
+        "name": "EveryThingButTheGirl",
+        "type": null
+       }
+      ]
+     }
+    }
+   ],
+   "releases": [
+    {
+     "id": "46bb8995-0614-4669-8cc0-19390288a453",
+     "title": "Sunset to Sunrise",
+     "status": "Official",
+     "date": "2008-07-14",
+     "artist-credit": [
+      {
+       "name": "Various Artists",
+       "artist": {
+        "id": "89ad4ac3-39f7-470e-963a-56509c546377"
+       }
+      }
+     ],
+     "release-group": {
+      "id": "c47fd3d9-f4bb-35ad-b8ce-6f5b5a089c6e",
+      "title": "Sunset to Sunrise",
+      "primary-type": "Album",
+      "secondary-types": [
+       "Compilation"
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "id": "578f798c-d0b5-48f3-96c4-2b8157a33877",
+   "score": 100,
+   "title": "Missing",
+   "length": 262720,
+   "disambiguation": "part of \u201cHit Mix \u201997\u201d",
+   "video": null,
+   "first-release-date": "1996",
+   "artist-credit": [
+    {
+     "name": "Everything but the Girl",
+     "artist": {
+      "id": "959cf5bf-ee29-4af6-a85a-0b480181d988",
+      "name": "Everything but the Girl",
+      "aliases": [
+       {
+        "name": "Everthing But The Girl",
+        "type": null
+       },
+       {
+        "name": "EBTG",
+        "type": null
+       },
+       {
+        "name": "Everything But the Girl",
+        "type": null
+       },
+       {
+        "name": "Eyerything But the Girl",
+        "type": null
+       },
+       {
+        "name": "EveryThingButTheGirl",
+        "type": null
+       }
+      ]
+     }
+    }
+   ],
+   "releases": [
+    {
+     "id": "44433655-1a5c-4c88-8669-686d59a2ba71",
+     "title": "Hit Mix \u201997",
+     "status": "Official",
+     "artist-credit": [
+      {
+       "name": "Various Artists",
+       "artist": {
+        "id": "89ad4ac3-39f7-470e-963a-56509c546377"
+       }
+      }
+     ],
+     "release-group": {
+      "id": "a266ac7d-e586-4513-90e7-b77518e998f6",
+      "title": "Hit Mix \u201997",
+      "primary-type": "Album",
+      "secondary-types": [
+       "Compilation",
+       "DJ-mix"
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "id": "77a17d99-cef3-49ba-b9a4-54f88ec853ab",
+   "score": 100,
+   "title": "Missing",
+   "length": 246000,
+   "video": null,
+   "first-release-date": "2013",
+   "artist-credit": [
+    {
+     "name": "Everything but the Girl",
+     "artist": {
+      "id": "959cf5bf-ee29-4af6-a85a-0b480181d988",
+      "name": "Everything but the Girl",
+      "aliases": [
+       {
+        "name": "Everthing But The Girl",
+        "type": null
+       },
+       {
+        "name": "EBTG",
+        "type": null
+       },
+       {
+        "name": "Everything But the Girl",
+        "type": null
+       },
+       {
+        "name": "Eyerything But the Girl",
+        "type": null
+       },
+       {
+        "name": "EveryThingButTheGirl",
+        "type": null
+       }
+      ]
+     }
+    }
+   ],
+   "releases": [
+    {
+     "id": "b0d87f21-e7d6-4a2b-9e60-5b42e2757f90",
+     "title": "Best of Everything but the Girl 1984-1995",
+     "status": "Official",
+     "date": "2013",
+     "artist-credit": [
+      {
+       "name": "Everything but the Girl",
+       "artist": {
+        "id": "959cf5bf-ee29-4af6-a85a-0b480181d988"
+       }
+      }
+     ],
+     "release-group": {
+      "id": "bb8fdcc0-ca92-4f4f-9139-b9cb5e6e5b61",
+      "title": "Best of Everything but the Girl 1984-1995",
+      "primary-type": "Album",
+      "secondary-types": [
+       "Compilation"
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "id": "fdac7d51-2a78-4310-8645-fad5d0b63471",
+   "score": 100,
+   "title": "Missing",
+   "length": 241000,
+   "video": null,
+   "first-release-date": "2006",
+   "artist-credit": [
+    {
+     "name": "Everything but the Girl",
+     "artist": {
+      "id": "959cf5bf-ee29-4af6-a85a-0b480181d988",
+      "name": "Everything but the Girl",
+      "aliases": [
+       {
+        "name": "Everthing But The Girl",
+        "type": null
+       },
+       {
+        "name": "EBTG",
+        "type": null
+       },
+       {
+        "name": "Everything But the Girl",
+        "type": null
+       },
+       {
+        "name": "Eyerything But the Girl",
+        "type": null
+       },
+       {
+        "name": "EveryThingButTheGirl",
+        "type": null
+       }
+      ]
+     }
+    }
+   ],
+   "releases": [
+    {
+     "id": "eb35ea3a-5d9c-4cb4-ad3f-cf97b757daa0",
+     "title": "Hitstory, Vol. 4",
+     "status": "Official",
+     "date": "2006",
+     "artist-credit": [
+      {
+       "name": "Various Artists",
+       "artist": {
+        "id": "89ad4ac3-39f7-470e-963a-56509c546377"
+       }
+      }
+     ],
+     "release-group": {
+      "id": "d757df12-c7d6-464b-841b-6d2f3a5632d2",
+      "title": "Hitstory Vol. 4",
+      "primary-type": "Album",
+      "secondary-types": [
+       "Compilation"
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "id": "e2df3338-f389-4ee5-986b-ec2a29633f78",
+   "score": 100,
+   "title": "Missing",
+   "length": 218186,
+   "video": null,
+   "first-release-date": "2007-11-19",
+   "artist-credit": [
+    {
+     "name": "Everything but the Girl",
+     "artist": {
+      "id": "959cf5bf-ee29-4af6-a85a-0b480181d988",
+      "name": "Everything but the Girl",
+      "aliases": [
+       {
+        "name": "Everthing But The Girl",
+        "type": null
+       },
+       {
+        "name": "EBTG",
+        "type": null
+       },
+       {
+        "name": "Everything But the Girl",
+        "type": null
+       },
+       {
+        "name": "Eyerything But the Girl",
+        "type": null
+       },
+       {
+        "name": "EveryThingButTheGirl",
+        "type": null
+       }
+      ]
+     }
+    }
+   ],
+   "releases": [
+    {
+     "id": "e1f06a31-fc87-4c4f-8754-65fe15d5c655",
+     "title": "Magic Decades",
+     "status": "Official",
+     "date": "2007-11-19",
+     "artist-credit": [
+      {
+       "name": "Various Artists",
+       "artist": {
+        "id": "89ad4ac3-39f7-470e-963a-56509c546377"
+       }
+      }
+     ],
+     "release-group": {
+      "id": "8b241ff5-fc5b-31f2-8516-95e2f545692a",
+      "title": "Magic Decades",
+      "primary-type": "Album",
+      "secondary-types": [
+       "Compilation"
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "id": "44326654-74a9-406d-9ed7-d784fd4f4223",
+   "score": 100,
+   "title": "Missing",
+   "length": 244000,
+   "video": null,
+   "first-release-date": "2009",
+   "artist-credit": [
+    {
+     "name": "Everything but the Girl",
+     "artist": {
+      "id": "959cf5bf-ee29-4af6-a85a-0b480181d988",
+      "name": "Everything but the Girl",
+      "aliases": [
+       {
+        "name": "Everthing But The Girl",
+        "type": null
+       },
+       {
+        "name": "EBTG",
+        "type": null
+       },
+       {
+        "name": "Everything But the Girl",
+        "type": null
+       },
+       {
+        "name": "Eyerything But the Girl",
+        "type": null
+       },
+       {
+        "name": "EveryThingButTheGirl",
+        "type": null
+       }
+      ]
+     }
+    }
+   ],
+   "releases": [
+    {
+     "id": "8ab99745-d9ce-4dc9-b641-8ae356d65d2c",
+     "title": "Compact Disc Club - Gold",
+     "status": "Official",
+     "artist-credit": [
+      {
+       "name": "Various Artists",
+       "artist": {
+        "id": "89ad4ac3-39f7-470e-963a-56509c546377"
+       }
+      }
+     ],
+     "release-group": {
+      "id": "29e6c7f7-6088-4043-9a46-2c5e539b476c",
+      "title": "Compact Disc Club - Gold",
+      "primary-type": "Album",
+      "secondary-types": [
+       "Compilation"
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "id": "bbe9f883-f171-4541-9614-967659773c97",
+   "score": 100,
+   "title": "Missing",
+   "length": 241560,
+   "video": null,
+   "first-release-date": "2002",
+   "artist-credit": [
+    {
+     "name": "Everything but the Girl",
+     "artist": {
+      "id": "959cf5bf-ee29-4af6-a85a-0b480181d988",
+      "name": "Everything but the Girl",
+      "aliases": [
+       {
+        "name": "Everthing But The Girl",
+        "type": null
+       },
+       {
+        "name": "EBTG",
+        "type": null
+       },
+       {
+        "name": "Everything But the Girl",
+        "type": null
+       },
+       {
+        "name": "Eyerything But the Girl",
+        "type": null
+       },
+       {
+        "name": "EveryThingButTheGirl",
+        "type": null
+       }
+      ]
+     }
+    }
+   ],
+   "releases": [
+    {
+     "id": "6d160486-bf06-4017-8a88-2d2569d4dcb3",
+     "title": "Unwind: 36 Soothing Laid-back Tracks",
+     "status": "Official",
+     "date": "2002",
+     "artist-credit": [
+      {
+       "name": "Various Artists",
+       "artist": {
+        "id": "89ad4ac3-39f7-470e-963a-56509c546377"
+       }
+      }
+     ],
+     "release-group": {
+      "id": "3a0aa044-d787-4b01-a939-52196de96a45",
+      "title": "Unwind: 36 Soothing Laid-back Tracks",
+      "primary-type": "Album",
+      "secondary-types": [
+       "Compilation"
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "id": "ab464de5-5315-4ec3-a7c2-998bdd40574c",
+   "score": 100,
+   "title": "Missing",
+   "length": 245520,
+   "video": null,
+   "first-release-date": "1999",
+   "artist-credit": [
+    {
+     "name": "Everything but the Girl",
+     "artist": {
+      "id": "959cf5bf-ee29-4af6-a85a-0b480181d988",
+      "name": "Everything but the Girl",
+      "aliases": [
+       {
+        "name": "Everthing But The Girl",
+        "type": null
+       },
+       {
+        "name": "EBTG",
+        "type": null
+       },
+       {
+        "name": "Everything But the Girl",
+        "type": null
+       },
+       {
+        "name": "Eyerything But the Girl",
+        "type": null
+       },
+       {
+        "name": "EveryThingButTheGirl",
+        "type": null
+       }
+      ]
+     }
+    }
+   ],
+   "releases": [
+    {
+     "id": "a6627a60-c25c-4005-a35e-f71d20e5df0d",
+     "title": "If You Believe in Love",
+     "status": "Official",
+     "date": "1999",
+     "artist-credit": [
+      {
+       "name": "Various Artists",
+       "artist": {
+        "id": "89ad4ac3-39f7-470e-963a-56509c546377"
+       }
+      }
+     ],
+     "release-group": {
+      "id": "a3e8bffe-ef1e-408c-90d1-8b1e1023b059",
+      "title": "If You Believe in Love",
+      "primary-type": "Album",
+      "secondary-types": [
+       "Compilation"
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "id": "98a9ab72-fb9a-496d-9262-da8e152c94e7",
+   "score": 100,
+   "title": "Missing",
+   "length": 235945,
+   "video": null,
+   "first-release-date": "1998",
+   "artist-credit": [
+    {
+     "name": "Everything but the Girl",
+     "artist": {
+      "id": "959cf5bf-ee29-4af6-a85a-0b480181d988",
+      "name": "Everything but the Girl",
+      "aliases": [
+       {
+        "name": "Everthing But The Girl",
+        "type": null
+       },
+       {
+        "name": "EBTG",
+        "type": null
+       },
+       {
+        "name": "Everything But the Girl",
+        "type": null
+       },
+       {
+        "name": "Eyerything But the Girl",
+        "type": null
+       },
+       {
+        "name": "EveryThingButTheGirl",
+        "type": null
+       }
+      ]
+     }
+    }
+   ],
+   "releases": [
+    {
+     "id": "41919748-39c1-4e6a-ba40-47fdc22a8620",
+     "title": "Woman II Woman",
+     "status": "Official",
+     "date": "1998",
+     "artist-credit": [
+      {
+       "name": "Various Artists",
+       "artist": {
+        "id": "89ad4ac3-39f7-470e-963a-56509c546377"
+       }
+      }
+     ],
+     "release-group": {
+      "id": "3b1730ac-0a96-4215-91ce-f5c709db7b44",
+      "title": "Woman II Woman",
+      "primary-type": "Album",
+      "secondary-types": [
+       "Compilation"
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "id": "e01cbbb1-5283-4f86-8b9f-5cc1d672ea53",
+   "score": 100,
+   "title": "Missing",
+   "length": 236000,
+   "video": null,
+   "first-release-date": "2013",
+   "artist-credit": [
+    {
+     "name": "Everything but the Girl",
+     "artist": {
+      "id": "959cf5bf-ee29-4af6-a85a-0b480181d988",
+      "name": "Everything but the Girl",
+      "aliases": [
+       {
+        "name": "Everthing But The Girl",
+        "type": null
+       },
+       {
+        "name": "EBTG",
+        "type": null
+       },
+       {
+        "name": "Everything But the Girl",
+        "type": null
+       },
+       {
+        "name": "Eyerything But the Girl",
+        "type": null
+       },
+       {
+        "name": "EveryThingButTheGirl",
+        "type": null
+       }
+      ]
+     }
+    }
+   ],
+   "releases": [
+    {
+     "id": "b62da0d7-07a2-4f9a-844d-274999589dde",
+     "title": "Chilled \u2013 The Collection",
+     "status": "Official",
+     "date": "2013",
+     "artist-credit": [
+      {
+       "name": "Various Artists",
+       "artist": {
+        "id": "89ad4ac3-39f7-470e-963a-56509c546377"
+       }
+      }
+     ],
+     "release-group": {
+      "id": "5faa4f8f-e9ae-4c3b-97ff-f07d64c37fa5",
+      "title": "Chilled \u2013 The Collection",
+      "primary-type": "Album",
+      "secondary-types": [
+       "Compilation"
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "id": "dc00b5c2-e901-4499-a237-eb0f899e9ff8",
+   "score": 100,
+   "title": "Missing",
+   "length": 257000,
+   "video": null,
+   "first-release-date": "2011-03-18",
+   "artist-credit": [
+    {
+     "name": "Everything but the Girl",
+     "artist": {
+      "id": "959cf5bf-ee29-4af6-a85a-0b480181d988",
+      "name": "Everything but the Girl",
+      "aliases": [
+       {
+        "name": "Everthing But The Girl",
+        "type": null
+       },
+       {
+        "name": "EBTG",
+        "type": null
+       },
+       {
+        "name": "Everything But the Girl",
+        "type": null
+       },
+       {
+        "name": "Eyerything But the Girl",
+        "type": null
+       },
+       {
+        "name": "EveryThingButTheGirl",
+        "type": null
+       }
+      ]
+     }
+    }
+   ],
+   "releases": [
+    {
+     "id": "045cff3d-cf1e-4b1b-ad62-ea47892c0e56",
+     "title": "X-Diaries, Volume 2",
+     "status": "Official",
+     "date": "2011-03-18",
+     "artist-credit": [
+      {
+       "name": "Various Artists",
+       "artist": {
+        "id": "89ad4ac3-39f7-470e-963a-56509c546377"
+       }
+      }
+     ],
+     "release-group": {
+      "id": "c8646194-6a62-450e-b855-f5bf58f9bc20",
+      "title": "X-Diaries, Volume 2",
+      "primary-type": "Album",
+      "secondary-types": [
+       "Compilation"
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "id": "0e975dc6-a240-4040-8711-a4e752e746e5",
+   "score": 100,
+   "title": "Missing",
+   "length": 246000,
+   "video": null,
+   "first-release-date": "2022",
+   "artist-credit": [
+    {
+     "name": "Everything but the Girl",
+     "artist": {
+      "id": "959cf5bf-ee29-4af6-a85a-0b480181d988",
+      "name": "Everything but the Girl",
+      "aliases": [
+       {
+        "name": "Everthing But The Girl",
+        "type": null
+       },
+       {
+        "name": "EBTG",
+        "type": null
+       },
+       {
+        "name": "Everything But the Girl",
+        "type": null
+       },
+       {
+        "name": "Eyerything But the Girl",
+        "type": null
+       },
+       {
+        "name": "EveryThingButTheGirl",
+        "type": null
+       }
+      ]
+     }
+    }
+   ],
+   "releases": [
+    {
+     "id": "c8ac3dc0-c964-4ffb-9beb-f6d5674dbe64",
+     "title": "RTL: 50 ans de tubes pop",
+     "status": "Official",
+     "date": "2022",
+     "artist-credit": [
+      {
+       "name": "Various Artists",
+       "artist": {
+        "id": "89ad4ac3-39f7-470e-963a-56509c546377"
+       }
+      }
+     ],
+     "release-group": {
+      "id": "371d86a7-6fc8-4678-b3c1-fad5f9749955",
+      "title": "RTL: 50 ans de tubes pop",
+      "primary-type": "Album",
+      "secondary-types": [
+       "Compilation"
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "id": "0be8fcd0-4944-4c94-8f9b-b056710bf42a",
+   "score": 100,
+   "title": "Missing",
+   "length": 241000,
+   "video": null,
+   "first-release-date": "2006",
+   "artist-credit": [
+    {
+     "name": "Everything but the Girl",
+     "artist": {
+      "id": "959cf5bf-ee29-4af6-a85a-0b480181d988",
+      "name": "Everything but the Girl",
+      "aliases": [
+       {
+        "name": "Everthing But The Girl",
+        "type": null
+       },
+       {
+        "name": "EBTG",
+        "type": null
+       },
+       {
+        "name": "Everything But the Girl",
+        "type": null
+       },
+       {
+        "name": "Eyerything But the Girl",
+        "type": null
+       },
+       {
+        "name": "EveryThingButTheGirl",
+        "type": null
+       }
+      ]
+     }
+    }
+   ],
+   "releases": [
+    {
+     "id": "cb4f9fe2-528c-493b-8296-74464bef5be3",
+     "title": "Ultimate Tearjerkers",
+     "status": "Official",
+     "date": "2006",
+     "artist-credit": [
+      {
+       "name": "Various Artists",
+       "artist": {
+        "id": "89ad4ac3-39f7-470e-963a-56509c546377"
+       }
+      }
+     ],
+     "release-group": {
+      "id": "250561fb-b122-44ae-a116-ad997fbebc68",
+      "title": "Ultimate Tearjerkers",
+      "primary-type": "Album",
+      "secondary-types": [
+       "Compilation"
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "id": "851c17b3-b5f4-424e-8f9c-076e68f6d2c3",
+   "score": 100,
+   "title": "Missing",
+   "length": 236912,
+   "video": null,
+   "first-release-date": "2013-04-13",
+   "artist-credit": [
+    {
+     "name": "Everything but the Girl",
+     "artist": {
+      "id": "959cf5bf-ee29-4af6-a85a-0b480181d988",
+      "name": "Everything but the Girl",
+      "aliases": [
+       {
+        "name": "Everthing But The Girl",
+        "type": null
+       },
+       {
+        "name": "EBTG",
+        "type": null
+       },
+       {
+        "name": "Everything But the Girl",
+        "type": null
+       },
+       {
+        "name": "Eyerything But the Girl",
+        "type": null
+       },
+       {
+        "name": "EveryThingButTheGirl",
+        "type": null
+       }
+      ]
+     }
+    }
+   ],
+   "releases": [
+    {
+     "id": "b59df01c-dc40-4ba6-a29c-e619fcbba022",
+     "title": "Running Trax: Marathon Edition 2013",
+     "status": "Official",
+     "date": "2013-04-13",
+     "artist-credit": [
+      {
+       "name": "Various Artists",
+       "artist": {
+        "id": "89ad4ac3-39f7-470e-963a-56509c546377"
+       }
+      }
+     ],
+     "release-group": {
+      "id": "fc95ef0c-4b2b-4da6-a76b-0c2589b3ede6",
+      "title": "Running Trax: Marathon Edition 2013",
+      "primary-type": "Album",
+      "secondary-types": [
+       "DJ-mix"
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "id": "2d6f69d0-be3f-42d8-a8e9-97efa696bd71",
+   "score": 100,
+   "title": "Missing",
+   "length": 244906,
+   "video": null,
+   "first-release-date": "2009-01-01",
+   "artist-credit": [
+    {
+     "name": "Everything But The Girl",
+     "artist": {
+      "id": "959cf5bf-ee29-4af6-a85a-0b480181d988",
+      "name": "Everything but the Girl",
+      "aliases": [
+       {
+        "name": "Everthing But The Girl",
+        "type": null
+       },
+       {
+        "name": "EBTG",
+        "type": null
+       },
+       {
+        "name": "Everything But the Girl",
+        "type": null
+       },
+       {
+        "name": "Eyerything But the Girl",
+        "type": null
+       },
+       {
+        "name": "EveryThingButTheGirl",
+        "type": null
+       }
+      ]
+     }
+    }
+   ],
+   "releases": [
+    {
+     "id": "c3084f65-a24b-4610-afab-fa8d911c6cef",
+     "title": "Cool - Dance",
+     "status": "Official",
+     "artist-credit": [
+      {
+       "name": "Various Artists",
+       "artist": {
+        "id": "89ad4ac3-39f7-470e-963a-56509c546377"
+       }
+      }
+     ],
+     "release-group": {
+      "id": "9feb085a-93a7-4d63-8e10-3a1b18e2c513",
+      "title": "Cool - Dance",
+      "primary-type": "Album",
+      "secondary-types": [
+       "Compilation"
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "id": "59a18987-693c-4a1f-8c64-a12aee3b9d35",
+   "score": 99,
+   "title": "Missing",
+   "length": 233693,
+   "video": null,
+   "first-release-date": "2000",
+   "artist-credit": [
+    {
+     "name": "Everything but the Girl",
+     "artist": {
+      "id": "959cf5bf-ee29-4af6-a85a-0b480181d988",
+      "name": "Everything but the Girl",
+      "aliases": [
+       {
+        "name": "Everthing But The Girl",
+        "type": null
+       },
+       {
+        "name": "EBTG",
+        "type": null
+       },
+       {
+        "name": "Everything But the Girl",
+        "type": null
+       },
+       {
+        "name": "Eyerything But the Girl",
+        "type": null
+       },
+       {
+        "name": "EveryThingButTheGirl",
+        "type": null
+       }
+      ]
+     }
+    }
+   ],
+   "releases": [
+    {
+     "id": "92f98b49-4a21-4391-aeb6-fbb25bc86cd8",
+     "title": "Club 90's",
+     "status": "Official",
+     "date": "2003-11-17",
+     "artist-credit": [
+      {
+       "name": "Various Artists",
+       "artist": {
+        "id": "89ad4ac3-39f7-470e-963a-56509c546377"
+       }
+      }
+     ],
+     "release-group": {
+      "id": "b04763b3-dcff-4cfb-99ca-45678319c51e",
+      "title": "Club 90's",
+      "primary-type": "Album",
+      "secondary-types": [
+       "Compilation"
+      ]
+     }
+    },
+    {
+     "id": "3311e3ed-4ef5-47e8-90af-59507071880a",
+     "title": "Coffee Table Book",
+     "status": "Bootleg",
+     "artist-credit": [
+      {
+       "name": "Everything but the Girl",
+       "artist": {
+        "id": "959cf5bf-ee29-4af6-a85a-0b480181d988"
+       }
+      }
+     ],
+     "release-group": {
+      "id": "2c845b34-e129-3bf3-8f5a-638dca15103d",
+      "title": "Coffee Table Book",
+      "primary-type": "Album",
+      "secondary-types": [
+       "Compilation"
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "id": "e956a427-8d53-4655-9d5a-804735b0e965",
+   "score": 99,
+   "title": "Missing",
+   "length": 245146,
+   "disambiguation": "\u201cAmplified Heart\u201d album original mix",
+   "video": null,
+   "first-release-date": "1994-06-13",
+   "artist-credit": [
+    {
+     "name": "Everything but the Girl",
+     "artist": {
+      "id": "959cf5bf-ee29-4af6-a85a-0b480181d988",
+      "name": "Everything but the Girl",
+      "aliases": [
+       {
+        "name": "Everthing But The Girl",
+        "type": null
+       },
+       {
+        "name": "EBTG",
+        "type": null
+       },
+       {
+        "name": "Everything But the Girl",
+        "type": null
+       },
+       {
+        "name": "Eyerything But the Girl",
+        "type": null
+       },
+       {
+        "name": "EveryThingButTheGirl",
+        "type": null
+       }
+      ]
+     }
+    }
+   ],
+   "releases": [
+    {
+     "id": "15d6c9cd-ca19-4478-84e4-b37c5488774f",
+     "title": "Missing",
+     "status": "Promotion",
+     "date": "1994",
+     "artist-credit": [
+      {
+       "name": "Everything But The Girl",
+       "artist": {
+        "id": "959cf5bf-ee29-4af6-a85a-0b480181d988"
+       }
+      }
+     ],
+     "release-group": {
+      "id": "2545ee73-9e50-3adc-955a-6aa10703fb6c",
+      "title": "Missing",
+      "primary-type": "Single"
+     }
+    },
+    {
+     "id": "44fede0a-5450-4695-982c-b11913641fe2",
+     "title": "Amplified Heart",
+     "status": "Official",
+     "date": "1994",
+     "artist-credit": [
+      {
+       "name": "Everything but the Girl",
+       "artist": {
+        "id": "959cf5bf-ee29-4af6-a85a-0b480181d988"
+       }
+      }
+     ],
+     "release-group": {
+      "id": "6a463239-2a01-34d1-abc3-82b09ee8be4e",
+      "title": "Amplified Heart",
+      "primary-type": "Album"
+     }
+    },
+    {
+     "id": "ec2aaa53-0269-45df-981a-f1d8e0c8aa45",
+     "title": "Interview and Tracks From Amplified Heart Plus a Ten Year Retrospective of Songs",
+     "status": "Promotion",
+     "date": "1994",
+     "artist-credit": [
+      {
+       "name": "Everything but the Girl",
+       "artist": {
+        "id": "959cf5bf-ee29-4af6-a85a-0b480181d988"
+       }
+      }
+     ],
+     "release-group": {
+      "id": "8b674146-cccd-35a7-8c8c-b97afd1bd31f",
+      "title": "Interview and Tracks From Amplified Heart Plus a Ten Year Retrospective of Songs",
+      "primary-type": "Album",
+      "secondary-types": [
+       "Compilation",
+       "Interview"
+      ]
+     }
+    },
+    {
+     "id": "d179e73f-85c8-4dea-87f1-3cbdd436d31d",
+     "title": "The Remix EP",
+     "status": "Official",
+     "date": "1994",
+     "artist-credit": [
+      {
+       "name": "Everything but the Girl",
+       "artist": {
+        "id": "959cf5bf-ee29-4af6-a85a-0b480181d988"
+       }
+      }
+     ],
+     "release-group": {
+      "id": "2545ee73-9e50-3adc-955a-6aa10703fb6c",
+      "title": "Missing",
+      "primary-type": "Single"
+     }
+    },
+    {
+     "id": "894aa835-9ec2-45c8-bab7-57913c1e1353",
+     "title": "The T.I.P. with Tommy Hilfiger",
+     "status": "Promotion",
+     "date": "1994",
+     "artist-credit": [
+      {
+       "name": "Various Artists",
+       "artist": {
+        "id": "89ad4ac3-39f7-470e-963a-56509c546377"
+       }
+      }
+     ],
+     "release-group": {
+      "id": "0bc6239c-3968-3819-b689-3f7c565fafe2",
+      "title": "The T.I.P. with Tommy Hilfiger",
+      "primary-type": "Album",
+      "secondary-types": [
+       "Compilation"
+      ]
+     }
+    },
+    {
+     "id": "5987c6db-fd13-4d2e-a92b-2d3be0a48e3f",
+     "title": "Amplified Heart",
+     "status": "Official",
+     "date": "1994",
+     "artist-credit": [
+      {
+       "name": "Everything but the Girl",
+       "artist": {
+        "id": "959cf5bf-ee29-4af6-a85a-0b480181d988"
+       }
+      }
+     ],
+     "release-group": {
+      "id": "6a463239-2a01-34d1-abc3-82b09ee8be4e",
+      "title": "Amplified Heart",
+      "primary-type": "Album"
+     }
+    },
+    {
+     "id": "d5dc0659-b127-40c1-b72a-86c82ef00d4a",
+     "title": "Missing: The Live EP",
+     "status": "Official",
+     "date": "1994-08-08",
+     "artist-credit": [
+      {
+       "name": "Everything but the Girl",
+       "artist": {
+        "id": "959cf5bf-ee29-4af6-a85a-0b480181d988"
+       }
+      }
+     ],
+     "release-group": {
+      "id": "f3517bd4-48b7-3192-bd71-dfab452fc719",
+      "title": "Missing: The Live EP",
+      "primary-type": "EP",
+      "secondary-types": [
+       "Live"
+      ]
+     }
+    },
+    {
+     "id": "bd7e0b25-e8db-45c6-949a-e36ed68411d7",
+     "title": "Warner Music Canada: September 1994 - Vol. 222",
+     "status": "Promotion",
+     "date": "1994-09",
+     "artist-credit": [
+      {
+       "name": "Various Artists",
+       "artist": {
+        "id": "89ad4ac3-39f7-470e-963a-56509c546377"
+       }
+      }
+     ],
+     "release-group": {
+      "id": "62b7afe5-2c0d-4610-bb65-6cb8e31a5631",
+      "title": "Warner Music Canada: September 1994 - Vol. 222",
+      "primary-type": "Album",
+      "secondary-types": [
+       "Compilation"
+      ]
+     }
+    },
+    {
+     "id": "f43de2af-c998-4cb3-b8aa-7bda82a93637",
+     "title": "Missing: The Full Remix EP",
+     "status": "Official",
+     "date": "1994-11-15",
+     "artist-credit": [
+      {
+       "name": "Everything but the Girl",
+       "artist": {
+        "id": "959cf5bf-ee29-4af6-a85a-0b480181d988"
+       }
+      }
+     ],
+     "release-group": {
+      "id": "2545ee73-9e50-3adc-955a-6aa10703fb6c",
+      "title": "Missing",
+      "primary-type": "Single"
+     }
+    },
+    {
+     "id": "21c2660f-0fd7-4860-814f-3b93c512e191",
+     "title": "Nachtwacht 2",
+     "status": "Official",
+     "date": "1995",
+     "artist-credit": [
+      {
+       "name": "Various Artists",
+       "artist": {
+        "id": "89ad4ac3-39f7-470e-963a-56509c546377"
+       }
+      }
+     ],
+     "release-group": {
+      "id": "d6d28182-e4b9-4494-bc0e-3e67e23adf8f",
+      "title": "Nachtwacht 2",
+      "primary-type": "Album",
+      "secondary-types": [
+       "Compilation"
+      ]
+     }
+    },
+    {
+     "id": "ca6f799e-9bb8-4730-a9f4-59b69118588f",
+     "title": "Absolute Gold",
+     "status": "Official",
+     "date": "1996",
+     "artist-credit": [
+      {
+       "name": "Various Artists",
+       "artist": {
+        "id": "89ad4ac3-39f7-470e-963a-56509c546377"
+       }
+      }
+     ],
+     "release-group": {
+      "id": "e93ed43f-4806-4b75-b9a7-405fff0dd7b1",
+      "title": "Absolute Gold",
+      "secondary-types": [
+       "Compilation"
+      ]
+     }
+    },
+    {
+     "id": "6b59f659-7dc6-468f-ab0f-e37dcad03fb8",
+     "title": "Pure Rock",
+     "status": "Official",
+     "date": "1996",
+     "artist-credit": [
+      {
+       "name": "Various Artists",
+       "artist": {
+        "id": "89ad4ac3-39f7-470e-963a-56509c546377"
+       }
+      }
+     ],
+     "release-group": {
+      "id": "fe1216b4-db6c-496f-a795-7fde1af4e18d",
+      "title": "Pure Rock",
+      "primary-type": "Album",
+      "secondary-types": [
+       "Compilation"
+      ]
+     }
+    },
+    {
+     "id": "cf3ac3b9-a6fb-490a-9ab0-358d398e70cf",
+     "title": "The Platinum Collection",
+     "status": "Official",
+     "date": "2006",
+     "artist-credit": [
+      {
+       "name": "Everything But The Girl",
+       "artist": {
+        "id": "959cf5bf-ee29-4af6-a85a-0b480181d988"
+       }
+      }
+     ],
+     "release-group": {
+      "id": "333d37d2-79e0-3c8f-a235-395659a8fc82",
+      "title": "The Platinum Collection",
+      "primary-type": "Album",
+      "secondary-types": [
+       "Compilation"
+      ]
+     }
+    },
+    {
+     "id": "346160b2-31c9-4bd3-b0e1-f63d3fa8947c",
+     "title": "The Platinum Collection",
+     "status": "Official",
+     "date": "2006",
+     "artist-credit": [
+      {
+       "name": "Everything but the Girl",
+       "artist": {
+        "id": "959cf5bf-ee29-4af6-a85a-0b480181d988"
+       }
+      }
+     ],
+     "release-group": {
+      "id": "333d37d2-79e0-3c8f-a235-395659a8fc82",
+      "title": "The Platinum Collection",
+      "primary-type": "Album",
+      "secondary-types": [
+       "Compilation"
+      ]
+     }
+    },
+    {
+     "id": "ed081ec3-4312-4e0e-b774-214142d690b9",
+     "title": "Mastermix Beach Party",
+     "status": "Promotion",
+     "date": "2007",
+     "artist-credit": [
+      {
+       "name": "Various Artists",
+       "artist": {
+        "id": "89ad4ac3-39f7-470e-963a-56509c546377"
+       }
+      }
+     ],
+     "release-group": {
+      "id": "0442b9ac-5666-4655-a1b3-c2b05b66762e",
+      "title": "Mastermix Beach Party",
+      "primary-type": "Album",
+      "secondary-types": [
+       "Remix"
+      ]
+     }
+    },
+    {
+     "id": "d661989d-e774-42a7-976f-a520372453fb",
+     "title": "MAX",
+     "status": "Official",
+     "artist-credit": [
+      {
+       "name": "Various Artists",
+       "artist": {
+        "id": "89ad4ac3-39f7-470e-963a-56509c546377"
+       }
+      }
+     ],
+     "release-group": {
+      "id": "9c3ed774-e8a1-4eb8-b9ed-610dda489e18",
+      "title": "MAX",
+      "primary-type": "Album"
+     }
+    }
+   ]
+  },
+  {
+   "id": "388e6291-cea7-49b4-9862-d3e8ab50232a",
+   "score": 97,
+   "title": "Missing (remix)",
+   "length": 235000,
+   "video": null,
+   "first-release-date": "2000",
+   "artist-credit": [
+    {
+     "name": "Everything but the Girl",
+     "artist": {
+      "id": "959cf5bf-ee29-4af6-a85a-0b480181d988",
+      "name": "Everything but the Girl",
+      "aliases": [
+       {
+        "name": "Everthing But The Girl",
+        "type": null
+       },
+       {
+        "name": "EBTG",
+        "type": null
+       },
+       {
+        "name": "Everything But the Girl",
+        "type": null
+       },
+       {
+        "name": "Eyerything But the Girl",
+        "type": null
+       },
+       {
+        "name": "EveryThingButTheGirl",
+        "type": null
+       }
+      ]
+     }
+    }
+   ],
+   "releases": [
+    {
+     "id": "2075948c-9aad-474f-90a4-f8b0a6930a8f",
+     "title": "Top Hits of the 90s, Edition 02",
+     "status": "Official",
+     "artist-credit": [
+      {
+       "name": "Various Artists",
+       "artist": {
+        "id": "89ad4ac3-39f7-470e-963a-56509c546377"
+       }
+      }
+     ],
+     "release-group": {
+      "id": "7a1a7f9b-7036-4fb0-8c30-6ca312ea473b",
+      "title": "Top Hits of the 90s, Edition 02",
+      "primary-type": "Album",
+      "secondary-types": [
+       "Compilation"
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "id": "71c7aaf4-19bf-449c-897e-893f525819e6",
+   "score": 95,
+   "title": "Missing (original version)",
+   "length": 230666,
+   "video": null,
+   "first-release-date": "1996",
+   "artist-credit": [
+    {
+     "name": "Everything but the Girl",
+     "artist": {
+      "id": "959cf5bf-ee29-4af6-a85a-0b480181d988",
+      "name": "Everything but the Girl",
+      "aliases": [
+       {
+        "name": "Everthing But The Girl",
+        "type": null
+       },
+       {
+        "name": "EBTG",
+        "type": null
+       },
+       {
+        "name": "Everything But the Girl",
+        "type": null
+       },
+       {
+        "name": "Eyerything But the Girl",
+        "type": null
+       },
+       {
+        "name": "EveryThingButTheGirl",
+        "type": null
+       }
+      ]
+     }
+    }
+   ],
+   "releases": [
+    {
+     "id": "0e0e8b52-e098-407d-881e-0c76146c0157",
+     "title": "Knuffelrock 5",
+     "status": "Official",
+     "date": "1996",
+     "artist-credit": [
+      {
+       "name": "Various Artists",
+       "artist": {
+        "id": "89ad4ac3-39f7-470e-963a-56509c546377"
+       }
+      }
+     ],
+     "release-group": {
+      "id": "a502a074-691c-4fcb-98ac-068f547aa29e",
+      "title": "Knuffelrock 5",
+      "primary-type": "Album",
+      "secondary-types": [
+       "Compilation"
+      ]
+     }
+    },
+    {
+     "id": "5ed8ae85-3faa-43e9-b189-388981d8bd96",
+     "title": "Knuffelrock 8",
+     "status": "Official",
+     "date": "1996",
+     "artist-credit": [
+      {
+       "name": "Various Artists",
+       "artist": {
+        "id": "89ad4ac3-39f7-470e-963a-56509c546377"
+       }
+      }
+     ],
+     "release-group": {
+      "id": "1175aea9-79f1-3b2f-a4e5-67586a882bac",
+      "title": "Knuffelrock 8",
+      "primary-type": "Album",
+      "secondary-types": [
+       "Compilation"
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "id": "7fe7bb7a-87ee-408c-9dce-6a1cbc179a26",
+   "score": 95,
+   "title": "Missing (2013 remaster)",
+   "length": 244666,
+   "video": null,
+   "first-release-date": "2019-08-16",
+   "artist-credit": [
+    {
+     "name": "Everything But the Girl",
+     "artist": {
+      "id": "959cf5bf-ee29-4af6-a85a-0b480181d988",
+      "name": "Everything but the Girl",
+      "aliases": [
+       {
+        "name": "Everthing But The Girl",
+        "type": null
+       },
+       {
+        "name": "EBTG",
+        "type": null
+       },
+       {
+        "name": "Everything But the Girl",
+        "type": null
+       },
+       {
+        "name": "Eyerything But the Girl",
+        "type": null
+       },
+       {
+        "name": "EveryThingButTheGirl",
+        "type": null
+       }
+      ]
+     }
+    }
+   ],
+   "releases": [
+    {
+     "id": "057bb24d-0789-4ab2-97dc-e95de7b28220",
+     "title": "Throwback: Chillout",
+     "status": "Official",
+     "date": "2019-08-16",
+     "artist-credit": [
+      {
+       "name": "Various Artists",
+       "artist": {
+        "id": "89ad4ac3-39f7-470e-963a-56509c546377"
+       }
+      }
+     ],
+     "release-group": {
+      "id": "554f0f6a-9389-41dc-b44a-e97ac98c0cd5",
+      "title": "Throwback: Chillout",
+      "primary-type": "Album",
+      "secondary-types": [
+       "Compilation",
+       "DJ-mix"
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "id": "38ec39a8-d20b-4977-9e6f-f1265b1a2eab",
+   "score": 95,
+   "title": "Missing (remix edit)",
+   "length": 253906,
+   "video": null,
+   "artist-credit": [
+    {
+     "name": "Everything but the Girl",
+     "artist": {
+      "id": "959cf5bf-ee29-4af6-a85a-0b480181d988",
+      "name": "Everything but the Girl",
+      "aliases": [
+       {
+        "name": "Everthing But The Girl",
+        "type": null
+       },
+       {
+        "name": "EBTG",
+        "type": null
+       },
+       {
+        "name": "Everything But the Girl",
+        "type": null
+       },
+       {
+        "name": "Eyerything But the Girl",
+        "type": null
+       },
+       {
+        "name": "EveryThingButTheGirl",
+        "type": null
+       }
+      ]
+     }
+    }
+   ],
+   "releases": [
+    {
+     "id": "827aa97f-44e4-43b4-bebc-e3a8e2204ed8",
+     "title": "Mobile Beat #18",
+     "status": "Official",
+     "artist-credit": [
+      {
+       "name": "Various Artists",
+       "artist": {
+        "id": "89ad4ac3-39f7-470e-963a-56509c546377"
+       }
+      }
+     ],
+     "release-group": {
+      "id": "dd0080c9-abdf-3986-8aef-a8211e79db9d",
+      "title": "Mobile Beat #18",
+      "primary-type": "Album",
+      "secondary-types": [
+       "Compilation"
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "id": "a6772c0b-09d6-4c80-9c61-31277c67acf7",
+   "score": 95,
+   "title": "Missing (remix edit)",
+   "length": 253000,
+   "video": null,
+   "artist-credit": [
+    {
+     "name": "Everything but the Girl",
+     "artist": {
+      "id": "959cf5bf-ee29-4af6-a85a-0b480181d988",
+      "name": "Everything but the Girl",
+      "aliases": [
+       {
+        "name": "Everthing But The Girl",
+        "type": null
+       },
+       {
+        "name": "EBTG",
+        "type": null
+       },
+       {
+        "name": "Everything But the Girl",
+        "type": null
+       },
+       {
+        "name": "Eyerything But the Girl",
+        "type": null
+       },
+       {
+        "name": "EveryThingButTheGirl",
+        "type": null
+       }
+      ]
+     }
+    }
+   ],
+   "releases": [
+    {
+     "id": "1737047e-de6e-45fb-9bae-25bf303a567a",
+     "title": "TM Century: GoldDisc 275",
+     "status": "Official",
+     "date": "",
+     "artist-credit": [
+      {
+       "name": "Various Artists",
+       "artist": {
+        "id": "89ad4ac3-39f7-470e-963a-56509c546377"
+       }
+      }
+     ],
+     "release-group": {
+      "id": "757de556-49f1-4a61-b6d5-2f5c29e2548b",
+      "title": "TM Century: GoldDisc 275",
+      "primary-type": "Album",
+      "secondary-types": [
+       "Compilation"
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "id": "a7438e56-089a-4df1-a406-badddbb45f5f",
+   "score": 95,
+   "title": "Missing (2013 Remaster)",
+   "length": 247000,
+   "video": null,
+   "first-release-date": "2019-08-16",
+   "artist-credit": [
+    {
+     "name": "Everything but the Girl",
+     "artist": {
+      "id": "959cf5bf-ee29-4af6-a85a-0b480181d988",
+      "name": "Everything but the Girl",
+      "aliases": [
+       {
+        "name": "Everthing But The Girl",
+        "type": null
+       },
+       {
+        "name": "EBTG",
+        "type": null
+       },
+       {
+        "name": "Everything But the Girl",
+        "type": null
+       },
+       {
+        "name": "Eyerything But the Girl",
+        "type": null
+       },
+       {
+        "name": "EveryThingButTheGirl",
+        "type": null
+       }
+      ]
+     }
+    }
+   ],
+   "releases": [
+    {
+     "id": "6fd90e19-5a2f-4d18-b94f-9c2e4b45aca4",
+     "title": "Throwback: Chillout",
+     "status": "Official",
+     "date": "2019-08-16",
+     "artist-credit": [
+      {
+       "name": "Various Artists",
+       "artist": {
+        "id": "89ad4ac3-39f7-470e-963a-56509c546377"
+       }
+      }
+     ],
+     "release-group": {
+      "id": "554f0f6a-9389-41dc-b44a-e97ac98c0cd5",
+      "title": "Throwback: Chillout",
+      "primary-type": "Album",
+      "secondary-types": [
+       "Compilation",
+       "DJ-mix"
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "id": "9e54e32f-1032-4226-aecc-5e7c6919227b",
+   "score": 95,
+   "title": "Missing (Lite mix)",
+   "length": 245000,
+   "video": null,
+   "first-release-date": "1994-11-15",
+   "artist-credit": [
+    {
+     "name": "Everything but the Girl",
+     "artist": {
+      "id": "959cf5bf-ee29-4af6-a85a-0b480181d988",
+      "name": "Everything but the Girl",
+      "aliases": [
+       {
+        "name": "Everthing But The Girl",
+        "type": null
+       },
+       {
+        "name": "EBTG",
+        "type": null
+       },
+       {
+        "name": "Everything But the Girl",
+        "type": null
+       },
+       {
+        "name": "Eyerything But the Girl",
+        "type": null
+       },
+       {
+        "name": "EveryThingButTheGirl",
+        "type": null
+       }
+      ]
+     }
+    }
+   ],
+   "releases": [
+    {
+     "id": "15d6c9cd-ca19-4478-84e4-b37c5488774f",
+     "title": "Missing",
+     "status": "Promotion",
+     "date": "1994",
+     "artist-credit": [
+      {
+       "name": "Everything But The Girl",
+       "artist": {
+        "id": "959cf5bf-ee29-4af6-a85a-0b480181d988"
+       }
+      }
+     ],
+     "release-group": {
+      "id": "2545ee73-9e50-3adc-955a-6aa10703fb6c",
+      "title": "Missing",
+      "primary-type": "Single"
+     }
+    },
+    {
+     "id": "b2f10564-d254-464c-9877-416dbad7f7bf",
+     "title": "Missing: The Bootleg Mixes!",
+     "status": "Official",
+     "date": "1994",
+     "artist-credit": [
+      {
+       "name": "Everything but the Girl",
+       "artist": {
+        "id": "959cf5bf-ee29-4af6-a85a-0b480181d988"
+       }
+      }
+     ],
+     "release-group": {
+      "id": "b83134db-3263-3edb-8724-3bcc00b82eaa",
+      "title": "Missing: The Bootleg Mixes!",
+      "primary-type": "EP",
+      "secondary-types": [
+       "Remix"
+      ]
+     }
+    },
+    {
+     "id": "f43de2af-c998-4cb3-b8aa-7bda82a93637",
+     "title": "Missing: The Full Remix EP",
+     "status": "Official",
+     "date": "1994-11-15",
+     "artist-credit": [
+      {
+       "name": "Everything but the Girl",
+       "artist": {
+        "id": "959cf5bf-ee29-4af6-a85a-0b480181d988"
+       }
+      }
+     ],
+     "release-group": {
+      "id": "2545ee73-9e50-3adc-955a-6aa10703fb6c",
+      "title": "Missing",
+      "primary-type": "Single"
+     }
+    },
+    {
+     "id": "733f5c25-5edc-405e-9c5e-a72345f11c3e",
+     "title": "Missing (The Full Remix EP)",
+     "status": "Official",
+     "date": "2017-08-31",
+     "artist-credit": [
+      {
+       "name": "Everything but the Girl",
+       "artist": {
+        "id": "959cf5bf-ee29-4af6-a85a-0b480181d988"
+       }
+      }
+     ],
+     "release-group": {
+      "id": "2545ee73-9e50-3adc-955a-6aa10703fb6c",
+      "title": "Missing",
+      "primary-type": "Single"
+     }
+    }
+   ]
+  },
+  {
+   "id": "6a1b1e65-78cf-4186-8144-d25215323173",
+   "score": 93,
+   "title": "Missing (Todd Terry remix)",
+   "length": 249000,
+   "video": null,
+   "first-release-date": "2016-06-24",
+   "artist-credit": [
+    {
+     "name": "Everything but the Girl",
+     "artist": {
+      "id": "959cf5bf-ee29-4af6-a85a-0b480181d988",
+      "name": "Everything but the Girl",
+      "aliases": [
+       {
+        "name": "Everthing But The Girl",
+        "type": null
+       },
+       {
+        "name": "EBTG",
+        "type": null
+       },
+       {
+        "name": "Everything But the Girl",
+        "type": null
+       },
+       {
+        "name": "Eyerything But the Girl",
+        "type": null
+       },
+       {
+        "name": "EveryThingButTheGirl",
+        "type": null
+       }
+      ]
+     }
+    }
+   ],
+   "releases": [
+    {
+     "id": "4b4c38fd-ced3-4bce-ac54-d11e2f1443b6",
+     "title": "Defected presents House Masters: Todd Terry",
+     "status": "Official",
+     "date": "2016-06-24",
+     "artist-credit": [
+      {
+       "name": "Todd Terry",
+       "artist": {
+        "id": "625e3105-172c-4425-ac57-069887fd401e"
+       }
+      }
+     ],
+     "release-group": {
+      "id": "3208ff7c-dce1-4433-b894-6fb751fc449a",
+      "title": "House Masters: Todd Terry",
+      "primary-type": "Album",
+      "secondary-types": [
+       "Compilation"
+      ]
+     }
+    },
+    {
+     "id": "09dd71ab-228c-4937-ad5f-135b25c0369f",
+     "title": "House Masters: Todd Terry",
+     "date": "2016-06-24",
+     "artist-credit": [
+      {
+       "name": "Todd Terry",
+       "artist": {
+        "id": "625e3105-172c-4425-ac57-069887fd401e"
+       }
+      }
+     ],
+     "release-group": {
+      "id": "3208ff7c-dce1-4433-b894-6fb751fc449a",
+      "title": "House Masters: Todd Terry",
+      "primary-type": "Album",
+      "secondary-types": [
+       "Compilation"
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "id": "2e8f6667-b7c6-4d95-b10c-9f2b3167e9d5",
+   "score": 93,
+   "title": "Missing (Todd Terry remix)",
+   "length": 233000,
+   "video": null,
+   "first-release-date": "2013",
+   "artist-credit": [
+    {
+     "name": "Everything but the Girl",
+     "artist": {
+      "id": "959cf5bf-ee29-4af6-a85a-0b480181d988",
+      "name": "Everything but the Girl",
+      "aliases": [
+       {
+        "name": "Everthing But The Girl",
+        "type": null
+       },
+       {
+        "name": "EBTG",
+        "type": null
+       },
+       {
+        "name": "Everything But the Girl",
+        "type": null
+       },
+       {
+        "name": "Eyerything But the Girl",
+        "type": null
+       },
+       {
+        "name": "EveryThingButTheGirl",
+        "type": null
+       }
+      ]
+     }
+    }
+   ],
+   "releases": [
+    {
+     "id": "24d0b118-9575-4d94-a12f-bde46ae79349",
+     "title": "Never Forget the 90s #2",
+     "status": "Official",
+     "date": "2013",
+     "artist-credit": [
+      {
+       "name": "Various Artists",
+       "artist": {
+        "id": "89ad4ac3-39f7-470e-963a-56509c546377"
+       }
+      }
+     ],
+     "release-group": {
+      "id": "7f8498ff-fddc-4a2c-ba63-cc71fea9c5c5",
+      "title": "Never Forget the 90s #2",
+      "primary-type": "Album",
+      "secondary-types": [
+       "Compilation"
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "id": "cdc56645-faa2-4d4b-8144-ea9883879a91",
+   "score": 93,
+   "title": "Missing (Todd Terry remix)",
+   "length": 235000,
+   "video": null,
+   "first-release-date": "2007",
+   "artist-credit": [
+    {
+     "name": "Everything but the Girl",
+     "artist": {
+      "id": "959cf5bf-ee29-4af6-a85a-0b480181d988",
+      "name": "Everything but the Girl",
+      "aliases": [
+       {
+        "name": "Everthing But The Girl",
+        "type": null
+       },
+       {
+        "name": "EBTG",
+        "type": null
+       },
+       {
+        "name": "Everything But the Girl",
+        "type": null
+       },
+       {
+        "name": "Eyerything But the Girl",
+        "type": null
+       },
+       {
+        "name": "EveryThingButTheGirl",
+        "type": null
+       }
+      ]
+     }
+    }
+   ],
+   "releases": [
+    {
+     "id": "282ee46a-afbf-4b70-a4e4-ee4b3eb4be43",
+     "title": "Tilbake Til 90\u2010Tallet",
+     "status": "Official",
+     "date": "2007",
+     "artist-credit": [
+      {
+       "name": "Various Artists",
+       "artist": {
+        "id": "89ad4ac3-39f7-470e-963a-56509c546377"
+       }
+      }
+     ],
+     "release-group": {
+      "id": "4d2cac28-e2ce-4572-a259-e593dc5db090",
+      "title": "Tilbake Til 90\u2010Tallet",
+      "primary-type": "Album",
+      "secondary-types": [
+       "Compilation"
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "id": "32389ad9-b541-4e50-95d0-1b1712c39237",
+   "score": 93,
+   "title": "Missing (Todd Terry remix)",
+   "length": 219840,
+   "video": null,
+   "first-release-date": "1998-09-02",
+   "artist-credit": [
+    {
+     "name": "Everything but the Girl",
+     "artist": {
+      "id": "959cf5bf-ee29-4af6-a85a-0b480181d988",
+      "name": "Everything but the Girl",
+      "aliases": [
+       {
+        "name": "Everthing But The Girl",
+        "type": null
+       },
+       {
+        "name": "EBTG",
+        "type": null
+       },
+       {
+        "name": "Everything But the Girl",
+        "type": null
+       },
+       {
+        "name": "Eyerything But the Girl",
+        "type": null
+       },
+       {
+        "name": "EveryThingButTheGirl",
+        "type": null
+       }
+      ]
+     }
+    }
+   ],
+   "releases": [
+    {
+     "id": "0f4d44e1-c63e-4a94-a56b-8dd645e90cb7",
+     "title": "Club Mix: The 90\u2019s",
+     "status": "Official",
+     "date": "1998-09-02",
+     "artist-credit": [
+      {
+       "name": "Various Artists",
+       "artist": {
+        "id": "89ad4ac3-39f7-470e-963a-56509c546377"
+       }
+      }
+     ],
+     "release-group": {
+      "id": "8dec9408-27cb-37ee-87a7-35c5c1becbce",
+      "title": "Club Mix: The 90\u2019s",
+      "primary-type": "Album",
+      "secondary-types": [
+       "Compilation"
+      ]
+     }
+    },
+    {
+     "id": "b7ae2995-3f1c-472a-b05f-b5f40685ddee",
+     "title": "McMusic DanceBox 90's",
+     "status": "Official",
+     "date": "2001",
+     "artist-credit": [
+      {
+       "name": "Various Artists",
+       "artist": {
+        "id": "89ad4ac3-39f7-470e-963a-56509c546377"
+       }
+      }
+     ],
+     "release-group": {
+      "id": "722842a3-cac3-4ea3-adf7-b471144114c4",
+      "title": "McMusic DanceBox 90's",
+      "primary-type": "Album",
+      "secondary-types": [
+       "Compilation",
+       "DJ-mix"
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "id": "1d72d73d-49f4-4389-91b2-e042e1842502",
+   "score": 93,
+   "title": "Missing (Todd Terry mix)",
+   "length": 247053,
+   "video": null,
+   "first-release-date": "2007-11-12",
+   "artist-credit": [
+    {
+     "name": "Everything but the Girl",
+     "artist": {
+      "id": "959cf5bf-ee29-4af6-a85a-0b480181d988",
+      "name": "Everything but the Girl",
+      "aliases": [
+       {
+        "name": "Everthing But The Girl",
+        "type": null
+       },
+       {
+        "name": "EBTG",
+        "type": null
+       },
+       {
+        "name": "Everything But the Girl",
+        "type": null
+       },
+       {
+        "name": "Eyerything But the Girl",
+        "type": null
+       },
+       {
+        "name": "EveryThingButTheGirl",
+        "type": null
+       }
+      ]
+     }
+    }
+   ],
+   "releases": [
+    {
+     "id": "3ce91fcf-9383-4455-918a-23a604f7077a",
+     "title": "Never Forget: The Ultimate 90s Collection",
+     "status": "Official",
+     "date": "2007-11-12",
+     "artist-credit": [
+      {
+       "name": "Various Artists",
+       "artist": {
+        "id": "89ad4ac3-39f7-470e-963a-56509c546377"
+       }
+      }
+     ],
+     "release-group": {
+      "id": "6755aeb4-444e-33bf-97f8-0e2a3d370aa5",
+      "title": "Never Forget: The Ultimate 90s Collection",
+      "primary-type": "Album",
+      "secondary-types": [
+       "Compilation"
+      ]
+     }
+    },
+    {
+     "id": "ea6505b4-2558-462b-a18f-415501fa398d",
+     "title": "Dance Party Playlist",
+     "status": "Official",
+     "date": "2009",
+     "artist-credit": [
+      {
+       "name": "Various Artists",
+       "artist": {
+        "id": "89ad4ac3-39f7-470e-963a-56509c546377"
+       }
+      }
+     ],
+     "release-group": {
+      "id": "ca1097ae-97e5-4412-b0d7-48f61a986926",
+      "title": "Dance Party Playlist",
+      "primary-type": "Album",
+      "secondary-types": [
+       "Compilation"
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "id": "684f3ad9-8d5d-4abf-bc40-1b024ef2c055",
+   "score": 93,
+   "title": "Missing (K-Not mix)",
+   "length": 237090,
+   "video": null,
+   "first-release-date": "2009-10-09",
+   "artist-credit": [
+    {
+     "name": "Everything but the Girl",
+     "artist": {
+      "id": "959cf5bf-ee29-4af6-a85a-0b480181d988",
+      "name": "Everything but the Girl",
+      "aliases": [
+       {
+        "name": "Everthing But The Girl",
+        "type": null
+       },
+       {
+        "name": "EBTG",
+        "type": null
+       },
+       {
+        "name": "Everything But the Girl",
+        "type": null
+       },
+       {
+        "name": "Eyerything But the Girl",
+        "type": null
+       },
+       {
+        "name": "EveryThingButTheGirl",
+        "type": null
+       }
+      ]
+     }
+    }
+   ],
+   "releases": [
+    {
+     "id": "08778f19-1ae1-424f-bee7-37f05b8e3a2f",
+     "title": "Sinfinity",
+     "status": "Official",
+     "date": "2009-10-09",
+     "artist-credit": [
+      {
+       "name": "K-not",
+       "artist": {
+        "id": "849c7adb-e2c5-4dc9-bb2d-3f7592e69958"
+       }
+      }
+     ],
+     "release-group": {
+      "id": "e1a9f3b2-a00a-4581-8b8c-7a8d30bbe154",
+      "title": "Sinfinity",
+      "primary-type": "Album"
+     }
+    }
+   ]
+  },
+  {
+   "id": "6ae7c288-f38f-4539-9b56-8e6f000ead24",
+   "score": 93,
+   "title": "Missing (Todd Terry remix)",
+   "length": 249570,
+   "video": null,
+   "first-release-date": "2015",
+   "artist-credit": [
+    {
+     "name": "Everything but the Girl",
+     "artist": {
+      "id": "959cf5bf-ee29-4af6-a85a-0b480181d988",
+      "name": "Everything but the Girl",
+      "aliases": [
+       {
+        "name": "Everthing But The Girl",
+        "type": null
+       },
+       {
+        "name": "EBTG",
+        "type": null
+       },
+       {
+        "name": "Everything But the Girl",
+        "type": null
+       },
+       {
+        "name": "Eyerything But the Girl",
+        "type": null
+       },
+       {
+        "name": "EveryThingButTheGirl",
+        "type": null
+       }
+      ]
+     }
+    }
+   ],
+   "releases": [
+    {
+     "id": "52315cc9-69f1-42fb-97bc-650a4780d5ff",
+     "title": "\u041e\u0442\u043b\u0438\u0447\u043d\u044b\u0435 \u043f\u0435\u0441\u043d\u0438 \u0420\u0430\u0434\u0438\u043e 7 \u043d\u0430 \u0441\u0435\u043c\u0438 \u0445\u043e\u043b\u043c\u0430\u0445 (Vol. 1)",
+     "status": "Official",
+     "date": "2015",
+     "artist-credit": [
+      {
+       "name": "Various Artists",
+       "artist": {
+        "id": "89ad4ac3-39f7-470e-963a-56509c546377"
+       }
+      }
+     ],
+     "release-group": {
+      "id": "7b8f4f1c-998a-46b9-931c-1b0a0be342eb",
+      "title": "\u041e\u0442\u043b\u0438\u0447\u043d\u044b\u0435 \u043f\u0435\u0441\u043d\u0438 \u0420\u0430\u0434\u0438\u043e 7 \u043d\u0430 \u0441\u0435\u043c\u0438 \u0445\u043e\u043b\u043c\u0430\u0445 (Vol. 1)",
+      "primary-type": "Album",
+      "secondary-types": [
+       "Compilation"
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "id": "6ef563d7-c8b9-4455-8072-589fb962f6ba",
+   "score": 93,
+   "title": "Missing (Todd Terry remix)",
+   "length": 249867,
+   "video": null,
+   "first-release-date": "2015-12-11",
+   "artist-credit": [
+    {
+     "name": "Everything but the Girl",
+     "artist": {
+      "id": "959cf5bf-ee29-4af6-a85a-0b480181d988",
+      "name": "Everything but the Girl",
+      "aliases": [
+       {
+        "name": "Everthing But The Girl",
+        "type": null
+       },
+       {
+        "name": "EBTG",
+        "type": null
+       },
+       {
+        "name": "Everything But the Girl",
+        "type": null
+       },
+       {
+        "name": "Eyerything But the Girl",
+        "type": null
+       },
+       {
+        "name": "EveryThingButTheGirl",
+        "type": null
+       }
+      ]
+     }
+    }
+   ],
+   "releases": [
+    {
+     "id": "9000822b-86a7-4854-aeb3-126f59a269fb",
+     "title": "Running Songs: The Collection",
+     "status": "Official",
+     "date": "2015-12-11",
+     "artist-credit": [
+      {
+       "name": "Various Artists",
+       "artist": {
+        "id": "89ad4ac3-39f7-470e-963a-56509c546377"
+       }
+      }
+     ],
+     "release-group": {
+      "id": "4ef8352b-b8ea-45af-a50e-1435e179f8a9",
+      "title": "Running Songs: The Collection",
+      "primary-type": "Album",
+      "secondary-types": [
+       "Compilation"
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "id": "d6e4ff2f-0496-4f10-88a5-29565d162f94",
+   "score": 93,
+   "title": "missing (la pumpkin remix)",
+   "length": 235000,
+   "video": null,
+   "first-release-date": "2023-01-01",
+   "artist-credit": [
+    {
+     "name": "Everything but the Girl",
+     "artist": {
+      "id": "959cf5bf-ee29-4af6-a85a-0b480181d988",
+      "name": "Everything but the Girl",
+      "aliases": [
+       {
+        "name": "Everthing But The Girl",
+        "type": null
+       },
+       {
+        "name": "EBTG",
+        "type": null
+       },
+       {
+        "name": "Everything But the Girl",
+        "type": null
+       },
+       {
+        "name": "Eyerything But the Girl",
+        "type": null
+       },
+       {
+        "name": "EveryThingButTheGirl",
+        "type": null
+       }
+      ]
+     }
+    }
+   ],
+   "releases": [
+    {
+     "id": "a76f0d95-5230-42af-b713-8f14e0bb70a5",
+     "title": "with spirit and spite",
+     "status": "Official",
+     "date": "2023-01-01",
+     "artist-credit": [
+      {
+       "name": "la pumpkin",
+       "artist": {
+        "id": "50fdaedc-b5d6-4157-bcab-f7e722480590"
+       }
+      }
+     ],
+     "release-group": {
+      "id": "000f4f35-62a4-4945-8916-f66c011adf4c",
+      "title": "with spirit and spite",
+      "primary-type": "Album",
+      "secondary-types": [
+       "Compilation"
+      ]
+     }
+    },
+    {
+     "id": "03e6d980-3168-4045-b4fc-4d8a9c9c8e20",
+     "title": "with spirit and spite",
+     "status": "Official",
+     "date": "2023-01-01",
+     "artist-credit": [
+      {
+       "name": "la pumpkin",
+       "artist": {
+        "id": "50fdaedc-b5d6-4157-bcab-f7e722480590"
+       }
+      }
+     ],
+     "release-group": {
+      "id": "000f4f35-62a4-4945-8916-f66c011adf4c",
+      "title": "with spirit and spite",
+      "primary-type": "Album",
+      "secondary-types": [
+       "Compilation"
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "id": "32187159-a11c-4e4e-ba23-cb50cace6526",
+   "score": 93,
+   "title": "Missing (Todd Terry remix)",
+   "length": 233000,
+   "video": null,
+   "first-release-date": "2011",
+   "artist-credit": [
+    {
+     "name": "Everything but the Girl",
+     "artist": {
+      "id": "959cf5bf-ee29-4af6-a85a-0b480181d988",
+      "name": "Everything but the Girl",
+      "aliases": [
+       {
+        "name": "Everthing But The Girl",
+        "type": null
+       },
+       {
+        "name": "EBTG",
+        "type": null
+       },
+       {
+        "name": "Everything But the Girl",
+        "type": null
+       },
+       {
+        "name": "Eyerything But the Girl",
+        "type": null
+       },
+       {
+        "name": "EveryThingButTheGirl",
+        "type": null
+       }
+      ]
+     }
+    }
+   ],
+   "releases": [
+    {
+     "id": "53f4326a-daec-40db-97d7-801393c37e48",
+     "title": "Sound of Copenhagen Vol. 7",
+     "status": "Official",
+     "date": "2011",
+     "artist-credit": [
+      {
+       "name": "Various Artists",
+       "artist": {
+        "id": "89ad4ac3-39f7-470e-963a-56509c546377"
+       }
+      }
+     ],
+     "release-group": {
+      "id": "bdaeac14-bc2f-406c-b46c-b35f5297913a",
+      "title": "Sound of Copenhagen Vol. 7",
+      "primary-type": "Album",
+      "secondary-types": [
+       "Compilation"
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "id": "5140299b-8cec-4b97-a8dd-dc717b4461e2",
+   "score": 93,
+   "title": "Missing (Todd Terry remix)",
+   "length": 235000,
+   "video": null,
+   "first-release-date": "1999-11-22",
+   "artist-credit": [
+    {
+     "name": "Everything but the Girl",
+     "artist": {
+      "id": "959cf5bf-ee29-4af6-a85a-0b480181d988",
+      "name": "Everything but the Girl",
+      "aliases": [
+       {
+        "name": "Everthing But The Girl",
+        "type": null
+       },
+       {
+        "name": "EBTG",
+        "type": null
+       },
+       {
+        "name": "Everything But the Girl",
+        "type": null
+       },
+       {
+        "name": "Eyerything But the Girl",
+        "type": null
+       },
+       {
+        "name": "EveryThingButTheGirl",
+        "type": null
+       }
+      ]
+     }
+    }
+   ],
+   "releases": [
+    {
+     "id": "cb25be92-506f-4070-bf95-41deca75aae7",
+     "title": "Very Best of the 90's - The Ultimate 90's Album",
+     "status": "Official",
+     "date": "1999-11-22",
+     "artist-credit": [
+      {
+       "name": "Various Artists",
+       "artist": {
+        "id": "89ad4ac3-39f7-470e-963a-56509c546377"
+       }
+      }
+     ],
+     "release-group": {
+      "id": "b60ab319-ad8a-432f-9d0b-ca194ecf1386",
+      "title": "Very Best of the 90's - The Ultimate 90's Album",
+      "primary-type": "Album",
+      "secondary-types": [
+       "Compilation"
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "id": "099847ae-671b-4d15-8b60-1100b6eb5857",
+   "score": 92,
+   "title": "Missing (Todd Terry club mix)",
+   "length": 226346,
+   "disambiguation": "part of \"Ultra.Club Classics 90s\" Dj-mix",
+   "video": null,
+   "first-release-date": "2003",
+   "artist-credit": [
+    {
+     "name": "Everything but the Girl",
+     "artist": {
+      "id": "959cf5bf-ee29-4af6-a85a-0b480181d988",
+      "name": "Everything but the Girl",
+      "aliases": [
+       {
+        "name": "Everthing But The Girl",
+        "type": null
+       },
+       {
+        "name": "EBTG",
+        "type": null
+       },
+       {
+        "name": "Everything But the Girl",
+        "type": null
+       },
+       {
+        "name": "Eyerything But the Girl",
+        "type": null
+       },
+       {
+        "name": "EveryThingButTheGirl",
+        "type": null
+       }
+      ]
+     }
+    }
+   ],
+   "releases": [
+    {
+     "id": "1b28551b-e41e-4fd6-b2ca-9e1b76f69d7e",
+     "title": "Ultra.Club Classics 90s",
+     "status": "Official",
+     "date": "2003",
+     "artist-credit": [
+      {
+       "name": "Various Artists",
+       "artist": {
+        "id": "89ad4ac3-39f7-470e-963a-56509c546377"
+       }
+      }
+     ],
+     "release-group": {
+      "id": "ba1ddf5a-5a12-36e8-b714-fecafec817e3",
+      "title": "Ultra.Club Classics 90s",
+      "primary-type": "Album",
+      "secondary-types": [
+       "Compilation",
+       "DJ-mix"
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "id": "4bed0eec-2910-426d-90b0-003da38cbc6d",
+   "score": 92,
+   "title": "Missing (Todd Terry club mix)",
+   "length": 272186,
+   "video": null,
+   "first-release-date": "2006",
+   "artist-credit": [
+    {
+     "name": "Everything but the Girl",
+     "artist": {
+      "id": "959cf5bf-ee29-4af6-a85a-0b480181d988",
+      "name": "Everything but the Girl",
+      "aliases": [
+       {
+        "name": "Everthing But The Girl",
+        "type": null
+       },
+       {
+        "name": "EBTG",
+        "type": null
+       },
+       {
+        "name": "Everything But the Girl",
+        "type": null
+       },
+       {
+        "name": "Eyerything But the Girl",
+        "type": null
+       },
+       {
+        "name": "EveryThingButTheGirl",
+        "type": null
+       }
+      ]
+     }
+    }
+   ],
+   "releases": [
+    {
+     "id": "1be76053-b5c1-4245-86bc-baf9f434625d",
+     "title": "Wild Gold, Volume 4",
+     "status": "Official",
+     "date": "2006",
+     "artist-credit": [
+      {
+       "name": "Various Artists",
+       "artist": {
+        "id": "89ad4ac3-39f7-470e-963a-56509c546377"
+       }
+      }
+     ],
+     "release-group": {
+      "id": "7adba3e6-f688-3d18-be72-5ddcd0360ec4",
+      "title": "Wild Gold, Volume 4",
+      "primary-type": "Album",
+      "secondary-types": [
+       "Compilation"
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "id": "e26ebdce-c544-4cdd-9f83-4f236b860b70",
+   "score": 92,
+   "title": "Missing (Todd Terry club mix)",
+   "length": 225000,
+   "video": null,
+   "first-release-date": "2001-12-03",
+   "artist-credit": [
+    {
+     "name": "Everything but the Girl",
+     "artist": {
+      "id": "959cf5bf-ee29-4af6-a85a-0b480181d988",
+      "name": "Everything but the Girl",
+      "aliases": [
+       {
+        "name": "Everthing But The Girl",
+        "type": null
+       },
+       {
+        "name": "EBTG",
+        "type": null
+       },
+       {
+        "name": "Everything But the Girl",
+        "type": null
+       },
+       {
+        "name": "Eyerything But the Girl",
+        "type": null
+       },
+       {
+        "name": "EveryThingButTheGirl",
+        "type": null
+       }
+      ]
+     }
+    }
+   ],
+   "releases": [
+    {
+     "id": "82ed8a8d-33c0-4db6-8e54-1c9cbf81626b",
+     "title": "The Classic Chillout Album",
+     "status": "Official",
+     "date": "2001",
+     "artist-credit": [
+      {
+       "name": "Various Artists",
+       "artist": {
+        "id": "89ad4ac3-39f7-470e-963a-56509c546377"
+       }
+      }
+     ],
+     "release-group": {
+      "id": "e606ca7a-4747-3ea9-9df9-3e815ca96d2f",
+      "title": "The Classic Chillout Album: A Collection of Classics for a Modern World",
+      "primary-type": "Album",
+      "secondary-types": [
+       "Compilation"
+      ]
+     }
+    },
+    {
+     "id": "124ad797-ef5f-44ac-98d9-0196a4da1c45",
+     "title": "Open Space: The Classic Chillout Album",
+     "status": "Official",
+     "date": "2001-12-03",
+     "artist-credit": [
+      {
+       "name": "Various Artists",
+       "artist": {
+        "id": "89ad4ac3-39f7-470e-963a-56509c546377"
+       }
+      }
+     ],
+     "release-group": {
+      "id": "e606ca7a-4747-3ea9-9df9-3e815ca96d2f",
+      "title": "The Classic Chillout Album: A Collection of Classics for a Modern World",
+      "primary-type": "Album",
+      "secondary-types": [
+       "Compilation"
+      ]
+     }
+    }
+   ]
+  }
+ ]
+}

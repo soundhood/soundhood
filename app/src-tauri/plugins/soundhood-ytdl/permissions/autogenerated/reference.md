@@ -11,8 +11,12 @@ Soundhood's on-device downloader: start/cancel a yt-dlp download, read/update th
 - `allow-netcheck`
 - `allow-proton-status`
 - `allow-proton-login`
-- `allow-proton-sync`
+- `allow-proton-check`
+- `allow-proton-check-stop`
 - `allow-proton-logout`
+- `allow-playback`
+- `allow-pick-folder`
+- `allow-leave-app`
 - `allow-register-listener`
 - `allow-remove-listener`
 
@@ -80,6 +84,32 @@ Denies the download command without any pre-configured scope.
 <tr>
 <td>
 
+`soundhood-ytdl:allow-leave-app`
+
+</td>
+<td>
+
+Enables the leave_app command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`soundhood-ytdl:deny-leave-app`
+
+</td>
+<td>
+
+Denies the leave_app command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
 `soundhood-ytdl:allow-netcheck`
 
 </td>
@@ -99,6 +129,110 @@ Enables the netcheck command without any pre-configured scope.
 <td>
 
 Denies the netcheck command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`soundhood-ytdl:allow-pick-folder`
+
+</td>
+<td>
+
+Enables the pick_folder command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`soundhood-ytdl:deny-pick-folder`
+
+</td>
+<td>
+
+Denies the pick_folder command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`soundhood-ytdl:allow-playback`
+
+</td>
+<td>
+
+Enables the playback command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`soundhood-ytdl:deny-playback`
+
+</td>
+<td>
+
+Denies the playback command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`soundhood-ytdl:allow-proton-check`
+
+</td>
+<td>
+
+Enables the proton_check command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`soundhood-ytdl:deny-proton-check`
+
+</td>
+<td>
+
+Denies the proton_check command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`soundhood-ytdl:allow-proton-check-stop`
+
+</td>
+<td>
+
+Enables the proton_check_stop command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`soundhood-ytdl:deny-proton-check-stop`
+
+</td>
+<td>
+
+Denies the proton_check_stop command without any pre-configured scope.
 
 </td>
 </tr>
@@ -177,32 +311,6 @@ Enables the proton_status command without any pre-configured scope.
 <td>
 
 Denies the proton_status command without any pre-configured scope.
-
-</td>
-</tr>
-
-<tr>
-<td>
-
-`soundhood-ytdl:allow-proton-sync`
-
-</td>
-<td>
-
-Enables the proton_sync command without any pre-configured scope.
-
-</td>
-</tr>
-
-<tr>
-<td>
-
-`soundhood-ytdl:deny-proton-sync`
-
-</td>
-<td>
-
-Denies the proton_sync command without any pre-configured scope.
 
 </td>
 </tr>

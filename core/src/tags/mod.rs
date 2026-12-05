@@ -22,7 +22,11 @@ pub struct TagRead {
   pub artist: String,
   pub album: String,
   pub album_artist: String,
+  /// The first genre, the one the tag writer changes.
   pub genre: String,
+  /// Every genre value of the tag, as written (`genres::split_genres` says what they name).
+  #[serde(default)]
+  pub genres: Vec<String>,
   /// The recording date as written (usually a year, sometimes a full date).
   pub year: String,
   pub comment: String,
@@ -60,6 +64,75 @@ pub fn read_lenient(abs: &Path) -> TagRead {
 pub fn cover_art(abs: &Path) -> Result<Option<Vec<u8>>> {
   let opened = open(abs)?;
   Ok(chosen_picture(&opened.file).map(|p| p.data().to_vec()))
+}
+
+/// Every lyrics text in the tags, as written (MP4 "(c)lyr", ID3v2 USLT, Vorbis LYRICS and
+/// UNSYNCEDLYRICS), the primary tag's first. Empty ones are left out.
+pub fn lyrics(abs: &Path) -> Result<Vec<String>> {
+  let opened = open(abs)?;
+  guarded(abs, || Ok(lyrics_in(&opened.file)))
+}
+
+fn lyrics_in(f: &TaggedFile) -> Vec<String> {
+  let primary = f.primary_tag_type();
+  let (first, rest): (Vec<&Tag>, Vec<&Tag>) = f.tags().iter().partition(|t| t.tag_type() == primary);
+  first
+    .into_iter()
+    .chain(rest)
+    .flat_map(|t| t.get_items(ItemKey::Lyrics).chain(t.get_items(ItemKey::UnsyncLyrics)))
+    .filter_map(|i| i.value().text())
+    .filter(|text| !text.trim().is_empty())
+    .map(str::to_string)
+    .collect()
+}
+
+/// A file read as "Enrich songs" needs it: what [`read`] reports, and what the file holds besides.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Closer {
+  pub tags: TagRead,
+  /// There are lyrics in the tags.
+  pub lyrics: bool,
+  /// The year's items are exactly what the app would write for the year it reads; else writing that year again
+  /// would not bring them back, whatever they say.
+  pub year_exact: bool,
+  pub album_exact: bool,
+  pub genre_exact: bool,
+  /// What the file's other tags (an ID3v1 or APE tag beside an ID3v2 one) say, as written.
+  pub others: Vec<OtherTag>,
+}
+
+/// See [`Closer::others`].
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct OtherTag {
+  pub year: String,
+  pub album: String,
+  pub genres: Vec<String>,
+}
+
+/// See [`Closer`]. The audio is not read.
+pub fn read_closer(abs: &Path) -> Result<Closer> {
+  let opened = open(abs)?;
+  let (tags, lyrics, others) = guarded(abs, || {
+    let f = &opened.file;
+    let read = tag_read(f).map(Tag::tag_type);
+    let others = f.tags().iter().filter(|t| Some(t.tag_type()) != read);
+    let others = others.map(|t| OtherTag {
+      year: trimmed(year_in(t)),
+      album: trimmed(t.album().map(|a| a.to_string())),
+      genres: genres_in(t),
+    });
+    Ok((extract(&opened), !lyrics_in(f).is_empty(), others.collect()))
+  })?;
+  drop(opened);
+  let [year_exact, album_exact, genre_exact] = lossless::found_fields_exact(abs, &tags)?;
+  Ok(Closer {
+    tags,
+    lyrics,
+    year_exact,
+    album_exact,
+    genre_exact,
+    others,
+  })
 }
 
 /// Applies `changes` to the file at `path` (always a temp copy), losslessly: only the items behind
@@ -146,11 +219,31 @@ fn fields<'a>(c: &'a TagSet, b: &'a TagRead, a: &'a TagRead) -> [(&'static str, 
   ]
 }
 
+/// The tag [`read`] takes its fields from.
+fn tag_read(f: &TaggedFile) -> Option<&Tag> {
+  f.primary_tag().or_else(|| f.first_tag())
+}
+
+fn year_in(t: &Tag) -> Option<String> {
+  t.get_string(ItemKey::RecordingDate)
+    .or_else(|| t.get_string(ItemKey::Year))
+    .map(str::to_string)
+}
+
+fn genres_in(t: &Tag) -> Vec<String> {
+  let all = t.get_strings(ItemKey::Genre).map(|g| g.trim().to_string());
+  all.filter(|g| !g.is_empty()).collect()
+}
+
+fn trimmed(text: Option<String>) -> String {
+  text.map(|s| s.trim().to_string()).unwrap_or_default()
+}
+
 fn extract(o: &Opened) -> TagRead {
   let f = &o.file;
   let props = f.properties();
-  let tag = f.primary_tag().or_else(|| f.first_tag());
-  let text = |get: &dyn Fn(&Tag) -> Option<String>| tag.and_then(get).map(|s| s.trim().to_string()).unwrap_or_default();
+  let tag = tag_read(f);
+  let text = |get: &dyn Fn(&Tag) -> Option<String>| trimmed(tag.and_then(get));
   let picture = chosen_picture(f);
   TagRead {
     title: text(&|t| t.title().map(|s| s.to_string())),
@@ -158,11 +251,8 @@ fn extract(o: &Opened) -> TagRead {
     album: text(&|t| t.album().map(|s| s.to_string())),
     album_artist: text(&|t| t.get_string(ItemKey::AlbumArtist).map(str::to_string)),
     genre: text(&|t| t.genre().map(|s| s.to_string())),
-    year: text(&|t| {
-      t.get_string(ItemKey::RecordingDate)
-        .or_else(|| t.get_string(ItemKey::Year))
-        .map(str::to_string)
-    }),
+    genres: tag.map(genres_in).unwrap_or_default(),
+    year: text(&year_in),
     // The plain comment: ID3v2 COMM frames with a description (iTunNORM, iTunSMPB, ...) are data,
     // and lofty lists them under the same key.
     comment: text(&|t| {
@@ -195,7 +285,11 @@ fn chosen_picture(f: &TaggedFile) -> Option<&Picture> {
 fn open(path: &Path) -> Result<Opened> {
   let file = std::fs::File::open(path)?;
   guarded(path, || {
-    let err = |e: lofty::error::FileParseError| Error::Tag(format!("{}: {}", path.display(), error_chain(&e)));
+    // What the system refused (a lock, a drive that went away) says nothing about the file.
+    let err = |e: lofty::error::FileParseError| match os_error(&e) {
+      Some(io) => Error::Io(io),
+      None => Error::Tag(format!("{}: {}", path.display(), error_chain(&e))),
+    };
     let options = ParseOptions::new();
     let mut probe = Probe::new(BufReader::new(file)).options(options);
     if let Some(ft) = FileType::from_path(path) {
@@ -284,6 +378,18 @@ fn probe(path: &Path) -> Result<FileType> {
   })
 }
 
+/// The error of the operating system behind `e`, if that is the cause.
+fn os_error(e: &(dyn std::error::Error + 'static)) -> Option<std::io::Error> {
+  let mut cause = Some(e);
+  while let Some(c) = cause {
+    if let Some(code) = c.downcast_ref::<std::io::Error>().and_then(|io| io.raw_os_error()) {
+      return Some(std::io::Error::from_raw_os_error(code));
+    }
+    cause = c.source();
+  }
+  None
+}
+
 /// An error with its whole `source()` chain: lofty 0.25's own message is often only "failed to
 /// write Mp4 file", with the cause one level down.
 fn error_chain(e: &dyn std::error::Error) -> String {
@@ -320,6 +426,16 @@ fn guarded<T>(path: &Path, f: impl FnOnce() -> Result<T>) -> Result<T> {
 }
 
 mod lossless;
+
+pub(crate) use lossless::clean;
+pub use lossless::clean::{Analysis, CleanKind, Extra};
+
+/// The extras a download left in the file at `abs` (see [`CleanKind`]), and the items no rule knows,
+/// which a clean-up keeps. Reads only the tag. A file the app cannot clean (a format or a kind of tag
+/// it does not change) is `Error::Refused` with a plain sentence, then a newline and the detail.
+pub fn extras(abs: &Path) -> Result<Analysis> {
+  clean::analyse(abs)
+}
 
 #[cfg(test)]
 mod tests;

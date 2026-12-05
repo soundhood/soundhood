@@ -2,6 +2,7 @@
 //! outside the connection lock), then write tracks, artists and playlists in one transaction.
 
 use super::artists::{fold_name, split_artists};
+use super::dates::{self, split_date};
 use super::{clamp_i64, db, legacy, lock, now_secs, Index, RefreshReport};
 use crate::error::Result;
 use crate::fs::{self, FileStamp, PLAYLISTS_DIR};
@@ -32,9 +33,9 @@ struct Existing {
 
 /// The columns a pass writes for one file. `None` = not known: rows seeded from the legacy cache
 /// carry title, artist and duration only, and keep `codec` NULL so they can be told apart.
-struct Fields {
+pub(super) struct Fields {
   title: String,
-  artist: String,
+  pub(super) artist: String,
   album: Option<String>,
   album_artist: Option<String>,
   genre: Option<String>,
@@ -56,7 +57,8 @@ impl From<TagRead> for Fields {
       artist: t.artist,
       album: Some(t.album),
       album_artist: Some(t.album_artist),
-      genre: Some(t.genre),
+      // Every value: `genres::split_genres` takes them apart again.
+      genre: Some(t.genres.join("; ")),
       year,
       release_date,
       duration_ms: clamp_i64(t.duration_ms),
@@ -90,7 +92,9 @@ impl From<&legacy::Entry> for Fields {
 }
 
 impl Index {
-  pub(super) fn pass(&self, lib: &Library, mode: Mode) -> Result<RefreshReport> {
+  /// `touched`: files to re-read whatever their stamps say (the files a journaled batch just wrote),
+  /// compared by `RelPath::key()`. Empty for a plain refresh or a rebuild.
+  pub(super) fn pass(&self, lib: &Library, mode: Mode, touched: &[RelPath]) -> Result<RefreshReport> {
     let _pass = lock(&self.pass);
     let started = Instant::now();
     let (stamps, skipped) = fs::scan_report(&lib.root)?;
@@ -109,10 +113,15 @@ impl Index {
       }
     };
 
+    let touched: HashSet<String> = touched.iter().map(RelPath::key).collect();
     let mut to_read: Vec<&FileStamp> = Vec::new();
     let mut seeded: Vec<(&FileStamp, &legacy::Entry)> = Vec::new();
     for s in &stamps {
+      // A tag rewrite can keep the size and land in the second the index already holds: the
+      // stamps alone cannot tell, so a file the batch wrote is read again either way.
+      let forced = !touched.is_empty() && touched.contains(&s.rel.key());
       let unchanged = mode == Mode::Incremental
+        && !forced
         && existing
           .get(s.rel.as_str())
           .is_some_and(|r| r.mtime == s.mtime && r.size == clamp_i64(s.size));
@@ -120,7 +129,7 @@ impl Index {
         continue;
       }
       match seed.get(s.rel.as_str()) {
-        Some(e) if e.matches(s.mtime, s.size) => seeded.push((s, e)),
+        Some(e) if !forced && e.matches(s.mtime, s.size) => seeded.push((s, e)),
         _ => to_read.push(s),
       }
     }
@@ -141,6 +150,7 @@ impl Index {
     let mut removed = 0;
     for (rel, row) in &existing {
       if !present.contains(rel.as_str()) {
+        dates::remember(&tx, rel, row.mtime, row.size, row.added_at)?;
         if mode == Mode::Incremental {
           tx.prepare_cached("DELETE FROM tracks WHERE id = ?1")?
             .execute([row.id])?;
@@ -151,14 +161,33 @@ impl Index {
 
     let mut artists = ArtistIds::load(&tx)?;
     let now = now_secs();
+    // The first pass of this index (or over an older version's) dates the songs that are there by their
+    // files; what appears later was added when it appeared.
+    let first = db::meta(&tx, dates::ADDED_DATES)?.is_none();
     let writes = to_read
       .iter()
       .zip(reads.into_iter().map(Fields::from))
       .chain(seeded.iter().map(|(s, e)| (s, Fields::from(*e))));
     for (s, fields) in writes {
       let prev = existing.get(s.rel.as_str());
-      let id = write_track(&tx, mode, prev, s, &fields, now)?;
+      let id = write_track(&tx, mode, prev, s, &fields, first, now)?;
       artists.link(&tx, id, &fields.artist)?;
+    }
+    if mode == Mode::Incremental {
+      for s in &stamps {
+        let Some(row) = existing.get(s.rel.as_str()) else {
+          continue;
+        };
+        let added_at = added_at(Some(row.added_at), s, first, now);
+        if added_at != row.added_at {
+          tx.prepare_cached("UPDATE tracks SET added_at = ?2 WHERE id = ?1")?
+            .execute([row.id, added_at])?;
+        }
+      }
+    }
+    // An empty folder (a drive that is away) dated nothing.
+    if first && !stamps.is_empty() {
+      db::set_meta(&tx, dates::ADDED_DATES, "1")?;
     }
     ArtistIds::prune(&tx)?;
     reconcile_playlists(&tx, &lib.root)?;
@@ -217,51 +246,36 @@ fn clear(conn: &Connection) -> Result<()> {
   Ok(())
 }
 
+/// The added date of a file, given the one known for it: see [`dates`].
+fn added_at(known: Option<i64>, s: &FileStamp, first: bool, now: i64) -> i64 {
+  if first {
+    dates::earliest(known, s, now)
+  } else {
+    dates::first_seen(known, s, now)
+  }
+}
+
 /// Updates a changed row in place, or inserts a new one. A rebuild re-inserts a surviving path
-/// under its old id and `added_at`, so play history and "recently added" do not shift.
+/// under its old id and `added_at`, so play history and "recently added" do not shift; a new path
+/// takes the date remembered from before it left the index, else the one [`added_at`] finds.
 fn write_track(
   conn: &Connection,
   mode: Mode,
   prev: Option<&Existing>,
   s: &FileStamp,
   f: &Fields,
+  first: bool,
   now: i64,
 ) -> Result<i64> {
   let size = clamp_i64(s.size);
   if let (Mode::Incremental, Some(p)) = (mode, prev) {
-    // A changed file needs "Analyse library" again (analysed_at NULL); the old hashes stay
-    // until it runs, so it can tell a tag edit (same audio) from new audio.
-    conn
-      .prepare_cached(
-        "UPDATE tracks SET mtime = ?2, size = ?3, title = ?4, artist = ?5, album = ?6,
-           album_artist = ?7, genre = ?8, year = ?9, release_date = ?10, duration_ms = ?11,
-           codec = ?12, bitrate = ?13, sample_rate = ?14, has_art = ?15, art_hash = ?16,
-           analysed_at = NULL
-         WHERE id = ?1",
-      )?
-      .execute(params![
-        p.id,
-        s.mtime,
-        size,
-        f.title,
-        f.artist,
-        f.album,
-        f.album_artist,
-        f.genre,
-        f.year,
-        f.release_date,
-        f.duration_ms,
-        f.codec,
-        f.bitrate,
-        f.sample_rate,
-        f.has_art,
-        f.art_hash
-      ])?;
-    conn
-      .prepare_cached("DELETE FROM track_artists WHERE track_id = ?1")?
-      .execute([p.id])?;
+    update_track(conn, p.id, s.mtime, size, f)?;
     return Ok(p.id);
   }
+  let known = match prev {
+    Some(p) => Some(p.added_at),
+    None => dates::recall(conn, &s.rel, s.mtime, size)?,
+  };
   conn
     .prepare_cached(
       "INSERT INTO tracks(id, root_id, rel_path, mtime, size, title, artist, album, album_artist,
@@ -287,18 +301,54 @@ fn write_track(
       f.sample_rate,
       f.has_art,
       f.art_hash,
-      prev.map_or(now, |p| p.added_at)
+      added_at(known, s, first, now)
     ])?;
   Ok(conn.last_insert_rowid())
 }
 
+/// Writes what a file holds over its row and drops its artist credits, for the caller to link again.
+pub(super) fn update_track(conn: &Connection, id: i64, mtime: i64, size: i64, f: &Fields) -> Result<()> {
+  // A changed file needs "Analyse library" again (analysed_at NULL); the old hashes stay
+  // until it runs, so it can tell a tag edit (same audio) from new audio.
+  conn
+    .prepare_cached(
+      "UPDATE tracks SET mtime = ?2, size = ?3, title = ?4, artist = ?5, album = ?6,
+         album_artist = ?7, genre = ?8, year = ?9, release_date = ?10, duration_ms = ?11,
+         codec = ?12, bitrate = ?13, sample_rate = ?14, has_art = ?15, art_hash = ?16,
+         analysed_at = NULL
+       WHERE id = ?1",
+    )?
+    .execute(params![
+      id,
+      mtime,
+      size,
+      f.title,
+      f.artist,
+      f.album,
+      f.album_artist,
+      f.genre,
+      f.year,
+      f.release_date,
+      f.duration_ms,
+      f.codec,
+      f.bitrate,
+      f.sample_rate,
+      f.has_art,
+      f.art_hash
+    ])?;
+  conn
+    .prepare_cached("DELETE FROM track_artists WHERE track_id = ?1")?
+    .execute([id])?;
+  Ok(())
+}
+
 /// `artists` rows by folded name, kept in step with the inserts of one pass.
-struct ArtistIds {
+pub(super) struct ArtistIds {
   by_folded: HashMap<String, i64>,
 }
 
 impl ArtistIds {
-  fn load(conn: &Connection) -> Result<ArtistIds> {
+  pub(super) fn load(conn: &Connection) -> Result<ArtistIds> {
     let mut stmt = conn.prepare("SELECT name_folded, id FROM artists")?;
     let rows = stmt.query_map([], |r| Ok((r.get::<_, String>(0)?, r.get::<_, i64>(1)?)))?;
     Ok(ArtistIds {
@@ -308,7 +358,7 @@ impl ArtistIds {
 
   /// `track_artists` rows for one track from its artist tag (house split). The first spelling
   /// of an artist seen by the index names it; later spellings that fold equal share the row.
-  fn link(&mut self, conn: &Connection, track_id: i64, tag: &str) -> Result<()> {
+  pub(super) fn link(&mut self, conn: &Connection, track_id: i64, tag: &str) -> Result<()> {
     for (position, (name, role)) in split_artists(tag).into_iter().enumerate() {
       let folded = fold_name(&name);
       let artist_id = match self.by_folded.get(&folded) {
@@ -332,7 +382,7 @@ impl ArtistIds {
   }
 
   /// Artists no track credits any more.
-  fn prune(conn: &Connection) -> Result<()> {
+  pub(super) fn prune(conn: &Connection) -> Result<()> {
     conn.execute(
       "DELETE FROM artists WHERE NOT EXISTS (SELECT 1 FROM track_artists ta WHERE ta.artist_id = artists.id)",
       [],
@@ -487,15 +537,6 @@ fn playlist_files(root: &Path) -> HashMap<String, (String, i64)> {
   out
 }
 
-/// `("2015", None)` -> year 2015; a full date keeps the year and the date as written.
-fn split_date(raw: &str) -> (Option<i64>, Option<String>) {
-  let raw = raw.trim();
-  let digits: String = raw.chars().take_while(char::is_ascii_digit).collect();
-  let year = if digits.len() == 4 { digits.parse().ok() } else { None };
-  let date = (raw.len() > 4).then(|| raw.to_string());
-  (year, date)
-}
-
 /// Lower-case hex to bytes (`art_hash` is stored as a 32-byte BLOB); `None` for anything else.
 fn hex_bytes(hex: &str) -> Option<Vec<u8>> {
   if !hex.len().is_multiple_of(2) {
@@ -512,12 +553,7 @@ mod tests {
   use super::*;
 
   #[test]
-  fn dates_and_hashes() {
-    assert_eq!(split_date("2015"), (Some(2015), None));
-    assert_eq!(split_date(" 2019-03-01 "), (Some(2019), Some("2019-03-01".into())));
-    assert_eq!(split_date(""), (None, None));
-    assert_eq!(split_date("199"), (None, None));
-    assert_eq!(split_date("circa"), (None, Some("circa".into())));
+  fn hashes() {
     assert_eq!(hex_bytes("00ff10"), Some(vec![0, 255, 16]));
     assert_eq!(hex_bytes("0"), None);
     assert_eq!(hex_bytes("zz"), None);

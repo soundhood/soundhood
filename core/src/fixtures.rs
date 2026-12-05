@@ -1,4 +1,4 @@
-//! The fixture library generator (tests, soundhood-tools, the "Use fixture root" switch).
+//! The fixture library generator (tests, soundhood-tools, the developer "Test library" switch).
 //! Zone: tools. Contract: core/CONTRACT.md.
 //!
 //! Builds a small, made-up library from the template audio in `core/fixtures/audio`: tagged tracks
@@ -9,6 +9,7 @@
 //! leaves behind, and only ever writes into such a folder.
 
 use crate::error::{Error, Result};
+use crate::genres::{listed_genres, SongNames};
 use crate::ingest::tagwrite::{self, ApplyOptions};
 use crate::ingest::{undo, BatchReport, Op};
 use crate::model::{DeviceId, Library, Platform, PlaylistFile, RelPath, TagSet, Track};
@@ -28,6 +29,11 @@ use unicode_normalization::UnicodeNormalization;
 
 /// File the generator leaves in the fixture root; its presence is what allows a re-generation.
 pub const MARKER: &str = ".soundhood-fixture";
+
+/// Raised whenever [`generate`] writes another library than before, so a host that keeps one can tell that
+/// it is older and make it again. 2: the leftovers of a download, and dates of their own. 3: a genre that
+/// is a list of keywords, and one of the user's own.
+pub const VERSION: u32 = 3;
 
 /// The neutral absolute root `export_json` reports track paths under.
 pub const JSON_ROOT: &str = "C:/Music";
@@ -143,7 +149,7 @@ const PLAYLISTS: [&str; 5] = ["Favourites", "Focus", "Late Night", "Mixed Format
 const FAKE_VIDEO_ID: &str = "Xk3vQ9pLm2A";
 
 /// What to generate. `Default` is the library `soundhood-tools fixture-lib` writes and the app's
-/// "Use fixture root" switch installs: 50 tracks, 5 folders, 5 playlists, messy names on.
+/// "Test library" switch installs: 50 tracks, 5 folders, 5 playlists, messy names on.
 /// `soundhood-tools harness-json` exports the same library for the Playwright harness
 /// ([`export_harness_json`]), so device evidence and harness baselines can show one library.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -178,10 +184,15 @@ pub struct FixtureTrack {
   pub title: String,
   pub artist: String,
   pub album: String,
+  pub genre: String,
   pub format: Format,
   pub cover: Option<Cover>,
   /// Read back from the written file (truncated seconds, like the old host).
   pub duration_secs: u64,
+  /// The year of the release date written; `None` for a track without one.
+  pub year: Option<i64>,
+  /// The modification time given to the file, unix seconds: when the index takes it as added.
+  pub added_at: i64,
   /// Why this track is unusual, or "" for an ordinary one.
   pub note: String,
 }
@@ -209,8 +220,40 @@ struct Planned {
   /// Cover inset margin in px, so covers of one colour still differ between tracks.
   inset: u32,
   tagged: bool,
+  /// Carries what a YouTube download leaves in a file (comment, descriptions, encoder, "Music").
+  youtube: bool,
   copy_of: Option<usize>,
   note: &'static str,
+}
+
+/// The tracks of a messy library with a download's leftovers in their tags: every format is there.
+const YOUTUBE_LIKE: [usize; 7] = [3, 5, 10, 14, 16, 20, 22];
+
+/// The download of a messy library whose genre is a list of its video's keywords.
+const KEYWORDS_AT: usize = 20;
+const KEYWORDS: &str = "Mira Velloux, slow harbour live, deep house mix, dj set, house, summer mix 2015, Orrin Tal";
+
+/// The genre tag of track `i`. A messy library also holds what real ones do: no genre, a video category
+/// (the downloads) or its keywords, a word for "unknown", several genres in one tag, other spellings of
+/// one genre, a genre as its ID3 code and one that is the user's own.
+fn genre_tag(i: usize, messy: bool) -> &'static str {
+  match i {
+    _ if !messy => GENRES[i % GENRES.len()],
+    KEYWORDS_AT => KEYWORDS,
+    _ if YOUTUBE_LIKE.contains(&i) => "Music",
+    8 | 18 | 29 | 38 | 46 => "",
+    12 | 39 => "Hip-Hop",
+    17 => "hip hop",
+    37 => "Hip-Hop/Rap",
+    24 | 25 => "Jazz; Ambient",
+    34 => "Electronic / Synthpop",
+    32 => "R&B/Soul",
+    42 => "Soul & R&B",
+    33 => "Unknown",
+    40 => "17",
+    44 => "Dungeon Swing",
+    _ => GENRES[i % GENRES.len()],
+  }
 }
 
 fn plan(spec: &FixtureSpec) -> Result<Vec<Planned>> {
@@ -252,13 +295,14 @@ fn plan(spec: &FixtureSpec) -> Result<Vec<Planned>> {
       title: title.clone(),
       artist: artist.clone(),
       album: ALBUMS[(i / 4) % ALBUMS.len()].to_string(),
-      genre: GENRES[i % GENRES.len()],
-      year: (2015 + i % 10).to_string(),
+      genre: genre_tag(i, spec.messy),
+      year: release_date(i),
       track_no: (i % 12) as u32 + 1,
       format,
       cover: COVERS[i % COVERS.len()],
       inset: [12, 20, 26][i % 3],
       tagged: true,
+      youtube: spec.messy && YOUTUBE_LIKE.contains(&i),
       copy_of: None,
       note: "",
     };
@@ -360,6 +404,7 @@ fn playlist_plan(spec: &FixtureSpec, tracks: &[Planned]) -> Vec<PlaylistFile> {
       PlaylistFile {
         name: name.to_string(),
         entries,
+        cover: None,
       }
     })
     .collect()
@@ -447,9 +492,31 @@ fn fill_tag(tag: &mut Tag, p: &Planned) -> Result<()> {
     tag.set_artist(p.artist.clone());
   }
   tag.set_album(p.album.clone());
-  tag.set_genre(p.genre.to_string());
-  tag.insert_text(ItemKey::RecordingDate, p.year.clone());
+  if !p.genre.is_empty() {
+    tag.set_genre(p.genre.to_string());
+  }
+  if !p.year.is_empty() {
+    tag.insert_text(ItemKey::RecordingDate, p.year.clone());
+  }
   tag.set_track(p.track_no);
+  if p.youtube {
+    tag.insert_text(
+      ItemKey::Comment,
+      format!("https://www.youtube.com/watch?v={FAKE_VIDEO_ID}"),
+    );
+    tag.insert_text(
+      ItemKey::Description,
+      format!("Provided by a made-up label. {} from {}.", p.title, p.album),
+    );
+    tag.insert_text(
+      ItemKey::PodcastDescription,
+      format!(
+        "Provided by a made-up label.\n\n{}\n\nReleased on: {}-01-01\nAuto-generated.",
+        p.title, p.year
+      ),
+    );
+    tag.insert_text(ItemKey::EncoderSoftware, "Lavf60.16.100".to_string());
+  }
   if let Some((cover, kind)) = p.cover {
     let (data, mime) = cover_bytes(cover, kind, p.inset)?;
     tag.push_picture(
@@ -466,17 +533,41 @@ fn abs_of(root: &Path, rel: &str) -> PathBuf {
   rel.split('/').fold(root.to_path_buf(), |p, seg| p.join(seg))
 }
 
-/// Generates the fixture library into `dest` (created if missing). Refuses a non-empty `dest`
-/// without the marker. Re-generating into a marked folder overwrites the generated files and
-/// leaves anything else there (an app's `_Soundhood/`, say) alone.
-/// Fixture tracks get a fixed past modification time (2026-01-01): the write path leaves alone a
-/// file modified in the last 10 s, and a test library must be editable the moment it exists.
-fn backdate(abs: &Path) -> Result<()> {
-  let when = std::time::UNIX_EPOCH + std::time::Duration::from_secs(1_767_225_600);
+/// The release date written to track `i`: a year (2015 to 2024) as most files carry it, `YYYYMMDD` as a
+/// YouTube download does, and none at all on every eighth track (a sort by release date then goes
+/// by the year it was added).
+fn release_date(i: usize) -> String {
+  let year = 2015 + i % 10;
+  match i % 8 {
+    6 => String::new(),
+    2 | 4 => format!("{year}{:02}{:02}", 1 + i % 12, 1 + i % 28),
+    _ => year.to_string(),
+  }
+}
+
+/// When track `i` was added, unix seconds: from 2023-12 to 2026-01-01, in no order the names follow,
+/// a fixed past time (the write path leaves alone a file modified in the last 10 s, and a test library
+/// must be editable the moment it exists). Three sit where a date is easily shown a day off: the
+/// last half hour of a year, and the night the clocks change in spring and in autumn (Europe, 2025).
+fn added_at(i: usize) -> i64 {
+  const LAST: i64 = 1_767_225_600; // 2026-01-01T00:00:00Z
+  match i {
+    4 => LAST - 1800,   // 2025-12-31T23:30:00Z
+    5 => 1_743_296_400, // 2025-03-30T01:00:00Z
+    6 => 1_761_440_400, // 2025-10-26T01:00:00Z
+    _ => LAST - ((i * 17) % 50) as i64 * (15 * 86_400 + 3 * 3600),
+  }
+}
+
+fn backdate(abs: &Path, added_at: i64) -> Result<()> {
+  let when = std::time::UNIX_EPOCH + std::time::Duration::from_secs(u64::try_from(added_at).unwrap_or(0));
   std::fs::OpenOptions::new().write(true).open(abs)?.set_modified(when)?;
   Ok(())
 }
 
+/// Generates the fixture library into `dest` (created if missing). Refuses a non-empty `dest`
+/// without the marker. Re-generating into a marked folder overwrites the generated files and
+/// leaves anything else there (an app's `_Soundhood/`, say) alone.
 pub fn generate(dest: &Path, spec: &FixtureSpec) -> Result<FixtureReport> {
   let planned = plan(spec)?;
   if dest.exists() {
@@ -498,7 +589,7 @@ pub fn generate(dest: &Path, spec: &FixtureSpec) -> Result<FixtureReport> {
   )?;
 
   let mut tracks = Vec::with_capacity(planned.len());
-  for p in &planned {
+  for (i, p) in planned.iter().enumerate() {
     let abs = abs_of(dest, &p.rel);
     if let Some(parent) = abs.parent() {
       std::fs::create_dir_all(parent)?;
@@ -519,15 +610,22 @@ pub fn generate(dest: &Path, spec: &FixtureSpec) -> Result<FixtureReport> {
       .properties()
       .duration()
       .as_secs();
-    backdate(&abs)?;
+    backdate(&abs, added_at(i))?;
     tracks.push(FixtureTrack {
       rel: p.rel.clone(),
       title: if p.tagged { p.title.clone() } else { String::new() },
       artist: if p.tagged { p.artist.clone() } else { String::new() },
       album: if p.tagged { p.album.clone() } else { String::new() },
+      genre: if p.tagged { p.genre.to_string() } else { String::new() },
       format: p.format,
       cover: if p.tagged { p.cover.map(|(c, _)| c) } else { None },
       duration_secs,
+      year: if p.tagged {
+        p.year.get(..4).and_then(|y| y.parse().ok())
+      } else {
+        None
+      },
+      added_at: added_at(i),
       note: p.note.to_string(),
     });
   }
@@ -570,9 +668,9 @@ pub fn export_json(report: &FixtureReport) -> String {
 pub const HARNESS_ANDROID_ROOT: &str = "/storage/emulated/0/Music";
 
 /// The same library in the screenshot harness's own format (`tools/screenshot/fixture-library.json`):
-/// `{ about, root, androidRoot, tracks: [{ folder, file, title, artist, duration_secs, cover }],
-/// playlists }`, tracks in generation order, `folder` the file's parent folder ("" in the root),
-/// title and artist as the scan shows them. The harness draws its own covers, so `cover` names
+/// `{ about, root, androidRoot, tracks: [{ folder, file, title, artist, duration_secs, added_at, year,
+/// genres, cover }], playlists }`, tracks in generation order, `folder` the file's parent folder ("" in the
+/// root), title, artist and genres as the scan shows them. The harness draws its own covers, so `cover` names
 /// one of its patterns in the track's colour family (`aqua-rings`, `grey-grid`, ...), always the
 /// same pattern for the same embedded cover; `null` for a track without art.
 pub fn export_harness_json(report: &FixtureReport) -> String {
@@ -583,6 +681,9 @@ pub fn export_harness_json(report: &FixtureReport) -> String {
     title: String,
     artist: String,
     duration_secs: u64,
+    added_at: i64,
+    year: Option<i64>,
+    genres: Vec<String>,
     cover: Option<&'static str>,
   }
   #[derive(Serialize)]
@@ -606,6 +707,9 @@ pub fn export_harness_json(report: &FixtureReport) -> String {
         title: scan.title,
         artist: scan.artist,
         duration_secs: scan.duration_secs,
+        added_at: scan.added_at,
+        year: scan.year,
+        genres: scan.genres,
         cover: t.cover.map(|c| match c {
           Cover::Aqua => "aqua-rings",
           Cover::Purple => "purple-bands",
@@ -617,9 +721,9 @@ pub fn export_harness_json(report: &FixtureReport) -> String {
     })
     .collect();
   let mut out = serde_json::to_string_pretty(&Harness {
-    about: "Made-up library for the screenshot harness: core's fixture library (the one 'Use fixture root' \
-            installs), exported by `soundhood-tools harness-json`. Paths are relative to the library root; the \
-            mock re-roots them per platform.",
+    about: "Made-up library for the screenshot harness: core's fixture library (the one the Test library \
+            switch installs), exported by `soundhood-tools harness-json`; regenerate it, never edit it by hand. \
+            Paths are relative to the library root; the mock re-roots them per platform.",
     root: JSON_ROOT,
     android_root: HARNESS_ANDROID_ROOT,
     tracks,
@@ -640,6 +744,18 @@ pub fn harness_json_in(scratch_parent: &Path) -> Result<String> {
     let _ = std::fs::remove_dir_all(&scratch);
   }
   result
+}
+
+/// What the app lists a fixture track under.
+fn listed(t: &FixtureTrack) -> Vec<String> {
+  listed_genres(
+    &t.genre,
+    &SongNames {
+      title: &t.title,
+      artist: &t.artist,
+      album: &t.album,
+    },
+  )
 }
 
 /// Each fixture track as the host's scan reports it, in generation order.
@@ -679,6 +795,9 @@ fn scanned(report: &FixtureReport) -> Vec<Track> {
         title: t.title.clone(),
         artist,
         duration_secs: t.duration_secs,
+        added_at: t.added_at,
+        year: t.year,
+        genres: listed(t),
       }
     })
     .collect()
@@ -1181,7 +1300,7 @@ mod tests {
     let mut rels = HashSet::new();
     for (j, fx) in tracks.iter().zip(&r.tracks) {
       let keys: Vec<&str> = j.as_object().unwrap().keys().map(String::as_str).collect();
-      assert_eq!(keys.len(), 6, "{keys:?}");
+      assert_eq!(keys.len(), 9, "{keys:?}");
       let (folder, file) = (j["folder"].as_str().unwrap(), j["file"].as_str().unwrap());
       let rel = if folder.is_empty() {
         file.to_string()
@@ -1192,6 +1311,11 @@ mod tests {
       assert_eq!(rel, fx.rel);
       assert!(t.path().join(&rel).is_file(), "{rel}");
       assert_eq!(j["duration_secs"], fx.duration_secs);
+      assert_eq!(
+        (j["added_at"].as_i64(), j["year"].as_i64()),
+        (Some(fx.added_at), fx.year)
+      );
+      assert_eq!(j["genres"], serde_json::json!(listed(fx)), "{rel}");
       match j["cover"].as_str() {
         None => assert!(fx.cover.is_none(), "{rel}"),
         Some(key) => {
@@ -1220,6 +1344,85 @@ mod tests {
       for e in p["entries"].as_array().unwrap() {
         assert!(rels.contains(e.as_str().unwrap()), "{e}");
       }
+    }
+  }
+
+  /// The dates the sorts need: years, dates with a year in front, songs without one, and added dates
+  /// that differ, all in the past; three on a day that is easily shown wrong.
+  #[test]
+  fn the_library_has_dates_to_sort_by() {
+    let t = tempfile::tempdir().unwrap();
+    let r = generate(t.path(), &FixtureSpec::default()).unwrap();
+    let years: HashSet<i64> = r.tracks.iter().filter_map(|t| t.year).collect();
+    assert_eq!(years.len(), 10, "2015 to 2024");
+    assert!(r.tracks.iter().filter(|t| t.year.is_none()).count() >= 6);
+    assert!((0..50).filter(|i| release_date(*i).len() == 8).count() >= 10);
+    let added: HashSet<i64> = r.tracks.iter().map(|t| t.added_at).collect();
+    assert!(added.len() >= 45, "{}", added.len());
+    for (i, at) in [(4, 1_767_223_800), (5, 1_743_296_400), (6, 1_761_440_400)] {
+      assert_eq!(r.tracks[i].added_at, at);
+    }
+    for fx in &r.tracks {
+      let (mtime, _) = crate::fs::stamp(&abs_of(t.path(), &fx.rel)).unwrap();
+      assert_eq!(mtime, fx.added_at, "{}", fx.rel);
+      assert!((1_700_000_000..=1_767_225_600).contains(&fx.added_at), "{}", fx.rel);
+    }
+  }
+
+  /// The genres the filter needs: each case of [`genre_tag`], and they reach the list of songs as the
+  /// files themselves say.
+  #[test]
+  fn the_library_has_genres_to_filter_by() {
+    let t = tempfile::tempdir().unwrap();
+    let r = generate(t.path(), &FixtureSpec::default()).unwrap();
+    for (i, fx) in r.tracks.iter().enumerate() {
+      let read = tags::read(&abs_of(t.path(), &fx.rel)).unwrap();
+      assert_eq!(read.genres.join("; "), fx.genre, "{i} {}", fx.rel);
+    }
+    let songs = scanned(&r);
+    let of = |name: &str| songs.iter().filter(|t| t.genres.iter().any(|g| g == name)).count();
+    assert!(songs.iter().filter(|t| t.genres.is_empty()).count() >= 10);
+    assert!(songs.iter().any(|t| t.genres.len() == 2));
+    assert_eq!(
+      (of("Hip-Hop"), of("Soul & R&B"), of("Rock"), of("House & Techno")),
+      (4, 2, 1, 1)
+    );
+    // A tag's own words never show, except one text alone in its tag.
+    for (i, fx) in r.tracks.iter().enumerate() {
+      let own = fx.genre == "Dungeon Swing";
+      for g in &songs[i].genres {
+        assert!(own || crate::genres::BROAD_GENRES.contains(&g.as_str()), "{i} {g}");
+      }
+    }
+    assert_eq!(of("Dungeon Swing"), 1);
+  }
+
+  /// The screenshot suite serves `tools/screenshot/fixture-library.json`; it must be exactly what
+  /// `soundhood-tools harness-json` writes today, so the harness and the Test library switch show
+  /// one library. A checkout with CRLF line endings compares equal.
+  #[test]
+  fn committed_harness_json_is_current() {
+    let committed_path = Path::new(env!("CARGO_MANIFEST_DIR"))
+      .join("..")
+      .join("tools")
+      .join("screenshot")
+      .join("fixture-library.json");
+    let committed = std::fs::read_to_string(&committed_path)
+      .unwrap_or_else(|e| panic!("{}: {e}", committed_path.display()))
+      .replace("\r\n", "\n");
+    let parent = tempfile::tempdir().unwrap();
+    let generated = harness_json_in(parent.path()).unwrap();
+    if committed != generated {
+      let line = committed
+        .lines()
+        .zip(generated.lines())
+        .position(|(a, b)| a != b)
+        .map_or_else(|| "the line count".to_string(), |i| format!("line {}", i + 1));
+      panic!(
+        "tools/screenshot/fixture-library.json differs from the generated library at {line}; regenerate it from \
+         the repository root with: cargo run -p soundhood-core --features tools --bin soundhood-tools -- \
+         harness-json tools/screenshot/fixture-library.json"
+      );
     }
   }
 

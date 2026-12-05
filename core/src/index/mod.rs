@@ -7,10 +7,15 @@
 //! library" (audio hash, fingerprint, loudness) is a separate job and never runs inside a refresh.
 
 pub mod artists;
+mod dates;
 mod db;
+mod fill;
 mod legacy;
 mod refresh;
 mod view;
+
+pub(crate) use dates::split_date;
+pub use fill::{FillCursor, FillStep};
 
 use crate::error::Result;
 use crate::model::{Library, RelPath, Track};
@@ -77,13 +82,20 @@ impl Index {
   /// Incremental refresh from disk; re-reads tags only where mtime+size changed. Never writes into
   /// the library.
   pub fn refresh(&self, lib: &Library) -> Result<RefreshReport> {
-    self.pass(lib, refresh::Mode::Incremental)
+    self.pass(lib, refresh::Mode::Incremental, &[])
+  }
+
+  /// `refresh`, and the files in `touched` are read again whatever their mtime and size say: the
+  /// files a journaled batch just wrote. A tag rewrite of an m4a, opus or ogg file keeps its size, and
+  /// an edit and its undo can land in the same second, so their stamps can match the index's.
+  pub fn refresh_touched(&self, lib: &Library, touched: &[RelPath]) -> Result<RefreshReport> {
+    self.pass(lib, refresh::Mode::Incremental, touched)
   }
 
   /// "Rebuild index": drop every row, then refresh from scratch, reading every file (the legacy
   /// cache is never used here). Runs as one transaction: a rebuild that fails leaves the old index.
   pub fn rebuild(&self, lib: &Library) -> Result<RefreshReport> {
-    self.pass(lib, refresh::Mode::Rebuild)
+    self.pass(lib, refresh::Mode::Rebuild, &[])
   }
 
   /// The UI's track list, with the pre-rebuild artist fallback. Same order as the old scan:
@@ -95,6 +107,11 @@ impl Index {
   /// One track as `tracks` would list it; `None` when the index has no row for `rel`.
   pub fn track(&self, lib: &Library, rel: &RelPath) -> Result<Option<Track>> {
     view::track(&self.conn(), lib, rel)
+  }
+
+  /// The artist tag of every song but `except`, as the index holds them.
+  pub fn artists_besides(&self, except: &[RelPath]) -> Result<Vec<String>> {
+    view::artists(&self.conn(), &except.iter().map(RelPath::key).collect())
   }
 
   /// True when this SQLite build has FTS5 (`open` already refuses one that does not).

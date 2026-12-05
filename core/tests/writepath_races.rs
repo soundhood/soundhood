@@ -522,5 +522,5 @@ fn report_rows_never_carry_the_library_path() {
     .collect();
   assert_eq!(all.len(), 1, "{}", show(&rep));
   assert!(!all[0].contains(&root), "{all:?}");
-  assert_eq!(all[0], "its tags could not be read, so nothing was changed");
+  assert_eq!(all[0], "the tags could not be read, so nothing was changed");
 }
