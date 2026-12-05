@@ -260,3 +260,5 @@ re-litigated; later entries may refine them. Newest phase at the bottom of each 
 | 2026-12-04 | Android's Back takes one step at a time: what is on top, then what the screen opened, then the page before (a history in the page, each place once, lists that are gone left out); with nothing left the app moves to the background and is not ended. | owner: the swipe closed the app; the page plays the music, so it must live on | `navHistory.test.ts`, `back.spec.mjs` |
 | 2026-12-04 | The Back arrow of a list does the same as the swipe. | one rule for going back | `back.spec.mjs` |
 | 2026-12-04 | The open tab pressed again closes what was opened in it; Back does not bring that back. | it was closed, not left | `navHistory.test.ts`, `back.spec.mjs` |
+| 2026-12-04 | CI runs the visual suite in three parts on three runners. | it had grown to 2,392 tests and ran into the 30 minute limit at about 1,400 | `ci.yml` |
+| 2026-12-04 | A folder counts as inside the library by a walk that follows ".." itself, the same on every system. | CI on Linux: only Windows takes ".." out of an absolute path, so the check let one through | `cache.rs` tests |

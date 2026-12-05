@@ -167,9 +167,14 @@ jobs:
 
   # Windows, like the committed baselines (Playwright suffixes snapshots with the platform).
   visual:
-    name: visual suite
+    name: visual suite (${{ matrix.part }} of 3)
+    strategy:
+      fail-fast: false
+      matrix:
+        # Two workers on a runner need about 50 minutes for all of it.
+        part: [1, 2, 3]
     runs-on: windows-latest
-    timeout-minutes: 30
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -191,7 +196,7 @@ jobs:
       - name: Visual suite
         id: visual
         working-directory: tools
-        run: npm run test:visual
+        run: npm run test:visual -- --shard=${{ matrix.part }}/3
       # Scans the suite's screenshots of the fixture library (controlled covers), so it runs after
       # it, also when the suite reported pixel diffs.
       - name: Blue scan
@@ -203,7 +208,7 @@ jobs:
         if: failure()
         uses: actions/upload-artifact@v4
         with:
-          name: visual-diff-report
+          name: visual-diff-report-${{ matrix.part }}
           path: tools/screenshot/test-results/
           retention-days: 14
           if-no-files-found: ignore

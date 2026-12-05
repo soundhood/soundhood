@@ -294,7 +294,7 @@ agent runs the same list locally before any merge. Nothing merges while one is r
 | Token colour contrast (WCAG) | `node tools/contrast-lint.mjs` | `web` |
 | Repository hygiene | `node tools/hygiene-lint.mjs` | `web` |
 | Documentation links resolve | `node .github/scripts/md-links.mjs` | `web` |
-| Visual suite | in `tools/`: `npm run test:visual` (the failing screenshots are uploaded when it fails) | `visual` |
+| Visual suite | in `tools/`: `npm run test:visual` (the failing screenshots are uploaded when it fails; CI runs it in three parts) | `visual` |
 | No blue | `node tools/blue-scan.mjs` (after the visual suite) | `visual` |
 | Desktop installer builds | in `app/`: `npm run tauri build` | `desktop-build` |
 | Phone app builds | in `app/`: `npm run tauri android build -- --debug --apk --target aarch64` | `android-build` |
