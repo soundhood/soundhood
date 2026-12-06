@@ -11,9 +11,13 @@
 // elsewhere, and on the phone, the Lyrics button swaps the artwork for them (`lyricsOpen`).
 // `lines` (timed lyrics): the current line and the next, above the title: under the phone's artwork where
 // it is high enough, on wider shells at the top of the text wherever the lyrics have no column and are
-// not open (a column or the open lyrics would say the same twice).
+// not open (a column or the open lyrics would say the same twice). A press on them opens the lyrics and they go:
+// a click leaves the focus where it was, and a focus the keyboard put on them goes to the Lyrics button, which is
+// still there and closes them again.
 // A song without lyrics (`onNoLyrics`) shows the Lyrics button greyed on every size, the column's too:
-// aria-disabled, not disabled, so it can still be focused and pressed, and its description says why.
+// aria-disabled, not disabled, so it can still be focused and pressed, and its description says why. While its lyrics
+// are being looked up (`lyricsLooking`) it says so and pulses. Greyed or not it is one button, so a focus on it stays
+// when the next song's lyrics come or go.
 // The layout switch is CSS only (fullplayer.css: container queries on the shell and the player).
 // When it closes with the focus in it (or on the button a pointer pressed), the focus goes by the one
 // rule (useFocusReturn): back to what opened it when the keyboard opened and closed it; opened or
@@ -21,8 +25,9 @@
 // heading, so the button pressed never takes Space and opens it again. Opened, the focus goes to the
 // title shown (h2 or h1, tabindex -1: focusMainArea), never to a control, so Space stays play and
 // pause.
-import { useEffect, useEffectEvent, useId, useRef, type ReactNode } from "react";
+import { useEffect, useEffectEvent, useId, useLayoutEffect, useRef, type ReactNode } from "react";
 import { cssVars, cx } from "../lib/cx";
+import { focusIfAble, focusMainArea } from "../lib/dom";
 import { formatTime } from "../lib/time";
 import { useFocusReturn } from "../lib/useFocusReturn";
 import { useSwipe } from "../lib/useSwipe";
@@ -65,6 +70,8 @@ export interface FullPlayerProps {
   onLyrics?: () => void;
   /** A song without lyrics: the Lyrics button is there, greyed, and a press says why (this). */
   onNoLyrics?: () => void;
+  /** The song's lyrics are being looked up: the greyed button says so (aria-busy) and pulses. */
+  lyricsLooking?: boolean;
   onAddToPlaylist?: () => void;
   /** Opens the equalizer; the button is there on the phone only (wider shells have the player bar's). */
   onEqualizer?: () => void;
@@ -91,6 +98,18 @@ export function FullPlayer(p: FullPlayerProps) {
   const hasLyrics = p.lyrics != null;
   const valueText = (s: number) => `${formatTime(s)} of ${formatTime(p.duration)}`;
   const noneId = useId();
+  const onLyricsButton = hasLyrics ? p.onLyrics : p.onNoLyrics;
+  const none = p.lyricsLooking ? "Looking up lyrics for this song" : "No lyrics for this song";
+
+  // The two lines open the lyrics, and go as they open (display: none). A focus the keyboard put on them would fall
+  // to the page, and Tab would start again from its top: it goes to the Lyrics button, which closes them again.
+  const opened = hasLyrics && !!p.lyricsOpen;
+  useLayoutEffect(() => {
+    const el = root.current;
+    const at = document.activeElement;
+    if (!opened || !el || !(at instanceof HTMLElement) || !el.contains(at) || !at.closest(".FullPlayer-lines, .FullPlayer-peek")) return;
+    if (!focusIfAble(el.querySelector<HTMLElement>(".FullPlayer-lyricsButton"))) focusMainArea();
+  }, [opened]);
 
   return (
     <div
@@ -172,33 +191,26 @@ export function FullPlayer(p: FullPlayerProps) {
         />
         <div className="FullPlayer-actions">
           {p.onQueue && <IconButton icon="queue" label="Queue" onClick={p.onQueue} />}
-          {hasLyrics && p.onLyrics && (
+          {onLyricsButton && (
+            // One button, greyed or not, in one place: a focus on it stays when the song's lyrics come or go.
             <IconButton
               icon="lyrics"
               label="Lyrics"
-              className="FullPlayer-lyricsButton"
-              pressed={!!p.lyricsOpen}
+              className={cx("FullPlayer-lyricsButton", !hasLyrics && "is-none")}
+              pressed={hasLyrics ? !!p.lyricsOpen : undefined}
+              title={hasLyrics ? undefined : none}
+              aria-disabled={hasLyrics ? undefined : "true"}
+              aria-describedby={hasLyrics ? undefined : noneId}
+              aria-busy={!hasLyrics && p.lyricsLooking ? "true" : undefined}
               // A click leaves the focus where it was, as on a lyrics line: Space stays play and pause.
               onMouseDown={(e) => e.preventDefault()}
-              onClick={p.onLyrics}
+              onClick={onLyricsButton}
             />
           )}
           {!hasLyrics && p.onNoLyrics && (
-            <>
-              <IconButton
-                icon="lyrics"
-                label="Lyrics"
-                title="No lyrics for this song"
-                className="FullPlayer-lyricsButton is-none"
-                aria-disabled="true"
-                aria-describedby={noneId}
-                onMouseDown={(e) => e.preventDefault()}
-                onClick={p.onNoLyrics}
-              />
-              <span id={noneId} className="visually-hidden">
-                No lyrics for this song
-              </span>
-            </>
+            <span id={noneId} className="visually-hidden">
+              {none}
+            </span>
           )}
           {p.onEqualizer && <EqualizerButton on={!!p.equalizerOn} size={24} className="FullPlayer-equalizer" onClick={p.onEqualizer} />}
           {p.onAddToPlaylist && <IconButton icon="playlistAdd" label="Add to playlist" onClick={p.onAddToPlaylist} />}

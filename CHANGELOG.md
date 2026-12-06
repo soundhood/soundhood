@@ -29,7 +29,7 @@ phase's number, and only Phase 7 sets 1.0.0 ([DEV](docs/DEV.md#versions-and-rele
 
 ### Added
 
-- Playing, a song without lyrics: the Lyrics button is there, greyed, on the phone, the tablet and the PC. A press says why there are none, and **Look up lyrics** asks LRCLIB about this song alone and adds what it finds at once, with Undo, also when Enrich new downloads is off. While Online lookups are off its button opens Settings at them.
+- Playing, a song without lyrics: the Lyrics button is there, greyed, on the phone, the tablet and the PC. A press says why there are none, and **Look up lyrics** asks LRCLIB about this song alone and adds what it finds at once, with Undo, also when Enrich new downloads is off; the button pulses until LRCLIB answers. While Online lookups are off its button opens Settings at them. Lyrics that could not be read are said so, not taken for none.
 - PC and tablet: the line being sung and the next show above the title, as on the phone, wherever the lyrics have no column of their own.
 - Lyrics: while only music plays (an intro, a solo, an outro), a row of notes is the current line, in the lyrics and in the two lines above the title.
 

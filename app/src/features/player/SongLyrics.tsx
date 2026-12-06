@@ -41,6 +41,8 @@ export const PlayingLyrics = memo(function PlayingLyrics({ lyrics }: { lyrics: S
 /**
  * The current line and the next one that has words (timed lyrics only); a tap shows them all. Of lines of one time
  * (a line and its translation) it shows the first. In a break the first is the row of notes, read as "Music".
+ * They go as the lyrics open, so a click leaves the focus where it was (as the Lyrics button's does: Space stays play
+ * and pause); a focus the keyboard put on them FullPlayer hands to the Lyrics button.
  */
 export const LyricsPeek = memo(function LyricsPeek({ lyrics, onOpen }: { lyrics: SongLyrics; onOpen: () => void }) {
   const { player } = useApp();
@@ -52,7 +54,13 @@ export const LyricsPeek = memo(function LyricsPeek({ lyrics, onOpen }: { lyrics:
   const now = mark ? "" : words(rows.find((r, i) => words(r) && together(i)) ?? { mark: true });
   const next = words(rows.find((r, i) => i > current && words(r) && !together(i)) ?? { mark: true });
   return (
-    <button type="button" className="LyricsPeek" aria-label={`Show the lyrics. ${mark ? "Music." : now} ${next}`.trim()} onClick={onOpen}>
+    <button
+      type="button"
+      className="LyricsPeek"
+      aria-label={`Show the lyrics. ${mark ? "Music." : now} ${next}`.trim()}
+      onMouseDown={(e) => e.preventDefault()}
+      onClick={onOpen}
+    >
       <span dir={mark ? undefined : "auto"}>{mark ? <Icon name="music" size={20} /> : now || " "}</span>
       <span dir="auto">{next || " "}</span>
     </button>

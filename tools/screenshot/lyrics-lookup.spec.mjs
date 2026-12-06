@@ -2,8 +2,10 @@
 // screen reader hears why; a press says why there are none in a toast with one action. With Online lookups and LRCLIB
 // on, Look up lyrics asks about that song alone and writes what it finds as one change with Undo, and the lyrics show;
 // LRCLIB having none, an earlier lookup that found none, no internet and a running Enrich songs are said plainly;
-// with the lookups off the action opens Settings at them. The mocked host: mock-enrich.mjs (`lyricsFinds`,
-// `lyricsKnown`, `lyricsAsks`); what goes online and what is written are the host's and the core's own tests.
+// with the lookups off the action opens Settings at them. While LRCLIB is slow the button pulses and says it is looking,
+// and a press names the song being looked up; in the moment a song's lyrics are read the button keeps its place and
+// a press says so. The mocked host: mock-enrich.mjs (`lyricsFinds`, `lyricsKnown`, `lyricsAsks`, `holdLyrics`); what
+// goes online and what is written are the host's and the core's own tests.
 import { expect, test } from "./harness.mjs";
 import { closeSettings, openPlayer, openPlaylist, openSettings, playSong, settingRow } from "./ui.mjs";
 
@@ -26,8 +28,8 @@ const toast = (page, text) => page.locator(".Toast").filter({ hasText: text }).l
 const pane = (page) => page.locator(".LyricsPane-lines").filter({ visible: true });
 const enrichState = (page, field) => page.evaluate((f) => structuredClone(window.__soundhoodMock.enrich[f]), field);
 
-/** Opens Playing with the song. `lookups`/`lrclib`: the switches; `finds`: what LRCLIB has for it. */
-async function play(app, page, { lookups = true, lrclib = true, finds = null } = {}) {
+/** Opens Playing with the song. `lookups`/`lrclib`: the switches; `finds`: what LRCLIB has for Lunar Comets. */
+async function play(app, page, { lookups = true, lrclib = true, finds = null, song = SONG } = {}) {
   await page.addInitScript(
     ([on, lr, found, title]) => {
       const m = window.__soundhoodMock;
@@ -39,7 +41,7 @@ async function play(app, page, { lookups = true, lrclib = true, finds = null } =
   );
   await app.open();
   await openPlaylist(page, "Late Night");
-  await playSong(app, page, SONG);
+  await playSong(app, page, song);
   await openPlayer(page);
   await app.settled("lyrics");
 }
@@ -149,6 +151,65 @@ test.describe("what stands in the way of Look up lyrics @desktop", { tag: "@desk
     await expect(toast(page, `The lyrics of ${SONG} were not looked up. No internet connection.`)).toBeVisible();
     expect(await enrichState(page, "applies")).toEqual([]);
     await expect(greyed(page)).toHaveCount(1);
+  });
+
+  test("while LRCLIB is slow the button says it is looking, and a press for another song names the one looked up", async ({ app, page }) => {
+    await play(app, page);
+    await page.evaluate(() => (window.__soundhoodMock.enrich.holdLyrics = true));
+    await (await pressGreyed(app, page)).getByRole("button", { name: "Look up lyrics", exact: true }).click();
+    // Until the answer comes the button says so: busy, described, out of the grey, its icon pulsing.
+    const b = greyed(page);
+    await expect(b).toHaveAttribute("aria-busy", "true");
+    await expect(b).toHaveAccessibleDescription("Looking up lyrics for this song");
+    // Its colour eases out of the grey.
+    const fg1 = await token(page, "--fg-1");
+    await expect.poll(() => b.evaluate((el) => getComputedStyle(el).color)).toBe(fg1);
+    expect(await b.locator(".Icon").evaluate((el) => getComputedStyle(el).animationName)).toBe("lyrics-looking");
+    await b.click({ force: true });
+    await expect(toast(page, `Still looking up the lyrics of ${SONG}.`)).toBeVisible();
+    // The next song has none either: its button is not looking, and its Look up lyrics names the song that is.
+    const title = page.locator(".FullPlayer-desk h1");
+    await page.getByRole("button", { name: "Next", exact: true }).filter({ visible: true }).first().click();
+    await expect(title).not.toHaveText(SONG);
+    const other = await title.textContent();
+    await expect(greyed(page)).not.toHaveAttribute("aria-busy", "true");
+    await greyed(page).click({ force: true });
+    const why = toast(page, `No lyrics for ${other}`);
+    await why.getByRole("button", { name: "Look up lyrics", exact: true }).click();
+    await expect(toast(page, `Not looked up: the lyrics of ${SONG} are being looked up. Try again when that is done.`)).toBeVisible();
+    await expect(page.locator(".Toast").filter({ hasText: `looking up the lyrics of ${other}` })).toHaveCount(0);
+    expect(await enrichState(page, "lyricsAsks")).toHaveLength(1);
+    // LRCLIB answers: said, for the song it was about.
+    await page.evaluate(() => window.__soundhoodMock.enrich.answerLyrics());
+    await expect(toast(page, `LRCLIB has no lyrics for ${SONG}.`)).toBeVisible();
+    await expect(page.locator(".FullPlayer [aria-busy]")).toHaveCount(0);
+  });
+
+  test("in the moment the next song's lyrics are read the button keeps its place and the focus, and a press says so", async ({ app, page }) => {
+    // A window where the lyrics have no column: the button is there for songs with lyrics too.
+    await page.setViewportSize({ width: 1080, height: 600 });
+    await play(app, page, { song: "Quiet Garden" });
+    const b = lyricsButton(page);
+    await expect(b).toHaveAttribute("aria-disabled", "true");
+    // Where the row's buttons are in it (the row itself moves with the title's width: the text is centred).
+    const actions = page.locator(".FullPlayer-actions");
+    const add = actions.getByRole("button", { name: "Add to playlist", exact: true });
+    const inRow = async () => (await add.boundingBox()).x - (await actions.getByRole("button", { name: "Queue", exact: true }).boundingBox()).x;
+    const at = await inRow();
+    await b.focus();
+    // The next song, Paper Bloom, has lyrics; they take a while to be read.
+    await page.evaluate(() => (window.__soundhoodMock.delay.lyrics = 1500));
+    await page.keyboard.press("Control+ArrowRight");
+    await expect(page.locator(".FullPlayer-desk h1")).toHaveText("Paper Bloom");
+    await expect(b).toHaveAttribute("aria-disabled", "true");
+    expect(await inRow(), "the row does not jump").toBe(at);
+    await page.keyboard.press("Enter");
+    await expect(toast(page, "Still checking Paper Bloom for lyrics. Try again in a moment.")).toBeVisible();
+    // Read: the same button, no longer greyed, still with the focus, and the row where it was.
+    await expect(b).not.toHaveAttribute("aria-disabled", "true");
+    await expect(b).toBeFocused();
+    expect(await inRow()).toBe(at);
+    await page.evaluate(() => (window.__soundhoodMock.delay.lyrics = 0));
   });
 
   test("while Enrich songs looks up the library: said, and nothing is asked", async ({ app, page }) => {

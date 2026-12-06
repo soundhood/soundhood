@@ -1,7 +1,8 @@
 // The current lyrics line and the next above the title of the PC and the tablet, as the phone has them under its
 // artwork: wherever the lyrics have no column of their own and are not open, at every layout of the full player
-// (fullplayer.css), and never where the column would say the same. The fixture: Paper Bloom has timed lyrics
-// (mock-entry.mjs `lyrics`), a line every 0.4 s with a short break.
+// (fullplayer.css), and never where the column would say the same. A press opens the lyrics and they go, never with
+// the focus: a click leaves it where it was, Enter hands it to the Lyrics button. The fixture: Paper Bloom has timed
+// lyrics (mock-entry.mjs `lyrics`), a line every 0.4 s with a short break.
 import { expect, test } from "./harness.mjs";
 import { openPlayer, openPlaylist, playSong } from "./ui.mjs";
 
@@ -78,6 +79,28 @@ test.describe("the two lines above the title on wider shells @desktop", { tag: "
     });
   }
 
+  test("a press on them never leaves the focus on the page: a click keeps it where it was, Enter gives it to the Lyrics button", async ({ app, page }) => {
+    await play(app, page, "1080x600");
+    const open = page.locator(".LyricsPane-lines").filter({ visible: true });
+    const before = await page.evaluateHandle(() => document.activeElement);
+    await peek(page).click();
+    await expect(open).toBeVisible();
+    expect(await page.evaluate((b) => document.activeElement === b, before), "a click keeps the focus where it was").toBe(true);
+    await lyricsButton(page).click();
+    await expect(peek(page)).toBeVisible();
+    // The keyboard: Enter on them opens the lyrics, and the Lyrics button, still there, has the focus.
+    await peek(page).focus();
+    await page.keyboard.press("Enter");
+    await expect(open).toBeVisible();
+    await expect(peek(page)).toBeHidden();
+    expect(await page.evaluate(() => document.activeElement === document.body), "not fallen to the page").toBe(false);
+    await expect(lyricsButton(page)).toBeFocused();
+    // Enter again closes them, and they are back.
+    await page.keyboard.press("Enter");
+    await expect(peek(page)).toBeVisible();
+    await expect(lyricsButton(page)).toBeFocused();
+  });
+
   for (const size of ["1280x800", "1920x1080"]) {
     test(`where the lyrics have their column there is no second copy (${size})`, async ({ app, page }) => {
       await play(app, page, size);
@@ -124,6 +147,12 @@ test.describe("the tablet and the phone @phone", { tag: "@phone" }, () => {
       await expect(own.locator("span")).toHaveText(["Folded by the light", "Every page a harbour"]);
       const [p, art] = await Promise.all([own.boundingBox(), page.locator(".FullPlayer-art").boundingBox()]);
       expect(p.y).toBeGreaterThanOrEqual(art.y + art.height);
+      // A keyboard press there too: the focus goes to the Lyrics button, not to the page.
+      await own.focus();
+      await page.keyboard.press("Enter");
+      await expect(page.locator(".LyricsPane-lines").filter({ visible: true })).toBeVisible();
+      await expect(own).toBeHidden();
+      await expect(lyricsButton(page)).toBeFocused();
     }
   });
 });

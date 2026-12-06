@@ -1,5 +1,6 @@
 // The Lyrics button of a song without lyrics, in words: what a press says and offers, what the lookup of that one
-// song came to, and why it may not start or write now. The shapes are the host's (enrich_lyrics_known, enrich_lyrics:
+// song came to, why it may not start or write now, and what a press says while a lookup goes or the song's own lyrics
+// are being read or could not be read. The shapes are the host's (enrich_lyrics_known, enrich_lyrics:
 // core/CONTRACT.md "Host IPC"). Pure, no React.
 import type { FoundSong } from "./enrichWords";
 
@@ -45,6 +46,25 @@ export function noLyricsNotice(title: string, known: LyricsKnown | null, on: Loo
   return { text, action: "look" };
 }
 
+/**
+ * A press while a lookup goes: Look up lyrics, or the greyed button of the song being looked up. `going`: the title of
+ * the song whose lyrics are being looked up; `same`: the press was for that song.
+ */
+export function lookingText(going: string, same: boolean): string {
+  if (same) return `Still looking up the lyrics of ${going}.`;
+  return `Not looked up: the lyrics of ${going} are being looked up. Try again when that is done.`;
+}
+
+/** A press in the moment after the song changed, while its own lyrics are still being read. */
+export function stillReadingText(title: string): string {
+  return `Still checking ${title} for lyrics. Try again in a moment.`;
+}
+
+/** A press for a song whose lyrics the host could not read (it says why in the log): nothing to offer. */
+export function unreadableNotice(title: string): LyricsNotice {
+  return { text: `The lyrics of ${title} could not be read.`, action: null };
+}
+
 /** What a lookup that found nothing to write came to. */
 export function lookedUpNotice(title: string, r: LyricsFound): LyricsNotice {
   if (r.has) return { text: `${title} has lyrics now.`, action: null };
@@ -59,7 +79,8 @@ export function refusedNotice(title: string, reason: string): LyricsNotice {
     case RUNNING:
       return { text: "Not looked up: Enrich songs is looking up songs. Try again when it is done.", action: null };
     case LOOKING:
-      return { text: `Still looking up the lyrics of ${title}.`, action: null };
+      // Not this song's, as far as the page knows (it says so before it asks): another one's.
+      return { text: "Not looked up: the lyrics of another song are being looked up. Try again when that is done.", action: null };
     case LOOKUPS_OFF:
       return { text: "Not looked up: Online lookups are off.", action: "settings" };
     case LRCLIB_OFF:

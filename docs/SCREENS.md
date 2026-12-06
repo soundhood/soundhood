@@ -220,7 +220,8 @@ times are plain text to scroll. A "Generated" badge marks lyrics a speech recogn
 - The phone also shows the current line and the next under the artwork when it is high enough (not at
   360 x 640), without their translations; a tap on them opens the lyrics. The PC and the tablet show them too, on
   top of the text, wherever the lyrics have no column and are not open. In a break the first of them is the row of
-  notes.
+  notes. A click or tap on them leaves the focus where it was; Enter on them gives it to the Lyrics button, which closes
+  the lyrics again.
 - **A song without lyrics** shows no box and the **Lyrics** button greyed, on every size (where songs with lyrics
   have their column too). A press says why in a message: there is no lyrics file beside the song and none in its tags,
   and, when a lookup found none before, that LRCLIB had none. Its one action is **Look up lyrics**, or **Settings**
@@ -229,7 +230,15 @@ times are plain text to scroll. A "Generated" badge marks lyrics a speech recogn
   written beside the song at once, as one change, and a message says so with Undo ("Added to Paper Bloom: lyrics");
   they show at once. Otherwise a message says what happened: LRCLIB has no lyrics for the song, no internet
   connection, Enrich songs is looking up songs, or what else is being written (try again when it is over). Nothing is
-  looked up for the made-up songs of the test library.
+  looked up for the made-up songs of the test library. Until LRCLIB answers, which can take a few seconds, the button
+  of the song being looked up is out of the grey and its icon pulses (it stands still with reduced motion), and a
+  screen reader hears "Looking up lyrics for this song"; one song is looked up at a time, and a press meanwhile says
+  which (for another song: "Not looked up: the lyrics of Lunar Comets are being looked up. Try again when that is
+  done.").
+- Lyrics the app **could not read** (the song is gone, or not in the library) are not taken for none: the button is
+  greyed, and a press says "The lyrics of ... could not be read.", with nothing to look up (the log has why).
+- In the moment after the song changes, while its lyrics are being read, the button keeps its place as it was (the row
+  does not move), and a press says they are still being read.
 
 ## The queue
 

@@ -6,7 +6,10 @@
 // change's core:batch. Like every write it never runs beside another: not while a clean-up, an enrichment or a large
 // undo holds busyRef, a tag edit or an undo holds the turn (startWriting), a download, a Proton Drive check or the
 // developer tools go; it says which instead. Nothing goes online for the test library (the host refuses it too).
-import { useLayoutEffect, useMemo, useRef } from "react";
+// One lookup at a time: until its answer comes (LRCLIB may take seconds) `looking` names its song, whose greyed
+// button says so and pulses, and a press for any song says which song is being looked up. A press in the moment the
+// song's own lyrics are still being read, or for lyrics the host could not read, says that instead.
+import { useLayoutEffect, useMemo, useRef, useState } from "react";
 import type { MutableRefObject } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { changeOf } from "../../coreIpc";
@@ -18,9 +21,12 @@ import {
   ADDING_LYRICS,
   LOOK_UP,
   lookedUpNotice,
+  lookingText,
   lookupBlocked,
   noLyricsNotice,
   refusedNotice,
+  stillReadingText,
+  unreadableNotice,
   writeBlocked,
   type Busy,
   type LyricsFound,
@@ -30,6 +36,14 @@ import {
 import { plain } from "./useEnrich";
 
 export type LyricsLookup = ReturnType<typeof useLyricsLookup>;
+
+/** What the page knows of the playing song's lyrics when its greyed button is pressed (useLyrics). */
+export type LyricsRead = {
+  /** They have been read for this song; not yet in the moment after the song changed. */
+  read: boolean;
+  /** Why the host could not read them, "" when it could. */
+  failed: string;
+};
 
 type Args = {
   folderRef: MutableRefObject<string>;
@@ -59,10 +73,12 @@ export function useLyricsLookup(args: Args) {
   useLayoutEffect(() => {
     latest.current = args;
   });
-  // The song whose lyrics are being looked up or written, "" when none is.
-  const going = useRef("");
+  // The song whose lyrics are being looked up or written, null when none is; `looking` is its path, for its greyed
+  // button to say so.
+  const going = useRef<{ path: string; title: string } | null>(null);
+  const [looking, setLooking] = useState("");
 
-  return useMemo(() => {
+  const presses = useMemo(() => {
     const busy = (): Busy => {
       const a = latest.current;
       return {
@@ -88,11 +104,23 @@ export function useLyricsLookup(args: Args) {
     }
 
     /** A press on the greyed button: why there are none. `reread`: lyrics that came meanwhile are read. */
-    async function why(path: string, title: string, reread: () => void) {
+    async function why(path: string, title: string, reread: () => void, now: LyricsRead) {
       const lib = latest.current.folderRef.current;
       if (!lib || !path) return;
-      if (going.current === path) {
-        say(`Still looking up the lyrics of ${title}.`);
+      const g = going.current;
+      if (g?.path === path) {
+        say(lookingText(g.title, true));
+        return;
+      }
+      if (!now.read) {
+        say(stillReadingText(title));
+        return;
+      }
+      if (now.failed) {
+        // Not "none": the host would not read them (the song is gone, say). A press tries again.
+        latest.current.appendLog([`[lyrics] the lyrics of ${title} could not be read: ${now.failed}`]);
+        reread();
+        show(unreadableNotice(title), path, title, reread);
         return;
       }
       let known: LyricsKnown | null = null;
@@ -111,8 +139,10 @@ export function useLyricsLookup(args: Args) {
     async function lookUp(path: string, title: string, reread: () => void) {
       const lib = latest.current.folderRef.current;
       if (!lib) return;
-      if (going.current) {
-        say(`Still looking up the lyrics of ${title}.`);
+      const g = going.current;
+      if (g) {
+        // Named: the press may be for another song than the one being looked up.
+        say(lookingText(g.title, g.path === path));
         return;
       }
       const blocked = lookupBlocked(busy());
@@ -120,16 +150,16 @@ export function useLyricsLookup(args: Args) {
         say(`Not looked up: ${blocked}.`);
         return;
       }
-      going.current = path;
-      let found: LyricsFound;
+      going.current = { path, title };
+      setLooking(path);
       try {
-        found = await invoke<LyricsFound>("enrich_lyrics", { args: { libraryDir: lib, path } });
-      } catch (err) {
-        going.current = "";
-        show(refusedNotice(title, plain(err)), path, title, reread);
-        return;
-      }
-      try {
+        let found: LyricsFound;
+        try {
+          found = await invoke<LyricsFound>("enrich_lyrics", { args: { libraryDir: lib, path } });
+        } catch (err) {
+          show(refusedNotice(title, plain(err)), path, title, reread);
+          return;
+        }
         if (latest.current.folderRef.current !== lib) return; // another library meanwhile
         const song = found.song;
         if (!song) {
@@ -139,7 +169,8 @@ export function useLyricsLookup(args: Args) {
         }
         await write(lib, song.path, title, reread);
       } finally {
-        going.current = "";
+        going.current = null;
+        setLooking("");
       }
     }
 
@@ -178,6 +209,8 @@ export function useLyricsLookup(args: Args) {
       say(`The lyrics of ${title} were not written: ${why}`);
     }
 
-    return { why: (path: string, title: string, reread: () => void) => void why(path, title, reread) };
+    return { why: (path: string, title: string, reread: () => void, now: LyricsRead) => void why(path, title, reread, now) };
   }, []);
+
+  return useMemo(() => ({ ...presses, looking }), [presses, looking]);
 }

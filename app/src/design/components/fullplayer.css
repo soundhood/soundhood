@@ -243,6 +243,32 @@
   color: var(--fg-disabled);
 }
 
+/* While its lyrics are being looked up (LRCLIB may take seconds) it is no longer grey and its icon pulses, the
+   lookup's own indicator; with reduced motion it stands still, out of the grey. */
+.FullPlayer-actions .IconButton[aria-busy="true"],
+.FullPlayer-actions .IconButton[aria-busy="true"]:hover {
+  color: var(--fg-1);
+}
+
+.FullPlayer-actions .IconButton[aria-busy="true"] .Icon {
+  animation: lyrics-looking 1400ms var(--ease-standard) infinite alternate;
+}
+
+@keyframes lyrics-looking {
+  from {
+    opacity: 1;
+  }
+  to {
+    opacity: 0.35;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .FullPlayer-actions .IconButton[aria-busy="true"] .Icon {
+    animation: none;
+  }
+}
+
 /* The current line and the next above the title of wider shells: off on the phone, which has its own. */
 .FullPlayer-peek {
   display: none;

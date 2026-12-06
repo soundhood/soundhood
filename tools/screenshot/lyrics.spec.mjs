@@ -257,7 +257,7 @@ test.describe("lyrics @desktop @phone", { tag: ["@desktop", "@phone"] }, () => {
     await expect(page.locator(".FullPlayer-art")).toBeVisible();
   });
 
-  test("a host that refuses shows the song as one without lyrics", async ({ app, page }) => {
+  test("a host that refuses: the button is greyed, and a press says they could not be read", async ({ app, page }) => {
     await page.addInitScript(() => {
       const call = window.__TAURI_INTERNALS__.invoke;
       window.__TAURI_INTERNALS__.invoke = (cmd, args, o) => (cmd === "lyrics" ? Promise.reject("not in the library") : call(cmd, args, o));
@@ -271,6 +271,13 @@ test.describe("lyrics @desktop @phone", { tag: ["@desktop", "@phone"] }, () => {
     // The Lyrics button of a song without lyrics: greyed (lyrics-lookup.spec.mjs).
     await expect(lyricsButton(page)).toHaveAttribute("aria-disabled", "true");
     await expect(page.locator(".FullPlayer-art")).toBeVisible();
+    // Not "none": a press says they could not be read (the reason goes to the log), and offers no lookup.
+    await lyricsButton(page).click({ force: true });
+    const said = page.locator(".Toast").filter({ hasText: "The lyrics of Paper Bloom could not be read." });
+    await expect(said).toBeVisible();
+    await expect(said.getByRole("button")).toHaveCount(0);
+    await expect(page.locator(".Toast").filter({ hasText: "has lyrics now" })).toHaveCount(0);
+    expect(await page.evaluate(() => window.__soundhoodIpc.calls.includes("enrich_lyrics_known"))).toBe(false);
   });
 
   test("the command gets the song's path and the library folder", async ({ app, page }) => {

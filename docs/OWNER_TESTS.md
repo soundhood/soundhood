@@ -310,9 +310,10 @@ For the first try, copy a few songs to a folder of their own and open that folde
 
 51. **Look up lyrics.** Turn Online lookups on, play a song without lyrics that is well known, press the grey Lyrics
     button, then **Look up lyrics** in the message. Press **Undo** in the next message. Then try a song nobody knows.
-    *Expected:* after a second or two "Added to ...: lyrics" with Undo, and the lyrics show at once; Undo takes them
-    away and the button is grey again. For the unknown song: "LRCLIB has no lyrics for ...", and the next press of the
-    button says LRCLIB had none.
+    *Expected:* while LRCLIB is asked the Lyrics button is no longer grey and pulses; then "Added to ...: lyrics" with
+    Undo, and the lyrics show at once; Undo takes them away and the button is grey again. For the unknown song:
+    "LRCLIB has no lyrics for ...", and the next press of the button says LRCLIB had none. Say how long the pulse
+    lasted if it was more than a few seconds.
 
 52. **Two lines over the title on the PC.** Play a song with timed lyrics, open its page, and make the window small
     (about half the screen), then large again. Press the two lines.

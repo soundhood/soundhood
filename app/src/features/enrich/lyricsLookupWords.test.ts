@@ -1,8 +1,19 @@
 // The greyed Lyrics button: what a press says and offers on each state of the settings, what a lookup of one song
-// came to, and what stands in its way.
+// came to, what stands in its way, and what a press says while a lookup goes or the song's lyrics are read.
 // @ts-expect-error vitest is installed in tools/, not in app/: tools/ runs this file.
 import { describe, expect, test } from "vitest";
-import { lookedUpNotice, lookupBlocked, noLyricsNotice, refusedNotice, writeBlocked, type Busy, type LyricsFound } from "./lyricsLookupWords";
+import {
+  lookedUpNotice,
+  lookingText,
+  lookupBlocked,
+  noLyricsNotice,
+  refusedNotice,
+  stillReadingText,
+  unreadableNotice,
+  writeBlocked,
+  type Busy,
+  type LyricsFound,
+} from "./lyricsLookupWords";
 
 const ON = { lookups: true, lrclib: true };
 const NONE = "No lyrics for Paper Bloom: there is no lyrics file beside it, and none in its tags.";
@@ -38,10 +49,46 @@ describe("a press on the greyed button", () => {
     expect(noLyricsNotice("Paper Bloom", { has: true, none: null }, ON, false).action).toBe(null);
   });
 
+  test("lyrics the host could not read are said so, with nothing to offer", () => {
+    expect(unreadableNotice("Paper Bloom")).toEqual({ text: "The lyrics of Paper Bloom could not be read.", action: null });
+  });
+
+  test("in the moment after the song changed its lyrics are still being read", () => {
+    expect(stillReadingText("Paper Bloom")).toBe("Still checking Paper Bloom for lyrics. Try again in a moment.");
+  });
+
   test("its words have no long dashes", () => {
-    const all = [noLyricsNotice("A", null, ON, false), noLyricsNotice("A", null, { lookups: false, lrclib: false }, true)];
+    const all = [
+      noLyricsNotice("A", null, ON, false).text,
+      noLyricsNotice("A", null, { lookups: false, lrclib: false }, true).text,
+      unreadableNotice("A").text,
+      stillReadingText("A"),
+      lookingText("A", true),
+      lookingText("A", false),
+      refusedNotice("A", "the lyrics of a song are being looked up already").text,
+    ];
     const long = [0x2013, 0x2014].map((c) => String.fromCharCode(c));
-    for (const n of all) for (const dash of long) expect(n.text).not.toContain(dash);
+    for (const text of all) for (const dash of long) expect(text).not.toContain(dash);
+  });
+});
+
+describe("a press while a lookup goes", () => {
+  test("for the song being looked up: still looking", () => {
+    expect(lookingText("Lunar Comets", true)).toBe("Still looking up the lyrics of Lunar Comets.");
+  });
+
+  test("for another song: not looked up, and which song is", () => {
+    // Lunar Comets is being looked up; Hollow Garden's Look up lyrics was pressed. Hollow Garden is not named as looked up.
+    const text = lookingText("Lunar Comets", false);
+    expect(text).toBe("Not looked up: the lyrics of Lunar Comets are being looked up. Try again when that is done.");
+    expect(text).not.toContain("Hollow Garden");
+  });
+
+  test("the host's own refusal names no song: the page asked about this one, so it is another's", () => {
+    expect(refusedNotice("Hollow Garden", "the lyrics of a song are being looked up already")).toEqual({
+      text: "Not looked up: the lyrics of another song are being looked up. Try again when that is done.",
+      action: null,
+    });
   });
 });
 

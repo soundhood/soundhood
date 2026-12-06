@@ -137,11 +137,12 @@ the tab indicator). Only transform, opacity and colour animate; never height or 
 | toasts | fade and lift 8 px |
 | artwork tint | colour change over `--dur-xl` |
 | progress hairline | `transform: scaleX()` driven by `requestAnimationFrame`, no CSS transition |
+| Lyrics button looking up lyrics | its icon pulses in opacity, 1.4 s each way, until the answer comes |
 | lists | virtualised; rows never animate in |
 
 `linear()` spring easings are an enhancement only. Under `prefers-reduced-motion: reduce` every
 duration is zero except opacity fades, which stay at 120 ms or less (`--dur-opacity`); the equaliser
-stands still.
+and the Lyrics button looking up lyrics stand still.
 
 ## Layout
 
@@ -405,13 +406,17 @@ words break), the artist, facts such as length and format, and the action row. W
 column and are not open, the current line (h3, `--fg-0`) and the next (body, `--fg-1`) sit on top of it, as the
 phone has them under its artwork: one button that opens the lyrics, its press area reaching out to the left of the
 words (never past the text's right edge). Beside a column, or with the lyrics open, they would say the same twice and
-are not there.
+are not there. They go as they open the lyrics, so they never keep the focus: a click leaves it where it was (as the
+Lyrics button's does), and Enter on them gives it to the Lyrics button, still there, which closes them again.
 
 **The Lyrics button of a song without lyrics** is there on every size, the column's too (the column's own song has no
 button), greyed: `--fg-disabled`, `aria-disabled` and not `disabled`, so the keyboard reaches it and a press works,
 described as "No lyrics for this song" (its tooltip too). A press keeps the focus where it was, as the real button's
 does, and shows a toast that says why, with one action: Look up lyrics, or Settings while the lookups are off
-([SCREENS](SCREENS.md#playing)).
+([SCREENS](SCREENS.md#playing)). While its lyrics are looked up it is the lookup's own indicator: `aria-busy`,
+described and titled "Looking up lyrics for this song", `--fg-1` instead of the grey, its icon pulsing in opacity (1 to
+0.35, 1.4 s each way; still under reduced motion). Greyed or not it is one button in one place, so a focus on it
+stays when the next song's lyrics come or go, and the row never moves while they are read.
 
 **PlayerBar** (tablet and desktop). 80 px (72 on a tablet) on `--bg-1`, three zones: now playing (56 px
 cover with the tint glow, title over artist, together one button that opens and closes the full
