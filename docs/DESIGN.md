@@ -550,7 +550,8 @@ runs, with a purple progress line, and is not pushed out while another can go. I
 with a footer, a list or a menu is open (it would lie over their controls for minutes), and comes back as
 new, so its action ignores presses for 400 ms then too. `role="status"`.
 
-**NoticeBar.** For something that goes on for a while and needs to be seen (a download that waits): docked in the shell between
+**NoticeBar.** For something that goes on for a while and needs to be seen (a download that waits, because YouTube refused it
+or the PC needs ffmpeg first; one bar at a time, ffmpeg's first): docked in the shell between
 the main area and the player, on `--bg-1` with a 3 px `--warn` bar on its left, an icon, a title (body-strong), a line or two
 (body-sm, `--fg-1`) and small buttons, in a row of their own when it is narrower than 640 px. On the phone its text is one line
 in the full player and while a text field of the main area has the focus. It takes room of its own, so it covers nothing;

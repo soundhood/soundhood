@@ -1,9 +1,11 @@
-// What the user sees after YouTube turned a download away (hooks/refused.ts): the notice docked above the player, the same
-// in Settings and in Links waiting as an error row, and the help behind "Why?".
+// What the user sees after YouTube turned a download away (hooks/refused.ts): the notice docked above the player (which
+// also says when a download waits for ffmpeg), the same in Settings and in Links waiting as an error row, and the help
+// behind "Why?".
 import { useEffect, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { Button, ErrorRow, NoticeBar, SettingRow, Sheet, type NoticeAction } from "../../design";
 import { useApp } from "../../app/context";
+import { useFfmpegNotice } from "./Ffmpeg";
 import { refusedSay, refusedText, refusedTitle } from "./refusedWords";
 import "../settings/settings.css";
 
@@ -15,12 +17,16 @@ function useRefusedActions(): NoticeAction[] {
   return [{ label: "Try now", onClick: refused.tryNow }, { label: "Stop", onClick: refused.stop, variant: "text" }, why];
 }
 
-/** In the shell, as long as it lasts. */
-export function RefusedNotice() {
+/**
+ * In the shell, as long as it lasts. A download that waits for ffmpeg (Ffmpeg.tsx) is said first: it waits for the
+ * user, a refused one only for time, and one bar is drawn at a time.
+ */
+export function DownloadNotice() {
   const { dl, isMobile } = useApp();
   const { view } = dl.refused;
   const actions = useRefusedActions();
-  return <NoticeBar notice={view && { title: refusedTitle(view), text: refusedText(view, isMobile), actions, say: refusedSay(view) }} />;
+  const ffmpeg = useFfmpegNotice();
+  return <NoticeBar notice={ffmpeg ?? (view && { title: refusedTitle(view), text: refusedText(view, isMobile), actions, say: refusedSay(view) })} />;
 }
 
 /** In Settings and in Links waiting, where a failed download shows. */

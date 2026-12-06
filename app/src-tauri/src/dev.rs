@@ -132,7 +132,7 @@ pub async fn diagnostics(app: AppHandle, library_dir: Option<String>) -> Result<
 
 #[cfg(desktop)]
 fn sidecars_in_use(data_dir: &std::path::Path, home: Option<&std::path::Path>) -> String {
-  use crate::sidecar::{resolve, Origin, Resolved};
+  use crate::sidecar::{ffmpeg_source, resolve, FfmpegSource, Origin, Resolved};
   let describe = |name: &str, r: &Resolved| {
     let origin = match r.origin {
       Origin::Verified => "verified copy",
@@ -144,7 +144,10 @@ fn sidecars_in_use(data_dir: &std::path::Path, home: Option<&std::path::Path>) -
     Ok(s) => {
       let ffmpeg = match &s.ffmpeg {
         Some(f) => describe("ffmpeg", f),
-        None => "ffmpeg: from PATH".to_string(),
+        None => match ffmpeg_source(None, std::env::var_os("PATH").as_deref()) {
+          FfmpegSource::Path => "ffmpeg: from PATH".to_string(),
+          _ => "ffmpeg: missing (not on PATH with ffprobe)".to_string(),
+        },
       };
       [describe("yt-dlp", &s.ytdlp), describe("deno", &s.deno), ffmpeg].join("; ")
     }

@@ -91,6 +91,7 @@ fn ytdlp() -> Asset {
     name: "yt-dlp.exe".into(),
     install_name: "yt-dlp.exe".into(),
     pinned_sha256: None,
+    unpack: Vec::new(),
   }
 }
 
@@ -348,6 +349,7 @@ fn deno() -> Asset {
     name: "deno-x86_64-pc-windows-msvc.zip".into(),
     install_name: "deno.exe".into(),
     pinned_sha256: None,
+    unpack: Vec::new(),
   }
 }
 

@@ -557,9 +557,25 @@ only order them. The phone's `DownloadFiles.kt` is the same rule; `tools/lint/do
 
 ## sidecars: `src/sidecars.rs` (zone: tools; feature `sidecars`, desktop only)
 
-Fetch a yt-dlp / deno release asset over TLS (`ureq`), fetch the release's `SHA2-256SUMS` /
-`.sha256sum`, verify (`sha2`), refuse on mismatch or below the pinned minimum, extract (zip for deno),
-write next to the destination with write-then-rename. Logs both hashes.
+Fetch a yt-dlp / deno / ffmpeg release asset over TLS (`ureq`), fetch the release's `SHA2-256SUMS` /
+`.sha256sum` / `checksums.sha256`, verify (`sha2`), refuse on mismatch or below the pinned minimum, extract
+(zip for deno; zip or .tar.xz for ffmpeg, through `zip`, `tar` and `lzma-rust2`, only the files the pin
+names), write next to the destination with write-then-rename. Logs both hashes.
+
+```rust
+pub enum Tool { YtDlp, Deno, Ffmpeg }
+pub struct Asset { pub tool, pub version, pub name, pub install_name, pub pinned_sha256: Option<String>,
+                   pub unpack: Vec<String> /* ffmpeg: paths inside the archive; empty for the others */ }
+impl Asset { pub fn ffmpeg_pinned(triple: &str) -> Result<Asset>; /* NotFound where no build is pinned */ }
+pub enum Progress { Download { done, total }, Unpack { done, total } } // JSON: {"stage": "download" | "unpack", ...}
+pub const STOPPED: &str;                                              // what a stopped fetch is refused with
+pub fn fetch_watched(&Asset, &Path, Option<&str>, progress: &dyn Fn(Progress), stop: &dyn Fn() -> bool) -> Result<FetchReport>;
+```
+
+An archive of several files is installed with the old `install_name` taken away first and the new one
+put in last, so a half replaced set is never found. Limits: `MAX_FFMPEG_ARCHIVE_BYTES` (200 MiB),
+`MAX_FFMPEG_FILE_BYTES` (400 MiB a file), `MAX_FFMPEG_UNPACKED_BYTES` (1 GiB in all), an xz dictionary
+of at most 320 MiB. `pins::{FFMPEG_RELEASE, FFMPEG_VERSION, FFMPEG, ffmpeg(triple), PinnedArchive}`.
 
 ## fixtures: `src/fixtures.rs` (zone: tools)
 
@@ -763,7 +779,12 @@ Unchanged names and shapes (the UI keeps calling them exactly as today):
 `read_file_bytes {path}` → raw bytes · `cover_art {path}` → raw bytes · `queue_read {libraryDir}` → string ·
 `queue_write {libraryDir, json}` → void · `platform` → string ·
 `ytdlp_download_audio {args:{url, libraryDir, targetFolder, playlist, done}}` + events `ytdlp:stdout|stderr|files|record|done` ·
-`vpn_state` → `"on" | "off" | "unknown"` · `downloader_path` → string (the PC's yt-dlp in use, shown and never logged).
+`vpn_state` → `"on" | "off" | "unknown"` · `downloader_path` → string (the PC's yt-dlp in use, shown and never logged) ·
+`ffmpeg_state` → `{source: "fetched" | "bundled" | "path" | "missing", canFetch, bytes, version, fetching}` (PC only) ·
+`ffmpeg_fetch` → `{state, log: string[]}` + event `ffmpeg:progress {stage: "download" | "unpack", done, total}`; refused while
+one runs, while ffmpeg and ffprobe are on PATH or bundled, and where no build is pinned; a stopped one fails with
+"Stopped. Nothing was installed." · `ffmpeg_fetch_stop` → void. `ytdlp_download_audio` on the PC fails with
+"ffmpeg is needed first: ..." (`ffmpeg.rs` `NEEDED`) before anything runs or is made when ffmpeg is missing.
 
 Behaviour behind the same shapes:
 - every mutating command goes through `soundhood_core::api::Core` (journal + verify + bin); a single-op command

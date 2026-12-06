@@ -14,6 +14,7 @@ import { useDevMode } from "../hooks/useDevMode";
 import { useDialogs } from "../hooks/useDialogs";
 import { useDownloads, useYtdlpEvents } from "../hooks/useDownloads";
 import { useEqualizer } from "../hooks/useEqualizer";
+import { NO_FFMPEG, useFfmpeg } from "../hooks/useFfmpeg";
 import { useLibrary } from "../hooks/useLibrary";
 import { useCoreBatchLog, useLog } from "../hooks/useLog";
 import { useNavigation } from "../hooks/useNavigation";
@@ -59,6 +60,8 @@ function AppRoot() {
   const newSongsRef = useRef(NO_NEW_SONGS);
   // The download or the sync an undo of many files waits for, "" when none runs.
   const goingRef = useRef<() => string>(() => "");
+  // A download the PC's host refused for want of ffmpeg, for useFfmpeg (which fills it in).
+  const ffmpegRef = useRef(NO_FFMPEG);
 
   // Library first: every later hook reads its folderRef.
   const lib = useLibrary({ isMobile, setStatus, notify: notices.notify });
@@ -99,6 +102,15 @@ function AppRoot() {
     busyRef,
     helperBusyRef,
     newSongsRef,
+    ffmpegRef,
+  });
+  // ffmpeg on the PC; once it is here, the link that waited for it goes on (or the queue that was running).
+  const ffmpeg = useFfmpeg({
+    isMobile,
+    notices,
+    appendLog: log.appendLog,
+    neededRef: ffmpegRef,
+    goOn: (w) => (w.run ? dl.runQueue() : dl.downloadQueuedLink(w.url)),
   });
   const playlists = usePlaylists({
     isMobile,
@@ -282,7 +294,7 @@ function AppRoot() {
     [openSettings],
   );
 
-  const ctx: AppContextValue = { isMobile, lib, player, sel, dialogs, playlists, edits, dl, log, proton, dev, phone, nav, actions, notices, prefs, clean, enrich, equalizer };
+  const ctx: AppContextValue = { isMobile, lib, player, sel, dialogs, playlists, edits, dl, log, proton, dev, phone, nav, actions, notices, prefs, clean, enrich, equalizer, ffmpeg };
 
   return (
     <AppContext.Provider value={ctx}>

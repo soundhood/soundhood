@@ -9,6 +9,7 @@ mod details;
 mod dev;
 mod download;
 mod enrich;
+mod ffmpeg;
 mod files;
 mod library;
 mod paths;
@@ -29,6 +30,7 @@ pub fn run() {
     .manage(details::Details::default())
     .manage(clean::Cleaning::default())
     .manage(enrich::Enriching::default())
+    .manage(ffmpeg::Fetching::default())
     .setup(|app| {
       enrich::setup(app.handle());
       Ok(())
@@ -38,6 +40,9 @@ pub fn run() {
       details::list_tracks,
       download::ytdlp_download_audio,
       download::downloader_path,
+      ffmpeg::ffmpeg_state,
+      ffmpeg::ffmpeg_fetch,
+      ffmpeg::ffmpeg_fetch_stop,
       vpn::vpn_state,
       library::move_track,
       library::delete_track,

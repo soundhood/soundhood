@@ -2,9 +2,10 @@
 // waits after YouTube refused it (an error row with Copy log and what can be pressed), a link field with Add and Paste (both open "Where should this go?"),
 // the download queue and the links waiting, and on the phone the in-app helper's version with
 // Update and the network check (the PC's helper ships with the installer), shown only once startup
-// has read the stored switch.
+// has read the stored switch. On the PC, ffmpeg: where it comes from, and Get ffmpeg when there is none (Ffmpeg.tsx).
 import { Button, ErrorRow, SettingGroup, SettingRow, SwitchRow, TextField, ValueRow } from "../../design";
 import { useApp } from "../../app/context";
+import { FfmpegRow } from "./Ffmpeg";
 import { HelperRow, RefusedRow } from "./Refused";
 
 export function YouTubeGroup({ onShowLinks }: { onShowLinks: () => void }) {
@@ -68,6 +69,8 @@ export function YouTubeGroup({ onShowLinks }: { onShowLinks: () => void }) {
               <ValueRow label="Links waiting" help="Queued here or on your other device" value={waiting} onClick={onShowLinks} />
             </>
           )}
+          {/* ffmpeg is fetched only when Get ffmpeg is pressed; the row itself asks nothing of the network. */}
+          {!isMobile && prefs.loaded && <FfmpegRow />}
           {/* The helper's own network calls: only once startup has read the stored switch (until
               then `downloader` is its default, not a choice), so nothing here can be tapped before. */}
           {isMobile && prefs.loaded && (

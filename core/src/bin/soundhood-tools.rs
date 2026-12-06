@@ -15,6 +15,7 @@ const USAGE: &str = "usage:
   soundhood-tools fixture-lib <dir> [--json <out.json>]
   soundhood-tools harness-json <out.json>
   soundhood-tools fetch-sidecars <dir> [--triple <target-triple>] [--base <url>]
+  soundhood-tools fetch-ffmpeg <dir> [--triple <target-triple>] [--base <url>]
   soundhood-tools self-test";
 
 enum Failure {
@@ -125,6 +126,11 @@ fn run(args: &[OsString]) -> Result<ExitCode, Failure> {
       allow(&["triple", "base"])?;
       fetch_sidecars(PathBuf::from(&positional[0]), option("triple"), option("base"))
     }
+    "fetch-ffmpeg" => {
+      want(1)?;
+      allow(&["triple", "base"])?;
+      fetch_ffmpeg(PathBuf::from(&positional[0]), option("triple"), option("base"))
+    }
     "self-test" => {
       want(0)?;
       allow(&[])?;
@@ -167,15 +173,15 @@ fn split_options(args: &[OsString]) -> Result<(Vec<OsString>, Options), Failure>
 
 /// Fills `dir` with `yt-dlp-<triple>[.exe]` and `deno-<triple>[.exe]`, the names Tauri's
 /// `externalBin` expects, verified against the pins and the published checksums.
+/// `--triple` (else this computer's) and `--base` as text.
 #[cfg(not(target_os = "android"))]
-fn fetch_sidecars(dir: PathBuf, triple: Option<OsString>, base: Option<OsString>) -> Result<ExitCode, Failure> {
-  use soundhood_core::sidecars::{self, Asset};
+fn triple_and_base(triple: Option<OsString>, base: Option<OsString>) -> Result<(String, Option<String>), Failure> {
   let triple = match triple {
     Some(t) => t
       .to_str()
       .map(str::to_string)
       .ok_or_else(|| Failure::Usage("--triple is not text".into()))?,
-    None => sidecars::host_triple()
+    None => soundhood_core::sidecars::host_triple()
       .map(str::to_string)
       .ok_or_else(|| Failure::Usage("no sidecars for this platform; pass --triple".into()))?,
   };
@@ -187,6 +193,32 @@ fn fetch_sidecars(dir: PathBuf, triple: Option<OsString>, base: Option<OsString>
     ),
     None => None,
   };
+  Ok((triple, base))
+}
+
+/// Fills `dir` with the pinned ffmpeg for `--triple` (ffmpeg, ffprobe and, on Windows, their
+/// libraries, under their own names), verified against the pin and the published checksums: the
+/// same fetch the app runs when the user asks for ffmpeg, for trying it from a terminal.
+#[cfg(not(target_os = "android"))]
+fn fetch_ffmpeg(dir: PathBuf, triple: Option<OsString>, base: Option<OsString>) -> Result<ExitCode, Failure> {
+  use soundhood_core::sidecars::{self, Asset};
+  let (triple, base) = triple_and_base(triple, base)?;
+  let report = sidecars::fetch(&Asset::ffmpeg_pinned(&triple)?, &dir, base.as_deref())?;
+  for line in &report.log {
+    println!("{line}");
+  }
+  Ok(ExitCode::SUCCESS)
+}
+
+#[cfg(target_os = "android")]
+fn fetch_ffmpeg(_: PathBuf, _: Option<OsString>, _: Option<OsString>) -> Result<ExitCode, Failure> {
+  Err(Failure::Error("sidecars are desktop-only".into()))
+}
+
+#[cfg(not(target_os = "android"))]
+fn fetch_sidecars(dir: PathBuf, triple: Option<OsString>, base: Option<OsString>) -> Result<ExitCode, Failure> {
+  use soundhood_core::sidecars::{self, Asset};
+  let (triple, base) = triple_and_base(triple, base)?;
   let assets = [
     Asset::ytdlp_bootstrap(&triple)?.installed_as(sidecars::exe_name(&format!("yt-dlp-{triple}"), &triple)),
     Asset::deno_pinned(&triple)?.installed_as(sidecars::exe_name(&format!("deno-{triple}"), &triple)),

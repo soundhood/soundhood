@@ -5,10 +5,13 @@
 # each job builds soundhood-tools, fetches the pinned yt-dlp and deno with it (verified against the
 # published SHA-256 and core/src/ytdlp/pins.rs), and only then checks that no placeholder is left.
 #
+# ffmpeg is not built in: the app fetches the pinned LGPL build itself when the user asks for it
+# (Get ffmpeg; docs/DECISIONS.md, 2026-12-06), so nothing here fetches or checks it.
+#
 # TODO(Phase 7): complete this pipeline - macOS DMG on macos-14 (ad-hoc signed); the Linux smoke
 # test (launch against the fixture library, take a screenshot, run the sidecar manager against a
 # local fixture HTTP server); libmpv bundled in the AppImage and `libmpv2` as a .deb dependency;
-# the bundled ffmpeg (LGPL build) fetched and verified here; publishing instead of a draft.
+# publishing instead of a draft.
 # The phone APK is never built here: it is signed with the owner's key, which never enters CI.
 name: Release
 

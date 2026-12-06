@@ -13,13 +13,16 @@
 // setup is up, waits until both are over (useSharedLinks).
 // One download at a time (downloadSlot.ts): startDownload takes the slot synchronously and starts nothing while a
 // download holds it, so each one's results are filed into its own playlists; a Retry then keeps its error row.
-// A download YouTube turned away is no failure: its link waits and is tried again (refused.ts).
+// A download YouTube turned away is no failure: its link waits and is tried again (refused.ts). Nor is one the PC's host
+// refuses because ffmpeg is missing: its link waits in the queue too, and the notice offers Get ffmpeg (useFfmpeg.ts).
 import { useEffect, useRef, useState, type MutableRefObject } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { CHANNEL_REFUSAL, isCancel, isChannelLink, lastErrorLine, progressIn, queueEndStatus, stopReason } from "../downloads";
 import { capLog } from "../coreIpc";
 import { ENRICHING_NEW } from "../features/enrich/enrichWords";
 import type { NewSongs } from "../features/enrich/useNewSongs";
+import { needsFfmpeg } from "../features/ingest/ffmpegWords";
+import type { FfmpegNeeded } from "./useFfmpeg";
 import { checkFolderName, folderNameRefusal } from "../folderName";
 import { firstUrl, isPlaylistLink } from "../lib/links";
 import { DEFAULT_DOWNLOAD_TARGET } from "../lib/store";
@@ -70,6 +73,8 @@ type DownloadsArgs = {
   helperBusyRef: MutableRefObject<boolean>;
   /** "Enrich new downloads": told of every filed download; its short write is waited for. */
   newSongsRef: MutableRefObject<NewSongs>;
+  /** Told when the PC's host refused a download because ffmpeg is missing (useFfmpeg). */
+  ffmpegRef: MutableRefObject<FfmpegNeeded>;
 };
 
 export function useDownloads({
@@ -90,6 +95,7 @@ export function useDownloads({
   busyRef,
   helperBusyRef,
   newSongsRef,
+  ffmpegRef,
 }: DownloadsArgs) {
   const notify = notices.notify;
   const busyWith = () => (busyRef.current === ENRICHING_NEW ? "" : busyRef.current);
@@ -387,8 +393,17 @@ export function useDownloads({
       // The host refused to start (a channel link, no Music folder, no yt-dlp): a toast says why too.
       slot.helperEnded();
       slot.release();
+      // Nothing is arriving: no download ran.
+      arriving.over();
+      const inRun = runTotalRef.current > 0;
       setRun(null);
       setDlLogs((prev) => prev + `\n[error] ${String(err)}\n`);
+      if (needsFfmpeg(String(err))) {
+        // No ffmpeg on this PC: no failure. The link waits in the queue, and the notice offers to get ffmpeg.
+        keepLink(asQueued(activeDlRef.current), since(activeDlRef.current));
+        ffmpegRef.current.needed(url, inRun);
+        return false;
+      }
       notify({ text: String(err).split("\n")[0].slice(0, 160) });
       return false;
     }
@@ -470,6 +485,16 @@ export function useDownloads({
   function startQueued(item: QueuedLink): Promise<boolean> {
     const now = shareQueueRef.current.find((q) => q.url === item.url) ?? item;
     return startDownload(now.url, now.target || DEFAULT_DOWNLOAD_TARGET, now.playlists || [], now);
+  }
+  /**
+   * One link of the queue, now, as a queued link goes (its folder and playlists as the queue has them): the one that
+   * waited for ffmpeg. While a link YouTube refused waits, that one is tried first, as for any Download.
+   */
+  function downloadQueuedLink(url: string) {
+    const item = shareQueueRef.current.find((q) => q.url === url);
+    if (!item) return;
+    if (refused.waiting()) return refused.tryThen([item]);
+    void startQueued(item);
   }
   // Works through the queued links, each with its own destination.
   function runQueue() {
@@ -561,6 +586,7 @@ export function useDownloads({
     chooseDlPlaylists,
     chooseTarget,
     runQueue,
+    downloadQueuedLink,
     cancelPhoneDownload: slot.cancelPhoneDownload,
   };
 }

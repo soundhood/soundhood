@@ -63,7 +63,11 @@ const FIXTURE_ROOT =
  * - `sideFailure`: a new playlist is made and its report has this as a failed row ("" = none);
  * - `addPlaylists(names)`: empty playlists of these names join the library (a library with many);
  * - `realSound()`: songs really play; `songBytes(path)`: the bytes the phone gets for a song instead of silence;
- * - `lyrics`: what the lyrics command answers by file name; the rest of the library has none.
+ * - `lyrics`: what the lyrics command answers by file name; the rest of the library has none;
+ * - `ffmpeg`: what ffmpeg_state answers on the PC (`source`: "path" by default, as on a PC with ffmpeg and ffprobe on
+ *   PATH; "missing" makes ytdlp_download_audio refuse with the host's FFMPEG_NEEDED, before anything runs);
+ *   `ffmpegFetches`: how often Get ffmpeg ran; with `holdFfmpeg` it runs until finishFfmpeg(), else it ends at
+ *   once; `ffmpegError`: the reason the next one fails with; ffmpeg_fetch_stop ends a held one as the host does.
  * window.__soundhoodEmit(event, payload) sends a host event (ytdlp:stdout, ytdlp:done, ...).
  */
 const mock = {
@@ -113,6 +117,10 @@ const mock = {
   listeners: [],
   left: 0,
   pluginEvent: (event, payload) => mock.listeners.filter((l) => l.event === event).forEach((l) => l.handler.onmessage(payload)),
+  ffmpeg: { source: "path", canFetch: true, bytes: 81_589_449, version: "8.1", fetching: false },
+  ffmpegFetches: 0,
+  holdFfmpeg: false,
+  ffmpegError: "",
 };
 window.__soundhoodMock = mock;
 window.__soundhoodEmit = (event, payload) => emit(event, payload);
@@ -399,6 +407,46 @@ const clean = createCleanMock({ mock, tracks, relOf, fileName, emit, journal });
 const check = createCheckMock({ mock });
 const enrich = createEnrichMock({ mock, tracks, fixtureRoot: FIXTURE_ROOT, relOf, fileName, emit, journal });
 
+/** The host's words (app/src-tauri/src/ffmpeg.rs): a download refused for want of ffmpeg, a fetch that was stopped. */
+const FFMPEG_NEEDED = "ffmpeg is needed first: Get ffmpeg in Settings, YouTube.";
+const FFMPEG_STOPPED = "Stopped. Nothing was installed.";
+const PHONE_FFMPEG = "The phone carries its own ffmpeg.";
+
+/** Get ffmpeg on the PC: some progress, then the fetched state, as the host answers; held while `holdFfmpeg`. */
+function ffmpegFetch() {
+  if (fx.platform === "android") throw PHONE_FFMPEG;
+  if (mock.ffmpeg.fetching) throw "ffmpeg is being fetched already";
+  mock.ffmpegFetches++;
+  mock.ffmpeg = { ...mock.ffmpeg, fetching: true };
+  const total = mock.ffmpeg.bytes;
+  void emit("ffmpeg:progress", { stage: "download", done: Math.round(total * 0.4), total });
+  return new Promise((resolve, refuse) => {
+    const end = (then) => {
+      mock.ffmpeg = { ...mock.ffmpeg, fetching: false };
+      mock.finishFfmpeg = mock.stopFfmpeg = undefined;
+      then();
+    };
+    mock.stopFfmpeg = () => end(() => refuse(FFMPEG_STOPPED));
+    mock.finishFfmpeg = () =>
+      end(() => {
+        if (mock.ffmpegError) {
+          const reason = mock.ffmpegError;
+          mock.ffmpegError = "";
+          return refuse(reason);
+        }
+        mock.ffmpeg = { ...mock.ffmpeg, source: "fetched" };
+        resolve({
+          state: structuredClone(mock.ffmpeg),
+          log: [
+            "ffmpeg autobuild-2026-11-30-12-45: ffmpeg-n8.1.3-1018-g945159fc5b-win64-lgpl-shared-8.1.zip from https://github.com/FFmpeg-Builds/FFmpeg-Builds/releases/download/autobuild-2026-11-30-12-45/ffmpeg-n8.1.3-1018-g945159fc5b-win64-lgpl-shared-8.1.zip",
+            "verified; installed ~/AppData/Roaming/soundhood/sidecars/ffmpeg.exe",
+          ],
+        });
+      });
+    if (!mock.holdFfmpeg) setTimeout(() => mock.finishFfmpeg?.(), 50);
+  });
+}
+
 const fromBase64 = (b64) => Uint8Array.from(atob(b64), (c) => c.charCodeAt(0));
 const covers = Object.fromEntries(Object.entries(fx.covers).map(([k, b64]) => [k, fromBase64(b64)]));
 // The host returns raw bytes; the app needs a real ArrayBuffer of exactly that length.
@@ -459,6 +507,8 @@ function answer(cmd, args) {
     case "ytdlp_download_audio":
       // The download runs in the host; the test sends its output and end with __soundhoodEmit.
       mock.downloads.push(structuredClone(args.args));
+      // As the host: no ffmpeg, no yt-dlp.
+      if (mock.ffmpeg.source === "missing") throw FFMPEG_NEEDED;
       if (mock.downloadError) {
         const reason = mock.downloadError;
         mock.downloadError = "";
@@ -470,6 +520,14 @@ function answer(cmd, args) {
       return mock.vpn;
     case "downloader_path":
       return mock.downloaderPath;
+    case "ffmpeg_state":
+      if (fx.platform === "android") throw PHONE_FFMPEG;
+      return structuredClone(mock.ffmpeg);
+    case "ffmpeg_fetch":
+      return ffmpegFetch();
+    case "ffmpeg_fetch_stop":
+      mock.stopFfmpeg?.();
+      return null;
     case "plugin:soundhood-ytdl|download":
       mock.downloads.push(structuredClone(args.args));
       // Held: the download runs until the test calls __soundhoodMock.finishPhoneDownload().

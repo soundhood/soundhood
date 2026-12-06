@@ -8,6 +8,7 @@ import type { DevMode } from "../hooks/useDevMode";
 import type { Dialogs } from "../hooks/useDialogs";
 import type { Downloads } from "../hooks/useDownloads";
 import type { Equalizer } from "../hooks/useEqualizer";
+import type { Ffmpeg } from "../hooks/useFfmpeg";
 import type { Library } from "../hooks/useLibrary";
 import type { Log } from "../hooks/useLog";
 import type { Navigation } from "../hooks/useNavigation";
@@ -64,6 +65,8 @@ export interface AppContextValue {
   enrich: Enrich;
   /** The equalizer (Settings, Sound; the player's button). */
   equalizer: Equalizer;
+  /** ffmpeg on the PC: where it comes from, Get ffmpeg (Settings, YouTube; the notice of a download that needs it). */
+  ffmpeg: Ffmpeg;
 }
 
 export const AppContext = createContext<AppContextValue | null>(null);

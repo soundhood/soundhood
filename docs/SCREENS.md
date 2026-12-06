@@ -254,7 +254,16 @@ order:
   go?"); with links waiting, **Download queue (N)** and **Links waiting** (a sub-sheet: each link with
   the folder and playlists it goes into, Copy and Remove, and Download queue). On the phone also the
   **Download helper** (the yt-dlp version, **Update**) and **Network check**; the PC's helper comes with
-  the installer.
+  the installer. On the PC also **ffmpeg**, whose help line says where it comes from, asked of the host
+  each time the row shows (nothing leaves the PC for that): "On this PC: ffmpeg and ffprobe are on PATH.
+  Nothing to get." (no button); "Got by Soundhood: FFmpeg 8.1 (LGPL) from FFmpeg-Builds on GitHub" with
+  **Get again** (the same pinned build once more); with none, "Downloads need it to make song files,
+  and this PC has none. FFmpeg 8.1 (LGPL) from FFmpeg-Builds on GitHub, 82 MB." with **Get ffmpeg**.
+  While it is fetched, "Getting it: 32 of 82 MB" (then "Unpacking") with **Stop**; a fetch that failed
+  says "Could not get it:" and why, with **Try again**; a stopped one says "Stopped. Nothing was
+  installed." in a toast; one that worked, "ffmpeg is ready". Get and Get again wait while a download
+  runs. Where Soundhood has no build to get (macOS, Linux on ARM) the line says to install ffmpeg and
+  ffprobe on `PATH`, with no button. See [When ffmpeg is missing](#when-ffmpeg-is-missing).
 - **Online lookups.** The **Online lookups** switch (off until the user turns it on), with what leaves the device in
   one sentence. While it is on: **MusicBrainz** and **LRCLIB** (on, each can be switched off) and **Enrich new
   downloads** (off). Switching off ends a lookup that is under way. While the main switch is off the others are not
@@ -363,6 +372,7 @@ sheet opens when the setup closes (never under it).
   a download before a music folder is chosen. A queued run that meets such a link stops there, and a
   toast says how many links still wait.
 - **YouTube refuses** a download: no failure, it waits ([below](#when-youtube-refuses-a-download)).
+- **The PC has no ffmpeg**: nothing runs, no failure; the link waits for it ([below](#when-ffmpeg-is-missing)).
 - **Enrich new downloads** (Settings, Online lookups). Once a download's songs are filed they are looked up in the
   background, and the year, album, genre and lyrics they lack are added when the answer is certain: one change per download,
   and a toast that says what ("Added to Paper Bloom: year 1998, album Sea Glass, genre Rock, lyrics", with the song's title; "Enriched 3 songs: ...") with
@@ -414,6 +424,23 @@ network, a private or removed video), nor a title that holds such words.
   the VPN leave out only the downloader (on the PC with its full path and **Copy**, on the phone the Soundhood app), with
   what that means; or wait. With the VPN off, waiting comes first. An old downloader can be refused too: on the phone
   **Update** is there.
+
+### When ffmpeg is missing
+
+On the PC a download needs ffmpeg and ffprobe, which turn what yt-dlp gets into a song file. The app looks for them in its own
+folder (what Get ffmpeg fetched), beside itself, then on `PATH`. When none has both, a download from a link (Download, the queue,
+a Retry) is turned away before yt-dlp runs. Nothing has failed and nothing is fetched by itself:
+
+- **The notice.** The bar above the player (the one a refused download uses; this one comes first): **This PC needs ffmpeg
+  first**, "Downloads need ffmpeg to make song files, and this PC has none. Get FFmpeg 8.1 (LGPL) from FFmpeg-Builds on
+  GitHub, 82 MB. The link waits in the download queue. It goes on once ffmpeg is here.", with **Get ffmpeg** and **Not now**.
+  While it is fetched: **Getting ffmpeg**, "32 of 82 MB, from FFmpeg-Builds on GitHub. The link waits in the download
+  queue.", with **Stop**. A fetch that failed: **Could not get ffmpeg**, why, with **Try again** and **Close**. Where Soundhood
+  has no build to get, it says to install ffmpeg and ffprobe on `PATH`, with **Close**. The row in Settings, YouTube offers the
+  same.
+- **The link** is in the download queue meanwhile, with its folder and playlists, also one that Download on the PC started
+  without it; **Not now** and **Close** leave it there. Once ffmpeg is here ("ffmpeg is ready. The download goes on.") that link
+  downloads, and a queue that was running runs again.
 
 ## Dialogs
 

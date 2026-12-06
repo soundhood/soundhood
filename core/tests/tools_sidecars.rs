@@ -1,7 +1,7 @@
 //! Sidecar manager against fake releases (`core/fixtures/http`) served from 127.0.0.1.
 #![cfg(all(feature = "sidecars", not(target_os = "android")))]
 
-use soundhood_core::sidecars::{self, Asset, Tool};
+use soundhood_core::sidecars::{self, Asset, Progress, Tool};
 use soundhood_core::Error;
 use std::io::{BufRead, BufReader, Write};
 use std::net::TcpListener;
@@ -73,6 +73,7 @@ fn ytdlp(version: &str) -> Asset {
     name: "yt-dlp.exe".into(),
     install_name: "yt-dlp-x86_64-pc-windows-msvc.exe".into(),
     pinned_sha256: None,
+    unpack: Vec::new(),
   }
 }
 
@@ -123,6 +124,7 @@ fn deno_zip_with_powershell_checksum_is_verified_and_extracted() {
     name: "deno-x86_64-pc-windows-msvc.zip".into(),
     install_name: "deno-x86_64-pc-windows-msvc.exe".into(),
     pinned_sha256: None,
+    unpack: Vec::new(),
   };
   let report = sidecars::fetch(&asset, dest.path(), Some(&base)).unwrap();
   assert_eq!(report.expected_sha256, report.actual_sha256);
@@ -141,6 +143,7 @@ fn deno_zip_with_coreutils_checksum_is_verified_and_extracted() {
     name: "deno-x86_64-unknown-linux-gnu.zip".into(),
     install_name: "deno".into(),
     pinned_sha256: None,
+    unpack: Vec::new(),
   };
   let report = sidecars::fetch(&asset, dest.path(), Some(&base)).unwrap();
   assert!(std::fs::read_to_string(&report.path)
@@ -251,5 +254,332 @@ fn published_checksum_that_disagrees_with_the_pin_refuses() {
     matches!(&err, Error::Refused(m) if m.contains("differs from the pinned")),
     "{err}"
   );
+  assert!(dir_names(dest.path()).is_empty());
+}
+
+const FFMPEG_TAG: &str = "autobuild-2099-12-31-00-00";
+
+/// The fake FFmpeg-Builds asset `name` (in `core/fixtures/http`), taking `files` out of its
+/// `<stem>/bin/`, installed with `main` last.
+fn ffmpeg(name: &str, files: &[&str], main: &str) -> Asset {
+  let stem = name.trim_end_matches(".zip").trim_end_matches(".tar.xz");
+  Asset {
+    tool: Tool::Ffmpeg,
+    version: FFMPEG_TAG.into(),
+    name: name.into(),
+    install_name: main.into(),
+    pinned_sha256: None,
+    unpack: files.iter().map(|f| format!("{stem}/bin/{f}")).collect(),
+  }
+}
+
+const WIN_FILES: [&str; 4] = ["ffmpeg.exe", "ffprobe.exe", "avcodec-99.dll", "avutil-99.dll"];
+
+fn win_ffmpeg() -> Asset {
+  ffmpeg("ffmpeg-test-win64-lgpl-shared.zip", &WIN_FILES, "ffmpeg.exe")
+}
+
+fn linux_ffmpeg(name: &str) -> Asset {
+  ffmpeg(name, &["ffmpeg", "ffprobe"], "ffmpeg")
+}
+
+fn ffmpeg_release(name: &str) -> PathBuf {
+  fixture_root()
+    .join("FFmpeg-Builds/FFmpeg-Builds/releases/download")
+    .join(FFMPEG_TAG)
+    .join(name)
+}
+
+#[test]
+fn ffmpeg_url_is_the_release_of_ffmpeg_builds() {
+  let a = Asset::ffmpeg_pinned("x86_64-pc-windows-msvc").unwrap();
+  assert_eq!(
+    a.asset_url(sidecars::RELEASES_BASE),
+    "https://github.com/FFmpeg-Builds/FFmpeg-Builds/releases/download/autobuild-2026-11-30-12-45/ffmpeg-n8.1.3-1018-g945159fc5b-win64-lgpl-shared-8.1.zip"
+  );
+  assert_eq!(
+    a.checksum_url(sidecars::RELEASES_BASE),
+    "https://github.com/FFmpeg-Builds/FFmpeg-Builds/releases/download/autobuild-2026-11-30-12-45/checksums.sha256"
+  );
+  assert_eq!(a.install_name, "ffmpeg.exe");
+  assert!(a.pinned_sha256.is_some());
+  assert_eq!(
+    a.unpack[0],
+    "ffmpeg-n8.1.3-1018-g945159fc5b-win64-lgpl-shared-8.1/bin/ffmpeg.exe"
+  );
+  let l = Asset::ffmpeg_pinned("x86_64-unknown-linux-gnu").unwrap();
+  assert_eq!(l.install_name, "ffmpeg");
+  assert_eq!(l.unpack.len(), 2);
+  for other in [
+    "aarch64-unknown-linux-gnu",
+    "aarch64-apple-darwin",
+    "x86_64-apple-darwin",
+  ] {
+    assert!(
+      matches!(Asset::ffmpeg_pinned(other), Err(Error::NotFound(_))),
+      "{other}"
+    );
+  }
+}
+
+#[test]
+fn ffmpeg_zip_installs_only_the_programs_and_their_libraries() {
+  let (base, _) = serve(fixture_root());
+  let dest = tempfile::tempdir().unwrap();
+  let report = sidecars::fetch(&win_ffmpeg(), dest.path(), Some(&base)).unwrap();
+  assert_eq!(report.tool, Tool::Ffmpeg);
+  assert_eq!(report.expected_sha256, report.actual_sha256);
+  assert_eq!(report.path, dest.path().join("ffmpeg.exe"));
+  assert_eq!(
+    report.bytes,
+    std::fs::metadata(ffmpeg_release("ffmpeg-test-win64-lgpl-shared.zip"))
+      .unwrap()
+      .len()
+  );
+  // No ffplay, licence, import library, preset or temp file: what the pin names, side by side.
+  assert_eq!(
+    dir_names(dest.path()),
+    ["avcodec-99.dll", "avutil-99.dll", "ffmpeg.exe", "ffprobe.exe"]
+  );
+  assert_eq!(
+    std::fs::read_to_string(dest.path().join("ffprobe.exe")).unwrap(),
+    "Not a real ffprobe.exe 9.9\n"
+  );
+  assert!(report
+    .log
+    .iter()
+    .any(|l| l.starts_with("took ffmpeg.exe, ffprobe.exe, avcodec-99.dll")));
+}
+
+#[test]
+fn ffmpeg_tar_xz_installs_the_two_programs() {
+  let (base, _) = serve(fixture_root());
+  let dest = tempfile::tempdir().unwrap();
+  let asset = linux_ffmpeg("ffmpeg-test-linux64-lgpl.tar.xz");
+  let report = sidecars::fetch(&asset, dest.path(), Some(&base)).unwrap();
+  assert_eq!(report.path, dest.path().join("ffmpeg"));
+  assert_eq!(dir_names(dest.path()), ["ffmpeg", "ffprobe"]);
+  assert_eq!(
+    std::fs::read_to_string(dest.path().join("ffmpeg")).unwrap(),
+    "Not a real ffmpeg 9.9\n"
+  );
+  #[cfg(unix)]
+  {
+    use std::os::unix::fs::PermissionsExt;
+    let mode = std::fs::metadata(dest.path().join("ffprobe"))
+      .unwrap()
+      .permissions()
+      .mode();
+    assert_eq!(mode & 0o777, 0o755);
+  }
+}
+
+#[test]
+fn ffmpeg_fetched_again_replaces_every_file() {
+  let (base, _) = serve(fixture_root());
+  let dest = tempfile::tempdir().unwrap();
+  for name in WIN_FILES {
+    std::fs::write(dest.path().join(name), b"an older copy").unwrap();
+  }
+  sidecars::fetch(&win_ffmpeg(), dest.path(), Some(&base)).unwrap();
+  for name in WIN_FILES {
+    assert_ne!(
+      std::fs::read(dest.path().join(name)).unwrap(),
+      b"an older copy",
+      "{name}"
+    );
+  }
+}
+
+#[test]
+fn ffmpeg_progress_goes_through_download_then_unpack() {
+  let (base, _) = serve(fixture_root());
+  let dest = tempfile::tempdir().unwrap();
+  for asset in [win_ffmpeg(), linux_ffmpeg("ffmpeg-test-linux64-lgpl.tar.xz")] {
+    let seen = std::sync::Mutex::new(Vec::new());
+    let size = std::fs::metadata(ffmpeg_release(&asset.name)).unwrap().len();
+    sidecars::fetch_watched(
+      &asset,
+      dest.path(),
+      Some(&base),
+      &|p| seen.lock().unwrap().push(p),
+      &|| false,
+    )
+    .unwrap();
+    let seen = seen.into_inner().unwrap();
+    assert_eq!(
+      seen.first(),
+      Some(&Progress::Download { done: 0, total: size }),
+      "{}",
+      asset.name
+    );
+    assert!(
+      seen.contains(&Progress::Download {
+        done: size,
+        total: size
+      }),
+      "{}",
+      asset.name
+    );
+    let unpacking = seen.iter().position(|p| matches!(p, Progress::Unpack { .. })).unwrap();
+    assert!(seen[unpacking..]
+      .iter()
+      .all(|p| matches!(p, Progress::Unpack { done, total } if done <= total)));
+  }
+}
+
+#[test]
+fn ffmpeg_stopped_installs_nothing_and_keeps_what_was_there() {
+  let (base, _) = serve(fixture_root());
+  let dest = tempfile::tempdir().unwrap();
+  std::fs::write(dest.path().join("ffmpeg.exe"), b"the working older copy").unwrap();
+  for (asset, at_unpack) in [
+    (win_ffmpeg(), false),
+    (linux_ffmpeg("ffmpeg-test-linux64-lgpl.tar.xz"), true),
+  ] {
+    // Stopped once the download has begun, or once the archive is being taken apart.
+    let begun = std::sync::atomic::AtomicBool::new(false);
+    let err = sidecars::fetch_watched(
+      &asset,
+      dest.path(),
+      Some(&base),
+      &|p| {
+        if matches!(p, Progress::Unpack { .. }) || !at_unpack {
+          begun.store(true, Ordering::SeqCst);
+        }
+      },
+      &|| begun.load(Ordering::SeqCst),
+    )
+    .unwrap_err();
+    assert!(
+      matches!(&err, Error::Refused(m) if m == sidecars::STOPPED),
+      "{}: {err}",
+      asset.name
+    );
+    assert_eq!(dir_names(dest.path()), ["ffmpeg.exe"]);
+    assert_eq!(
+      std::fs::read(dest.path().join("ffmpeg.exe")).unwrap(),
+      b"the working older copy"
+    );
+  }
+}
+
+#[test]
+fn ffmpeg_tampered_archive_refuses_and_keeps_the_installed_set() {
+  let served = tempfile::tempdir().unwrap();
+  copy_tree(&fixture_root(), served.path());
+  let zip = served
+    .path()
+    .join("FFmpeg-Builds/FFmpeg-Builds/releases/download")
+    .join(FFMPEG_TAG)
+    .join("ffmpeg-test-win64-lgpl-shared.zip");
+  let mut bytes = std::fs::read(&zip).unwrap();
+  let at = bytes.len() / 2;
+  bytes[at] ^= 0x01;
+  std::fs::write(&zip, bytes).unwrap();
+  let (base, _) = serve(served.path().to_path_buf());
+
+  let dest = tempfile::tempdir().unwrap();
+  for name in WIN_FILES {
+    std::fs::write(dest.path().join(name), b"the working older copy").unwrap();
+  }
+  let err = sidecars::fetch(&win_ffmpeg(), dest.path(), Some(&base)).unwrap_err();
+  assert!(
+    matches!(&err, Error::Refused(m) if m.contains("checksum mismatch")),
+    "{err}"
+  );
+  let mut kept = WIN_FILES.to_vec();
+  kept.sort();
+  assert_eq!(dir_names(dest.path()), kept);
+  for name in WIN_FILES {
+    assert_eq!(
+      std::fs::read(dest.path().join(name)).unwrap(),
+      b"the working older copy"
+    );
+  }
+}
+
+#[test]
+fn ffmpeg_pin_that_differs_from_the_published_checksum_refuses_before_downloading() {
+  let (base, hits) = serve(fixture_root());
+  let dest = tempfile::tempdir().unwrap();
+  let asset = Asset {
+    pinned_sha256: Some("0".repeat(64)),
+    ..win_ffmpeg()
+  };
+  let err = sidecars::fetch(&asset, dest.path(), Some(&base)).unwrap_err();
+  assert!(
+    matches!(&err, Error::Refused(m) if m.contains("differs from the pinned")),
+    "{err}"
+  );
+  assert_eq!(hits.load(Ordering::SeqCst), 1, "only checksums.sha256 was asked for");
+  assert!(dir_names(dest.path()).is_empty());
+}
+
+#[test]
+fn ffmpeg_member_that_is_not_there_installs_nothing() {
+  let (base, _) = serve(fixture_root());
+  let dest = tempfile::tempdir().unwrap();
+  for (asset, missing) in [
+    (
+      ffmpeg(
+        "ffmpeg-test-win64-lgpl-shared.zip",
+        &["ffmpeg.exe", "ffprobe.exe", "swscale-99.dll"],
+        "ffmpeg.exe",
+      ),
+      "swscale-99.dll",
+    ),
+    (
+      ffmpeg(
+        "ffmpeg-test-linux64-lgpl.tar.xz",
+        &["ffmpeg", "ffprobe", "ffserver"],
+        "ffmpeg",
+      ),
+      "ffserver",
+    ),
+  ] {
+    let err = sidecars::fetch(&asset, dest.path(), Some(&base)).unwrap_err();
+    assert!(matches!(&err, Error::NotFound(m) if m.contains(missing)), "{err}");
+    assert!(dir_names(dest.path()).is_empty());
+  }
+}
+
+#[test]
+fn ffmpeg_tar_with_a_member_twice_or_as_a_link_refuses() {
+  let (base, _) = serve(fixture_root());
+  let dest = tempfile::tempdir().unwrap();
+  for (name, why) in [
+    ("ffmpeg-twice-linux64-lgpl.tar.xz", "bin/ffmpeg twice"),
+    (
+      "ffmpeg-link-linux64-lgpl.tar.xz",
+      "bin/ffprobe as something other than a file",
+    ),
+  ] {
+    let err = sidecars::fetch(&linux_ffmpeg(name), dest.path(), Some(&base)).unwrap_err();
+    assert!(matches!(&err, Error::Refused(m) if m.contains(why)), "{err}");
+    assert!(dir_names(dest.path()).is_empty());
+  }
+}
+
+#[test]
+fn ffmpeg_list_that_does_not_name_the_program_refuses_without_network() {
+  let (base, hits) = serve(fixture_root());
+  let dest = tempfile::tempdir().unwrap();
+  for asset in [
+    ffmpeg("ffmpeg-test-win64-lgpl-shared.zip", &["ffprobe.exe"], "ffmpeg.exe"),
+    ffmpeg(
+      "ffmpeg-test-win64-lgpl-shared.zip",
+      &["ffmpeg.exe", "FFMPEG.EXE"],
+      "ffmpeg.exe",
+    ),
+    Asset {
+      unpack: vec!["../bin/ffmpeg.exe".into()],
+      ..win_ffmpeg()
+    },
+  ] {
+    let err = sidecars::fetch(&asset, dest.path(), Some(&base)).unwrap_err();
+    assert!(matches!(err, Error::Refused(_)), "{err}");
+  }
+  assert_eq!(hits.load(Ordering::SeqCst), 0);
   assert!(dir_names(dest.path()).is_empty());
 }

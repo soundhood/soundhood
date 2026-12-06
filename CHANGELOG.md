@@ -27,6 +27,15 @@ phase's number, and only Phase 7 sets 1.0.0 ([DEV](docs/DEV.md#versions-and-rele
 
 ## [Unreleased]
 
+### Added
+
+- PC: downloads no longer need ffmpeg installed. When the PC has none, Settings, YouTube offers Get ffmpeg (FFmpeg 8.1 under the LGPL, from FFmpeg-Builds on GitHub, 82 MB on Windows), with how far it is and Stop. A download started without it says so first in a bar above the player, with Get ffmpeg and Not now; its link waits in the download queue and goes on once ffmpeg is here. The download is checked against the build the project pins, and the app never fetches it by itself. Get again fetches it once more. With ffmpeg and ffprobe already on PATH nothing changes and nothing is fetched.
+- `soundhood-tools fetch-ffmpeg <dir>`: the same fetch from a terminal.
+
+### Changed
+
+- PC: an ffmpeg without ffprobe beside it (or on PATH without ffprobe) no longer counts, since yt-dlp needs both.
+
 ## [0.3.11]
 
 ### Changed
