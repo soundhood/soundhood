@@ -6,11 +6,14 @@
 // between the lines. A click leaves the focus where it was, so Space stays play and pause. A lilac
 // outline badge "Generated" when no person wrote the lyrics. An empty state when there are none.
 // Lines of one time (a line and its translation) are current together, the first one placed. Each line
-// runs in its own language's direction.
-import { useEffect, useEffectEvent, useLayoutEffect, useRef, useState, type KeyboardEvent } from "react";
+// runs in its own language's direction. A break in the singing (lib/lyricBreaks.ts) is a row of notes, read as
+// "Music": current, it is marked and placed like a line, and a press seeks to where the break starts.
+import { useEffect, useEffectEvent, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
 import { cx } from "../lib/cx";
 import { reducedMotion } from "../lib/dom";
+import { currentRow, lyricRows, sameRowTime } from "../lib/lyricBreaks";
 import { Badge } from "./Badge";
+import { Icon } from "./Icon";
 import { EmptyState } from "./States";
 
 export interface LyricLine {
@@ -23,7 +26,12 @@ export interface LyricsPaneProps {
   lines: readonly LyricLine[] | null;
   /** The playing position in seconds (timed lyrics). */
   position?: number;
-  /** The line playing now (-1: none yet), from a caller that follows the position itself. */
+  /** The song's length in seconds (timed lyrics), for a break after the last line; 0 while not known. */
+  duration?: number;
+  /**
+   * The row playing now (-1: none yet), from a caller that follows the position itself: an index into
+   * `lyricRows(lines, duration)`, which has a row of its own for each break.
+   */
   current?: number;
   onSeek?: (seconds: number) => void;
   generated?: boolean;
@@ -33,25 +41,6 @@ export interface LyricsPaneProps {
 /** How long the pane leaves the lines alone after the user scrolled them. */
 export const LYRICS_HOLD_MS = 4000;
 
-/**
- * Index of the line playing at `position`: the last one that has started, or -1. Lines of one time (a
- * line and its translation) play together: the first of them.
- */
-export function currentLine(lines: readonly LyricLine[], position: number): number {
-  let at = -1;
-  lines.forEach((l, i) => {
-    if (l.time !== undefined && l.time <= position) at = i;
-  });
-  while (at > 0 && sameTime(lines, at - 1, at)) at--;
-  return at;
-}
-
-/** True when the lines `a` and `b` are sung together (timed lyrics). */
-export function sameTime(lines: readonly LyricLine[], a: number, b: number): boolean {
-  const time = lines[a]?.time;
-  return time !== undefined && time === lines[b]?.time;
-}
-
 /** True when every line has a time (and there is one). */
 export function isTimed(lines: readonly LyricLine[] | null): boolean {
   return !!lines && lines.length > 0 && lines.every((l) => l.time !== undefined);
@@ -60,7 +49,7 @@ export function isTimed(lines: readonly LyricLine[] | null): boolean {
 /** Keys that scroll a box the browser scrolls itself. */
 const SCROLL_KEYS = ["ArrowUp", "ArrowDown", "PageUp", "PageDown", "Home", "End", "Tab"];
 
-export function LyricsPane({ lines, position = 0, current: given, onSeek, generated, className }: LyricsPaneProps) {
+export function LyricsPane({ lines, position = 0, duration = 0, current: given, onSeek, generated, className }: LyricsPaneProps) {
   const pane = useRef<HTMLDivElement>(null);
   const placed = useRef(false);
   // The timer that ends the user's own scrolling; 0 while the pane follows.
@@ -68,7 +57,8 @@ export function LyricsPane({ lines, position = 0, current: given, onSeek, genera
   // Counts the times the pane took to following again.
   const [resumed, setResumed] = useState(0);
   const timed = isTimed(lines);
-  const current = !timed || !lines ? -1 : (given ?? currentLine(lines, position));
+  const rows = useMemo(() => (timed && lines ? lyricRows(lines, duration) : []), [timed, lines, duration]);
+  const current = !timed ? -1 : (given ?? currentRow(rows, position));
 
   const place = useEffectEvent((glide: boolean) => {
     const p = pane.current;
@@ -86,7 +76,7 @@ export function LyricsPane({ lines, position = 0, current: given, onSeek, genera
   useLayoutEffect(() => {
     place(placed.current);
     placed.current = current >= 0;
-  }, [current, lines, resumed]);
+  }, [current, rows, resumed]);
 
   // Shown again, or another size (a resized window): the line jumps back to its place.
   useEffect(() => {
@@ -130,7 +120,7 @@ export function LyricsPane({ lines, position = 0, current: given, onSeek, genera
   }
 
   const stop = Math.max(0, current);
-  const isCurrent = (i: number) => i === current || sameTime(lines, i, current);
+  const isCurrent = (i: number) => i === current || sameRowTime(rows, i, current);
   return (
     <div className={cx("LyricsPane", timed && "is-timed", className)}>
       {generated && (
@@ -152,30 +142,35 @@ export function LyricsPane({ lines, position = 0, current: given, onSeek, genera
         }}
         onKeyDown={onKeyDown}
       >
-        {lines.map((l, i) =>
-          timed ? (
-            <button
-              key={i}
-              type="button"
-              data-line={i}
-              dir="auto"
-              className={cx("LyricsLine", isCurrent(i) && "is-current", !l.text && "is-break")}
-              aria-current={isCurrent(i) || undefined}
-              tabIndex={i === stop ? 0 : -1}
-              onMouseDown={(e) => e.preventDefault()}
-              onClick={() => {
-                follow();
-                onSeek?.(l.time ?? 0);
-              }}
-            >
-              {l.text || "\u00a0"}
-            </button>
-          ) : (
-            <p key={i} dir="auto" className={cx("LyricsLine", !l.text && "is-break")}>
-              {l.text || "\u00a0"}
-            </p>
-          ),
-        )}
+        {timed
+          ? rows.map((row, i) => {
+              const line = row.line === undefined ? undefined : lines[row.line];
+              const text = line?.text ?? "";
+              return (
+                <button
+                  key={i}
+                  type="button"
+                  data-line={i}
+                  dir={row.mark ? undefined : "auto"}
+                  className={cx("LyricsLine", isCurrent(i) && "is-current", row.mark ? "is-mark" : !text && "is-break")}
+                  aria-label={row.mark ? "Music" : undefined}
+                  aria-current={isCurrent(i) || undefined}
+                  tabIndex={i === stop ? 0 : -1}
+                  onMouseDown={(e) => e.preventDefault()}
+                  onClick={() => {
+                    follow();
+                    onSeek?.(row.at ?? line?.time ?? 0);
+                  }}
+                >
+                  {row.mark ? <Icon name="music" size={24} /> : text || "\u00a0"}
+                </button>
+              );
+            })
+          : lines.map((l, i) => (
+              <p key={i} dir="auto" className={cx("LyricsLine", !l.text && "is-break")}>
+                {l.text || "\u00a0"}
+              </p>
+            ))}
       </div>
     </div>
   );

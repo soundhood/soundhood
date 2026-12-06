@@ -69,6 +69,8 @@ pub fn run() {
       enrich::enrich_dismiss,
       enrich::enrich_apply,
       enrich::enrich_new,
+      enrich::one::enrich_lyrics_known,
+      enrich::one::enrich_lyrics,
       files::platform,
       files::read_file_bytes,
       files::cover_art,

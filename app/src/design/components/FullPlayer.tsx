@@ -9,7 +9,11 @@
 // higher than wide stacks them.
 // Lyrics (`lyrics`, a LyricsPane): where there is room they are a column that fills the height;
 // elsewhere, and on the phone, the Lyrics button swaps the artwork for them (`lyricsOpen`).
-// `lines` (the phone, where there is room): the current line and the next, under the artwork.
+// `lines` (timed lyrics): the current line and the next, above the title: under the phone's artwork where
+// it is high enough, on wider shells at the top of the text wherever the lyrics have no column and are
+// not open (a column or the open lyrics would say the same twice).
+// A song without lyrics (`onNoLyrics`) shows the Lyrics button greyed on every size, the column's too:
+// aria-disabled, not disabled, so it can still be focused and pressed, and its description says why.
 // The layout switch is CSS only (fullplayer.css: container queries on the shell and the player).
 // When it closes with the focus in it (or on the button a pointer pressed), the focus goes by the one
 // rule (useFocusReturn): back to what opened it when the keyboard opened and closed it; opened or
@@ -17,7 +21,7 @@
 // heading, so the button pressed never takes Space and opens it again. Opened, the focus goes to the
 // title shown (h2 or h1, tabindex -1: focusMainArea), never to a control, so Space stays play and
 // pause.
-import { useEffect, useEffectEvent, useRef, type ReactNode } from "react";
+import { useEffect, useEffectEvent, useId, useRef, type ReactNode } from "react";
 import { cssVars, cx } from "../lib/cx";
 import { formatTime } from "../lib/time";
 import { useFocusReturn } from "../lib/useFocusReturn";
@@ -55,10 +59,12 @@ export interface FullPlayerProps {
   lyrics?: ReactNode;
   /** The lyrics show in the artwork's place (where they have no column of their own). */
   lyricsOpen?: boolean;
-  /** The current lyrics line and the next, under the phone's artwork. */
+  /** The current lyrics line and the next, above the title (timed lyrics). */
   lines?: ReactNode;
   /** Shows or hides the lyrics; the button is there only with this and `lyrics`. */
   onLyrics?: () => void;
+  /** A song without lyrics: the Lyrics button is there, greyed, and a press says why (this). */
+  onNoLyrics?: () => void;
   onAddToPlaylist?: () => void;
   /** Opens the equalizer; the button is there on the phone only (wider shells have the player bar's). */
   onEqualizer?: () => void;
@@ -84,6 +90,7 @@ export function FullPlayer(p: FullPlayerProps) {
 
   const hasLyrics = p.lyrics != null;
   const valueText = (s: number) => `${formatTime(s)} of ${formatTime(p.duration)}`;
+  const noneId = useId();
 
   return (
     <div
@@ -121,6 +128,7 @@ export function FullPlayer(p: FullPlayerProps) {
           <div className="FullPlayer-artist">{p.artist}</div>
         </div>
         <div className="FullPlayer-desk">
+          {p.lines && <div className="FullPlayer-peek">{p.lines}</div>}
           <div>
             {/* The same words as the phone's top row: the kind of list as the overline, its name as named. */}
             <div className="FullPlayer-source">
@@ -174,6 +182,23 @@ export function FullPlayer(p: FullPlayerProps) {
               onMouseDown={(e) => e.preventDefault()}
               onClick={p.onLyrics}
             />
+          )}
+          {!hasLyrics && p.onNoLyrics && (
+            <>
+              <IconButton
+                icon="lyrics"
+                label="Lyrics"
+                title="No lyrics for this song"
+                className="FullPlayer-lyricsButton is-none"
+                aria-disabled="true"
+                aria-describedby={noneId}
+                onMouseDown={(e) => e.preventDefault()}
+                onClick={p.onNoLyrics}
+              />
+              <span id={noneId} className="visually-hidden">
+                No lyrics for this song
+              </span>
+            </>
           )}
           {p.onEqualizer && <EqualizerButton on={!!p.equalizerOn} size={24} className="FullPlayer-equalizer" onClick={p.onEqualizer} />}
           {p.onAddToPlaylist && <IconButton icon="playlistAdd" label="Add to playlist" onClick={p.onAddToPlaylist} />}

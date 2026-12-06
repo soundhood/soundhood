@@ -606,6 +606,8 @@ impl Cache {
   pub fn known(&self, song: &SongFacts, ask: &Ask) -> Proposal;
   /// What is kept about `was` is kept about `now` too (the same song with its album written).
   pub fn carry_over(&self, was: &SongFacts, now: &SongFacts);
+  /// Forgets LRCLIB's answer about this song's lyrics, found or not: a lookup the user asks for by hand asks again.
+  pub fn forget_lyrics(&self, song: &SongFacts);
   /// What a lookup of this song would not have to ask for again.
   pub fn kept(&self, song: &SongFacts) -> Kept;
 }
@@ -867,11 +869,22 @@ New:
     complete, not_reached, left, restored, years, albums, genres, lyrics, recheck}`. One per library; it stays until applied or
     `enrich_dismiss {libraryDir}`. A genre in place of an `unclear` text, or of keywords that name a real genre of another
     broad one (`why` names it), is never `sure`.
-  - `enrich_apply {args: {libraryDir, picks: [{path, year, album, genre, lyrics}], fresh?, playing?, batch?}}` → a `BatchReport`
+  - `enrich_apply {args: {libraryDir, picks: [{path, year, album, genre, lyrics}], fresh?, one?, playing?, batch?}}` → a `BatchReport`
     plus `enriched: [{path, year, album, genre, lyrics}], total, stopped, found` (what is left). The page names songs and parts;
     the values are the host's. Emits `core:batch` like every mutating command, and `enrich:writing {done, total}`.
     `playing` and `batch` as for `clean_run`; the song's lyrics do not wait. `fresh`: from `enrich_new`; songs whose
-    enrichment was undone meanwhile are left out. `enrich_stop_writing {}` ends it after the song it is at.
+    enrichment was undone meanwhile are left out. `one`: from `enrich_lyrics`, written also for a song whose
+    enrichment was undone before. `enrich_stop_writing {}` ends it after the song it is at.
+  - `enrich_lyrics_known {args: {libraryDir, path}}` → `{has, none: {code, text} | null}`: the song has lyrics after all,
+    or what an earlier lookup of its lyrics found (none, and why), from the files and the cache; no request, no
+    permission.
+  - `enrich_lyrics {args: {libraryDir, path}}` → `{song: SongView | null, none: {code, text} | null, stopped: {code,
+    text} | null, has}`, one of them set: the lyrics of this one song (the Lyrics button of a song without any), whether
+    `enrich_new_downloads` is on or not. Refused for the test library, while a lookup over the library runs ("a lookup
+    is running already"), while another of these runs, with Online lookups off ("Online lookups are off in Settings.")
+    or LRCLIB off ("LRCLIB is off in Settings."). It forgets LRCLIB's cached answer for the song first
+    (`Cache::forget_lyrics`), and keeps what fits, `High` or not (never "no words"), for `enrich_apply` with `one`;
+    nothing is written.
   - `enrich_new {args: {libraryDir, paths}}` → `{songs, stopped}`: the files a download brought, looked up when both
     switches are on, without those whose enrichment was undone on this device. Only `High` answers for missing parts are
     kept and returned, and for a date of eight digits (`upload`), nothing is written. Off, offline or the test library:

@@ -268,7 +268,8 @@ test.describe("lyrics @desktop @phone", { tag: ["@desktop", "@phone"] }, () => {
     await openPlayer(page);
     await app.settled();
     await expect(page.locator(".LyricsPane")).toHaveCount(0);
-    await expect(lyricsButton(page)).toHaveCount(0);
+    // The Lyrics button of a song without lyrics: greyed (lyrics-lookup.spec.mjs).
+    await expect(lyricsButton(page)).toHaveAttribute("aria-disabled", "true");
     await expect(page.locator(".FullPlayer-art")).toBeVisible();
   });
 
@@ -347,7 +348,7 @@ test.describe("lyrics where they have no column @desktop @phone", { tag: ["@desk
   test("the phone shows the current line and the next under the artwork; a tap shows them all", async ({ app, page }, testInfo) => {
     test.skip(testInfo.project.name !== "phone-390x844", "the phone");
     await play(app, page, "Paper Bloom", { lyrics: { [TIMED]: { kind: "timed", generated: false, lines: [{ time: 0.5, text: "First" }, { time: 1, text: "" }, { time: 2, text: "A line much longer than the width of any phone, so it ends in an ellipsis and never widens the screen" }] } } });
-    const peek = page.locator(".LyricsPeek");
+    const peek = page.locator(".LyricsPeek").filter({ visible: true });
     await expect(peek.locator("span")).toHaveText([" ", "First"]);
     await seek(page, 0.6);
     // The next line with words, past the break.

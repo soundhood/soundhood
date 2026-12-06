@@ -1,6 +1,7 @@
 // The row of chips on top of Settings: one per group, always in view. A press goes to the group and puts the focus on
-// its heading (so Tab goes on from there); the chip of the group in view is pressed.
-import { useEffect, useRef, useState, type RefObject } from "react";
+// its heading (so Tab goes on from there); the chip of the group in view is pressed. Opened for a group (`goTo`, its
+// heading's words: the Settings action of a toast about the lookups), the sheet goes there as its chip would.
+import { useEffect, useEffectEvent, useRef, useState, type RefObject } from "react";
 import { Chip, ChipRow } from "../../design";
 
 type Group = { id: string; title: string };
@@ -10,7 +11,7 @@ function groupsIn(box: HTMLElement): Group[] {
   return [...box.querySelectorAll<HTMLElement>(".SettingGroup > h3")].map((h) => ({ id: h.id, title: h.textContent ?? "" }));
 }
 
-export function SettingsNav({ box }: { box: RefObject<HTMLElement | null> }) {
+export function SettingsNav({ box, goTo = "", onWent }: { box: RefObject<HTMLElement | null>; goTo?: string; onWent?: () => void }) {
   const [groups, setGroups] = useState<Group[]>([]);
   const [at, setAt] = useState("");
   const row = useRef<HTMLDivElement>(null);
@@ -69,6 +70,19 @@ export function SettingsNav({ box }: { box: RefObject<HTMLElement | null> }) {
     head.focus({ preventScroll: true });
     setAt(id);
   }
+
+  // Once the sheet has taken the focus and drawn its groups: the group asked for, then it is done.
+  const goToGroup = useEffectEvent((title: string) => {
+    const heads = box.current ? [...box.current.querySelectorAll<HTMLElement>(".SettingGroup > h3")] : [];
+    const head = heads.find((h) => h.textContent === title);
+    if (head) go(head.id);
+    onWent?.();
+  });
+  useEffect(() => {
+    if (!goTo) return;
+    const frame = requestAnimationFrame(() => goToGroup(goTo));
+    return () => cancelAnimationFrame(frame);
+  }, [goTo]);
 
   return (
     <div className="SettingsNav" ref={row}>

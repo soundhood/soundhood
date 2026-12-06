@@ -1054,3 +1054,127 @@ fn one_of_each_at_a_time_and_a_flag_is_given_back() {
   drop(held);
   assert!(Flag::take(&flag, WRITING).is_ok());
 }
+
+fn not_found() -> Answer {
+  reply(404, serde_json::json!({"code": 404, "name": "TrackNotFound"}))
+}
+
+/// LRCLIB knows nothing.
+fn nobody(r: &Request, _secs: u64) -> Answer {
+  match r {
+    Request::LyricsSearch { .. } => reply(200, serde_json::json!([])),
+    _ => not_found(),
+  }
+}
+
+/// Found by searching only: never sure.
+fn searched(r: &Request, secs: u64) -> Answer {
+  match r {
+    Request::LyricsSearch { title, artist } => reply(200, serde_json::json!([words(title, artist, secs)])),
+    _ => not_found(),
+  }
+}
+
+/// The Lyrics button of a song without lyrics: what an earlier lookup said, and a lookup of that song alone, which keeps
+/// what fits, sure or not, and is written whatever an undo took back before: the user asked for it.
+#[test]
+fn one_songs_lyrics_are_looked_up_when_the_user_asks() {
+  use super::found::facts;
+  use super::one::{known, look_up_lyrics, LyricsKnown, Outcome};
+  use soundhood_core::enrich::ReasonCode;
+  let b = Bench::new();
+  let song = b.song();
+  let never = AtomicBool::new(false);
+  let secs = song.duration_ms / 1000;
+  let look = |answer: fn(&Request, u64) -> Answer| {
+    let (allowed, _held) = Permits::default().begin(|| ALL).unwrap();
+    let enricher = b.enricher(allowed, move |r| answer(r, secs));
+    look_up_lyrics(&song, &enricher, &never)
+  };
+  assert_eq!(known(&song, Some(&b.cache())), LyricsKnown::default());
+  let Outcome::None(none) = look(nobody) else {
+    panic!("none")
+  };
+  assert_eq!(none.code, ReasonCode::NotKnown);
+  assert_eq!(
+    known(&song, Some(&b.cache())).none.map(|r| r.code),
+    Some(ReasonCode::NotKnown)
+  );
+  // Believed for 30 days, unless the lyrics are forgotten, as the button's lookup does first.
+  assert!(matches!(look(searched), Outcome::None(_)));
+  b.cache().forget_lyrics(&facts(&song));
+  assert_eq!(known(&song, Some(&b.cache())), LyricsKnown::default());
+  let Outcome::Found(found) = look(searched) else {
+    panic!("found")
+  };
+  let view = found.view();
+  let lyrics = view.lyrics.as_ref().unwrap();
+  assert!(!lyrics.sure && lyrics.timed);
+  assert!(
+    view.year.is_none() && view.album.is_none() && view.genre.is_none(),
+    "the lyrics, nothing else"
+  );
+  let only = Pick {
+    year: false,
+    album: false,
+    genre: false,
+    ..pick(song.rel.as_str())
+  };
+  let lrc = b.core.lib.abs(&song.rel).with_extension("lrc");
+  let r = b
+    .apply(&mut vec![(*found).clone()], std::slice::from_ref(&only))
+    .unwrap();
+  assert!(lrc.exists() && r.enriched[0].lyrics.is_some());
+  b.core.undo_batch(&r.report.batch).unwrap();
+  assert!(!lrc.exists());
+  assert!(enrichments_taken_back(&b.core.lib).unwrap().has(&song.rel));
+  // Asked for again by hand: found in the cache, and written although the user took it back once.
+  let asked = b.asked.load(Ordering::SeqCst);
+  let Outcome::Found(again) = look(nobody) else {
+    panic!("from the cache")
+  };
+  assert_eq!(b.asked.load(Ordering::SeqCst), asked);
+  let r = b.apply(&mut vec![*again], &[only]).unwrap();
+  assert!(lrc.exists() && r.enriched.len() == 1);
+  // A song that has lyrics now is not asked about.
+  let now = b
+    .core
+    .look_at_songs(Some(std::slice::from_ref(&song.rel)), &|_, _| {}, &|| false)
+    .unwrap()
+    .songs
+    .remove(0);
+  assert!(now.has_lyrics && known(&now, Some(&b.cache())).has);
+  let (allowed, _held) = Permits::default().begin(|| ALL).unwrap();
+  let enricher = b.enricher(allowed, |_| panic!("nothing is asked"));
+  assert!(matches!(look_up_lyrics(&now, &enricher, &never), Outcome::Has));
+  // Offline: said so.
+  let other = b
+    .songs()
+    .into_iter()
+    .find(|s| s.rel != song.rel && !s.has_lyrics && !s.title.is_empty() && !s.artist.is_empty())
+    .unwrap();
+  let (allowed, _held) = Permits::default().begin(|| ALL).unwrap();
+  let enricher = b.enricher(allowed, |_| Err(NetError::Offline));
+  let Outcome::Stopped(stop) = look_up_lyrics(&other, &enricher, &never) else {
+    panic!("stopped")
+  };
+  assert_eq!(stop.code, StopCode::Offline);
+}
+
+/// A write after the button's lookup takes its song from that lookup's own place.
+#[test]
+fn a_write_says_where_its_songs_come_from() {
+  let args = |fresh, one| ApplyArgs {
+    library_dir: String::new(),
+    picks: Vec::new(),
+    fresh,
+    playing: None,
+    batch: None,
+    one,
+  };
+  assert!(args(false, false).source() == Source::Library);
+  assert!(args(true, false).source() == Source::Fresh);
+  assert!(args(false, true).source() == Source::One && args(true, true).source() == Source::One);
+  let wire: ApplyArgs = serde_json::from_value(serde_json::json!({"libraryDir": "x", "picks": [], "one": true})).unwrap();
+  assert!(wire.source() == Source::One);
+}

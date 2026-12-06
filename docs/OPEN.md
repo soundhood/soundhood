@@ -7,6 +7,7 @@ Owner tests are described in [OWNER_TESTS](OWNER_TESTS.md).
 
 | Item | Why open | Owner-verified? | Since |
 |---|---|---|---|
+| Lyrics in the player: the grey Lyrics button and Look up lyrics, the two lines over the PC's title, the notes in a break (owner tests 50 to 53) | tried in the mocked app and with made-up LRCLIB answers only; the break's numbers (a line sung 7 s at most, a mark 5 s at least) are a guess from LRC's start times and need real songs | yes | 2026-12-06 |
 | Phase 0 owner test 1: the PC app looks and behaves as before | needs the owner's eyes on his own install | yes | 2026-10-27 |
 | Phase 0 owner test 2: the phone app looks and behaves as before | needs the owner's eyes on his own phone | yes | 2026-10-27 |
 | Phase 0 owner test 3: pasting a link still downloads on the PC | needs his network and a real download | yes | 2026-10-27 |

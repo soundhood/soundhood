@@ -10,6 +10,11 @@
 // - `stopped`: why a lookup ends early ({ code, text }, offline for instance); `startError` / `applyError` /
 //   `newError`: the reason the next call is refused with; `notes`;
 // - `skipped`: { path: reason } a write leaves; `waiting`: results from before a restart wait.
+// - the Lyrics button of a song without lyrics (enrich_lyrics_known, enrich_lyrics): `lyricsFinds` { path: what LRCLIB
+//   has for that song }, lyrics as the `lyrics` command answers them ({ kind, generated, lines }), or { none: { code,
+//   text } } or { stopped: { code, text } }; by default it knows none. `lyricsKnown` { path: { code, text } }: what an
+//   earlier lookup found (none, and why); a lookup that finds none notes it there. `lyricsAsks`: the songs asked about.
+//   Written lyrics are what the `lyrics` command answers from then on, until the change is undone.
 // Songs whose enrichment was undone are left out of what is found for new downloads, as in the host.
 // Like the host it reads the switches from the settings store: off, nothing starts and nothing is found.
 
@@ -42,6 +47,9 @@ export function createEnrichMock({ mock, tracks, fixtureRoot, relOf, fileName, e
       song(7, { year: year(1979, "differs", "2012", true, "The first album with the song is from 1979.") }),
     ],
     newFinds: {},
+    lyricsFinds: {},
+    lyricsKnown: {},
+    lyricsAsks: [],
     lacking: [
       lacks(20, { lyrics: true }),
       lacks(10, { year: true, lyrics: true }),
@@ -75,6 +83,7 @@ export function createEnrichMock({ mock, tracks, fixtureRoot, relOf, fileName, e
   const founds = new Map(); // dir -> found
   const takenBack = new Set(); // paths
   const fresh = new Map(); // path -> song
+  const one = new Map(); // path -> song, what the Lyrics button's lookup found
   const switches = () => ({
     on: store.get(KEYS.on) === true,
     musicbrainz: store.get(KEYS.musicbrainz) !== false,
@@ -175,17 +184,26 @@ export function createEnrichMock({ mock, tracks, fixtureRoot, relOf, fileName, e
     for (const { s, t, parts } of entries) {
       if (parts.year) t.year = parts.year.year;
       if (parts.genre) t.genres = [parts.genre.genre];
+      // The words a song's own lookup found: its lyrics file, as the lyrics command reads it.
+      if (parts.lyrics && s.words) mock.lyrics[fileName(t.rel)] = structuredClone(s.words);
       for (const part of PARTS) if (parts[part]) s[part] = null;
     }
     const row = ({ t }) => ({ label: `Enriched ${fileName(t.rel)}`, path_before: t.rel, path_after: t.rel });
+    const lyricsFile = (rel) => `${rel.replace(/\.[^.]+$/, "")}.lrc`;
     const undo = () => {
       for (const { t } of entries) takenBack.add(t.rel);
       const going = mock.history.find((h) => h.enriched === entries) ?? { enriched: entries };
-      return going.enriched.map(({ s, t, parts, was, genresWere }) => {
+      return going.enriched.flatMap(({ s, t, parts, was, genresWere }) => {
         if (parts.year) t.year = was;
         if (parts.genre) t.genres = genresWere;
         for (const part of PARTS) if (parts[part]) s[part] = parts[part];
-        return { label: `Restored tags of ${fileName(t.rel)}`, path_before: t.rel, path_after: t.rel };
+        const rows = [{ label: `Restored tags of ${fileName(t.rel)}`, path_before: t.rel, path_after: t.rel }];
+        // Its lyrics file goes to the bin, as the core's undo reports it.
+        if (parts.lyrics && s.words) {
+          delete mock.lyrics[fileName(t.rel)];
+          rows.push({ label: `Moved ${fileName(lyricsFile(t.rel))} to the bin`, path_before: lyricsFile(t.rel), path_after: null });
+        }
+        return rows;
       });
     };
     let id = "fixture-enrich-none";
@@ -220,6 +238,7 @@ export function createEnrichMock({ mock, tracks, fixtureRoot, relOf, fileName, e
   }
 
   function apply(args) {
+    if (args.one) return { ...write([...one.values()], args), found: null };
     if (args.fresh) return { ...write([...fresh.values()], { ...args, picks: args.picks.filter((p) => !takenBack.has(p.path)) }), found: null };
     const found = founds.get(args.libraryDir);
     const report = write(found?.songs ?? [], args);
@@ -274,12 +293,40 @@ export function createEnrichMock({ mock, tracks, fixtureRoot, relOf, fileName, e
         throw reason;
       }
       void emit("enrich:writing", { done: 1, total: args.picks.length });
-      if (!enrich.holdApply || args.fresh) return apply(args);
+      if (!enrich.holdApply || args.fresh || args.one) return apply(args);
       return new Promise((resolve) => {
         enrich.finish = () => resolve(apply(args));
         // Stopped after the first song.
         enrich.stopWriting = () => resolve({ ...apply({ ...args, picks: args.picks.slice(0, 1) }), stopped: true });
       });
+    },
+    enrich_lyrics_known({ args }) {
+      const rel = relOf(args.path);
+      return { has: !!mock.lyrics[fileName(rel)], none: structuredClone(enrich.lyricsKnown[rel] ?? null) };
+    },
+    enrich_lyrics({ args }) {
+      const rel = relOf(args.path);
+      enrich.lyricsAsks.push(rel);
+      // The host's refusals, in its order and words.
+      if (args.libraryDir === fixtureRoot) throw "The songs of the test library are made up, so nothing is looked up for them.";
+      if (running) throw "a lookup is running already";
+      const on = switches();
+      if (on.on && !on.lrclib) throw "LRCLIB is off in Settings.";
+      if (!on.on) throw "Online lookups are off in Settings.";
+      const answer = { song: null, none: null, stopped: null, has: false };
+      one.delete(rel);
+      if (mock.lyrics[fileName(rel)]) return { ...answer, has: true };
+      const find = enrich.lyricsFinds[rel] ?? { none: { code: "not_known", text: "LRCLIB does not know this song." } };
+      if (find.stopped) return { ...answer, stopped: structuredClone(find.stopped) };
+      if (find.none) {
+        enrich.lyricsKnown[rel] = structuredClone(find.none);
+        return { ...answer, none: structuredClone(find.none) };
+      }
+      const t = tracks.find((x) => x.rel === rel);
+      const lyrics = { timed: find.kind === "timed", sure: false, why: "Found by searching LRCLIB: the title, the artist and the length agree." };
+      const s = song(tracks.indexOf(t), { lyrics });
+      one.set(rel, { ...s, words: structuredClone(find) });
+      return { ...answer, song: structuredClone(s) };
     },
     enrich_new({ args }) {
       enrich.news.push(structuredClone(args));

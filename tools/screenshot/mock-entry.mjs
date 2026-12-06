@@ -549,6 +549,8 @@ function answer(cmd, args) {
     case "enrich_dismiss":
     case "enrich_apply":
     case "enrich_new":
+    case "enrich_lyrics_known":
+    case "enrich_lyrics":
       return enrich[cmd](args);
     case "rebuild_index":
       return { total: fx.tracks.length, read: fx.tracks.length, removed: 0, millis: 1500 };

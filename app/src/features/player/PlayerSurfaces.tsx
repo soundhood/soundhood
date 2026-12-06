@@ -3,7 +3,8 @@
 // everything on the phone, two columns in the main area on wider shells). Shuffle, Repeat (off, all,
 // one) and the queue button (the right pane where it fits, else the queue sheet: QueueUi) are live.
 // The full player's "more" is the song rows' menu for the playing song (RowMenu's items). The song's
-// lyrics come with the Playing screen (useLyrics, SongLyrics).
+// lyrics come with the Playing screen (useLyrics, SongLyrics); a song without any has the Lyrics button
+// greyed, and a press says why and offers to look them up (useLyricsLookup).
 // The position and the length come from the player's clock (usePlaybackTime), so a tick re-renders
 // these surfaces and nothing else; the hairline reads the audio element itself.
 import { useCallback, useEffect, useRef, useState } from "react";
@@ -128,7 +129,7 @@ function PlayerMore({ track }: { track: Track }) {
 const PHONE = "(max-width: 719px)";
 
 export function PlayingScreen() {
-  const { player, nav, lib, actions, equalizer } = useApp();
+  const { player, nav, lib, actions, equalizer, lyricsLookup } = useApp();
   const queue = useQueueUi();
   const time = usePlaybackTime(player.clock);
   const now = useNowPlaying();
@@ -139,10 +140,15 @@ export function PlayingScreen() {
 
   // The lyrics of this song and of no other. While the next song's are being read, the place the
   // last ones had stays (empty), so the screen does not jump between two songs that have them.
-  const { lyrics, waiting } = useLyrics(player.currentPath, lib.folder);
+  const { lyrics, waiting, read, reread } = useLyrics(player.currentPath, lib.folder);
   const [lyricsOpen, setLyricsOpen] = useState(false);
   const toggleLyrics = useCallback(() => setLyricsOpen((o) => !o), []);
   const pane = lyrics ? <PlayingLyrics key={player.currentPath} lyrics={lyrics} /> : waiting ? <></> : undefined;
+  // None for this song: the greyed button says why. While they are still being read a press does nothing (it
+  // could not tell yet).
+  const path = player.currentPath;
+  const title = now.title;
+  const noLyrics = () => read && !lyrics && lyricsLookup.why(path, title, reread);
 
   // On the phone the full player slides back down before it goes (swipe down, Esc, Close).
   const [leaving, setLeaving] = useState(false);
@@ -184,6 +190,7 @@ export function PlayingScreen() {
       lyrics={pane}
       lyricsOpen={lyricsOpen}
       onLyrics={toggleLyrics}
+      onNoLyrics={player.currentPath ? noLyrics : undefined}
       lines={lyrics?.timed ? <LyricsPeek lyrics={lyrics} onOpen={toggleLyrics} /> : undefined}
       onClose={close}
       onAddToPlaylist={t ? () => actions.addToPlaylist([t]) : undefined}

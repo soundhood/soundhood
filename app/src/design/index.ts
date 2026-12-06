@@ -55,7 +55,8 @@ export { FullPlayer, type FullPlayerProps } from "./components/FullPlayer";
 export { PlayerBar, type PlayerBarProps } from "./components/PlayerBar";
 export { Transport, type TransportProps, type RepeatMode } from "./components/Transport";
 export { Queue, type QueueProps, type QueueItem, type QueueSection } from "./components/Queue";
-export { LyricsPane, currentLine, sameTime, type LyricsPaneProps, type LyricLine } from "./components/LyricsPane";
+export { LyricsPane, type LyricsPaneProps, type LyricLine } from "./components/LyricsPane";
+export { currentRow, lyricRows, sameRowTime, type LyricRow } from "./lib/lyricBreaks";
 
 // Shell and navigation
 export { Shell, RightPane, type ShellProps, type RightPaneProps } from "./components/Shell";

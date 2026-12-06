@@ -4,7 +4,8 @@
 use serde::{Deserialize, Serialize};
 use soundhood_core::api::Core;
 use soundhood_core::enrich::{
-  Ask, Cache, Confidence, Enricher, Kept, Lyrics, Part, Proposal, SongFacts, Stop, StopCode, YearFound,
+  Ask, Cache, Confidence, Enricher, Kept, Lyrics, Part, Proposal, Reason, ReasonCode, SongFacts, Stop, StopCode,
+  YearFound,
 };
 use soundhood_core::genres::{listed_genres, GenreTag, SongNames};
 use soundhood_core::ingest::{
@@ -17,6 +18,10 @@ use std::sync::atomic::{AtomicBool, Ordering};
 
 /// Said of a song whose words are no longer in the cache.
 pub const WORDS_GONE: &str = "the lyrics are no longer kept from the lookup; look them up again";
+/// LRCLIB knows the song and says it has no words.
+pub const NO_WORDS: &str = "LRCLIB says the song has no words.";
+/// The core's own words for a song LRCLIB does not know.
+pub const NOT_KNOWN: &str = "LRCLIB does not know this song.";
 
 /// The facts a lookup asks with. A year that cannot be counts as missing, and so does the day a download was put
 /// online.
@@ -210,6 +215,31 @@ impl FoundSong {
 
   fn is_empty(&self) -> bool {
     self.year.is_none() && self.album.is_none() && self.genre.is_none() && self.lyrics.is_none()
+  }
+
+  /// The lyrics `p` found for the song, sure or not, and nothing else: what a lookup of one song's lyrics that the
+  /// user asked for writes (its toast has Undo). Else why there are none, in one plain sentence.
+  pub fn lyrics_of(look: &SongLook, p: &Proposal) -> Result<FoundSong, Reason> {
+    let lyrics = Proposal {
+      year: Part::NotAsked,
+      album: Part::NotAsked,
+      genre: Part::NotAsked,
+      ..p.clone()
+    };
+    match &p.lyrics {
+      Part::Found {
+        value: Lyrics::Instrumental,
+        ..
+      } => Err(Reason {
+        code: ReasonCode::Wordless,
+        text: NO_WORDS.into(),
+      }),
+      Part::Nothing { reason } => Err(reason.clone()),
+      _ => FoundSong::of(look, &lyrics).ok_or_else(|| Reason {
+        code: ReasonCode::NotKnown,
+        text: NOT_KNOWN.into(),
+      }),
+    }
   }
 
   /// Only what may be written without the user looking at it.

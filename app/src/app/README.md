@@ -54,7 +54,9 @@ layout despite the name).
   group are in the sheet itself. Its sub-sheets are View log (`features/log/LogSheet.tsx`), Links
   waiting (`features/ingest/LinksWaitingSheet.tsx`) and the check's result (`features/sync/CheckSheet.tsx`). The sheet registers Ctrl+comma;
   `actions.openSettings()` opens it from anywhere (the sidebar, the rail, the phone's header button,
-  the "downloader is off" toast). `useProton` refreshes while it is open (`phone.mSettings`). The
+  the "downloader is off" toast); `actions.openSettingsAt(group)` opens it at a group by its heading
+  (`phone.settingsGroup`, which `SettingsNav` goes to and clears: the Settings button of a toast about a song
+  without lyrics, `features/enrich/useLyricsLookup.ts`). `useProton` refreshes while it is open (`phone.mSettings`). The
   Appearance switch "Show the queue beside the list" appears only when the sheet is given a
   `queuePane` prop, which `Overlays.tsx` passes where the right pane fits (`QueueUi`'s `paneFits`).
 - **Equalizer**: `features/equalizer/EqualizerSheet.tsx` (mounted in `Overlays.tsx`), opened by the Settings row (`SoundGroup`), the full player and the

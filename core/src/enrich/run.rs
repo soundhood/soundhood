@@ -564,6 +564,12 @@ impl Cache {
     self.known_at(song, ask, SystemClock.unix())
   }
 
+  /// Forgets what LRCLIB said about the lyrics of `song`, so the next lookup asks it again: for a lookup of one
+  /// song the user asked for by hand, which must not answer "none" from 30 days ago.
+  pub fn forget_lyrics(&self, song: &SongFacts) {
+    self.remove(&answer_key(song, "lyrics"));
+  }
+
   /// What is kept about `was` is kept about `now` too: the same song after a part of its answer was written into
   /// it. What was not used yet is found again that way. An answer already kept about `now` stays.
   pub fn carry_over(&self, was: &SongFacts, now: &SongFacts) {

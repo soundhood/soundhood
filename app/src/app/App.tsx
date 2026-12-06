@@ -2,12 +2,13 @@
 // of it through AppContext; the shell (AppShell) draws them. The hooks are called in this order on
 // purpose: React runs effects in call order, and effects that share state, listeners or settings keep
 // the order they had when all of this was one component (see the notes at the calls).
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import "../design/index.css";
 import "./screens.css";
 import { ToastProvider } from "../design";
 import { useClean } from "../features/clean/useClean";
 import { useEnrich } from "../features/enrich/useEnrich";
+import { useLyricsLookup } from "../features/enrich/useLyricsLookup";
 import { NO_NEW_SONGS, useNewSongs } from "../features/enrich/useNewSongs";
 import { CHECKING } from "../features/sync/checkWords";
 import { useDevMode } from "../hooks/useDevMode";
@@ -223,6 +224,32 @@ function AppRoot() {
     refreshLastChange: lib.refreshLastChange,
     appendLog: log.appendLog,
   });
+  const { setMSettings, setSettingsGroup } = phone;
+  const openSettingsAt = useCallback(
+    (group: string) => {
+      setSettingsGroup(group);
+      setMSettings(true);
+    },
+    [setMSettings, setSettingsGroup],
+  );
+  // The Lyrics button of a song without lyrics: why, and Look up lyrics for that song alone.
+  const lyricsLookup = useLyricsLookup({
+    folderRef: lib.folderRef,
+    busyRef,
+    notices,
+    edits,
+    downloadTaken: dl.downloadTaken,
+    checkingNow: proton.checkingNow,
+    devBusy: dev.devBusy !== "",
+    enriching: enrich.running,
+    lookups: prefs.lookups,
+    lrclib: prefs.lrclib,
+    testLibrary: lib.fixtureOn,
+    currentPathRef: player.currentPathRef,
+    refreshLastChange: lib.refreshLastChange,
+    appendLog: log.appendLog,
+    openLookups: () => openSettingsAt("Online lookups"),
+  });
   // Startup reads the settings after the volume effect has run (it never writes before they are
   // read), and before the yt-dlp and core:batch listeners, as it always did.
   useStartup({
@@ -278,11 +305,12 @@ function AppRoot() {
       newPlaylist: (tracks: Track[] = []) => setPicker({ kind: "new", tracks }),
       moveToFolder: (tracks: Track[]) => tracks.length && setPicker({ kind: "move", tracks }),
       openSettings: () => openSettings(true),
+      openSettingsAt,
     }),
-    [openSettings],
+    [openSettings, openSettingsAt],
   );
 
-  const ctx: AppContextValue = { isMobile, lib, player, sel, dialogs, playlists, edits, dl, log, proton, dev, phone, nav, actions, notices, prefs, clean, enrich, equalizer };
+  const ctx: AppContextValue = { isMobile, lib, player, sel, dialogs, playlists, edits, dl, log, proton, dev, phone, nav, actions, notices, prefs, clean, enrich, equalizer, lyricsLookup };
 
   return (
     <AppContext.Provider value={ctx}>

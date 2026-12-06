@@ -2,7 +2,7 @@
 // Read when the song changes while the Playing screen is open, and kept with the path they belong to,
 // so a slow answer never shows under another song; and read again after a change to the library, which may
 // have brought them or taken them away. Nothing is looked up online here.
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 import type { BatchReport } from "../../coreIpc";
@@ -28,8 +28,10 @@ const fromHost = (l: HostLyrics): SongLyrics => ({
 /**
  * The lyrics of the song at `path`, null when it has none or they are still being read. `waiting`:
  * they are being read, and the song before had lyrics (their place can stay, empty, meanwhile).
+ * `read`: they have been read for this song (so null means it has none). `reread`: read them again (lyrics that
+ * came without a change of the app's own, as the Lyrics button of a song without any may find).
  */
-export function useLyrics(path: string, libraryDir: string): { lyrics: SongLyrics | null; waiting: boolean } {
+export function useLyrics(path: string, libraryDir: string): { lyrics: SongLyrics | null; waiting: boolean; read: boolean; reread: () => void } {
   const [read, setRead] = useState<{ path: string; lyrics: SongLyrics | null } | null>(null);
   const [changes, setChanges] = useState(0);
   useEffect(() => {
@@ -58,6 +60,7 @@ export function useLyrics(path: string, libraryDir: string): { lyrics: SongLyric
       cancelled = true;
     };
   }, [path, libraryDir, changes]);
-  if (!path || !read) return { lyrics: null, waiting: false };
-  return read.path === path ? { lyrics: read.lyrics, waiting: false } : { lyrics: null, waiting: !!read.lyrics };
+  const reread = useCallback(() => setChanges((n) => n + 1), []);
+  if (!path || !read) return { lyrics: null, waiting: false, read: false, reread };
+  return read.path === path ? { lyrics: read.lyrics, waiting: false, read: true, reread } : { lyrics: null, waiting: !!read.lyrics, read: false, reread };
 }
