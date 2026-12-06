@@ -1,10 +1,11 @@
-//! "Enrich songs" (Settings, Tools) and "Enrich new downloads": lookups on threads of their own, what they
-//! found, and the writes the user chose. The lookups are the core's (`enrich`), the writes are the core's
+//! "Enrich songs" (Settings, Tools), "Enrich new downloads" and the lookup of one song's lyrics (`one`, the Lyrics
+//! button of a song without any): lookups on threads of their own, what they found, and the writes the user chose. The lookups are the core's (`enrich`), the writes are the core's
 //! (`Core::enrich`); here are the commands, the progress events, the switches and what has to outlive a closed
 //! sheet or a restart. Whether anything may go online is read from the settings store here, never taken from
 //! the page.
 
 mod found;
+pub mod one;
 pub mod switches;
 #[cfg(test)]
 mod tests;
@@ -60,6 +61,9 @@ pub struct Enriching {
   /// The lookups for new downloads.
   fresh: Mutex<Fresh>,
   cancel_fresh: Arc<AtomicBool>,
+  /// The lyrics one song's own lookup found and that are not written yet, by library.
+  one: Mutex<HashMap<String, Vec<FoundSong>>>,
+  one_busy: Arc<AtomicBool>,
   writing: Arc<AtomicBool>,
   stop_writing: Arc<AtomicBool>,
   /// Which look at the songs is the newest: an older one stops.
@@ -470,6 +474,28 @@ pub struct ApplyArgs {
   /// The enrichment this one goes on with, so one Undo takes both back.
   #[serde(default)]
   batch: Option<String>,
+  /// From the lookup of one song's lyrics (`enrich_lyrics`): written whatever an undo took back before, as the user
+  /// asked for them.
+  #[serde(default)]
+  one: bool,
+}
+
+/// Where the results a write picks from are.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Source {
+  Library,
+  Fresh,
+  One,
+}
+
+impl ApplyArgs {
+  fn source(&self) -> Source {
+    match (self.one, self.fresh) {
+      (true, _) => Source::One,
+      (_, true) => Source::Fresh,
+      _ => Source::Library,
+    }
+  }
 }
 
 /// What [`enrich_apply`] answers.
@@ -509,9 +535,11 @@ fn write_picks(app: &AppHandle, core: &Core, args: &ApplyArgs) -> Result<Applied
   };
   let cache = open_cache(app, core).ok();
   // Worked on a copy: the lock is not held while files are written.
-  let mut songs = match args.fresh {
-    true => lock(&state.fresh).found.get(&key).cloned().unwrap_or_default(),
-    false => {
+  let source = args.source();
+  let mut songs = match source {
+    Source::Fresh => lock(&state.fresh).found.get(&key).cloned().unwrap_or_default(),
+    Source::One => lock(&state.one).get(&key).cloned().unwrap_or_default(),
+    Source::Library => {
       let lookup = lock(&state.lookup);
       if lookup.running.as_ref() == Some(&key) {
         return Err(RUNNING.into());
@@ -519,28 +547,38 @@ fn write_picks(app: &AppHandle, core: &Core, args: &ApplyArgs) -> Result<Applied
       lookup.found.get(&key).map(|f| f.songs.clone()).unwrap_or_default()
     }
   };
-  let picks = match args.fresh {
-    true => still_wanted(core, &args.picks)?,
-    false => args.picks.clone(),
+  let picks = match source {
+    Source::Fresh => still_wanted(core, &args.picks)?,
+    _ => args.picks.clone(),
   };
-  if args.fresh && picks.is_empty() {
+  if source == Source::Fresh && picks.is_empty() {
     keep_fresh(&mut lock(&state.fresh).found, key, Vec::new(), &args.picks);
     return Ok(Applied::default());
   }
   let report = found::apply(core, &mut songs, &picks, cache.as_ref(), &opts, &writing)?;
   emit_change(app, &report.report);
   let mut left = None;
-  if args.fresh {
-    songs.retain(|s| picks.iter().any(|p| p.path == s.path()));
-    keep_fresh(&mut lock(&state.fresh).found, key, songs, &args.picks);
-  } else {
-    let mut lookup = lock(&state.lookup);
-    if songs.is_empty() {
-      forget_pending(core);
+  match source {
+    Source::Fresh => {
+      songs.retain(|s| picks.iter().any(|p| p.path == s.path()));
+      keep_fresh(&mut lock(&state.fresh).found, key, songs, &args.picks);
     }
-    if let Some(found) = lookup.found.get_mut(&key) {
-      found.songs = songs;
-      left = Some(found.view());
+    Source::One => {
+      let mut one = lock(&state.one);
+      match songs.is_empty() {
+        true => one.remove(&key),
+        false => one.insert(key, songs),
+      };
+    }
+    Source::Library => {
+      let mut lookup = lock(&state.lookup);
+      if songs.is_empty() {
+        forget_pending(core);
+      }
+      if let Some(found) = lookup.found.get_mut(&key) {
+        found.songs = songs;
+        left = Some(found.view());
+      }
     }
   }
   Ok(Applied { report, found: left })

@@ -285,3 +285,12 @@
 .LyricsLine.is-break {
   min-height: var(--sp-6);
 }
+
+/* A break in the singing: a row of notes as high as a line of words, in the line's colour (--fg-0 while
+   current). Top-aligned inside the line's own height, so the row is exactly as high as one of text. */
+.LyricsLine.is-mark .Icon {
+  display: inline-block;
+  width: 1.2em;
+  height: 1.2em;
+  vertical-align: top;
+}

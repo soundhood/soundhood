@@ -181,7 +181,7 @@ together with its Genre list, and a song played from it plays on through the son
 **Phone.** The full player fills the screen above the tabs, with Playing the current one: a close
 button and "Playing from" with the list's kind and name, the artwork as large as the room allows, the
 title (two lines at most) and the artist, the time line with its times, shuffle, previous, the large
-play/pause, next and repeat, then the queue button, Lyrics (when the song has any), the [equalizer](#equalizer), Add to playlist and
+play/pause, next and repeat, then the queue button, Lyrics (greyed when the song has none), the [equalizer](#equalizer), Add to playlist and
 a "more" menu for the playing song: Add to playlist, Go to artist (which leaves the player for the
 artist's songs), Edit tags, Equalizer (which opens its sheet) and Delete song: the row menu's items less the ones about the queue and the
 open playlist, and the equalizer. The background runs from a dark tint of the cover into the canvas. It opens from the mini
@@ -191,28 +191,54 @@ tab leaves it for that tab's screen. On a very low screen (split screen) it scro
 **Tablet and desktop.** Playing fills the main area, its background from edge to edge: the artwork
 beside "Playing from" with the list's kind and name, worded as on the phone, the title in large type,
 the artist, its facts (length, format, folder, and its place in the queue, "4 of 12"), and the queue,
-Add to playlist and "more" buttons, in the middle and growing with the area. In an area higher than
+Lyrics (where the lyrics have no column of their own; greyed for a song without any), Add to playlist and "more"
+buttons, in the middle and growing with the area. In an area higher than
 wide (a tablet held upright, or a small window with the queue open) the text is under the artwork. The
 transport and the time line stay in the player bar. It opens from the player bar's open button, a click
 on the cover or the title in the bar, Playing in the sidebar or the rail, or 4 on the keyboard, and
 closes with the player bar's button, the cover or the title again, Esc, or any other screen.
 
 **Lyrics.** The song's own: a `.lrc` file beside it, else a `.txt`, else the lyrics in its tags
-([LIBRARY_FORMAT](LIBRARY_FORMAT.md#lyrics)). Nothing is looked up online here; [Enrich songs](#enrich-songs) adds
-missing ones, and they show at once. Lyrics with times follow the song: the
-current line is bright and stays about a third from the top, and a tap or click on a line plays from
+([LIBRARY_FORMAT](LIBRARY_FORMAT.md#lyrics)). Nothing is looked up by itself here; [Enrich songs](#enrich-songs) adds
+missing ones, and so does the Lyrics button of a song without any (below), and they show at once. Lyrics with times
+follow the song: the current line is bright and stays about a third from the top, and a tap or click on a line plays from
 there. Scroll them yourself and they wait; a few seconds later they follow again. Before the first line,
 also when the song starts again, they are at their top. Lines with the same time (a line and its
 translation) are bright together. A line of a right to left language starts from the right. Lyrics without
 times are plain text to scroll. A "Generated" badge marks lyrics a speech recogniser wrote.
 
+- **Breaks.** Where only music plays, a row of notes is the current line, bright and placed like one, as in other
+  players; a screen reader reads it as "Music", and a tap or click plays from where the break starts. Before the
+  first line when it starts 5 seconds in or later, between two lines that start 12 seconds apart or more (from 7
+  seconds after the first, as a line is rarely sung longer), after the last line when the song goes on 12 seconds or
+  more after it, and where the file has an empty line (from that line on), each only when it lasts 5 seconds or
+  more. The rows of notes are always there, dim until their time, so the lines never move.
 - On the PC and the tablet, where there is room, they are a column beside the artwork and the text (or
   below both, in an area higher than wide) that fills the height.
 - In a small window and on the phone the **Lyrics** button swaps the artwork for them and back; it
   stays that way from song to song until Playing closes.
 - The phone also shows the current line and the next under the artwork when it is high enough (not at
-  360 x 640), without their translations; a tap on them opens the lyrics.
-- A song without lyrics shows no button and no box.
+  360 x 640), without their translations; a tap on them opens the lyrics. The PC and the tablet show them too, on
+  top of the text, wherever the lyrics have no column and are not open. In a break the first of them is the row of
+  notes. A click or tap on them leaves the focus where it was; Enter on them gives it to the Lyrics button, which closes
+  the lyrics again.
+- **A song without lyrics** shows no box and the **Lyrics** button greyed, on every size (where songs with lyrics
+  have their column too). A press says why in a message: there is no lyrics file beside the song and none in its tags,
+  and, when a lookup found none before, that LRCLIB had none. Its one action is **Look up lyrics**, or **Settings**
+  while Online lookups or LRCLIB are off, which opens Settings at Online lookups. Look up lyrics asks LRCLIB about this
+  song alone (also when an earlier lookup found none), whether Enrich new downloads is on or not. Lyrics it finds are
+  written beside the song at once, as one change, and a message says so with Undo ("Added to Paper Bloom: lyrics");
+  they show at once. Otherwise a message says what happened: LRCLIB has no lyrics for the song, no internet
+  connection, Enrich songs is looking up songs, or what else is being written (try again when it is over). Nothing is
+  looked up for the made-up songs of the test library. Until LRCLIB answers, which can take a few seconds, the button
+  of the song being looked up is out of the grey and its icon pulses (it stands still with reduced motion), and a
+  screen reader hears "Looking up lyrics for this song"; one song is looked up at a time, and a press meanwhile says
+  which (for another song: "Not looked up: the lyrics of Lunar Comets are being looked up. Try again when that is
+  done.").
+- Lyrics the app **could not read** (the song is gone, or not in the library) are not taken for none: the button is
+  greyed, and a press says "The lyrics of ... could not be read.", with nothing to look up (the log has why).
+- In the moment after the song changes, while its lyrics are being read, the button keeps its place as it was (the row
+  does not move), and a press says they are still being read.
 
 ## The queue
 
@@ -237,7 +263,8 @@ journaled; playlists are files and are.
 
 One settings sheet on every device: a bottom sheet on the phone, a centred dialog on wider shells. It
 opens from the gear (phone), Settings in the sidebar or the rail, Ctrl+comma, and the Settings button
-of the "downloader is off" toast. Groups appear only with rows that work in this version, in this
+of the "downloader is off" toast; the Settings button of a message about a song without lyrics opens it at
+Online lookups, as that group's chip does. Groups appear only with rows that work in this version, in this
 order:
 
 - **Library.** Music folder: its path with **Choose** (or **Change**), which opens the folder picker

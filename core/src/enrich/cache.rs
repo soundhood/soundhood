@@ -107,6 +107,11 @@ impl Cache {
     }
   }
 
+  /// Forgets the answer under `key`, found or not: the next question asks again.
+  pub(crate) fn remove(&self, key: &str) {
+    let _ = self.conn.execute("DELETE FROM answer WHERE key = ?1", [key]);
+  }
+
   /// The answer under `from`, as old as it is, also under `to`, unless there is one.
   pub(crate) fn copy(&self, from: &str, to: &str) {
     let _ = self.conn.execute(

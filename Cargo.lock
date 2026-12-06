@@ -3392,7 +3392,7 @@ dependencies = [
 
 [[package]]
 name = "soundhood"
-version = "0.3.11"
+version = "0.3.12"
 dependencies = [
  "serde",
  "serde_json",

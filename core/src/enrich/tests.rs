@@ -1476,6 +1476,41 @@ fn what_is_known_is_read_without_asking_anyone() {
   assert_eq!(b.requests(), asked);
 }
 
+/// "None" is believed for 30 days, unless the lyrics are forgotten: a lookup the user asks for by hand asks again.
+/// Only the lyrics are forgotten.
+#[test]
+fn forgotten_lyrics_are_asked_for_again() {
+  let b = Bench::new(|r, _| match r {
+    Request::Recordings { title, .. } => ok(answer(&[rec(
+      title,
+      &["Band"],
+      200_000,
+      &[rel("Album", "A", "1985"), rel("Single", "B", "1985")],
+    )])),
+    Request::LyricsSearch { .. } => ok("[]"),
+    _ => status(404, NOT_FOUND),
+  });
+  let s = song("Lost Song", "Band", 200_000);
+  let both = Ask { lyrics: true, ..YEARS };
+  let first = b.one(&s, &both);
+  assert_eq!(lyrics(&first), Err(ReasonCode::NotKnown));
+  assert!(year(&first).is_ok());
+  let asked = b.requests();
+  assert_eq!(lyrics(&b.one(&s, &both)), Err(ReasonCode::NotKnown));
+  assert_eq!(b.requests(), asked, "all of it from the cache");
+  b.enricher_cache().forget_lyrics(&s);
+  let now = b.clock.unix();
+  assert_eq!(b.enricher_cache().known_at(&s, &LYRICS, now).lyrics, Part::NotAsked);
+  assert_eq!(b.enricher_cache().known_at(&s, &YEARS, now).year, first.year);
+  assert_eq!(lyrics(&b.one(&s, &both)), Err(ReasonCode::NotKnown));
+  let lyric_questions = b.log.lock().unwrap()[asked..]
+    .iter()
+    .filter(|(_, r)| matches!(r, Request::LyricsGet { .. } | Request::LyricsSearch { .. }))
+    .count();
+  assert_eq!(b.requests() - asked, lyric_questions, "the year is not asked for again");
+  assert!(lyric_questions > 0);
+}
+
 #[test]
 fn cancel_takes_effect_between_requests_and_in_waits() {
   let songs: Vec<SongFacts> = (0..50)

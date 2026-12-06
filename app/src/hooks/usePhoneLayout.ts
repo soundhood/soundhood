@@ -11,6 +11,9 @@ export function usePhoneLayout() {
   // The settings sheet. useProton refreshes the phone's Proton status while it is open, and
   // useDownloads opens it on the phone once a shared link has been queued.
   const [mSettings, setMSettings] = useState<boolean>(false);
+  // The group the sheet goes to as it opens (its heading's words, "Online lookups"); "" for the top. The sheet's
+  // chips go there and clear it.
+  const [settingsGroup, setSettingsGroup] = useState<string>("");
 
-  return { mSelectMode, setMSelectMode, mSettings, setMSettings };
+  return { mSelectMode, setMSelectMode, mSettings, setMSettings, settingsGroup, setSettingsGroup };
 }

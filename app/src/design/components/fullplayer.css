@@ -170,6 +170,14 @@
   color: var(--fg-0);
 }
 
+/* A break: the row of notes in the first line's place, no higher than its words would be. */
+.LyricsPeek .Icon {
+  display: inline-block;
+  width: 1.25em;
+  height: 1.25em;
+  vertical-align: top;
+}
+
 .FullPlayer-meta {
   grid-area: meta;
   display: grid;
@@ -227,6 +235,43 @@
 
 .FullPlayer-actions .IconButton.is-on {
   color: var(--aqua);
+}
+
+/* The Lyrics button of a song without lyrics: greyed, still pressed and focused (it says why). */
+.FullPlayer-actions .IconButton[aria-disabled="true"],
+.FullPlayer-actions .IconButton[aria-disabled="true"]:hover {
+  color: var(--fg-disabled);
+}
+
+/* While its lyrics are being looked up (LRCLIB may take seconds) it is no longer grey and its icon pulses, the
+   lookup's own indicator; with reduced motion it stands still, out of the grey. */
+.FullPlayer-actions .IconButton[aria-busy="true"],
+.FullPlayer-actions .IconButton[aria-busy="true"]:hover {
+  color: var(--fg-1);
+}
+
+.FullPlayer-actions .IconButton[aria-busy="true"] .Icon {
+  animation: lyrics-looking 1400ms var(--ease-standard) infinite alternate;
+}
+
+@keyframes lyrics-looking {
+  from {
+    opacity: 1;
+  }
+  to {
+    opacity: 0.35;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .FullPlayer-actions .IconButton[aria-busy="true"] .Icon {
+    animation: none;
+  }
+}
+
+/* The current line and the next above the title of wider shells: off on the phone, which has its own. */
+.FullPlayer-peek {
+  display: none;
 }
 
 .FullPlayer-desk {
@@ -291,8 +336,34 @@
     min-width: 0;
   }
 
-  .FullPlayer-desk > :first-child {
+  .FullPlayer-desk > * {
     min-width: 0;
+  }
+
+  /* The current line and the next at the top of the text, where the lyrics have no column and are not open.
+     The words line up with the text: the press area reaches out to their left (never past the right edge,
+     which would make the text wider than its box). */
+  .FullPlayer-peek {
+    display: grid;
+  }
+
+  .FullPlayer.is-lyrics-open .FullPlayer-peek {
+    display: none;
+  }
+
+  .FullPlayer-peek .LyricsPeek {
+    justify-items: start;
+    width: calc(100% + var(--sp-2));
+    margin-inline-start: calc(var(--sp-2) * -1);
+    text-align: start;
+  }
+
+  .FullPlayer-peek .LyricsPeek span:first-child {
+    font: var(--t-h3);
+  }
+
+  .FullPlayer-peek .LyricsPeek span:last-child {
+    font: var(--t-body);
   }
 
   .FullPlayer-desk .FullPlayer-source {
@@ -387,6 +458,13 @@
     .FullPlayer-facts,
     .FullPlayer-actions {
       justify-content: center;
+    }
+
+    .FullPlayer-peek .LyricsPeek {
+      justify-items: center;
+      width: 100%;
+      margin-inline-start: 0;
+      text-align: center;
     }
 
     .FullPlayer-actions {
@@ -489,7 +567,8 @@
     }
   }
 
-  /* Both: the lyrics have their own place, so the artwork stays and the button goes. */
+  /* Both: the lyrics have their own place, so the artwork stays and the button goes, and so do the two lines
+     above the title. A song without lyrics keeps its greyed button: it has no column to say so. */
   @container fullplayer ((min-width: 800px) and (min-height: 560px) and (min-aspect-ratio: 1001/1000)) or ((min-width: 600px) and (min-height: 680px) and (max-aspect-ratio: 1/1)) {
     .FullPlayer.has-lyrics .FullPlayer-lyrics {
       display: block;
@@ -497,7 +576,7 @@
       height: auto;
     }
 
-    .FullPlayer-lyricsButton {
+    .FullPlayer.has-lyrics :is(.FullPlayer-lyricsButton, .FullPlayer-peek) {
       display: none;
     }
 
