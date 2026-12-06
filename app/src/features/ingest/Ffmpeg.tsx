@@ -24,7 +24,7 @@ export function FfmpegRow() {
         Stop
       </Button>
     );
-  } else if (state && state.canFetch && (state.source === "missing" || state.source === "fetched")) {
+  } else if (state && state.canFetch && state.source !== "path" && state.source !== "bundled") {
     // Not while a download runs: it may be using the ffmpeg that would be replaced.
     button = (
       <Button small onClick={() => void ffmpeg.get()} disabled={dl.dlBusy}>

@@ -34,7 +34,7 @@ phase's number, and only Phase 7 sets 1.0.0 ([DEV](docs/DEV.md#versions-and-rele
 
 ### Changed
 
-- PC: an ffmpeg without ffprobe beside it (or on PATH without ffprobe) no longer counts, since yt-dlp needs both.
+- PC: on Windows and Linux on x64, where the app can get ffmpeg, an ffmpeg without ffprobe beside it (or on PATH without ffprobe) no longer counts: yt-dlp needs both, and Get ffmpeg brings both. On macOS and Linux on ARM, where there is nothing to get, ffmpeg alone on PATH still downloads, as before; a download with no ffmpeg at all says to install ffmpeg and ffprobe on PATH.
 
 ## [0.3.11]
 

@@ -8,7 +8,8 @@
 //!
 //! ffmpeg is taken from those folders only where ffprobe sits beside it under the same naming:
 //! yt-dlp looks for ffprobe next to the ffmpeg it is given, and asks it for the codec of every
-//! download. Without such a pair the download falls back to `PATH`, as before, and needs both there.
+//! download. Without such a pair the download falls back to `PATH`, as before: both there, or, where
+//! Soundhood has no build to get, ffmpeg alone (yt-dlp then asks ffmpeg itself; `ffmpeg.rs`).
 //! The pair in `<app data>/sidecars/` is the one "Get ffmpeg" fetched (`ffmpeg.rs`).
 //!
 //! Migration rule (build brief 5.10), Phase 0: nothing changes for an existing install. Until the
@@ -60,18 +61,24 @@ pub enum FfmpegSource {
   Bundled,
   /// ffmpeg and ffprobe both on `PATH`: yt-dlp finds them there.
   Path,
-  /// Neither: a download from a link cannot make a song file.
+  /// ffmpeg on `PATH`, ffprobe not: yt-dlp makes do, asking ffmpeg itself for the codec. Get
+  /// ffmpeg brings both where Soundhood has a build to get.
+  Alone,
+  /// No ffmpeg: a download from a link cannot make a song file.
   Missing,
 }
 
-/// Where ffmpeg comes from: the pair `resolve_ffmpeg` found, else the pair on `path_var` (the
-/// value of `PATH`), else nowhere.
+/// Where ffmpeg comes from: the pair `resolve_ffmpeg` found, else what `path_var` (the value of
+/// `PATH`) holds, else nowhere.
 pub fn ffmpeg_source(found: Option<&Resolved>, path_var: Option<&OsStr>) -> FfmpegSource {
   match found.map(|r| r.origin) {
     Some(Origin::Verified) => FfmpegSource::Fetched,
     Some(Origin::Bundled) => FfmpegSource::Bundled,
-    None if on_path("ffmpeg", path_var).is_some() && on_path("ffprobe", path_var).is_some() => FfmpegSource::Path,
-    None => FfmpegSource::Missing,
+    None => match (on_path("ffmpeg", path_var), on_path("ffprobe", path_var)) {
+      (Some(_), Some(_)) => FfmpegSource::Path,
+      (Some(_), None) => FfmpegSource::Alone,
+      (None, _) => FfmpegSource::Missing,
+    },
   }
 }
 
@@ -302,9 +309,13 @@ mod tests {
     // Nothing anywhere.
     assert_eq!(ffmpeg_source(None, Some(&path)), FfmpegSource::Missing);
     assert_eq!(ffmpeg_source(None, None), FfmpegSource::Missing);
-    // ffmpeg on PATH without ffprobe: yt-dlp would fail after the download.
-    touch(&one, &exe("ffmpeg"), b"x");
+    // ffprobe on PATH without ffmpeg: no song file can be made.
+    touch(&two, &exe("ffprobe"), b"x");
     assert_eq!(ffmpeg_source(None, Some(&path)), FfmpegSource::Missing);
+    std::fs::remove_file(two.join(exe("ffprobe"))).expect("remove");
+    // ffmpeg on PATH without ffprobe: alone, which yt-dlp makes do with.
+    touch(&one, &exe("ffmpeg"), b"x");
+    assert_eq!(ffmpeg_source(None, Some(&path)), FfmpegSource::Alone);
     // Both on PATH, in different folders: found, nothing to fetch.
     touch(&two, &exe("ffprobe"), b"x");
     assert_eq!(ffmpeg_source(None, Some(&path)), FfmpegSource::Path);
@@ -324,11 +335,15 @@ mod tests {
       FfmpegSource::Fetched,
       FfmpegSource::Bundled,
       FfmpegSource::Path,
+      FfmpegSource::Alone,
       FfmpegSource::Missing,
     ]
     .iter()
     .map(|s| serde_json::to_string(s).expect("json"))
     .collect();
-    assert_eq!(words, ["\"fetched\"", "\"bundled\"", "\"path\"", "\"missing\""]);
+    assert_eq!(
+      words,
+      ["\"fetched\"", "\"bundled\"", "\"path\"", "\"alone\"", "\"missing\""]
+    );
   }
 }

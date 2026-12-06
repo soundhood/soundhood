@@ -1,6 +1,7 @@
 // The PC's host refuses a download without ffmpeg, and stops a fetch, in sentences the page knows by heart: the page
-// turns the first into the notice with Get ffmpeg rather than an error. Here the host, the page and the mocked host of
-// the screenshot suite are held to the same words.
+// turns the first (two of them, which start alike: with Get ffmpeg where Soundhood can get it, install it where it
+// cannot) into the notice rather than an error. Here the host, the page and the mocked host of the screenshot suite are
+// held to the same words.
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -20,10 +21,20 @@ describe("ffmpeg's words", () => {
   const mock = read("tools/screenshot/mock-entry.mjs");
 
   it("a download refused for want of ffmpeg", () => {
-    const words = constant(host, "pub const NEEDED");
-    expect(words).toMatch(/^ffmpeg is needed first/);
-    expect(constant(page, "export const FFMPEG_NEEDED")).toBe(words);
-    expect(constant(mock, "const FFMPEG_NEEDED")).toBe(words);
+    const first = constant(page, "export const FFMPEG_NEEDED_FIRST");
+    expect(first).toBe("ffmpeg is needed first:");
+    const unit = read("app/src/features/ingest/ffmpegWords.test.ts");
+    for (const [rust, js] of [
+      ["pub const NEEDED", "const FFMPEG_NEEDED"],
+      ["pub const NEEDED_ON_PATH", "const FFMPEG_NEEDED_ON_PATH"],
+    ]) {
+      const words = constant(host, rust);
+      expect(words?.startsWith(`${first} `)).toBe(true);
+      expect(constant(mock, js)).toBe(words);
+      expect(constant(unit, rust.replace("pub ", ""))).toBe(words);
+    }
+    // Get ffmpeg is named only where Soundhood can get it.
+    expect(constant(host, "pub const NEEDED_ON_PATH")).not.toMatch(/Get ffmpeg/);
   });
 
   it("a fetch the user stopped", () => {
@@ -36,7 +47,7 @@ describe("ffmpeg's words", () => {
   it("the download asks for ffmpeg before anything runs or is made on disk", () => {
     const desktop = read("app/src-tauri/src/download.rs");
     const start = desktop.slice(desktop.indexOf("pub fn start("));
-    const needed = start.indexOf("crate::ffmpeg::NEEDED");
+    const needed = start.indexOf("crate::ffmpeg::download_gate(");
     expect(needed).toBeGreaterThan(0);
     expect(needed).toBeLessThan(start.indexOf("create_dir_all"));
     expect(needed).toBeLessThan(start.indexOf(".spawn()"));

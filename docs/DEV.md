@@ -134,10 +134,11 @@ deno to its executable hash when `pins.rs` carries one (`exe_sha256`), else to i
 **ffmpeg is not bundled; the app fetches it when the user asks.** A desktop download needs ffmpeg and
 ffprobe (yt-dlp asks ffprobe for the codec of what it got). The host looks in `<app data>/sidecars/`
 (a pair Soundhood fetched), then beside the app (a bundled pair, none today), then on `PATH`, where
-both must be (`app/src-tauri/src/sidecar.rs`; diagnostics say "ffmpeg: from PATH" or "missing"). With
-none of these, a download from a link is refused before yt-dlp runs, its link waits in the queue, and
-the page offers **Get ffmpeg**, as does the ffmpeg row in Settings, YouTube (**Get again** once
-fetched). That runs the sidecar manager on the pinned LGPL build of FFmpeg-Builds
+both must be (`app/src-tauri/src/sidecar.rs`; diagnostics say "ffmpeg: from PATH", "from PATH, without
+ffprobe" or "missing"). With none of these, a download from a link is refused before yt-dlp runs
+(`download_gate` in `ffmpeg.rs`), its link waits in the queue, and the page offers **Get ffmpeg**, as
+does the ffmpeg row in Settings, YouTube (**Get again** once fetched). Where no build is pinned, ffmpeg
+alone on `PATH` still goes (yt-dlp asks ffmpeg itself), and the refusal says to install both instead. That runs the sidecar manager on the pinned LGPL build of FFmpeg-Builds
 (`app/src-tauri/src/ffmpeg.rs`, `core/src/ytdlp/pins.rs`): the archive is checked against the
 release's `checksums.sha256` and the pin, and only ffmpeg, ffprobe and, on Windows, their libraries
 are put into `<app data>/sidecars/`. Never at start, never by itself; nothing on macOS or Linux on ARM

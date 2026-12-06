@@ -3,14 +3,17 @@
 // app/src-tauri/src/ffmpeg.rs.
 import type { FfmpegProgress, FfmpegState } from "../../hooks/useFfmpeg";
 
-/** What the host refuses a download with when this PC has no ffmpeg (ffmpeg.rs `NEEDED`): never shown as an error. */
-export const FFMPEG_NEEDED = "ffmpeg is needed first: Get ffmpeg in Settings, YouTube.";
+/**
+ * How the host's refusal of a download for want of ffmpeg starts (ffmpeg.rs `NEEDED`, and `NEEDED_ON_PATH` where Soundhood
+ * has no build to get): never shown as an error. The notice says why in its own words; the log keeps the host's line.
+ */
+export const FFMPEG_NEEDED_FIRST = "ffmpeg is needed first:";
 /** What the host says of a fetch the user stopped. */
 export const FFMPEG_STOPPED = "Stopped. Nothing was installed.";
 
 /** The host refused a download because ffmpeg is missing. */
 export function needsFfmpeg(err: string): boolean {
-  return err.trim().startsWith(FFMPEG_NEEDED);
+  return err.trim().startsWith(FFMPEG_NEEDED_FIRST);
 }
 
 /** Bytes as whole megabytes, as a download size is said ("82 MB"). */
@@ -45,6 +48,11 @@ export function ffmpegHelp(s: FfmpegState | null, fetching: boolean, progress: F
       return "Comes with Soundhood";
     case "fetched":
       return `Got by Soundhood: FFmpeg ${s.version} (LGPL) from ${FROM}`;
+    case "alone":
+      // ffmpeg on PATH without ffprobe: Get ffmpeg brings both; where there is none to get, downloads go with ffmpeg alone.
+      return s.canFetch
+        ? `On this PC: ffmpeg is on PATH, but ffprobe, which downloads need too, is not. ${ffmpegOffer(s)}.`
+        : "On this PC: ffmpeg is on PATH, but ffprobe is not. Downloads try without it. Install ffprobe so that it is on PATH too.";
     case "missing":
       return s.canFetch
         ? `Downloads need it to make song files, and this PC has none. ${ffmpegOffer(s)}.`
@@ -59,5 +67,6 @@ export function ffmpegNotice(s: FfmpegState | null, fetching: boolean, progress:
   if (error) return { title: "Could not get ffmpeg", text: `${error} ${waits}` };
   if (s && !s.canFetch) return { title: "This PC needs ffmpeg first", text: `Downloads need ffmpeg and ffprobe to make song files. Install them so that they are on PATH. ${waits}` };
   const offer = s ? ` Get ${ffmpegOffer(s)}.` : "";
-  return { title: "This PC needs ffmpeg first", text: `Downloads need ffmpeg to make song files, and this PC has none.${offer} ${waits} It goes on once ffmpeg is here.` };
+  const why = s?.source === "alone" ? "Downloads need ffprobe, which comes with ffmpeg, and this PC has ffmpeg alone." : "Downloads need ffmpeg to make song files, and this PC has none.";
+  return { title: "This PC needs ffmpeg first", text: `${why}${offer} ${waits} It goes on once ffmpeg is here.` };
 }

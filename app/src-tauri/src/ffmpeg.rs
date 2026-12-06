@@ -17,10 +17,19 @@ use tauri::{AppHandle, State};
 #[cfg_attr(mobile, allow(dead_code))]
 pub const PROGRESS_EVENT: &str = "ffmpeg:progress";
 
-/// What a download started without ffmpeg is refused with, before yt-dlp runs. The page knows it
-/// by these words and offers Get ffmpeg instead of an error; the log keeps the line.
+/// What a download started without ffmpeg is refused with, before yt-dlp runs, where Soundhood can
+/// get it. The page knows both refusals by their first words, "ffmpeg is needed first:", and says
+/// why in a notice instead of an error (offering Get ffmpeg here); the log keeps the line.
 #[cfg_attr(mobile, allow(dead_code))]
 pub const NEEDED: &str = "ffmpeg is needed first: Get ffmpeg in Settings, YouTube.";
+
+/// The same where Soundhood has no build to get (macOS, Linux on ARM): there is no Get ffmpeg there.
+#[cfg_attr(mobile, allow(dead_code))]
+pub const NEEDED_ON_PATH: &str = "ffmpeg is needed first: install ffmpeg and ffprobe so that they are on PATH.";
+
+/// The log line of a download that goes with ffmpeg alone on `PATH`, where there is no build to get.
+#[cfg_attr(mobile, allow(dead_code))]
+const ALONE: &str = "[soundhood] ffmpeg is on PATH, ffprobe is not: yt-dlp makes do with ffmpeg alone";
 
 /// What a fetch the user stopped says.
 #[cfg_attr(mobile, allow(dead_code))]
@@ -123,6 +132,20 @@ pub async fn ffmpeg_state(app: AppHandle) -> Result<FfmpegState, String> {
     .map_err(|e| format!("internal error: {e}"))?
 }
 
+/// What a download from a link does about ffmpeg, asked before yt-dlp runs and before anything is
+/// made on disk (`download.rs`, with `data_dir` the app data folder): go, with a line for the log
+/// or none, or be refused with `NEEDED` or `NEEDED_ON_PATH`.
+#[cfg(desktop)]
+pub fn download_gate(data_dir: Option<&std::path::Path>) -> Result<Option<&'static str>, String> {
+  use crate::sidecar::{ffmpeg_source, resolve_ffmpeg};
+  use soundhood_core::sidecars::host_triple;
+  use soundhood_core::ytdlp::pins;
+  let found = resolve_ffmpeg(data_dir)?;
+  let source = ffmpeg_source(found.as_ref(), std::env::var_os("PATH").as_deref());
+  let can_fetch = host_triple().and_then(pins::ffmpeg).is_some();
+  desktop::gate(source, can_fetch).map_err(str::to_string)
+}
+
 /// Get ffmpeg (or get it again): fetches and verifies the pinned build, sends `ffmpeg:progress`
 /// while it goes, and answers once it is installed, stopped or refused.
 #[cfg(desktop)]
@@ -158,7 +181,7 @@ pub async fn ffmpeg_fetch(app: AppHandle, fetching: State<'_, Fetching>) -> Resu
 
 #[cfg(desktop)]
 mod desktop {
-  use super::{FfmpegState, PROGRESS_EVENT};
+  use super::{FfmpegState, ALONE, NEEDED, NEEDED_ON_PATH, PROGRESS_EVENT};
   use crate::sidecar::{ffmpeg_source, resolve_ffmpeg, FfmpegSource, MANAGED_DIR};
   use soundhood_core::sidecars::{fetch_watched, host_triple, Asset, Progress};
   use soundhood_core::ytdlp::pins;
@@ -198,7 +221,20 @@ mod desktop {
     match source {
       FfmpegSource::Path => Some("ffmpeg and ffprobe are on PATH already; nothing to get"),
       FfmpegSource::Bundled => Some("ffmpeg comes with Soundhood; nothing to get"),
-      FfmpegSource::Fetched | FfmpegSource::Missing => None,
+      FfmpegSource::Fetched | FfmpegSource::Alone | FfmpegSource::Missing => None,
+    }
+  }
+
+  /// What a download does with ffmpeg from `source` on a PC where Soundhood can (`can_fetch`) or
+  /// cannot get it. Refused where yt-dlp could make no song file, and where Get ffmpeg would bring
+  /// the ffprobe that is missing; with ffmpeg alone on `PATH` and nothing to get, it goes without
+  /// ffprobe, as it did before Soundhood looked.
+  pub fn gate(source: FfmpegSource, can_fetch: bool) -> Result<Option<&'static str>, &'static str> {
+    match source {
+      FfmpegSource::Fetched | FfmpegSource::Bundled | FfmpegSource::Path => Ok(None),
+      FfmpegSource::Alone | FfmpegSource::Missing if can_fetch => Err(NEEDED),
+      FfmpegSource::Alone => Ok(Some(ALONE)),
+      FfmpegSource::Missing => Err(NEEDED_ON_PATH),
     }
   }
 
@@ -235,7 +271,7 @@ mod desktop {
 
 #[cfg(all(test, desktop))]
 mod tests {
-  use super::desktop::{nothing_to_get, state_of};
+  use super::desktop::{gate, nothing_to_get, state_of};
   use super::*;
   use crate::sidecar::FfmpegSource;
   use soundhood_core::ytdlp::pins;
@@ -283,8 +319,28 @@ mod tests {
   fn nothing_is_fetched_while_ffmpeg_is_on_path_or_bundled() {
     assert!(nothing_to_get(FfmpegSource::Path).is_some());
     assert!(nothing_to_get(FfmpegSource::Bundled).is_some());
-    // Missing: Get ffmpeg. Fetched: Get again, the repair.
+    // Missing, or ffmpeg alone on PATH: Get ffmpeg. Fetched: Get again, the repair.
     assert!(nothing_to_get(FfmpegSource::Missing).is_none());
+    assert!(nothing_to_get(FfmpegSource::Alone).is_none());
     assert!(nothing_to_get(FfmpegSource::Fetched).is_none());
+  }
+
+  #[test]
+  fn a_download_is_refused_only_where_it_cannot_work_or_get_ffmpeg_helps() {
+    for can_fetch in [true, false] {
+      assert_eq!(gate(FfmpegSource::Fetched, can_fetch), Ok(None));
+      assert_eq!(gate(FfmpegSource::Bundled, can_fetch), Ok(None));
+      assert_eq!(gate(FfmpegSource::Path, can_fetch), Ok(None));
+    }
+    // Where Soundhood can get it (Windows, Linux on x64): Get ffmpeg, also for the missing ffprobe.
+    assert_eq!(gate(FfmpegSource::Missing, true), Err(NEEDED));
+    assert_eq!(gate(FfmpegSource::Alone, true), Err(NEEDED));
+    // Where it cannot (macOS, Linux on ARM): no button to point at; ffmpeg alone goes, as before.
+    assert_eq!(gate(FfmpegSource::Missing, false), Err(NEEDED_ON_PATH));
+    assert_eq!(gate(FfmpegSource::Alone, false), Ok(Some(ALONE)));
+    // The page knows both refusals by their first words.
+    for words in [NEEDED, NEEDED_ON_PATH] {
+      assert!(words.starts_with("ffmpeg is needed first: "), "{words}");
+    }
   }
 }

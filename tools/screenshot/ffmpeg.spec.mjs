@@ -1,8 +1,9 @@
 // ffmpeg on the PC (docs/SCREENS.md, Settings, YouTube, and "When ffmpeg is missing") on the mocked UI: the row that says
 // where ffmpeg comes from (on PATH: nothing to get; missing: Get ffmpeg with the size; got by Soundhood: Get again), the
 // fetch with its progress, Stop and a failure; a download from a link while ffmpeg is missing, which runs nothing, keeps
-// its link in the queue and says why with Get ffmpeg, and goes on once ffmpeg is here; a queue run that meets it. Nothing
-// is fetched unless Get ffmpeg is pressed. The phone carries its own ffmpeg and has no such row.
+// its link in the queue and says why with Get ffmpeg, and goes on once ffmpeg is here; a queue run that meets it; ffmpeg
+// on PATH without ffprobe; a PC Soundhood has no build for (no Get ffmpeg; ffmpeg alone downloads as before). Nothing is
+// fetched unless Get ffmpeg is pressed. The phone carries its own ffmpeg and has no such row.
 import { expect, test } from "./harness.mjs";
 import { goTo, openSettings, settingRow, settle } from "./ui.mjs";
 
@@ -201,6 +202,50 @@ test.describe("on the PC", { tag: "@desktop" }, () => {
     await expect(toast(page, "ffmpeg is ready. The download goes on.")).toBeVisible();
     await expect.poll(async () => (await downloads(page)).length).toBe(2);
     expect((await downloads(page))[1]).toMatchObject({ url: VIDEO });
+  });
+
+  test("ffmpeg on PATH without ffprobe: the row offers Get ffmpeg, and a download waits for it", async ({ app, page }) => {
+    await start(app, page, { ffmpeg: { source: "alone" } });
+    await ffmpegRow(app, page);
+    await expect(help(page)).toHaveText(`On this PC: ffmpeg is on PATH, but ffprobe, which downloads need too, is not. ${OFFER}.`);
+    await expect(row(page).getByRole("button")).toHaveText(["Get ffmpeg"]);
+    await download(page);
+    await expect(notice(page).locator(".NoticeBar-detail")).toHaveText(
+      `Downloads need ffprobe, which comes with ffmpeg, and this PC has ffmpeg alone. Get ${OFFER}. The link waits in the download queue. It goes on once ffmpeg is here.`,
+    );
+    await expect(notice(page).getByRole("button")).toHaveText(["Get ffmpeg", "Not now"]);
+    expect(await fetches(page)).toBe(0);
+  });
+
+  test("where Soundhood has no build to get: no Get ffmpeg anywhere, and ffmpeg alone on PATH downloads as before", async ({ app, page }) => {
+    await start(app, page, { ffmpeg: { source: "missing", canFetch: false, bytes: 0 } });
+    await download(page);
+    await expect(notice(page).locator(".NoticeBar-title")).toHaveText(NEEDS);
+    await expect(notice(page).locator(".NoticeBar-detail")).toHaveText(
+      "Downloads need ffmpeg and ffprobe to make song files. Install them so that they are on PATH. The link waits in the download queue.",
+    );
+    await expect(notice(page).getByRole("button")).toHaveText(["Close"]);
+    expect(await queueOf(page)).toMatchObject([{ url: VIDEO }]);
+    await page.waitForTimeout(450);
+    await press(page, "Close").click();
+    await expect(notice(page)).toHaveCount(0);
+    // The log keeps the host's line, which points at no button that is not there.
+    await ffmpegRow(app, page);
+    await expect(help(page)).toHaveText("Downloads need it to make song files. Install ffmpeg and ffprobe so that they are on PATH.");
+    await expect(row(page).getByRole("button")).toHaveCount(0);
+    await sheet(page).getByRole("button", { name: /^View log/ }).click();
+    await expect(page.locator(".LogText")).toContainText("ffmpeg is needed first: install ffmpeg and ffprobe so that they are on PATH.");
+    await expect(page.locator(".LogText")).not.toContainText("Get ffmpeg");
+    await page.getByRole("dialog", { name: "Log" }).getByRole("button", { name: "Close", exact: true }).click();
+
+    // ffmpeg alone on PATH: the download goes, as it did before Soundhood looked for ffprobe.
+    await page.evaluate(() => Object.assign(window.__soundhoodMock.ffmpeg, { source: "alone" }));
+    await download(page, OTHER);
+    await expect.poll(async () => (await downloads(page)).length).toBe(2);
+    await page.waitForTimeout(300);
+    await expect(notice(page)).toHaveCount(0);
+    expect((await queueOf(page)).map((q) => q.url)).toEqual([VIDEO]);
+    expect(await fetches(page)).toBe(0);
   });
 });
 

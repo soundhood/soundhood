@@ -146,7 +146,8 @@ fn sidecars_in_use(data_dir: &std::path::Path, home: Option<&std::path::Path>) -
         Some(f) => describe("ffmpeg", f),
         None => match ffmpeg_source(None, std::env::var_os("PATH").as_deref()) {
           FfmpegSource::Path => "ffmpeg: from PATH".to_string(),
-          _ => "ffmpeg: missing (not on PATH with ffprobe)".to_string(),
+          FfmpegSource::Alone => "ffmpeg: from PATH, without ffprobe".to_string(),
+          _ => "ffmpeg: missing (not on PATH)".to_string(),
         },
       };
       [describe("yt-dlp", &s.ytdlp), describe("deno", &s.deno), ffmpeg].join("; ")

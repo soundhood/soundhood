@@ -780,11 +780,14 @@ Unchanged names and shapes (the UI keeps calling them exactly as today):
 `queue_write {libraryDir, json}` → void · `platform` → string ·
 `ytdlp_download_audio {args:{url, libraryDir, targetFolder, playlist, done}}` + events `ytdlp:stdout|stderr|files|record|done` ·
 `vpn_state` → `"on" | "off" | "unknown"` · `downloader_path` → string (the PC's yt-dlp in use, shown and never logged) ·
-`ffmpeg_state` → `{source: "fetched" | "bundled" | "path" | "missing", canFetch, bytes, version, fetching}` (PC only) ·
+`ffmpeg_state` → `{source: "fetched" | "bundled" | "path" | "alone" | "missing", canFetch, bytes, version, fetching}` (PC
+only; "alone": ffmpeg on PATH without ffprobe) ·
 `ffmpeg_fetch` → `{state, log: string[]}` + event `ffmpeg:progress {stage: "download" | "unpack", done, total}`; refused while
 one runs, while ffmpeg and ffprobe are on PATH or bundled, and where no build is pinned; a stopped one fails with
 "Stopped. Nothing was installed." · `ffmpeg_fetch_stop` → void. `ytdlp_download_audio` on the PC fails with
-"ffmpeg is needed first: ..." (`ffmpeg.rs` `NEEDED`) before anything runs or is made when ffmpeg is missing.
+"ffmpeg is needed first: ..." before anything runs or is made: `NEEDED` (Get ffmpeg) when ffmpeg is missing, or alone on
+PATH, and a build is pinned; `NEEDED_ON_PATH` (install ffmpeg and ffprobe) when ffmpeg is missing and none is (`ffmpeg.rs`).
+Where none is pinned, ffmpeg alone on PATH downloads, as before.
 
 Behaviour behind the same shapes:
 - every mutating command goes through `soundhood_core::api::Core` (journal + verify + bin); a single-op command

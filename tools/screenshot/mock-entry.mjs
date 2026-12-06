@@ -65,7 +65,8 @@ const FIXTURE_ROOT =
  * - `realSound()`: songs really play; `songBytes(path)`: the bytes the phone gets for a song instead of silence;
  * - `lyrics`: what the lyrics command answers by file name; the rest of the library has none;
  * - `ffmpeg`: what ffmpeg_state answers on the PC (`source`: "path" by default, as on a PC with ffmpeg and ffprobe on
- *   PATH; "missing" makes ytdlp_download_audio refuse with the host's FFMPEG_NEEDED, before anything runs);
+ *   PATH); ytdlp_download_audio refuses as the host does, before anything runs: "missing" with the host's FFMPEG_NEEDED
+ *   (FFMPEG_NEEDED_ON_PATH without `canFetch`), "alone" (ffmpeg on PATH without ffprobe) the same where it can fetch;
  *   `ffmpegFetches`: how often Get ffmpeg ran; with `holdFfmpeg` it runs until finishFfmpeg(), else it ends at
  *   once; `ffmpegError`: the reason the next one fails with; ffmpeg_fetch_stop ends a held one as the host does.
  * window.__soundhoodEmit(event, payload) sends a host event (ytdlp:stdout, ytdlp:done, ...).
@@ -407,8 +408,10 @@ const clean = createCleanMock({ mock, tracks, relOf, fileName, emit, journal });
 const check = createCheckMock({ mock });
 const enrich = createEnrichMock({ mock, tracks, fixtureRoot: FIXTURE_ROOT, relOf, fileName, emit, journal });
 
-/** The host's words (app/src-tauri/src/ffmpeg.rs): a download refused for want of ffmpeg, a fetch that was stopped. */
+/** The host's words (app/src-tauri/src/ffmpeg.rs): a download refused for want of ffmpeg, where Soundhood can get it and
+ * where it cannot, a fetch that was stopped. */
 const FFMPEG_NEEDED = "ffmpeg is needed first: Get ffmpeg in Settings, YouTube.";
+const FFMPEG_NEEDED_ON_PATH = "ffmpeg is needed first: install ffmpeg and ffprobe so that they are on PATH.";
 const FFMPEG_STOPPED = "Stopped. Nothing was installed.";
 const PHONE_FFMPEG = "The phone carries its own ffmpeg.";
 
@@ -507,8 +510,9 @@ function answer(cmd, args) {
     case "ytdlp_download_audio":
       // The download runs in the host; the test sends its output and end with __soundhoodEmit.
       mock.downloads.push(structuredClone(args.args));
-      // As the host: no ffmpeg, no yt-dlp.
-      if (mock.ffmpeg.source === "missing") throw FFMPEG_NEEDED;
+      // As the host (ffmpeg.rs `gate`): no ffmpeg, no yt-dlp; ffmpeg alone only where there is no ffprobe to get.
+      if (mock.ffmpeg.source === "missing") throw mock.ffmpeg.canFetch ? FFMPEG_NEEDED : FFMPEG_NEEDED_ON_PATH;
+      if (mock.ffmpeg.source === "alone" && mock.ffmpeg.canFetch) throw FFMPEG_NEEDED;
       if (mock.downloadError) {
         const reason = mock.downloadError;
         mock.downloadError = "";

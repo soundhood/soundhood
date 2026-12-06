@@ -9,8 +9,8 @@ import { listen } from "@tauri-apps/api/event";
 import { FFMPEG_STOPPED } from "../features/ingest/ffmpegWords";
 import type { Notices } from "./useNotices";
 
-/** Where it comes from (sidecar.rs `FfmpegSource`). */
-export type FfmpegSource = "fetched" | "bundled" | "path" | "missing";
+/** Where it comes from (sidecar.rs `FfmpegSource`; "alone": ffmpeg on PATH without ffprobe). */
+export type FfmpegSource = "fetched" | "bundled" | "path" | "alone" | "missing";
 /** `ffmpeg_state`. */
 export type FfmpegState = { source: FfmpegSource; canFetch: boolean; bytes: number; version: string; fetching: boolean };
 /** `ffmpeg:progress`: bytes done of `total` (0 while unknown). */
