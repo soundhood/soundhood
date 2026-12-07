@@ -9,6 +9,7 @@ phase's number, and only Phase 7 sets 1.0.0 ([DEV](docs/DEV.md#versions-and-rele
 
 | Version | Phase | Tagged |
 |---|---|---|
+| 0.3.12 | the PC gets ffmpeg by itself; lyrics: a greyed button with Look up lyrics, two lines on the PC, notes in a break | not tagged yet |
 | 0.3.11 | Back on the phone goes to the page before | not tagged yet |
 | 0.3.10 | the equalizer in the playing song's menu, longer lock screen controls on the phone | not tagged yet |
 | 0.3.9 | an equalizer | not tagged yet |
@@ -26,6 +27,20 @@ phase's number, and only Phase 7 sets 1.0.0 ([DEV](docs/DEV.md#versions-and-rele
 | 0.1.0 | the app before the rebuild | never tagged |
 
 ## [Unreleased]
+
+## [0.3.12]
+
+### Added
+
+- PC: downloads no longer need ffmpeg installed. When the PC has none, Settings, YouTube offers Get ffmpeg (FFmpeg 8.1 under the LGPL, from FFmpeg-Builds on GitHub, 82 MB on Windows), with how far it is and Stop. A download started without it says so first in a bar above the player, with Get ffmpeg and Not now; its link waits in the download queue and goes on once ffmpeg is here. The download is checked against the build the project pins, and the app never fetches it by itself. Get again fetches it once more. With ffmpeg and ffprobe already on PATH nothing changes and nothing is fetched.
+- `soundhood-tools fetch-ffmpeg <dir>`: the same fetch from a terminal.
+- Playing, a song without lyrics: the Lyrics button is there, greyed, on the phone, the tablet and the PC. A press says why there are none, and **Look up lyrics** asks LRCLIB about this song alone and adds what it finds at once, with Undo, also when Enrich new downloads is off; the button pulses until LRCLIB answers. While Online lookups are off its button opens Settings at them. Lyrics that could not be read are said so, not taken for none.
+- PC and tablet: the line being sung and the next show above the title, as on the phone, wherever the lyrics have no column of their own.
+- Lyrics: while only music plays (an intro, a solo, an outro), a row of notes is the current line, in the lyrics and in the two lines above the title.
+
+### Changed
+
+- PC: on Windows and Linux on x64, where the app can get ffmpeg, an ffmpeg without ffprobe beside it (or on PATH without ffprobe) no longer counts: yt-dlp needs both, and Get ffmpeg brings both. On macOS and Linux on ARM, where there is nothing to get, ffmpeg alone on PATH still downloads, as before; a download with no ffmpeg at all says to install ffmpeg and ffprobe on PATH.
 
 ## [0.3.11]
 

@@ -2,18 +2,20 @@
 // of it through AppContext; the shell (AppShell) draws them. The hooks are called in this order on
 // purpose: React runs effects in call order, and effects that share state, listeners or settings keep
 // the order they had when all of this was one component (see the notes at the calls).
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import "../design/index.css";
 import "./screens.css";
 import { ToastProvider } from "../design";
 import { useClean } from "../features/clean/useClean";
 import { useEnrich } from "../features/enrich/useEnrich";
+import { useLyricsLookup } from "../features/enrich/useLyricsLookup";
 import { NO_NEW_SONGS, useNewSongs } from "../features/enrich/useNewSongs";
 import { CHECKING } from "../features/sync/checkWords";
 import { useDevMode } from "../hooks/useDevMode";
 import { useDialogs } from "../hooks/useDialogs";
 import { useDownloads, useYtdlpEvents } from "../hooks/useDownloads";
 import { useEqualizer } from "../hooks/useEqualizer";
+import { NO_FFMPEG, useFfmpeg } from "../hooks/useFfmpeg";
 import { useLibrary } from "../hooks/useLibrary";
 import { useCoreBatchLog, useLog } from "../hooks/useLog";
 import { useNavigation } from "../hooks/useNavigation";
@@ -59,6 +61,8 @@ function AppRoot() {
   const newSongsRef = useRef(NO_NEW_SONGS);
   // The download or the sync an undo of many files waits for, "" when none runs.
   const goingRef = useRef<() => string>(() => "");
+  // A download the PC's host refused for want of ffmpeg, for useFfmpeg (which fills it in).
+  const ffmpegRef = useRef(NO_FFMPEG);
 
   // Library first: every later hook reads its folderRef.
   const lib = useLibrary({ isMobile, setStatus, notify: notices.notify });
@@ -99,6 +103,15 @@ function AppRoot() {
     busyRef,
     helperBusyRef,
     newSongsRef,
+    ffmpegRef,
+  });
+  // ffmpeg on the PC; once it is here, the link that waited for it goes on (or the queue that was running).
+  const ffmpeg = useFfmpeg({
+    isMobile,
+    notices,
+    appendLog: log.appendLog,
+    neededRef: ffmpegRef,
+    goOn: (w) => (w.run ? dl.runQueue() : dl.downloadQueuedLink(w.url)),
   });
   const playlists = usePlaylists({
     isMobile,
@@ -223,6 +236,32 @@ function AppRoot() {
     refreshLastChange: lib.refreshLastChange,
     appendLog: log.appendLog,
   });
+  const { setMSettings, setSettingsGroup } = phone;
+  const openSettingsAt = useCallback(
+    (group: string) => {
+      setSettingsGroup(group);
+      setMSettings(true);
+    },
+    [setMSettings, setSettingsGroup],
+  );
+  // The Lyrics button of a song without lyrics: why, and Look up lyrics for that song alone.
+  const lyricsLookup = useLyricsLookup({
+    folderRef: lib.folderRef,
+    busyRef,
+    notices,
+    edits,
+    downloadTaken: dl.downloadTaken,
+    checkingNow: proton.checkingNow,
+    devBusy: dev.devBusy !== "",
+    enriching: enrich.running,
+    lookups: prefs.lookups,
+    lrclib: prefs.lrclib,
+    testLibrary: lib.fixtureOn,
+    currentPathRef: player.currentPathRef,
+    refreshLastChange: lib.refreshLastChange,
+    appendLog: log.appendLog,
+    openLookups: () => openSettingsAt("Online lookups"),
+  });
   // Startup reads the settings after the volume effect has run (it never writes before they are
   // read), and before the yt-dlp and core:batch listeners, as it always did.
   useStartup({
@@ -278,11 +317,12 @@ function AppRoot() {
       newPlaylist: (tracks: Track[] = []) => setPicker({ kind: "new", tracks }),
       moveToFolder: (tracks: Track[]) => tracks.length && setPicker({ kind: "move", tracks }),
       openSettings: () => openSettings(true),
+      openSettingsAt,
     }),
-    [openSettings],
+    [openSettings, openSettingsAt],
   );
 
-  const ctx: AppContextValue = { isMobile, lib, player, sel, dialogs, playlists, edits, dl, log, proton, dev, phone, nav, actions, notices, prefs, clean, enrich, equalizer };
+  const ctx: AppContextValue = { isMobile, lib, player, sel, dialogs, playlists, edits, dl, log, proton, dev, phone, nav, actions, notices, prefs, clean, enrich, equalizer, ffmpeg, lyricsLookup };
 
   return (
     <AppContext.Provider value={ctx}>

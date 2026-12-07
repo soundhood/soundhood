@@ -18,7 +18,7 @@ signing rule and the CI gates. Background: [ARCHITECTURE](ARCHITECTURE.md). On-d
 | JDK | 17 (Android Studio's bundled runtime works), `JAVA_HOME` set | Gradle |
 | Rust Android target | `rustup target add aarch64-linux-android` | phone builds |
 | cargo-ndk | `cargo install cargo-ndk --locked` | the core's Android check |
-| ffmpeg | any recent build, on `PATH` | desktop downloads (yt-dlp finds it on `PATH`; not bundled until Phase 2) and regenerating `core/fixtures/audio/` ([its README](../core/fixtures/audio/README.md)) |
+| ffmpeg | any recent build, on `PATH` | regenerating `core/fixtures/audio/` ([its README](../core/fixtures/audio/README.md)). Not needed for desktop downloads: without it on `PATH` the app offers Get ffmpeg ([below](#desktop)) |
 
 ## After a fresh clone
 
@@ -131,10 +131,27 @@ with that very build before building the app, and the release workflow runs it b
 placeholder check. `node .github/scripts/sidecars.mjs check` then holds yt-dlp to its pinned hash, and
 deno to its executable hash when `pins.rs` carries one (`exe_sha256`), else to its version.
 
-**ffmpeg is not bundled yet.** On the PC yt-dlp uses the ffmpeg it finds on `PATH` (diagnostics say
-"ffmpeg: from PATH"); Phase 2 bundles an LGPL build. CI compiles with empty placeholders
-(`.github/scripts/sidecars.mjs stub`); release builds refuse placeholders
-(`.github/scripts/sidecars.mjs check`).
+**ffmpeg is not bundled; the app fetches it when the user asks.** A desktop download needs ffmpeg and
+ffprobe (yt-dlp asks ffprobe for the codec of what it got). The host looks in `<app data>/sidecars/`
+(a pair Soundhood fetched), then beside the app (a bundled pair, none today), then on `PATH`, where
+both must be (`app/src-tauri/src/sidecar.rs`; diagnostics say "ffmpeg: from PATH", "from PATH, without
+ffprobe" or "missing"). With none of these, a download from a link is refused before yt-dlp runs
+(`download_gate` in `ffmpeg.rs`), its link waits in the queue, and the page offers **Get ffmpeg**, as
+does the ffmpeg row in Settings, YouTube (**Get again** once fetched). Where no build is pinned, ffmpeg
+alone on `PATH` still goes (yt-dlp asks ffmpeg itself), and the refusal says to install both instead. That runs the sidecar manager on the pinned LGPL build of FFmpeg-Builds
+(`app/src-tauri/src/ffmpeg.rs`, `core/src/ytdlp/pins.rs`): the archive is checked against the
+release's `checksums.sha256` and the pin, and only ffmpeg, ffprobe and, on Windows, their libraries
+are put into `<app data>/sidecars/`. Never at start, never by itself; nothing on macOS or Linux on ARM
+(no pin: `PATH` as before). The same fetch from a terminal, into any folder:
+
+```powershell
+cargo run -p soundhood-core --release --features tools --bin soundhood-tools -- fetch-ffmpeg <dir>
+```
+
+`--triple x86_64-unknown-linux-gnu` gets the Linux build on any computer. To see the app without
+ffmpeg, start the dev window with a test identifier ([above](#desktop)) from a terminal whose `PATH`
+has no ffmpeg. CI compiles with empty placeholders (`.github/scripts/sidecars.mjs stub`); release
+builds refuse placeholders (`.github/scripts/sidecars.mjs check`).
 
 Where the installed app keeps its files on Windows: the program in `%LOCALAPPDATA%\Soundhood\`; its
 own files (settings in `music-hood.json`, `cookies.txt`, the device id, the index, caches, logs) in the

@@ -137,11 +137,12 @@ the tab indicator). Only transform, opacity and colour animate; never height or 
 | toasts | fade and lift 8 px |
 | artwork tint | colour change over `--dur-xl` |
 | progress hairline | `transform: scaleX()` driven by `requestAnimationFrame`, no CSS transition |
+| Lyrics button looking up lyrics | its icon pulses in opacity, 1.4 s each way, until the answer comes |
 | lists | virtualised; rows never animate in |
 
 `linear()` spring easings are an enhancement only. Under `prefers-reduced-motion: reduce` every
 duration is zero except opacity fades, which stay at 120 ms or less (`--dur-opacity`); the equaliser
-stands still.
+and the Lyrics button looking up lyrics stand still.
 
 ## Layout
 
@@ -381,9 +382,9 @@ sheet). Tap or swipe up opens the full player.
 **FullPlayer.** It fills the main area at every size and measures itself against it (a size container,
 `fullplayer`), so nothing is cropped and no room is left over. On the phone, above the tabs (the mini
 player goes): a top row with "close" and where the music is playing from; the artwork (the largest square the width and the height left
-allow, `--r-xl`); the current lyrics line and the next (from 620 px of height); the title (h2,
+allow, `--r-xl`); the current lyrics line and the next (from 620 px of height; a row of notes in a break); the title (h2,
 two lines at most) and the artist; the position slider with times; the transport row (shuffle, previous,
-the 64 px aqua play button, next, repeat); a bottom row of queue, lyrics, equalizer, add to playlist and more. The
+the 64 px aqua play button, next, repeat); a bottom row of queue, lyrics (greyed for a song without any), equalizer, add to playlist and more. The
 space between them grows with the height, the actions sit on the tabs, and it scrolls only when the
 artwork is down to 132 px.
 "More" is a MenuButton with the row menu's items for the playing song alone: Add to playlist, Go to
@@ -401,7 +402,21 @@ the main area's own size:
 | higher than wide, or under 600 px | the artwork over the text, centred | from 600 x 680: artwork and text side by side on top, the lyrics below; smaller: the button |
 
 The text is where it plays from, the title (24 to 60 px, following the width; four lines at most, long
-words break), the artist, facts such as length and format, and the action row.
+words break), the artist, facts such as length and format, and the action row. With timed lyrics that have no
+column and are not open, the current line (h3, `--fg-0`) and the next (body, `--fg-1`) sit on top of it, as the
+phone has them under its artwork: one button that opens the lyrics, its press area reaching out to the left of the
+words (never past the text's right edge). Beside a column, or with the lyrics open, they would say the same twice and
+are not there. They go as they open the lyrics, so they never keep the focus: a click leaves it where it was (as the
+Lyrics button's does), and Enter on them gives it to the Lyrics button, still there, which closes them again.
+
+**The Lyrics button of a song without lyrics** is there on every size, the column's too (the column's own song has no
+button), greyed: `--fg-disabled`, `aria-disabled` and not `disabled`, so the keyboard reaches it and a press works,
+described as "No lyrics for this song" (its tooltip too). A press keeps the focus where it was, as the real button's
+does, and shows a toast that says why, with one action: Look up lyrics, or Settings while the lookups are off
+([SCREENS](SCREENS.md#playing)). While its lyrics are looked up it is the lookup's own indicator: `aria-busy`,
+described and titled "Looking up lyrics for this song", `--fg-1` instead of the grey, its icon pulsing in opacity (1 to
+0.35, 1.4 s each way; still under reduced motion). Greyed or not it is one button in one place, so a focus on it
+stays when the next song's lyrics come or go, and the row never moves while they are read.
 
 **PlayerBar** (tablet and desktop). 80 px (72 on a tablet) on `--bg-1`, three zones: now playing (56 px
 cover with the tint glow, title over artist, together one button that opens and closes the full
@@ -429,8 +444,13 @@ is at its top. Lines of one time are current together and the first is placed. E
 direction (`dir="auto"`). One line is in the tab order; Up,
 Down, Home and End move between the lines. The lines are h2 in the full player's column and h1 in a
 large one, and fade at the pane's edges (not under `prefers-contrast: more`).
+A break in the singing is a row of its own: the `music` icon at 1.2 em of the line's size, top-aligned so the row is
+exactly as high as a line of words, in the line's colours (`--fg-1`, `--fg-0` while current); a button named "Music"
+that seeks to where the break starts and takes part in the arrow keys like a line. The rows are there from the start,
+so one that becomes current only changes colour. Where a break is, by numbers: `app/src/design/lib/lyricBreaks.ts`
+([DECISIONS](DECISIONS.md)). The two lines of the full player show the same icon (1.25 em) in the first line's place.
 A lilac outline badge "Generated" when the lyrics were not written by a person. Empty state when there
-are none; the full player shows no pane for a song without lyrics.
+are none; the full player shows no pane for a song without lyrics, and its Lyrics button greyed.
 
 ### Shell and navigation
 
@@ -531,8 +551,9 @@ shortcuts ask about. `role="dialog"`, `aria-modal`, labelled by its title.
 
 **Toast.** Bottom centre, above the mini player or the player bar, `--bg-3`, `--r-md`,
 `--shadow-float`, body-sm text and at most one text action: Undo (a tier-2 playlist change, a song
-taken out of the queue), Retry (a failed download), Cancel (the phone's running download) or Settings
-(a link that arrived while the downloader is off). Stays 4 s from when shown (the clock stops while
+taken out of the queue), Retry (a failed download), Cancel (the phone's running download), Look up lyrics
+(the Lyrics button of a song without lyrics) or Settings (a link that arrived while the downloader is off; that
+button while Online lookups are off, opening Settings at them). Stays 4 s from when shown (the clock stops while
 hovered or focused). The stack holds two: at most two toasts exist, the newest at the bottom; a third
 pushes the oldest out, dismissed with its timer, never shown later (A, B, C, A shows C and A, then
 nothing). An Undo toast pushed out is gone (its change stays undoable: Settings, Undo last change).
@@ -550,7 +571,8 @@ runs, with a purple progress line, and is not pushed out while another can go. I
 with a footer, a list or a menu is open (it would lie over their controls for minutes), and comes back as
 new, so its action ignores presses for 400 ms then too. `role="status"`.
 
-**NoticeBar.** For something that goes on for a while and needs to be seen (a download that waits): docked in the shell between
+**NoticeBar.** For something that goes on for a while and needs to be seen (a download that waits, because YouTube refused it
+or the PC needs ffmpeg first; one bar at a time, ffmpeg's first): docked in the shell between
 the main area and the player, on `--bg-1` with a 3 px `--warn` bar on its left, an icon, a title (body-strong), a line or two
 (body-sm, `--fg-1`) and small buttons, in a row of their own when it is narrower than 640 px. On the phone its text is one line
 in the full player and while a text field of the main area has the focus. It takes room of its own, so it covers nothing;

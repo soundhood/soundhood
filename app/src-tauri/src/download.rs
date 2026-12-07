@@ -112,6 +112,9 @@ mod desktop {
     }
     // `build` refuses these too; checking first means a refused link creates no folder.
     let url = check_link(&args.url)?;
+    // ffmpeg before anything else: yt-dlp would download, then fail to make a song file of it.
+    // The page knows the refusal by its first words, keeps the link in the queue and says why.
+    let ffmpeg_note = crate::ffmpeg::download_gate(app.path().app_data_dir().ok().as_deref())?;
 
     let target = sanitize_folder_name(args.target_folder.as_deref().unwrap_or("Downloads"))?;
     let out_dir = base_dir.join(&target);
@@ -132,6 +135,9 @@ mod desktop {
     if cookies.is_some() {
       // Never the absolute path: it carries the account name.
       let _ = app.emit("ytdlp:stdout", "[soundhood] using cookies: <app config>/cookies.txt");
+    }
+    if let Some(note) = ffmpeg_note {
+      let _ = app.emit("ytdlp:stdout", note);
     }
 
     let record = args.done.as_deref().and_then(|done| begin_record(&app, done));

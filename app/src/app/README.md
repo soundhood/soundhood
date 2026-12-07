@@ -15,7 +15,7 @@ shows the developer section). The screens as the user sees them: [SCREENS](../..
 |---|---|---|
 | `sidebar` | `AppSidebar.tsx` | wordmark, search field, Playlists / Artists / Folders / Playing with counts, Download while the downloader is on, the playlists (songs dropped on one are added, with Undo), Settings, fold and resize. Width and fold are remembered (`useShellPrefs`). A rail on tablets. |
 | `main` | `MainArea.tsx` | the screen `useNavigation` names; scrolls; each screen gets its scroll position back. Lists scroll with it (`scroller`). |
-| `notice` | `RefusedNotice` (`features/ingest/Refused.tsx`) | a bar between the main area and the player while a download waits that YouTube refused; nothing otherwise. |
+| `notice` | `DownloadNotice` (`features/ingest/Refused.tsx`) | a bar between the main area and the player while a download waits: for ffmpeg on the PC (first), or after YouTube refused it; nothing otherwise. |
 | `right` | the Queue (`features/queue`, `QueuePane`) | on a window at least 1080 px wide and 600 px tall, while open; otherwise the queue opens as a 92 % sheet (`QueueOverlays`). The queue buttons (mini player, player bar, full player) and Q toggle it: the pane where it fits, else the sheet. The pane's open or closed state is remembered (`QueueUi`). |
 | `bar` | `NowBar` (`features/player`) | tablet and desktop: now playing with Add to playlist, the transport with Repeat over the time line, the queue button, mute and volume, the button that opens or closes Playing. |
 | `bottom` | `NowMini` and `BottomTabs` | phone; hidden under the Playing screen (Shell `view="playing"`). |
@@ -54,7 +54,9 @@ layout despite the name).
   group are in the sheet itself. Its sub-sheets are View log (`features/log/LogSheet.tsx`), Links
   waiting (`features/ingest/LinksWaitingSheet.tsx`) and the check's result (`features/sync/CheckSheet.tsx`). The sheet registers Ctrl+comma;
   `actions.openSettings()` opens it from anywhere (the sidebar, the rail, the phone's header button,
-  the "downloader is off" toast). `useProton` refreshes while it is open (`phone.mSettings`). The
+  the "downloader is off" toast); `actions.openSettingsAt(group)` opens it at a group by its heading
+  (`phone.settingsGroup`, which `SettingsNav` goes to and clears: the Settings button of a toast about a song
+  without lyrics, `features/enrich/useLyricsLookup.ts`). `useProton` refreshes while it is open (`phone.mSettings`). The
   Appearance switch "Show the queue beside the list" appears only when the sheet is given a
   `queuePane` prop, which `Overlays.tsx` passes where the right pane fits (`QueueUi`'s `paneFits`).
 - **Equalizer**: `features/equalizer/EqualizerSheet.tsx` (mounted in `Overlays.tsx`), opened by the Settings row (`SoundGroup`), the full player and the
@@ -72,6 +74,10 @@ layout despite the name).
   first-launch setup has closed. The sheet's link and choices: `hooks/linkDraft.ts`. The links waiting:
   `hooks/linkQueue.ts`. What came joins its playlists in `hooks/fileSongs.ts`. A download YouTube refused:
   `hooks/refused.ts` over `lib/refusedWait.ts` and `lib/broughtSoFar.ts`; its notice, error row and help are `features/ingest/Refused.tsx`.
+  ffmpeg on the PC (where it comes from, Get ffmpeg, a download that waits for it): `hooks/useFfmpeg.ts`, told by
+  `useDownloads` through `ffmpegRef` when the host refused a download for want of it; its Settings row and its notice
+  (drawn by `DownloadNotice` in `Refused.tsx`, before a refused download's) are `features/ingest/Ffmpeg.tsx`, its words
+  `features/ingest/ffmpegWords.ts`.
 - **First-launch setup**: `features/onboarding/Onboarding.tsx`. `useStartup` reads the store and
   decides the steps with `decideOnboarding` (`hooks/usePrefs.ts`, the migration rule).
 - **Queue**: the model is `features/queue/queueModel.ts` (pure, unit-tested); the player hook owns

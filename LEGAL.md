@@ -38,7 +38,8 @@ platform; the user is responsible for what they download.
 
 ## How the desktop download helper is verified
 
-On the PC the helper is yt-dlp plus deno (the JavaScript runtime yt-dlp needs).
+On the PC the helper is yt-dlp plus deno (the JavaScript runtime yt-dlp needs), and ffmpeg with ffprobe, which turn
+what yt-dlp downloads into a song file.
 
 - **Phase 0: the installer still carries yt-dlp and deno**, as the app did before the rebuild (the
   migration rule in [DECISIONS](docs/DECISIONS.md)). What it carries is the pinned release: the build
@@ -60,8 +61,24 @@ On the PC the helper is yt-dlp plus deno (the JavaScript runtime yt-dlp needs).
   fetches the pinned ones again, both verified the same way, and only when the user presses them. With
   **Keep download helper updated** switched on (off by default), a version check runs inside a
   download the user started, never when the app starts.
-- **ffmpeg** is not bundled in Phase 0: on the PC yt-dlp uses an ffmpeg found on the system `PATH`.
-  From Phase 2 an LGPL build is bundled with the desktop app as a separate program.
+- **ffmpeg** is not bundled, and never fetched by itself. On the PC yt-dlp uses ffmpeg and ffprobe from
+  the system `PATH` when both are there. When they are not, Soundhood says so (Settings, YouTube, and
+  before a download from a link) and fetches them only when the user presses **Get ffmpeg**: the LGPL
+  build of FFmpeg-Builds (`https://github.com/FFmpeg-Builds/FFmpeg-Builds`, the project that used to be
+  `BtbN/FFmpeg-Builds`), release `autobuild-2026-11-30-12-45`, FFmpeg 8.1. A month's last build is kept
+  there for two years. The archive is checked against the release's `checksums.sha256` and against the
+  pin in `core/src/ytdlp/pins.rs` (the shared build for 64-bit Windows, the static one for 64-bit Linux),
+  refused on any mismatch, and only ffmpeg, ffprobe and, on Windows, the libraries both load are taken
+  out of it, into the app's own data folder (`sidecars`), never into the library. **Get again** fetches
+  the same pinned build once more. Elsewhere (macOS, Linux on ARM) ffmpeg comes from `PATH`, as before.
+- **ffmpeg's licence and source.** The LGPL builds are configured without GPL parts and with
+  `--enable-version3`, so they are under the GNU Lesser General Public License, version 3; the archive
+  carries that text as `LICENSE.txt`. FFmpeg's source is at `https://ffmpeg.org/download.html` and
+  `https://git.ffmpeg.org/ffmpeg.git` (the pinned build names its commit in its file names,
+  `n8.1.3-1018-g945159fc5b`, of the 8.1 release line); the scripts that build it are in the
+  FFmpeg-Builds repository (MIT).
+  Soundhood does not change, link or pass on ffmpeg: the user's PC fetches it from FFmpeg-Builds, and
+  yt-dlp runs it as a separate program.
 
 ## On the phone
 
@@ -82,6 +99,9 @@ Only for:
   the system, not of the network;
 - on the phone, **Update** on the **Download helper** row when tapped; on the PC from Phase 2,
   **Update download helper**, **Repair helper** and the version check described above;
+- on the PC, **Get ffmpeg** (or **Get again**) when pressed, in Settings, YouTube, or in the message of a
+  download that needs ffmpeg: the release's `checksums.sha256` and the pinned archive from GitHub, as
+  described above. Finding out where ffmpeg comes from looks at this PC only;
 - on the phone, **Network check** when tapped: a diagnostic that looks up and connects to YouTube, to
   Cloudflare's public test hosts (`1.1.1.1`, `one.one.one.one`) and to one fixed Google address, partly
   outside the app's own relay, to tell a network problem from a YouTube one;
@@ -139,7 +159,7 @@ build script and the release workflow download yt-dlp and deno as described abov
 | yt-dlp | downloads audio from a link | PC: carried in the installer, pinned and verified when the installer is built (Phase 0); fetched and verified on first enable (from Phase 2). Phone: inside youtubedl-android |
 | deno | JavaScript runtime yt-dlp needs | PC: as yt-dlp |
 | QuickJS | JavaScript runtime yt-dlp needs | phone (inside youtubedl-android) |
-| ffmpeg | audio extraction and tagging | PC: the system's own on `PATH` (Phase 0), a bundled LGPL build (from Phase 2). Phone: inside youtubedl-android |
+| ffmpeg | audio extraction and tagging | PC: the system's own on `PATH`, or the LGPL build of FFmpeg-Builds, pinned and verified, fetched when the user presses Get ffmpeg (LGPL v3). Phone: inside youtubedl-android |
 | youtubedl-android | runs yt-dlp on Android | phone |
 | rclone | Proton Drive: the login and Check Proton Drive (sync is being rebuilt) | phone |
 | WebView2 | draws the window | PC (Windows), part of Windows |

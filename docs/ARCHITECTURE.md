@@ -162,8 +162,9 @@ once it is on and a song plays:
 ## Hosts
 
 - **Desktop (Tauri)**: commands wrap core; yt-dlp + deno run as sidecars verified against upstream
-  checksums ([LEGAL](../LEGAL.md)); playback moves to libmpv (runtime-loaded) in Phase 3 with the HTML5
-  engine kept as a fallback.
+  checksums ([LEGAL](../LEGAL.md)); ffmpeg and ffprobe come from `PATH` or, when the user presses Get ffmpeg,
+  from the pinned LGPL build the sidecar manager fetches into the app's data folder (`ffmpeg.rs`,
+  `sidecar.rs`); playback moves to libmpv (runtime-loaded) in Phase 3 with the HTML5 engine kept as a fallback.
 - **Android (Tauri + Kotlin plugins)**: `soundhood-ytdl` runs yt-dlp (youtubedl-android), the in-app
   relay proxy and rclone for Proton Drive; from Phase 3 `soundhood-player` hosts a Media3
   `MediaLibraryService` and the webview becomes a remote control. `soundhood-ytdl`'s `pick_folder` command opens

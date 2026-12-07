@@ -4,10 +4,12 @@
 import { createContext, useContext } from "react";
 import type { Clean } from "../features/clean/useClean";
 import type { Enrich } from "../features/enrich/useEnrich";
+import type { LyricsLookup } from "../features/enrich/useLyricsLookup";
 import type { DevMode } from "../hooks/useDevMode";
 import type { Dialogs } from "../hooks/useDialogs";
 import type { Downloads } from "../hooks/useDownloads";
 import type { Equalizer } from "../hooks/useEqualizer";
+import type { Ffmpeg } from "../hooks/useFfmpeg";
 import type { Library } from "../hooks/useLibrary";
 import type { Log } from "../hooks/useLog";
 import type { Navigation } from "../hooks/useNavigation";
@@ -36,6 +38,8 @@ export interface AppActions {
   moveToFolder: (tracks: Track[]) => void;
   /** Opens the settings sheet. */
   openSettings: () => void;
+  /** Opens the settings sheet at a group, by its heading ("Online lookups"). */
+  openSettingsAt: (group: string) => void;
 }
 
 export interface AppContextValue {
@@ -64,6 +68,10 @@ export interface AppContextValue {
   enrich: Enrich;
   /** The equalizer (Settings, Sound; the player's button). */
   equalizer: Equalizer;
+  /** ffmpeg on the PC: where it comes from, Get ffmpeg (Settings, YouTube; the notice of a download that needs it). */
+  ffmpeg: Ffmpeg;
+  /** The Lyrics button of a song without lyrics: why, and a lookup of that song alone. */
+  lyricsLookup: LyricsLookup;
 }
 
 export const AppContext = createContext<AppContextValue | null>(null);

@@ -166,7 +166,7 @@ const PLAIN: LyricLine[] = [
 function LyricsPanePage() {
   const [position, setPosition] = useState(25);
   return (
-    <Page title="LyricsPane" note="Timed lines: the current one in --fg-0, a tap seeks. Plain lines, the Generated badge, and the empty state.">
+    <Page title="LyricsPane" note="Timed lines: the current one in --fg-0, a tap seeks, a break in the singing is a row of notes. Plain lines, the Generated badge, and the empty state.">
       <Cols>
         <Demo label="Timed, generated">
           <Surface>

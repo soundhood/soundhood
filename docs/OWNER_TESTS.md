@@ -301,4 +301,34 @@ For the first try, copy a few songs to a folder of their own and open that folde
     *Expected:* each swipe goes back one step and never leaves the app before Playlists; there the home screen comes, the
     music plays on, and the app is as you left it when you open it again.
 
+## 0.3.12: ffmpeg on the PC, lyrics in the player
+
+50. **A song without lyrics.** Phone and PC: play a song that has no lyrics and open its page. Look at the Lyrics
+    button (a speech bubble) and press it. With Online lookups off in Settings, press **Settings** in the message.
+    *Expected:* the button is there but grey; the message says the song has no lyrics file and none in its tags;
+    Settings opens at Online lookups.
+
+51. **Look up lyrics.** Turn Online lookups on, play a song without lyrics that is well known, press the grey Lyrics
+    button, then **Look up lyrics** in the message. Press **Undo** in the next message. Then try a song nobody knows.
+    *Expected:* while LRCLIB is asked the Lyrics button is no longer grey and pulses; then "Added to ...: lyrics" with
+    Undo, and the lyrics show at once; Undo takes them away and the button is grey again. For the unknown song:
+    "LRCLIB has no lyrics for ...", and the next press of the button says LRCLIB had none. Say how long the pulse
+    lasted if it was more than a few seconds.
+
+52. **Two lines over the title on the PC.** Play a song with timed lyrics, open its page, and make the window small
+    (about half the screen), then large again. Press the two lines.
+    *Expected:* while the lyrics have no column of their own, the line being sung and the next show above the title,
+    and follow the song; a press opens the lyrics; with the window large they are in their column and the two lines
+    are gone.
+
+53. **Music without singing.** Phone and PC: play a song with timed lyrics that has a long intro or a guitar solo.
+    *Expected:* while only music plays, a row of notes is the bright line, in the lyrics and in the two lines; when the
+    singing starts again the line comes back. Say so if the notes show while someone still sings, or not during a
+    long solo, with the song's name and the time.
+
+54. **ffmpeg on the PC.** Settings, YouTube: read the ffmpeg row. If it offers **Get ffmpeg**, press it and wait. Then
+    download a song from a YouTube link.
+    *Expected:* the row says where ffmpeg comes from (on PATH, or got by Soundhood); Get ffmpeg shows how far it is and
+    ends with ffmpeg ready; the song downloads, plays, and has its cover. If your PC already has ffmpeg, nothing is got.
+
 When a test fails, open Settings, Log, **Copy log** on that device and send the log with the test number.

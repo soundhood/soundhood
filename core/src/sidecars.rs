@@ -1,20 +1,25 @@
-//! Desktop sidecar manager: fetch + verify yt-dlp and deno from upstream releases.
+//! Desktop sidecar manager: fetch + verify yt-dlp, deno and ffmpeg from upstream releases.
 //! Zone: tools. Contract: core/CONTRACT.md. Verification model: build brief 1.5 and `ytdlp::pins`.
 //!
 //! A fetch downloads the release's published checksum file first, then the asset, hashing it while
 //! it streams to a hidden temp file next to the destination. Nothing is installed unless the hash
 //! matches the published checksum (and the pin, where one exists) and the yt-dlp release is not
-//! below `MIN_YTDLP_VERSION`. Deno arrives zipped and is extracted from the verified zip. The
-//! installed file appears only through a rename, so a failed fetch never leaves a half-written
-//! sidecar in place of a working one.
+//! below `MIN_YTDLP_VERSION`. Deno arrives zipped and is extracted from the verified zip; ffmpeg
+//! arrives as a zip (Windows) or a .tar.xz (Linux), and only the files its pin names are taken out.
+//! An installed file appears only through a rename, so a failed fetch never leaves a half-written
+//! sidecar in place of a working one; for ffmpeg, whose files go in one after another, the old
+//! `ffmpeg[.exe]` goes first and the new one comes last, so a set that is only half replaced is
+//! never found.
 
 use crate::error::{Error, Result};
 use crate::ytdlp::pins;
 use serde::Serialize;
 use sha2::{Digest, Sha256};
+use std::cell::Cell;
 use std::fs::{self, File};
-use std::io::{Read, Write};
+use std::io::{BufReader, Read, Write};
 use std::path::{Path, PathBuf};
+use std::rc::Rc;
 use std::time::Duration;
 
 /// Where releases are fetched from unless a test or mirror overrides it.
@@ -27,6 +32,17 @@ pub const MAX_YTDLP_BYTES: u64 = 100 << 20;
 pub const MAX_DENO_ZIP_BYTES: u64 = 200 << 20;
 /// Largest deno binary extracted from a zip (the real one is about 130 MB).
 pub const MAX_DENO_BYTES: u64 = 400 << 20;
+/// Largest ffmpeg archive accepted (the pinned ones are 82 MB and 57 MB).
+pub const MAX_FFMPEG_ARCHIVE_BYTES: u64 = 200 << 20;
+/// Largest single file taken out of an ffmpeg archive (the largest real one is 142 MB).
+pub const MAX_FFMPEG_FILE_BYTES: u64 = 400 << 20;
+/// Most bytes taken out of one ffmpeg archive in all (the real sets are 169 MB and 284 MB).
+pub const MAX_FFMPEG_UNPACKED_BYTES: u64 = 1 << 30;
+/// Memory the xz decoder may take for its dictionary, in KiB. The pinned Linux archive was packed
+/// with a 256 MiB dictionary (more than xz's own presets use), which the decoder needs whole.
+const XZ_MEM_LIMIT_KB: u32 = 320 * 1024;
+/// What a fetch that was told to stop says. Nothing was installed then, and nothing was changed.
+pub const STOPPED: &str = "stopped; nothing installed";
 /// Largest checksum file read; a real one is a few kB.
 const MAX_CHECKSUM_BYTES: u64 = 1 << 20;
 /// Whole-request limit on top of the per-read timeout, so a server that trickles bytes cannot
@@ -42,20 +58,27 @@ const MAX_REDIRECTS: u32 = 5;
 pub enum Tool {
   YtDlp,
   Deno,
+  Ffmpeg,
 }
 
 /// One release asset to fetch and the file name it is installed under.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Asset {
   pub tool: Tool,
-  /// Release version: "2026.10.26" (yt-dlp tag) or "2.9.8" (deno tag without the "v").
+  /// Release version: "2026.10.26" (yt-dlp tag), "2.9.8" (deno tag without the "v") or
+  /// "autobuild-2026-11-30-12-45" (FFmpeg-Builds tag).
   pub version: String,
   /// Release asset file name, e.g. `yt-dlp.exe` or `deno-x86_64-pc-windows-msvc.zip`.
   pub name: String,
-  /// File name written into the destination folder (the extracted binary for deno).
+  /// File name written into the destination folder (the extracted binary for deno; for ffmpeg the
+  /// program itself, which is put in place last).
   pub install_name: String,
   /// Lower-case hex SHA-256 the asset must also match, for pinned releases.
   pub pinned_sha256: Option<String>,
+  /// For an archive that installs several files (ffmpeg): their paths inside it, `/` between the
+  /// folders, each installed under its own file name, `install_name` among them. Empty for yt-dlp
+  /// and deno.
+  pub unpack: Vec<String>,
 }
 
 impl Asset {
@@ -74,6 +97,7 @@ impl Asset {
       name: pin.name.to_string(),
       install_name: exe_name("yt-dlp", triple),
       pinned_sha256: (version == pins::YTDLP_BOOTSTRAP_VERSION).then(|| pin.sha256.to_string()),
+      unpack: Vec::new(),
     })
   }
 
@@ -86,10 +110,26 @@ impl Asset {
       name: pin.name.to_string(),
       install_name: exe_name("deno", triple),
       pinned_sha256: Some(pin.sha256.to_string()),
+      unpack: Vec::new(),
     })
   }
 
-  /// Same asset, installed under another file name (e.g. Tauri's `yt-dlp-<triple>.exe`).
+  /// The pinned ffmpeg archive for `triple`: installs `ffmpeg[.exe]`, `ffprobe[.exe]` and, on
+  /// Windows, the libraries they load, side by side. Refused where no build is pinned.
+  pub fn ffmpeg_pinned(triple: &str) -> Result<Asset> {
+    let pin = pins::ffmpeg(triple).ok_or_else(|| no_build("ffmpeg", triple))?;
+    Ok(Asset {
+      tool: Tool::Ffmpeg,
+      version: pins::FFMPEG_RELEASE.to_string(),
+      name: pin.name.to_string(),
+      install_name: exe_name("ffmpeg", triple),
+      pinned_sha256: Some(pin.sha256.to_string()),
+      unpack: pin.files.iter().map(|f| format!("{}/{f}", pin.dir)).collect(),
+    })
+  }
+
+  /// Same asset, installed under another file name (e.g. Tauri's `yt-dlp-<triple>.exe`). Not for
+  /// an archive of several files, whose names are its own.
   pub fn installed_as(mut self, install_name: impl Into<String>) -> Asset {
     self.install_name = install_name.into();
     self
@@ -100,6 +140,7 @@ impl Asset {
     match self.tool {
       Tool::YtDlp => MAX_YTDLP_BYTES,
       Tool::Deno => MAX_DENO_ZIP_BYTES,
+      Tool::Ffmpeg => MAX_FFMPEG_ARCHIVE_BYTES,
     }
   }
 
@@ -108,6 +149,7 @@ impl Asset {
     match self.tool {
       Tool::YtDlp => format!("{base}/yt-dlp/yt-dlp/releases/download/{}/", self.version),
       Tool::Deno => format!("{base}/denoland/deno/releases/download/v{}/", self.version),
+      Tool::Ffmpeg => format!("{base}/FFmpeg-Builds/FFmpeg-Builds/releases/download/{}/", self.version),
     }
   }
 
@@ -121,8 +163,40 @@ impl Asset {
     match self.tool {
       Tool::YtDlp => format!("{}SHA2-256SUMS", self.release_dir(base)),
       Tool::Deno => format!("{}{}.sha256sum", self.release_dir(base), self.name),
+      Tool::Ffmpeg => format!("{}checksums.sha256", self.release_dir(base)),
     }
   }
+
+  /// The members of `unpack` and the file name each is installed under. Refuses a list that does
+  /// not name `install_name`, names one file name twice, or holds an empty or odd path.
+  fn members(&self) -> Result<Vec<(String, String)>> {
+    let refuse = |why: String| Error::Refused(format!("the files to take out of {} {why}", self.name));
+    let mut out: Vec<(String, String)> = Vec::new();
+    for path in &self.unpack {
+      let name = path.rsplit('/').next().unwrap_or_default();
+      if name.is_empty() || name.starts_with('.') || path.contains('\\') || path.split('/').any(|p| p == "..") {
+        return Err(refuse(format!("hold an unusable path {path:?}")));
+      }
+      if out.iter().any(|(_, n)| n.eq_ignore_ascii_case(name)) {
+        return Err(refuse(format!("name {name} twice")));
+      }
+      out.push((path.clone(), name.to_string()));
+    }
+    if !out.iter().any(|(_, n)| *n == self.install_name) {
+      return Err(refuse(format!("do not hold {}", self.install_name)));
+    }
+    Ok(out)
+  }
+}
+
+/// How far a fetch is, for a host's progress line.
+#[derive(Serialize, Clone, Copy, Debug, PartialEq, Eq)]
+#[serde(tag = "stage", rename_all = "snake_case")]
+pub enum Progress {
+  /// Bytes of the asset downloaded so far, of `total` (0 while the server has not said).
+  Download { done: u64, total: u64 },
+  /// The verified archive is being taken apart: how far, of `total`, in bytes of the archive.
+  Unpack { done: u64, total: u64 },
 }
 
 fn no_build(tool: &str, triple: &str) -> Error {
@@ -178,6 +252,20 @@ pub struct FetchReport {
 /// address with a user name or password in it, and plain HTTP to anything but loopback (which
 /// also never follows a redirect).
 pub fn fetch(asset: &Asset, dest_dir: &Path, http_base: Option<&str>) -> Result<FetchReport> {
+  fetch_watched(asset, dest_dir, http_base, &|_| {}, &|| false)
+}
+
+/// [`fetch`], saying how far it is through `progress` and asking `stop` as it goes: once that
+/// answers true the fetch ends with `Error::Refused(STOPPED)`, before anything is put in place.
+/// For an archive of several files (ffmpeg) only the files `unpack` names are taken out, each at
+/// most `MAX_FFMPEG_FILE_BYTES`; one of them missing, twice there or no plain file refuses it.
+pub fn fetch_watched(
+  asset: &Asset,
+  dest_dir: &Path,
+  http_base: Option<&str>,
+  progress: &dyn Fn(Progress),
+  stop: &dyn Fn() -> bool,
+) -> Result<FetchReport> {
   if asset.tool == Tool::YtDlp && !pins::ytdlp_version_allowed(&asset.version) {
     return Err(Error::Refused(format!(
       "yt-dlp {} is older than the minimum {}",
@@ -185,6 +273,17 @@ pub fn fetch(asset: &Asset, dest_dir: &Path, http_base: Option<&str>) -> Result<
       pins::MIN_YTDLP_VERSION
     )));
   }
+  let members = match asset.tool {
+    Tool::Ffmpeg => asset.members()?,
+    Tool::YtDlp | Tool::Deno => Vec::new(),
+  };
+  let stopped = || {
+    if stop() {
+      Err(Error::Refused(STOPPED.into()))
+    } else {
+      Ok(())
+    }
+  };
   let base = http_base.unwrap_or(RELEASES_BASE);
   let agent = agent_for(base)?;
   let url = asset.asset_url(base);
@@ -197,6 +296,7 @@ pub fn fetch(asset: &Asset, dest_dir: &Path, http_base: Option<&str>) -> Result<
   )];
 
   // The checksum first: no point downloading 40 MB that cannot be verified.
+  stopped()?;
   let sums = get_text(&agent, &checksum_url)?;
   let expected = expected_sha256(&sums, &asset.name)
     .ok_or_else(|| Error::Refused(format!("{checksum_url} lists no SHA-256 for {}", asset.name)))?;
@@ -212,8 +312,9 @@ pub fn fetch(asset: &Asset, dest_dir: &Path, http_base: Option<&str>) -> Result<
   }
 
   fs::create_dir_all(dest_dir)?;
+  stopped()?;
   let download = TempFile(dest_dir.join(format!(".{}.part", asset.install_name)));
-  let (actual, bytes) = download_hashed(&agent, &url, &download.0, asset.max_bytes())?;
+  let (actual, bytes) = download_watched(&agent, &url, &download.0, asset.max_bytes(), progress, stop)?;
   log.push(format!("actual   sha256 {actual} ({bytes} bytes)"));
   if actual != expected {
     return Err(Error::Refused(format!(
@@ -223,7 +324,7 @@ pub fn fetch(asset: &Asset, dest_dir: &Path, http_base: Option<&str>) -> Result<
   }
 
   let staged = match asset.tool {
-    Tool::YtDlp => download,
+    Tool::YtDlp => vec![(download, asset.install_name.clone())],
     Tool::Deno => {
       let inner = if asset.name.contains("-windows") {
         "deno.exe"
@@ -233,13 +334,21 @@ pub fn fetch(asset: &Asset, dest_dir: &Path, http_base: Option<&str>) -> Result<
       let out = TempFile(dest_dir.join(format!(".{}.unzip", asset.install_name)));
       extract_one(&download.0, inner, &out.0, MAX_DENO_BYTES)?;
       log.push(format!("extracted {inner} from {}", asset.name));
-      out
+      vec![(out, asset.install_name.clone())]
+    }
+    Tool::Ffmpeg => {
+      let limits = Limits {
+        file: MAX_FFMPEG_FILE_BYTES,
+        total: MAX_FFMPEG_UNPACKED_BYTES,
+      };
+      let staged = unpack(&download.0, &asset.name, &members, dest_dir, limits, progress, stop)?;
+      let names: Vec<&str> = staged.iter().map(|(_, n)| n.as_str()).collect();
+      log.push(format!("took {} out of {}", names.join(", "), asset.name));
+      staged
     }
   };
-  make_executable(&staged.0)?;
-  let dest = dest_dir.join(&asset.install_name);
-  fs::rename(&staged.0, &dest)?;
-  staged.disarm();
+  stopped()?;
+  let dest = install(staged, dest_dir, &asset.install_name)?;
   log.push(format!("verified; installed {}", dest.display()));
 
   Ok(FetchReport {
@@ -261,7 +370,263 @@ fn tool_name(t: Tool) -> &'static str {
   match t {
     Tool::YtDlp => "yt-dlp",
     Tool::Deno => "deno",
+    Tool::Ffmpeg => "ffmpeg",
   }
+}
+
+/// Renames the staged files into `dir`, the one named `main` last, and returns where `main` went.
+/// With more than one file the installed `main` is taken away first, so whatever looks for it
+/// finds nothing until every file is in place: never a new program beside old libraries, or the
+/// other way round. When it cannot be taken away (Windows: a download is running it) nothing has
+/// changed yet.
+fn install(staged: Vec<(TempFile, String)>, dir: &Path, main: &str) -> Result<PathBuf> {
+  let (last, rest): (Vec<_>, Vec<_>) = staged.into_iter().partition(|(_, name)| name == main);
+  if !rest.is_empty() {
+    match fs::remove_file(dir.join(main)) {
+      Ok(()) => {}
+      Err(e) if e.kind() == std::io::ErrorKind::NotFound => {}
+      Err(e) => {
+        return Err(Error::Other(format!(
+          "the {main} in place could not be replaced ({e}); is a download running? Nothing was changed"
+        )))
+      }
+    }
+  }
+  let mut dest = dir.join(main);
+  for (file, name) in rest.into_iter().chain(last) {
+    make_executable(&file.0)?;
+    let to = dir.join(&name);
+    fs::rename(&file.0, &to).map_err(|e| Error::Other(format!("could not put {name} in place: {e}")))?;
+    file.disarm();
+    if name == main {
+      dest = to;
+    }
+  }
+  Ok(dest)
+}
+
+/// Upper bounds on what one archive may unpack to.
+#[derive(Clone, Copy, Debug)]
+struct Limits {
+  /// Bytes in one file.
+  file: u64,
+  /// Bytes in all files together.
+  total: u64,
+}
+
+/// Takes `members` (path in the archive, file name) out of the verified archive at `archive` into
+/// hidden temp files in `dir`, by the kind of archive its `name` says (.zip or .tar.xz).
+fn unpack(
+  archive: &Path,
+  name: &str,
+  members: &[(String, String)],
+  dir: &Path,
+  limits: Limits,
+  progress: &dyn Fn(Progress),
+  stop: &dyn Fn() -> bool,
+) -> Result<Vec<(TempFile, String)>> {
+  if name.ends_with(".zip") {
+    unpack_zip(archive, name, members, dir, limits, progress, stop)
+  } else if name.ends_with(".tar.xz") {
+    let file = File::open(archive)?;
+    let total = file.metadata()?.len();
+    // How far through the archive the decoder has read, for the progress line.
+    let read = Rc::new(Cell::new(0u64));
+    let counted = Counted {
+      inner: BufReader::new(file),
+      read: read.clone(),
+    };
+    let xz = lzma_rust2::XzReader::new_mem_limit(counted, true, XZ_MEM_LIMIT_KB);
+    let tick = || {
+      progress(Progress::Unpack {
+        done: read.get(),
+        total,
+      })
+    };
+    unpack_tar(xz, name, members, dir, limits, &tick, stop)
+  } else {
+    Err(Error::Refused(format!(
+      "{name} is neither a .zip nor a .tar.xz; nothing installed"
+    )))
+  }
+}
+
+/// A reader that counts the bytes read through it.
+struct Counted<R> {
+  inner: R,
+  read: Rc<Cell<u64>>,
+}
+
+impl<R: Read> Read for Counted<R> {
+  fn read(&mut self, buf: &mut [u8]) -> std::io::Result<usize> {
+    let n = self.inner.read(buf)?;
+    self.read.set(self.read.get() + n as u64);
+    Ok(n)
+  }
+}
+
+fn refuse_archive(name: &str, why: String) -> Error {
+  Error::Refused(format!("the archive {name} {why}; nothing installed"))
+}
+
+/// Copies `from` into a new file at `to`, asking `stop` and calling `tick` with the bytes so far
+/// as it goes. More than `limit` bytes is refused with `too_big`, before they reach the disk.
+/// Returns the bytes copied.
+fn copy_member(
+  from: &mut dyn Read,
+  to: &Path,
+  limit: u64,
+  too_big: &dyn Fn() -> Error,
+  tick: &dyn Fn(u64),
+  stop: &dyn Fn() -> bool,
+) -> Result<u64> {
+  let mut file = File::create(to)?;
+  let mut buf = vec![0u8; 64 * 1024];
+  let mut copied = 0u64;
+  loop {
+    if stop() {
+      return Err(Error::Refused(STOPPED.into()));
+    }
+    let n = from.read(&mut buf)?;
+    if n == 0 {
+      break;
+    }
+    copied += n as u64;
+    if copied > limit {
+      return Err(too_big());
+    }
+    file.write_all(&buf[..n])?;
+    tick(copied);
+  }
+  file.sync_all()?;
+  Ok(copied)
+}
+
+/// The zip side of [`unpack`]: each member must be there once, as a file, at exactly its path.
+fn unpack_zip(
+  archive: &Path,
+  name: &str,
+  members: &[(String, String)],
+  dir: &Path,
+  limits: Limits,
+  progress: &dyn Fn(Progress),
+  stop: &dyn Fn() -> bool,
+) -> Result<Vec<(TempFile, String)>> {
+  let bad = |e: zip::result::ZipError| Error::Other(format!("{name}: {e}"));
+  let mut zip = zip::ZipArchive::new(File::open(archive)?).map_err(bad)?;
+  // The reader keeps one entry per name, so a repeated name would be picked silently.
+  if zip.has_duplicate_names() {
+    return Err(refuse_archive(name, "holds two entries with the same name".into()));
+  }
+  let mut found = Vec::new();
+  let mut total = 0u64;
+  for (path, _) in members {
+    let index = zip
+      .index_for_name(path)
+      .ok_or_else(|| Error::NotFound(format!("{path} inside {name}")))?;
+    let entry = zip.by_index_raw(index).map_err(bad)?;
+    if !entry.is_file() || entry.is_symlink() {
+      return Err(refuse_archive(
+        name,
+        format!("holds {path} as something other than a file"),
+      ));
+    }
+    if entry.size() > limits.file {
+      return Err(refuse_archive(
+        name,
+        format!("says {path} is larger than {} bytes", limits.file),
+      ));
+    }
+    total += entry.size();
+    found.push(index);
+  }
+  if total > limits.total {
+    return Err(refuse_archive(
+      name,
+      format!("would unpack to more than {} bytes", limits.total),
+    ));
+  }
+  let mut staged = Vec::new();
+  let mut done = 0u64;
+  for ((path, file_name), index) in members.iter().zip(found) {
+    let mut entry = zip.by_index(index).map_err(bad)?;
+    let out = TempFile(dir.join(format!(".{file_name}.unpack")));
+    let tick = |n: u64| progress(Progress::Unpack { done: done + n, total });
+    let too_big = || refuse_archive(name, format!("holds a {path} larger than {} bytes", limits.file));
+    done += copy_member(&mut entry, &out.0, limits.file, &too_big, &tick, stop)?;
+    staged.push((out, file_name.clone()));
+  }
+  Ok(staged)
+}
+
+/// The tar side of [`unpack`], over the decompressed stream: each member must be there once, as a
+/// plain file (no link), at exactly its path. The whole archive is read, so a second copy of a
+/// member further on is seen and refused rather than ignored.
+fn unpack_tar(
+  stream: impl Read,
+  name: &str,
+  members: &[(String, String)],
+  dir: &Path,
+  limits: Limits,
+  tick: &dyn Fn(),
+  stop: &dyn Fn() -> bool,
+) -> Result<Vec<(TempFile, String)>> {
+  let bad = |e: std::io::Error| Error::Other(format!("{name}: {e}"));
+  let mut tar = tar::Archive::new(stream);
+  let mut staged: Vec<Option<TempFile>> = members.iter().map(|_| None).collect();
+  let mut total = 0u64;
+  for entry in tar.entries().map_err(bad)? {
+    if stop() {
+      return Err(Error::Refused(STOPPED.into()));
+    }
+    let mut entry = entry.map_err(bad)?;
+    tick();
+    let path = entry.path_bytes().into_owned();
+    let Some(i) = members.iter().position(|(m, _)| m.as_bytes() == path.as_slice()) else {
+      continue;
+    };
+    let (member, file_name) = &members[i];
+    if staged[i].is_some() {
+      return Err(refuse_archive(name, format!("holds {member} twice")));
+    }
+    if !entry.header().entry_type().is_file() {
+      return Err(refuse_archive(
+        name,
+        format!("holds {member} as something other than a file"),
+      ));
+    }
+    if entry.size() > limits.file {
+      return Err(refuse_archive(
+        name,
+        format!("says {member} is larger than {} bytes", limits.file),
+      ));
+    }
+    if total + entry.size() > limits.total {
+      return Err(refuse_archive(
+        name,
+        format!("would unpack to more than {} bytes", limits.total),
+      ));
+    }
+    let out = TempFile(dir.join(format!(".{file_name}.unpack")));
+    let too_big = || refuse_archive(name, format!("holds a {member} larger than {} bytes", limits.file));
+    total += copy_member(&mut entry, &out.0, limits.file, &too_big, &|_| tick(), stop)?;
+    if total > limits.total {
+      return Err(refuse_archive(
+        name,
+        format!("would unpack to more than {} bytes", limits.total),
+      ));
+    }
+    staged[i] = Some(out);
+  }
+  members
+    .iter()
+    .zip(staged)
+    .map(|((member, file_name), out)| {
+      out
+        .map(|o| (o, file_name.clone()))
+        .ok_or_else(|| Error::NotFound(format!("{member} inside {name}")))
+    })
+    .collect()
 }
 
 /// Finds the SHA-256 for `asset_name` in a checksum file. Understands coreutils lines
@@ -430,22 +795,41 @@ fn get_text(agent: &ureq::Agent, url: &str) -> Result<String> {
 /// body larger than `max` bytes: up front from `Content-Length`, otherwise as soon as the running
 /// count passes it, so at most `max` bytes ever reach the disk. The count is of the bytes the
 /// reader yields, after any transparent decompression, which is what a compressed "bomb" inflates.
+#[cfg(test)]
 fn download_hashed(agent: &ureq::Agent, url: &str, path: &Path, max: u64) -> Result<(String, u64)> {
+  download_watched(agent, url, path, max, &|_| {}, &|| false)
+}
+
+/// [`download_hashed`], saying how far it is and asking `stop` between reads.
+fn download_watched(
+  agent: &ureq::Agent,
+  url: &str,
+  path: &Path,
+  max: u64,
+  progress: &dyn Fn(Progress),
+  stop: &dyn Fn() -> bool,
+) -> Result<(String, u64)> {
   let too_big = || {
     Error::Refused(format!(
       "{url} is larger than the {max} byte limit for this helper; nothing installed"
     ))
   };
   let resp = get(agent, url)?;
-  if resp.body().content_length().is_some_and(|len| len > max) {
+  let length = resp.body().content_length();
+  if length.is_some_and(|len| len > max) {
     return Err(too_big());
   }
+  let length = length.unwrap_or(0);
   let mut body = resp.into_body().into_reader();
   let mut file = File::create(path)?;
   let mut hasher = Sha256::new();
   let mut buf = vec![0u8; 64 * 1024];
   let mut total = 0u64;
+  progress(Progress::Download { done: 0, total: length });
   loop {
+    if stop() {
+      return Err(Error::Refused(STOPPED.into()));
+    }
     let n = body
       .read(&mut buf)
       .map_err(|e| Error::Other(format!("GET {url}: {e}")))?;
@@ -458,6 +842,10 @@ fn download_hashed(agent: &ureq::Agent, url: &str, path: &Path, max: u64) -> Res
     }
     hasher.update(&buf[..n]);
     file.write_all(&buf[..n])?;
+    progress(Progress::Download {
+      done: total,
+      total: length,
+    });
   }
   file.sync_all()?;
   Ok((hex(&hasher.finalize()), total))
@@ -760,6 +1148,279 @@ mod tests {
     );
     extract_one(&zip_path, "deno", &out, 4096).unwrap();
     assert_eq!(fs::read(&out).unwrap(), [0u8; 4096]);
+  }
+
+  fn members(paths: &[&str]) -> Vec<(String, String)> {
+    paths
+      .iter()
+      .map(|p| (p.to_string(), p.rsplit('/').next().unwrap().to_string()))
+      .collect()
+  }
+
+  const ROOMY: Limits = Limits {
+    file: 1 << 20,
+    total: 4 << 20,
+  };
+
+  fn names_in(dir: &Path) -> Vec<String> {
+    let mut v: Vec<String> = fs::read_dir(dir)
+      .unwrap()
+      .map(|e| e.unwrap().file_name().to_string_lossy().into_owned())
+      .collect();
+    v.sort();
+    v
+  }
+
+  /// A zip of `(name, bytes)`; a name ending in `/` is a folder.
+  fn zip_of(path: &Path, entries: &[(&str, &[u8])]) {
+    let mut w = zip::ZipWriter::new(File::create(path).unwrap());
+    let opts = zip::write::SimpleFileOptions::default().compression_method(zip::CompressionMethod::Deflated);
+    for (name, body) in entries {
+      if name.ends_with('/') {
+        w.add_directory(*name, opts).unwrap();
+      } else {
+        w.start_file(*name, opts).unwrap();
+        w.write_all(body).unwrap();
+      }
+    }
+    w.finish().unwrap();
+  }
+
+  fn unzip(zip: &Path, want: &[&str], dir: &Path, limits: Limits) -> Result<Vec<String>> {
+    let staged = unpack_zip(zip, "t.zip", &members(want), dir, limits, &|_| {}, &|| false)?;
+    Ok(staged.into_iter().map(|(_, n)| n).collect())
+  }
+
+  #[test]
+  fn zip_members_are_taken_by_their_exact_path() {
+    let dir = tempfile::tempdir().unwrap();
+    let zip = dir.path().join("t.zip");
+    zip_of(
+      &zip,
+      &[
+        ("a/bin/", b""),
+        ("a/bin/ffmpeg.exe", b"one"),
+        ("a/bin/ffprobe.exe", b"two"),
+        ("b/bin/ffmpeg.exe", b"decoy"),
+        ("a/doc/x.html", b"doc"),
+      ],
+    );
+    let out = dir.path().join("out");
+    fs::create_dir(&out).unwrap();
+    let staged = unpack_zip(
+      &zip,
+      "t.zip",
+      &members(&["a/bin/ffmpeg.exe", "a/bin/ffprobe.exe"]),
+      &out,
+      ROOMY,
+      &|_| {},
+      &|| false,
+    )
+    .unwrap();
+    let got: Vec<(String, Vec<u8>)> = staged
+      .iter()
+      .map(|(f, n)| (n.clone(), fs::read(&f.0).unwrap()))
+      .collect();
+    assert_eq!(
+      got,
+      [
+        ("ffmpeg.exe".to_string(), b"one".to_vec()),
+        ("ffprobe.exe".to_string(), b"two".to_vec())
+      ]
+    );
+    drop(staged);
+    assert!(names_in(&out).is_empty(), "temp files go when they are not installed");
+    // A folder where a file is meant, a path that is not there, and the limits.
+    let err = unzip(&zip, &["a/bin/"], &out, ROOMY).unwrap_err();
+    assert!(
+      matches!(&err, Error::Refused(m) if m.contains("something other than a file")),
+      "{err}"
+    );
+    let err = unzip(&zip, &["bin/ffmpeg.exe"], &out, ROOMY).unwrap_err();
+    assert!(matches!(err, Error::NotFound(_)), "{err}");
+    let tight = Limits { file: 2, total: 10 };
+    let err = unzip(&zip, &["a/bin/ffmpeg.exe"], &out, tight).unwrap_err();
+    assert!(
+      matches!(&err, Error::Refused(m) if m.contains("larger than 2 bytes")),
+      "{err}"
+    );
+    let few = Limits { file: 10, total: 5 };
+    let err = unzip(&zip, &["a/bin/ffmpeg.exe", "a/bin/ffprobe.exe"], &out, few).unwrap_err();
+    assert!(
+      matches!(&err, Error::Refused(m) if m.contains("more than 5 bytes")),
+      "{err}"
+    );
+    assert!(names_in(&out).is_empty());
+  }
+
+  /// A plain tar of `(name, body or link target, is a link)`.
+  fn tar_of(entries: &[(&str, &[u8], bool)]) -> Vec<u8> {
+    let mut b = tar::Builder::new(Vec::new());
+    for (name, body, link) in entries {
+      let mut h = tar::Header::new_gnu();
+      h.set_mode(0o755);
+      if *link {
+        h.set_entry_type(tar::EntryType::Symlink);
+        h.set_size(0);
+        b.append_link(&mut h, name, std::str::from_utf8(body).unwrap()).unwrap();
+      } else {
+        h.set_size(body.len() as u64);
+        b.append_data(&mut h, name, *body).unwrap();
+      }
+    }
+    b.into_inner().unwrap()
+  }
+
+  fn untar(
+    tar: &[u8],
+    want: &[&str],
+    dir: &Path,
+    limits: Limits,
+    stop: &dyn Fn() -> bool,
+  ) -> Result<Vec<(String, Vec<u8>)>> {
+    let staged = unpack_tar(tar, "t.tar.xz", &members(want), dir, limits, &|| {}, stop)?;
+    Ok(
+      staged
+        .iter()
+        .map(|(f, n)| (n.clone(), fs::read(&f.0).unwrap()))
+        .collect(),
+    )
+  }
+
+  #[test]
+  fn tar_members_are_plain_files_found_once() {
+    let dir = tempfile::tempdir().unwrap();
+    let want = ["a/bin/ffmpeg", "a/bin/ffprobe"];
+    let good = tar_of(&[
+      ("a/LICENSE.txt", b"l", false),
+      ("a/bin/ffmpeg", b"one", false),
+      ("a/bin/ffplay", b"never", false),
+      ("a/bin/ffprobe", b"two", false),
+      ("a/lib/libx.so", b"libx.so.1", true),
+    ]);
+    assert_eq!(
+      untar(&good, &want, dir.path(), ROOMY, &|| false).unwrap(),
+      [
+        ("ffmpeg".to_string(), b"one".to_vec()),
+        ("ffprobe".to_string(), b"two".to_vec())
+      ]
+    );
+    // A long path (GNU long name) is read whole.
+    let long = format!("{}/bin/ffmpeg", "x".repeat(120));
+    let tar = tar_of(&[(long.as_str(), b"long", false)]);
+    assert_eq!(
+      untar(&tar, &[long.as_str()], dir.path(), ROOMY, &|| false).unwrap(),
+      [("ffmpeg".to_string(), b"long".to_vec())]
+    );
+    for (tar, why) in [
+      (
+        tar_of(&[
+          ("a/bin/ffmpeg", b"one", false),
+          ("a/bin/ffprobe", b"two", false),
+          ("a/bin/ffmpeg", b"three", false),
+        ]),
+        "a/bin/ffmpeg twice",
+      ),
+      (
+        tar_of(&[("a/bin/ffmpeg", b"one", false), ("a/bin/ffprobe", b"/etc/passwd", true)]),
+        "a/bin/ffprobe as something other than a file",
+      ),
+    ] {
+      let err = untar(&tar, &want, dir.path(), ROOMY, &|| false).unwrap_err();
+      assert!(matches!(&err, Error::Refused(m) if m.contains(why)), "{err}");
+    }
+    let err = untar(
+      &tar_of(&[("a/bin/ffmpeg", b"one", false)]),
+      &want,
+      dir.path(),
+      ROOMY,
+      &|| false,
+    )
+    .unwrap_err();
+    assert!(
+      matches!(&err, Error::NotFound(m) if m.contains("a/bin/ffprobe")),
+      "{err}"
+    );
+    let err = untar(&good, &want, dir.path(), Limits { file: 2, total: 10 }, &|| false).unwrap_err();
+    assert!(
+      matches!(&err, Error::Refused(m) if m.contains("larger than 2 bytes")),
+      "{err}"
+    );
+    let err = untar(&good, &want, dir.path(), Limits { file: 10, total: 5 }, &|| false).unwrap_err();
+    assert!(
+      matches!(&err, Error::Refused(m) if m.contains("more than 5 bytes")),
+      "{err}"
+    );
+    let err = untar(&good, &want, dir.path(), ROOMY, &|| true).unwrap_err();
+    assert!(matches!(&err, Error::Refused(m) if m == STOPPED), "{err}");
+    assert!(names_in(dir.path()).is_empty(), "no temp file is left behind");
+  }
+
+  #[test]
+  fn install_puts_the_program_last_and_the_old_one_away_first() {
+    let dir = tempfile::tempdir().unwrap();
+    let stage = |name: &str, body: &[u8]| {
+      let f = TempFile(dir.path().join(format!(".{name}.unpack")));
+      fs::write(&f.0, body).unwrap();
+      (f, name.to_string())
+    };
+    fs::write(dir.path().join("ffmpeg.exe"), b"old").unwrap();
+    fs::write(dir.path().join("lib.dll"), b"old").unwrap();
+    let dest = install(
+      vec![stage("ffmpeg.exe", b"new"), stage("lib.dll", b"new")],
+      dir.path(),
+      "ffmpeg.exe",
+    )
+    .unwrap();
+    assert_eq!(dest, dir.path().join("ffmpeg.exe"));
+    assert_eq!(names_in(dir.path()), ["ffmpeg.exe", "lib.dll"]);
+    assert_eq!(fs::read(&dest).unwrap(), b"new");
+    assert_eq!(fs::read(dir.path().join("lib.dll")).unwrap(), b"new");
+    // The program in place cannot be taken away (here a folder stands in for one that runs):
+    // nothing changes, and the staged files go.
+    fs::remove_file(&dest).unwrap();
+    fs::create_dir(&dest).unwrap();
+    fs::write(dest.join("busy"), b"").unwrap();
+    let err = install(
+      vec![stage("ffmpeg.exe", b"newer"), stage("lib.dll", b"newer")],
+      dir.path(),
+      "ffmpeg.exe",
+    )
+    .unwrap_err();
+    assert!(
+      matches!(&err, Error::Other(m) if m.contains("could not be replaced")),
+      "{err}"
+    );
+    assert_eq!(fs::read(dir.path().join("lib.dll")).unwrap(), b"new");
+    assert_eq!(names_in(dir.path()), ["ffmpeg.exe", "lib.dll"]);
+  }
+
+  #[test]
+  fn ffmpeg_members_must_name_the_program_once() {
+    let asset = |unpack: &[&str]| Asset {
+      tool: Tool::Ffmpeg,
+      version: "t".into(),
+      name: "t.zip".into(),
+      install_name: "ffmpeg.exe".into(),
+      pinned_sha256: None,
+      unpack: unpack.iter().map(|s| s.to_string()).collect(),
+    };
+    assert_eq!(
+      asset(&["d/bin/ffprobe.exe", "d/bin/ffmpeg.exe"]).members().unwrap(),
+      members(&["d/bin/ffprobe.exe", "d/bin/ffmpeg.exe"])
+    );
+    for bad in [
+      &["d/bin/ffprobe.exe"][..],
+      &["d/bin/ffmpeg.exe", "e/bin/FFmpeg.exe"],
+      &["d/../ffmpeg.exe"],
+      &["d\\bin\\ffmpeg.exe"],
+      &["d/bin/"],
+      &["d/bin/.ffmpeg.exe", "d/bin/ffmpeg.exe"],
+    ] {
+      assert!(matches!(asset(bad).members(), Err(Error::Refused(_))), "{bad:?}");
+    }
+    let pinned = Asset::ffmpeg_pinned("x86_64-pc-windows-msvc").unwrap();
+    assert_eq!(pinned.members().unwrap().len(), 9);
   }
 
   #[test]

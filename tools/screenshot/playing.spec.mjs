@@ -48,6 +48,7 @@ const measure = (page) =>
       source: ".FullPlayer-source",
       art: ".FullPlayer-art",
       lines: ".FullPlayer-lines",
+      peek: ".FullPlayer-peek",
       title: ".FullPlayer-title, .FullPlayer-desk h1",
       artist: ".FullPlayer-artist",
       facts: ".FullPlayer-facts",
@@ -244,10 +245,11 @@ test.describe("the PC's Playing @desktop", { tag: "@desktop" }, () => {
         const m = await measure(page);
         fillsMain(m);
         nothingCut(m, { edge: 12 });
-        // No lyrics box, no Lyrics button.
+        // No lyrics box and no two lines; the Lyrics button greyed, in the action row.
         expect(m.lyrics).toBe(null);
+        expect(m.parts.peek).toBeUndefined();
         await expect(page.locator(".LyricsPane")).toHaveCount(0);
-        await expect(page.locator(".FullPlayer").getByRole("button", { name: "Lyrics", exact: true })).toHaveCount(0);
+        await expect(page.locator(".FullPlayer").getByRole("button", { name: "Lyrics", exact: true })).toHaveAttribute("aria-disabled", "true");
         expect(m.parts.art.w, "the artwork").toBeGreaterThanOrEqual(Math.min(0.38 * m.main.w, 0.6 * m.main.h));
         const b = around(m);
         expect(Math.abs((b.x + b.right) / 2 - (m.main.x + m.main.right) / 2), "centred across").toBeLessThanOrEqual(24);
@@ -277,9 +279,11 @@ test.describe("the PC's Playing @desktop", { tag: "@desktop" }, () => {
           else expect(m.lyrics.y - Math.max(m.parts.art.bottom, m.parts.actions.bottom)).toBeLessThanOrEqual(48);
           expect(m.lyrics.w).toBeGreaterThanOrEqual(300);
           await expect(button).toBeHidden();
+          expect(m.parts.peek, "no two lines over the title beside the column").toBeUndefined();
         } else {
-          // No room for a column: the button swaps the artwork for the lyrics, and back.
+          // No room for a column: the two lines over the title, and the button swaps the artwork for the lyrics, and back.
           expect(m.lyrics).toBe(null);
+          expect(m.parts.peek.bottom, "the two lines over the title").toBeLessThanOrEqual(m.parts.title.y + 1);
           await button.click();
           await expect(page.locator(".FullPlayer-art")).toBeHidden();
           const open = await measure(page);

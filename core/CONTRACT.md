@@ -557,9 +557,25 @@ only order them. The phone's `DownloadFiles.kt` is the same rule; `tools/lint/do
 
 ## sidecars: `src/sidecars.rs` (zone: tools; feature `sidecars`, desktop only)
 
-Fetch a yt-dlp / deno release asset over TLS (`ureq`), fetch the release's `SHA2-256SUMS` /
-`.sha256sum`, verify (`sha2`), refuse on mismatch or below the pinned minimum, extract (zip for deno),
-write next to the destination with write-then-rename. Logs both hashes.
+Fetch a yt-dlp / deno / ffmpeg release asset over TLS (`ureq`), fetch the release's `SHA2-256SUMS` /
+`.sha256sum` / `checksums.sha256`, verify (`sha2`), refuse on mismatch or below the pinned minimum, extract
+(zip for deno; zip or .tar.xz for ffmpeg, through `zip`, `tar` and `lzma-rust2`, only the files the pin
+names), write next to the destination with write-then-rename. Logs both hashes.
+
+```rust
+pub enum Tool { YtDlp, Deno, Ffmpeg }
+pub struct Asset { pub tool, pub version, pub name, pub install_name, pub pinned_sha256: Option<String>,
+                   pub unpack: Vec<String> /* ffmpeg: paths inside the archive; empty for the others */ }
+impl Asset { pub fn ffmpeg_pinned(triple: &str) -> Result<Asset>; /* NotFound where no build is pinned */ }
+pub enum Progress { Download { done, total }, Unpack { done, total } } // JSON: {"stage": "download" | "unpack", ...}
+pub const STOPPED: &str;                                              // what a stopped fetch is refused with
+pub fn fetch_watched(&Asset, &Path, Option<&str>, progress: &dyn Fn(Progress), stop: &dyn Fn() -> bool) -> Result<FetchReport>;
+```
+
+An archive of several files is installed with the old `install_name` taken away first and the new one
+put in last, so a half replaced set is never found. Limits: `MAX_FFMPEG_ARCHIVE_BYTES` (200 MiB),
+`MAX_FFMPEG_FILE_BYTES` (400 MiB a file), `MAX_FFMPEG_UNPACKED_BYTES` (1 GiB in all), an xz dictionary
+of at most 320 MiB. `pins::{FFMPEG_RELEASE, FFMPEG_VERSION, FFMPEG, ffmpeg(triple), PinnedArchive}`.
 
 ## fixtures: `src/fixtures.rs` (zone: tools)
 
@@ -606,6 +622,8 @@ impl Cache {
   pub fn known(&self, song: &SongFacts, ask: &Ask) -> Proposal;
   /// What is kept about `was` is kept about `now` too (the same song with its album written).
   pub fn carry_over(&self, was: &SongFacts, now: &SongFacts);
+  /// Forgets LRCLIB's answer about this song's lyrics, found or not: a lookup the user asks for by hand asks again.
+  pub fn forget_lyrics(&self, song: &SongFacts);
   /// What a lookup of this song would not have to ask for again.
   pub fn kept(&self, song: &SongFacts) -> Kept;
 }
@@ -763,7 +781,15 @@ Unchanged names and shapes (the UI keeps calling them exactly as today):
 `read_file_bytes {path}` → raw bytes · `cover_art {path}` → raw bytes · `queue_read {libraryDir}` → string ·
 `queue_write {libraryDir, json}` → void · `platform` → string ·
 `ytdlp_download_audio {args:{url, libraryDir, targetFolder, playlist, done}}` + events `ytdlp:stdout|stderr|files|record|done` ·
-`vpn_state` → `"on" | "off" | "unknown"` · `downloader_path` → string (the PC's yt-dlp in use, shown and never logged).
+`vpn_state` → `"on" | "off" | "unknown"` · `downloader_path` → string (the PC's yt-dlp in use, shown and never logged) ·
+`ffmpeg_state` → `{source: "fetched" | "bundled" | "path" | "alone" | "missing", canFetch, bytes, version, fetching}` (PC
+only; "alone": ffmpeg on PATH without ffprobe) ·
+`ffmpeg_fetch` → `{state, log: string[]}` + event `ffmpeg:progress {stage: "download" | "unpack", done, total}`; refused while
+one runs, while ffmpeg and ffprobe are on PATH or bundled, and where no build is pinned; a stopped one fails with
+"Stopped. Nothing was installed." · `ffmpeg_fetch_stop` → void. `ytdlp_download_audio` on the PC fails with
+"ffmpeg is needed first: ..." before anything runs or is made: `NEEDED` (Get ffmpeg) when ffmpeg is missing, or alone on
+PATH, and a build is pinned; `NEEDED_ON_PATH` (install ffmpeg and ffprobe) when ffmpeg is missing and none is (`ffmpeg.rs`).
+Where none is pinned, ffmpeg alone on PATH downloads, as before.
 
 Behaviour behind the same shapes:
 - every mutating command goes through `soundhood_core::api::Core` (journal + verify + bin); a single-op command
@@ -867,11 +893,22 @@ New:
     complete, not_reached, left, restored, years, albums, genres, lyrics, recheck}`. One per library; it stays until applied or
     `enrich_dismiss {libraryDir}`. A genre in place of an `unclear` text, or of keywords that name a real genre of another
     broad one (`why` names it), is never `sure`.
-  - `enrich_apply {args: {libraryDir, picks: [{path, year, album, genre, lyrics}], fresh?, playing?, batch?}}` → a `BatchReport`
+  - `enrich_apply {args: {libraryDir, picks: [{path, year, album, genre, lyrics}], fresh?, one?, playing?, batch?}}` → a `BatchReport`
     plus `enriched: [{path, year, album, genre, lyrics}], total, stopped, found` (what is left). The page names songs and parts;
     the values are the host's. Emits `core:batch` like every mutating command, and `enrich:writing {done, total}`.
     `playing` and `batch` as for `clean_run`; the song's lyrics do not wait. `fresh`: from `enrich_new`; songs whose
-    enrichment was undone meanwhile are left out. `enrich_stop_writing {}` ends it after the song it is at.
+    enrichment was undone meanwhile are left out. `one`: from `enrich_lyrics`, written also for a song whose
+    enrichment was undone before. `enrich_stop_writing {}` ends it after the song it is at.
+  - `enrich_lyrics_known {args: {libraryDir, path}}` → `{has, none: {code, text} | null}`: the song has lyrics after all,
+    or what an earlier lookup of its lyrics found (none, and why), from the files and the cache; no request, no
+    permission.
+  - `enrich_lyrics {args: {libraryDir, path}}` → `{song: SongView | null, none: {code, text} | null, stopped: {code,
+    text} | null, has}`, one of them set: the lyrics of this one song (the Lyrics button of a song without any), whether
+    `enrich_new_downloads` is on or not. Refused for the test library, while a lookup over the library runs ("a lookup
+    is running already"), while another of these runs, with Online lookups off ("Online lookups are off in Settings.")
+    or LRCLIB off ("LRCLIB is off in Settings."). It forgets LRCLIB's cached answer for the song first
+    (`Cache::forget_lyrics`), and keeps what fits, `High` or not (never "no words"), for `enrich_apply` with `one`;
+    nothing is written.
   - `enrich_new {args: {libraryDir, paths}}` → `{songs, stopped}`: the files a download brought, looked up when both
     switches are on, without those whose enrichment was undone on this device. Only `High` answers for missing parts are
     kept and returned, and for a date of eight digits (`upload`), nothing is written. Off, offline or the test library:

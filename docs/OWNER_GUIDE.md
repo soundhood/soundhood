@@ -24,6 +24,8 @@ You should see `True`. If you see `False`, you are in another folder: close the 
 Build the installer. It takes a few minutes; let it finish. The build script also fetches the two
 download helpers the installer carries (yt-dlp and deno) and checks that they are exactly the
 versions the project pins, so it needs the internet, and it stops with a message if a check fails.
+Nothing else needs to be installed on the PC for downloads: the third helper, ffmpeg, the app gets
+when you ask it to ([below](#downloads-on-the-pc-nothing-to-install)).
 
 ```powershell
 powershell -ExecutionPolicy Bypass -File .\scripts\build-windows.ps1
@@ -233,6 +235,19 @@ address. It comes and goes. The app shows a bar above the player that stays, and
 The link stays in the download queue the whole time, also when you close the app. You can play, edit and undo as always.
 If a playlist link was half done, its first songs are already there. Change or move them as you like: the next try brings only
 the rest, as long as you do not close the app.
+
+## Downloads on the PC: nothing to install
+
+Downloads need a helper program called ffmpeg, which turns what YouTube sends into a song file. You do not have to install
+it. If the PC has none, the app says so: in Settings, under YouTube, the row **ffmpeg** offers **Get ffmpeg** with its size
+(82 MB on Windows), and a download you start says "This PC needs ffmpeg first" in a bar above the player, with **Get
+ffmpeg** and **Not now**. Press **Get ffmpeg**: the app fetches it from FFmpeg-Builds on GitHub, checks that it is exactly
+the build the project pins, and keeps it in its own folder. The bar shows how far it is; **Stop** ends it and nothing is
+installed. Then the download goes on by itself. The link waits in the download queue meanwhile, also after **Not now**.
+
+The app never fetches ffmpeg by itself. If ffmpeg and ffprobe are already installed on the PC (on `PATH`), the row says so and
+there is nothing to get. **Get again** fetches the same build once more, if downloads ever complain about ffmpeg after it was
+fetched.
 
 ## Equalizer
 

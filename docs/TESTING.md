@@ -58,7 +58,12 @@ Recorded inputs, replayed inside `cargo test`, never fetched live:
 - LRCLIB 429 and 503 with `Retry-After` (Phase 5); Proton 429 and sync conflict and rename fixtures
   against a local rclone remote (Phase 6).
 - The sidecar manager runs against a local fixture HTTP server: a good checksum, a mismatch (refused)
-  and a version below the pinned minimum (refused).
+  and a version below the pinned minimum (refused). For ffmpeg a fake FFmpeg-Builds release
+  (`core/fixtures/http/FFmpeg-Builds/`): a zip and a .tar.xz of which only the files the pin names are
+  installed, a tampered archive, a file that is not there, twice, or a link, Stop during the download and
+  the unpacking, and the progress (`core/tests/tools_sidecars.rs`). Where ffmpeg comes from and the one
+  fetch at a time: `app/src-tauri/src/sidecar.rs` and `ffmpeg.rs`. The screens, over the mocked host:
+  `ffmpeg.spec.mjs`; the host's words held to the page's in `tools/lint/ffmpeg-words.test.mjs`.
 
 ## Tooling and UI unit tests
 
