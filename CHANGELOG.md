@@ -9,7 +9,7 @@ phase's number, and only Phase 7 sets 1.0.0 ([DEV](docs/DEV.md#versions-and-rele
 
 | Version | Phase | Tagged |
 |---|---|---|
-| 0.3.13 | the right artist for downloads from a channel that is not the band | not tagged yet |
+| 0.3.13 | the right artist for downloads from a channel that is not the band; artist names lead to the artist's songs; Lyrics in the PC's player bar | not tagged yet |
 | 0.3.12 | the PC gets ffmpeg by itself; lyrics: a greyed button with Look up lyrics, two lines on the PC, notes in a break | not tagged yet |
 | 0.3.11 | Back on the phone goes to the page before | not tagged yet |
 | 0.3.10 | the equalizer in the playing song's menu, longer lock screen controls on the phone | not tagged yet |
@@ -37,6 +37,8 @@ phase's number, and only Phase 7 sets 1.0.0 ([DEV](docs/DEV.md#versions-and-rele
 - Downloads: when the artist may be wrong and nothing could settle it, or lookups are off, a message says so, with Check. For one song Check opens its title and artist, filled in with what the video's title says: Save writes them, Cancel leaves the song. For several songs it opens Clean up song files, which lists them under Please check. A playlist link or a queue has one such message.
 - The sheet that asks where a download should go has the switch **Clean up and enrich**. It is the same setting as in Settings, for every download from then on. Turning it on also turns on Online lookups and MusicBrainz, and the line under it says what is sent to whom.
 - Enrich songs: **Titles and artists**, for the songs from videos that are in the library already. Certain answers are ticked, the rest waits under Please check, and the report says what was corrected, with Undo.
+- The artist's name opens the artist's songs: in the player bar of the PC and the tablet, and on the Playing screen of the PC, the tablet and the phone. A song by two artists has two names to press. The cover and the title in the bar still open Playing.
+- PC and tablet: the Lyrics button is in the player bar too. It opens Playing with the lyrics in view and closes it again; for a song without lyrics it is greyed and says why.
 
 ### Changed
 

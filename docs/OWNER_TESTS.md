@@ -331,7 +331,7 @@ For the first try, copy a few songs to a folder of their own and open that folde
     *Expected:* the row says where ffmpeg comes from (on PATH, or got by Soundhood); Get ffmpeg shows how far it is and
     ends with ffmpeg ready; the song downloads, plays, and has its cover. If your PC already has ffmpeg, nothing is got.
 
-## 0.3.13: the right artist for a download
+## 0.3.13: the right artist for a download, artist names that lead somewhere
 
 55. **The switch where a download starts.** Phone and PC: paste or share a YouTube link. Look at **Clean up and enrich** in
     the sheet that asks where it should go, switch it on, and press **Cancel**. Open Settings, Online lookups. Then switch it
@@ -361,5 +361,16 @@ For the first try, copy a few songs to a folder of their own and open that folde
     *Expected:* the page says how many songs may have the wrong artist and about how long it takes. Every row under Sure
     shows the right title and artist. Tell us each one under Sure that is wrong, above all a cover that would have got the
     name of the first band. **Undo this batch** in the report puts all of them back.
+
+59. **The artist's name.** PC: play a song and click the artist's name in the player bar, then the title. Click the
+    artist's name on the Playing screen. Phone: open Playing and tap the artist's name, then go back. Do it also with a
+    song by two artists.
+    *Expected:* the name opens that artist's songs, each of two names its own; the title still opens Playing. On the phone
+    Back returns to Playing.
+
+60. **Lyrics in the player bar (PC).** With a song that has lyrics, press the Lyrics button at the right of the bar, then
+    press it again. Do it in a small window too, and with a song without lyrics.
+    *Expected:* Playing opens with the lyrics in view, and closes at the second press. Without lyrics the button is
+    grey, and a press says why and offers Look up lyrics.
 
 When a test fails, open Settings, Log, **Copy log** on that device and send the log with the test number.
