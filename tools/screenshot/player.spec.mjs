@@ -343,7 +343,7 @@ test.describe("the player bar's cover and title @desktop", { tag: "@desktop" }, 
     await page.locator(".PlayerBar-title").click();
     await expect(full(page)).toHaveCount(0);
     await page.waitForTimeout(600); // the next click is no double click
-    await page.locator(".PlayerBar-artist").dblclick();
+    await page.locator(".PlayerBar-title").dblclick();
     await expect(full(page)).toBeVisible();
     await page.keyboard.press("Escape");
     await expect(full(page)).toHaveCount(0);
@@ -353,5 +353,154 @@ test.describe("the player bar's cover and title @desktop", { tag: "@desktop" }, 
     // Add to playlist beside it is a button of its own.
     await page.getByRole("button", { name: "Add to playlist", exact: true }).filter({ visible: true }).first().click();
     await expect(page.getByRole("dialog", { name: /^Add/ })).toBeVisible();
+  });
+});
+
+// Owner, 2026-12-18: the artist in the bar leads to the artist's songs, and the bar has the Lyrics button.
+test.describe("the player bar's artist @desktop", { tag: "@desktop" }, () => {
+  const full = (page) => page.locator(".FullPlayer").filter({ visible: true });
+  const link = (page, name) => page.locator(".PlayerBar").getByRole("link", { name: `Go to artist: ${name}`, exact: true });
+  const heading = (page) => page.locator(".ScreenHeader h1");
+
+  async function start(app, page, list, song) {
+    await app.open();
+    await openPlaylist(page, list);
+    await playSong(app, page, song);
+  }
+
+  test("a click opens the artist's songs from every folder, and the music goes on", async ({ app, page }) => {
+    await start(app, page, "Late Night", "Glass Engine");
+    await link(page, "Sola Brakke").click();
+    await expect(heading(page)).toHaveText("Sola Brakke");
+    await expect(full(page)).toHaveCount(0);
+    for (const song of ["Static Garden", "Neon Orchard", "Glass Engine", "Velvet Bloom", "Quiet Garden"]) await expect(row(page, song)).toBeVisible();
+    await expect(page.locator(".TrackRow").filter({ visible: true })).toHaveCount(5);
+    // The song goes on, and Space is still play and pause: the link did not take the focus.
+    await expect(page.locator(".PlayerBar-title")).toHaveText("Glass Engine");
+    const play = page.locator(".PlayerBar .PlayButton");
+    await expect(play).toHaveAttribute("aria-label", "Pause");
+    await page.keyboard.press(" ");
+    await expect(play).toHaveAttribute("aria-label", "Play");
+  });
+
+  test("from Playing it leads there too, with a double click and with the keyboard", async ({ app, page }) => {
+    await start(app, page, "Late Night", "Glass Engine");
+    await page.locator(".PlayerBar-title").click();
+    await expect(full(page)).toBeVisible();
+    await link(page, "Sola Brakke").dblclick();
+    await expect(full(page)).toHaveCount(0);
+    await expect(heading(page)).toHaveText("Sola Brakke");
+    await page.locator(".PlayerBar-title").click();
+    await expect(full(page)).toBeVisible();
+    await page.locator(".PlayerBar-open").focus();
+    await page.keyboard.press("Tab");
+    await expect(link(page, "Sola Brakke")).toBeFocused();
+    await page.keyboard.press("Enter");
+    await expect(full(page)).toHaveCount(0);
+    await expect(heading(page)).toHaveText("Sola Brakke");
+  });
+
+  test("each artist of a song is a link of its own, and the line reads as the tag does", async ({ app, page }) => {
+    await page.addInitScript(() => {
+      window.__soundhoodMock.tracks.find((t) => t.title === "Glass Engine").artist = "Sola Brakke, Teodor Fenn feat. Orrin Tal";
+    });
+    await start(app, page, "Late Night", "Glass Engine");
+    await expect(page.locator(".PlayerBar-artist")).toHaveText("Sola Brakke, Teodor Fenn feat. Orrin Tal");
+    for (const name of ["Teodor Fenn", "Sola Brakke"]) {
+      await link(page, name).click();
+      await expect(heading(page)).toHaveText(name);
+      await expect(row(page, "Glass Engine")).toBeVisible();
+    }
+  });
+
+  test("an untagged song's artist, read from its file name, leads to that artist's songs", async ({ app, page }) => {
+    await page.addInitScript(() => {
+      window.__soundhoodMock.tracks.find((t) => t.title === "Paper Bloom").artist = "";
+    });
+    await start(app, page, "Late Night", "Paper Bloom");
+    await link(page, "Mira Velloux").click();
+    await expect(heading(page)).toHaveText("Mira Velloux");
+  });
+
+  test("the name sits under the title at every text size, and beside it a click still opens Playing", async ({ app, page }) => {
+    await page.addInitScript(() => {
+      window.__soundhoodMock.tracks.find((t) => t.title === "Glass Engine").title = "Glass Engine and a title much longer than the corner of any window";
+    });
+    await start(app, page, "Late Night", "Glass Engine");
+    for (const scale of ["1", "1.3"]) {
+      await page.evaluate((s) => document.documentElement.style.setProperty("--text-scale", s), scale);
+      const m = await page.locator(".PlayerBar").evaluate((bar) => {
+        const box = (sel) => bar.querySelector(sel).getBoundingClientRect();
+        return { bar: bar.getBoundingClientRect(), title: box(".PlayerBar-title"), artist: box(".PlayerBar-artist"), link: box(".ArtistLink"), thumb: box(".Thumb"), centre: box(".PlayerBar-centre") };
+      });
+      expect(Math.abs(m.link.left - m.title.left), "in line with the title").toBeLessThanOrEqual(1);
+      expect(Math.abs(m.artist.top - m.title.bottom), "right under it").toBeLessThanOrEqual(1);
+      expect(m.title.right, "clear of the transport").toBeLessThanOrEqual(m.centre.left);
+      const middle = (m.title.top + m.artist.bottom) / 2;
+      expect(Math.abs(middle - (m.thumb.top + m.thumb.bottom) / 2), "both lines beside the cover's middle").toBeLessThanOrEqual(1.5);
+      await page.mouse.click(m.link.right + 12, (m.link.top + m.link.bottom) / 2);
+      await expect(full(page)).toBeVisible();
+      await page.keyboard.press("Escape");
+      await expect(full(page)).toHaveCount(0);
+      await page.waitForTimeout(600); // the next click is no double click
+    }
+  });
+});
+
+test.describe("the artist on the Playing screen @desktop @phone", { tag: ["@desktop", "@phone"] }, () => {
+  const full = (page) => page.locator(".FullPlayer").filter({ visible: true });
+  const link = (page, name) => full(page).getByRole("link", { name: `Go to artist: ${name}`, exact: true });
+  const heading = (page) => page.locator(".ScreenHeader h1");
+
+  async function start(app, page, song) {
+    await app.open();
+    await openPlaylist(page, "Late Night");
+    await playSong(app, page, song);
+    await openPlayer(page);
+  }
+
+  test("a press opens the artist's songs; Back comes back to Playing where there is one", async ({ app, page }) => {
+    await start(app, page, "Glass Engine");
+    await link(page, "Sola Brakke").click();
+    await expect(full(page)).toHaveCount(0);
+    await expect(heading(page)).toHaveText("Sola Brakke");
+    await expect(row(page, "Glass Engine")).toBeVisible();
+    const back = page.getByRole("button", { name: "Back", exact: true }).filter({ visible: true });
+    if (await back.count()) {
+      await back.click();
+      await expect(full(page)).toBeVisible();
+    }
+  });
+
+  test("on the phone a name takes a finger, a double tap presses nothing below it, and a swipe down on it still closes", async ({ app, page }, testInfo) => {
+    test.skip(!testInfo.project.name.startsWith("phone"), "the phone");
+    await start(app, page, "Glass Engine");
+    const slidIn = () => full(page).evaluate((el) => Promise.all(el.getAnimations().map((a) => a.finished)));
+    await slidIn();
+    const text = await link(page, "Sola Brakke").boundingBox();
+    const at = (x, y) => page.evaluate(([px, py]) => document.elementFromPoint(px, py)?.className ?? "", [x, y]);
+    const zone = { left: text.x - 6, right: text.x + text.width + 6, top: text.y - 3, bottom: text.y + text.height + 9 };
+    for (const x of [zone.left, zone.right]) for (const y of [zone.top, zone.bottom]) expect(await at(x, y), `${x}, ${y}`).toBe("ArtistLink");
+    const slider = await full(page).locator(".SliderRow").boundingBox();
+    expect(text.y + text.height + 10, "clear of the time line").toBeLessThanOrEqual(slider.y + 0.5);
+    // A swipe down that starts on the name.
+    await link(page, "Sola Brakke").evaluate((el) => {
+      const box = el.getBoundingClientRect();
+      const fire = (type, y) => el.dispatchEvent(new PointerEvent(type, { bubbles: true, cancelable: true, pointerId: 1, isPrimary: true, pointerType: "touch", clientX: box.left + 4, clientY: y }));
+      fire("pointerdown", box.top);
+      for (const d of [20, 60, 120, 160]) fire("pointermove", box.top + d);
+      fire("pointerup", box.top + 160);
+    });
+    await expect(full(page)).toHaveCount(0);
+    await expect(heading(page)).toHaveText("Late Night");
+    await openPlayer(page);
+    await slidIn();
+    const { x, y } = { x: text.x + text.width / 2, y: text.y + text.height / 2 };
+    await page.touchscreen.tap(x, y);
+    await page.touchscreen.tap(x, y);
+    await expect(heading(page)).toHaveText("Sola Brakke");
+    await page.waitForTimeout(400);
+    await expect(page.locator(".TrackRow.is-selected, .TrackRow[aria-selected='true']")).toHaveCount(0);
+    await expect(page.locator(".MiniPlayer-title")).toHaveText("Glass Engine");
   });
 });

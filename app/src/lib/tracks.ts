@@ -18,10 +18,26 @@ export function relKey(root: string, abs: string): string {
 // A track with no artist at all lands in the "(untagged)" bucket so it stays reachable.
 export function splitArtists(artist: string): string[] {
   if (!artist) return [UNTAGGED];
-  return artist
-    .split(/\s*(?:,|\/|;|\bfeat\.?\s|\bft\.?\s)\s*/i)
-    .map((s) => s.trim())
-    .filter((s) => s.length > 0);
+  return artistParts(artist).map((p) => p.name);
+}
+
+/**
+ * The artists a tag names, as splitArtists has them, each with what stands before it in the tag ("A feat. B": "A",
+ * then "B" after " feat. "), so that the tag can be shown as written with every name a link.
+ */
+export function artistParts(artist: string): { before: string; name: string }[] {
+  const out: { before: string; name: string }[] = [];
+  let before = "";
+  // With the separators kept, every second piece is one.
+  for (const [i, piece] of artist.split(/(\s*(?:,|\/|;|\bfeat\.?\s|\bft\.?\s)\s*)/i).entries()) {
+    const name = piece.trim();
+    if (i % 2) before += piece;
+    else if (name) {
+      out.push({ before, name });
+      before = "";
+    }
+  }
+  return out;
 }
 
 // Track-list sort orders. "natural" = playlist order inside a playlist, filename order elsewhere.

@@ -1042,3 +1042,106 @@ fn any_text_is_read_without_trouble() {
     let _ = link("Glass - Salt Harbour", &long);
   }
 }
+
+/// What may be wrong about the artist of a song from a link: the offer, and the other way round.
+fn offered(title: &str, artist: &str) -> Option<Offer> {
+  let song = SongText {
+    title,
+    artist,
+    file_name: "some video.m4a",
+    from_link: true,
+    ..SongText::default()
+  };
+  offer(&song, &library())
+}
+
+#[test]
+fn another_artist_is_offered_both_ways_round() {
+  let names = |title: &str, artist: &str| Names {
+    title: title.into(),
+    artist: artist.into(),
+  };
+  for (title, first, other) in [
+    (
+      "Nell Ode - Glass",
+      names("Glass", "Nell Ode"),
+      Some(names("Nell Ode", "Glass")),
+    ),
+    // An artist of other songs goes first, wherever the name stands, written as they write it.
+    (
+      "mira velloux - Glass",
+      names("Glass", "Mira Velloux"),
+      Some(names("mira velloux", "Glass")),
+    ),
+    (
+      "Glass - Mira Velloux",
+      names("Glass", "Mira Velloux"),
+      Some(names("Mira Velloux", "Glass")),
+    ),
+    (
+      "Nell Ode feat. Orrin Tal - Glass",
+      names("Glass (feat. Orrin Tal)", "Nell Ode"),
+      Some(names("Nell Ode feat. Orrin Tal", "Glass")),
+    ),
+    // The words about the video are certain to go, so they are gone here.
+    (
+      "Nell Ode - Glass (Official Video)",
+      names("Glass", "Nell Ode"),
+      Some(names("Nell Ode", "Glass")),
+    ),
+    // A number with a word can be a name.
+    (
+      "Nell Ode - 99 Nights",
+      names("99 Nights", "Nell Ode"),
+      Some(names("Nell Ode", "99 Nights")),
+    ),
+  ] {
+    let got = offered(title, "Some Uploader").unwrap_or_else(|| panic!("nothing for {title:?}"));
+    assert_eq!((got.names, got.other_way), (first, other), "{title}");
+    assert!(!got.reason.is_empty());
+  }
+}
+
+#[test]
+fn nothing_is_offered_that_is_certain_or_keeps_the_artist() {
+  for (title, artist) in [
+    // Certain: a download writes it, nobody has to be asked.
+    ("Glass - Salt Harbour", "Salt Harbour"),
+    ("Salt Harbour - Glass (Official Video)", "SaltHarbourVEVO"),
+    ("Mira Velloux - Glass", "Nightly Lyrics"),
+    ("Glass (Official Video)", "Some Uploader"),
+    // Somebody's own version, or no song.
+    ("Nell Ode - Glass (Cover)", "Some Uploader"),
+    ("Nell Ode - Glass (Karaoke Version)", "Some Uploader"),
+    ("Nell Ode - Glass Reaction", "Some Uploader"),
+    ("Glass", "Some Uploader"),
+    ("", "Some Uploader"),
+  ] {
+    assert_eq!(offered(title, artist), None, "{title}");
+  }
+  // The artist is the tag's own, spelled out: one way only.
+  let got = offered("Glass", "SaltHarbourVEVO").unwrap();
+  assert_eq!((got.names.artist.as_str(), got.other_way), ("Salt Harbour", None));
+}
+
+#[test]
+fn a_singer_is_looked_for_behind_a_channels_name() {
+  for channel in [
+    "Juna Vale Music",
+    "JunaValeVEVO",
+    "JunaVale",
+    "Juna Vale - Topic",
+    "Juna Vale Official",
+    "JunaValeOfficial",
+    "Juna Vale Covers",
+    "JunaValeCovers",
+    "Juna Vale | Guitar Covers",
+    "Juna Vale Music Channel",
+    "Juna Vale TV",
+  ] {
+    assert_eq!(singer_behind(channel).as_deref(), Some("Juna Vale"), "{channel}");
+  }
+  for name in ["Juna Vale", "Discover", "Music", "VEVO", "", "Unknown Artist"] {
+    assert_eq!(singer_behind(name), None, "{name}");
+  }
+}

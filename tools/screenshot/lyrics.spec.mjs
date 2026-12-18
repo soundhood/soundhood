@@ -389,3 +389,97 @@ test.describe("lyrics where they have no column @desktop @phone", { tag: ["@desk
     expect(new Set(await page.evaluate(() => window.__scrolls))).toEqual(new Set(["auto"]));
   });
 });
+
+test.describe("the player bar's Lyrics button @desktop", { tag: "@desktop" }, () => {
+  const barButton = (page) => page.locator(".PlayerBar").getByRole("button", { name: "Lyrics", exact: true });
+  const full = (page) => page.locator(".FullPlayer").filter({ visible: true });
+  const SIZES = [[760, 520], [1080, 600], [1280, 800]];
+
+  /** Plays a song of Late Night and stays in the list. */
+  async function inList(app, page, song, size) {
+    if (size) await page.setViewportSize({ width: size[0], height: size[1] });
+    await app.open();
+    await expect(barButton(page), "nothing plays").toHaveCount(0);
+    await openPlaylist(page, "Late Night");
+    await playSong(app, page, song);
+    await app.settled("lyrics");
+  }
+
+  for (const size of SIZES) {
+    test(`opens Playing with the lyrics in view, and closes it again (${size.join("x")})`, async ({ app, page }, testInfo) => {
+      test.skip(testInfo.project.name !== "desktop-1280x800", "the sizes run from one project");
+      await inList(app, page, "Paper Bloom", size);
+      await expect(barButton(page)).toHaveAttribute("aria-pressed", "false");
+      const m = await page.locator(".PlayerBar").evaluate((el) => {
+        const tools = [...el.querySelectorAll(".PlayerBar-tools > *")].map((n) => n.getBoundingClientRect()).filter((r) => r.width > 1);
+        return { centre: el.querySelector(".PlayerBar-centre").getBoundingClientRect().right, first: tools[0].left, last: tools.at(-1).right, bar: el.getBoundingClientRect().right };
+      });
+      expect(m.first, "clear of the transport").toBeGreaterThanOrEqual(m.centre);
+      expect(m.last).toBeLessThanOrEqual(m.bar - 8);
+      await barButton(page).dblclick(); // as one click
+      await expect(pane(page)).toBeVisible();
+      await expect(barButton(page)).toHaveAttribute("aria-pressed", "true");
+      await page.waitForTimeout(600); // the next click is no double click
+      await barButton(page).click();
+      await expect(full(page)).toHaveCount(0);
+      await expect(page.locator(".ScreenHeader h1")).toHaveText("Late Night");
+      await expect(barButton(page)).toHaveAttribute("aria-pressed", "false");
+    });
+  }
+
+  test("says what is on screen: on with a column, off over the artwork, and the next time the artwork is back", async ({ app, page }, testInfo) => {
+    test.skip(testInfo.project.name !== "desktop-1280x800", "the sizes run from one project");
+    await inList(app, page, "Paper Bloom", SIZES[2]);
+    await page.locator(".PlayerBar-title").click();
+    await expect(pane(page), "the column").toBeVisible();
+    await expect(barButton(page)).toHaveAttribute("aria-pressed", "true");
+    await page.setViewportSize({ width: 760, height: 520 });
+    await expect(page.locator(".FullPlayer-art")).toBeVisible();
+    await expect(barButton(page)).toHaveAttribute("aria-pressed", "false");
+    await barButton(page).click(); // Playing is open: the lyrics come, it stays
+    await expect(pane(page)).toBeVisible();
+    await expect(barButton(page)).toHaveAttribute("aria-pressed", "true");
+    await expect(lyricsButton(page)).toHaveAttribute("aria-pressed", "true");
+    await page.waitForTimeout(600);
+    await page.locator(".PlayerBar-title").click();
+    await expect(full(page)).toHaveCount(0);
+    await page.waitForTimeout(600);
+    await page.locator(".PlayerBar-title").click();
+    await expect(page.locator(".FullPlayer-art")).toBeVisible();
+    await expect(pane(page)).toHaveCount(0);
+  });
+
+  test("a song without lyrics has it greyed; a press says why and stays where it is", async ({ app, page }) => {
+    await inList(app, page, "Glass Engine");
+    await expect(barButton(page)).toHaveAttribute("aria-disabled", "true");
+    await expect(barButton(page)).toHaveAccessibleDescription("No lyrics for this song");
+    const grey = await page.evaluate(() => {
+      const probe = document.body.appendChild(document.createElement("i"));
+      probe.style.color = "var(--fg-disabled)";
+      const { color } = getComputedStyle(probe);
+      probe.remove();
+      return color;
+    });
+    await expect(barButton(page)).toHaveCSS("color", grey);
+    await barButton(page).click({ force: true });
+    await expect(page.locator(".Toast").filter({ hasText: "No lyrics for Glass Engine" })).toBeVisible();
+    await expect(full(page)).toHaveCount(0);
+    // The next song has some: the same button is out of the grey.
+    await playSong(app, page, "Paper Bloom");
+    await expect(barButton(page)).not.toHaveAttribute("aria-disabled");
+  });
+});
+
+test.describe("lyrics behind the mini player @phone", { tag: "@phone" }, () => {
+  test("are read when Playing opens, not before", async ({ app, page }, testInfo) => {
+    test.skip(testInfo.project.name !== "phone-390x844", "the phone");
+    const asked = () => page.evaluate(() => window.__soundhoodIpc.calls.filter((c) => c === "lyrics").length);
+    await app.open();
+    await openPlaylist(page, "Late Night");
+    await playSong(app, page, "Paper Bloom");
+    expect(await asked()).toBe(0);
+    await openPlayer(page);
+    await app.settled("lyrics");
+    expect(await asked()).toBeGreaterThan(0);
+  });
+});

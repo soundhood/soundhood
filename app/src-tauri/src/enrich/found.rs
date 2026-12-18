@@ -4,7 +4,7 @@
 use serde::{Deserialize, Serialize};
 use soundhood_core::api::Core;
 use soundhood_core::enrich::{
-  Ask, Cache, Confidence, Enricher, Kept, Lyrics, Part, Proposal, Reason, ReasonCode, SongFacts, Stop, StopCode,
+  Ask, Cache, Confidence, Enricher, Kept, Lyrics, Names, Part, Proposal, Reason, ReasonCode, SongFacts, Stop, StopCode,
   YearFound,
 };
 use soundhood_core::genres::{listed_genres, GenreTag, SongNames};
@@ -41,7 +41,14 @@ pub fn facts(look: &SongLook) -> SongFacts {
     has_genre: !lacks_genre(look),
     has_lyrics: look.has_lyrics,
     file_name: look.rel.file_name().to_string(),
+    from_link: look.from_link,
+    offer: look.offer.clone(),
   }
+}
+
+/// Its title can be a video's and its artist an uploader: somebody else is offered.
+fn lacks_names(look: &SongLook) -> bool {
+  look.offer.is_some()
 }
 
 fn lacks_year(look: &SongLook) -> bool {
@@ -83,6 +90,7 @@ fn needs(look: &SongLook, ask: &Ask) -> bool {
     || (ask.albums && lacks_album(look))
     || (ask.genres && lacks_genre(look))
     || (ask.lyrics && !look.has_lyrics)
+    || (ask.names && lacks_names(look))
 }
 
 /// What kind of year a found one would replace.
@@ -98,6 +106,14 @@ pub enum YearWas {
   Upload,
   /// Another year: only ever written when the user ticks it.
   Differs,
+}
+
+/// The title and artist the song should have; the two go together.
+#[derive(Clone, Debug, PartialEq)]
+struct FoundNames {
+  names: Names,
+  sure: bool,
+  why: String,
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -133,6 +149,9 @@ struct FoundLyrics {
 #[derive(Clone, Debug, PartialEq)]
 pub struct FoundSong {
   look: SongLook,
+  /// What the answers are about: the song, with the title and artist it should have when those are sure.
+  asked: SongFacts,
+  names: Option<FoundNames>,
   year: Option<FoundYear>,
   album: Option<FoundAlbum>,
   genre: Option<FoundGenre>,
@@ -144,6 +163,20 @@ impl FoundSong {
   fn of(look: &SongLook, p: &Proposal) -> Option<FoundSong> {
     let sure = |c: &Confidence| *c == Confidence::High;
     let uploaded = upload_date(&look.year).filter(|_| look.uploaded);
+    let names = match &p.names {
+      Part::Found {
+        value, confidence, why, ..
+      } => Some(FoundNames {
+        names: value.clone(),
+        sure: sure(confidence),
+        why: why.clone(),
+      }),
+      _ => None,
+    };
+    let mut asked = facts(look);
+    if let Some(names) = p.names.sure() {
+      asked = asked.named(names);
+    }
     let year = match &p.year {
       Part::Found {
         value: YearFound { year, differs, .. },
@@ -205,6 +238,8 @@ impl FoundSong {
     };
     let song = FoundSong {
       look: look.clone(),
+      asked,
+      names,
       year,
       album,
       genre,
@@ -214,13 +249,15 @@ impl FoundSong {
   }
 
   fn is_empty(&self) -> bool {
-    self.year.is_none() && self.album.is_none() && self.genre.is_none() && self.lyrics.is_none()
+    let tags = self.names.is_none() && self.year.is_none() && self.album.is_none() && self.genre.is_none();
+    tags && self.lyrics.is_none()
   }
 
   /// The lyrics `p` found for the song, sure or not, and nothing else: what a lookup of one song's lyrics that the
   /// user asked for writes (its toast has Undo). Else why there are none, in one plain sentence.
   pub fn lyrics_of(look: &SongLook, p: &Proposal) -> Result<FoundSong, Reason> {
     let lyrics = Proposal {
+      names: Part::NotAsked,
       year: Part::NotAsked,
       album: Part::NotAsked,
       genre: Part::NotAsked,
@@ -244,6 +281,7 @@ impl FoundSong {
 
   /// Only what may be written without the user looking at it.
   pub fn only_sure(mut self) -> Option<FoundSong> {
+    self.names = self.names.filter(|n| n.sure);
     self.year = self
       .year
       .filter(|y| y.sure && matches!(y.was, YearWas::Missing | YearWas::NotReal | YearWas::Upload));
@@ -255,7 +293,14 @@ impl FoundSong {
 
   /// What is still to be had now that the song reads as `now`.
   fn left(mut self, now: &SongLook) -> Option<FoundSong> {
+    let named = |n: &FoundNames| n.names.title == now.title && n.names.artist == now.artist;
+    if self.names.take_if(|n| named(n)).is_some() {
+      // Written just now: it is the same song, and the rest of its answers are about it.
+      (self.look.title, self.look.artist) = (now.title.clone(), now.artist.clone());
+      self.look.offer = None;
+    }
     let same = self.look.title == now.title && self.look.artist == now.artist;
+    self.names = self.names.filter(|_| same);
     self.year = self
       .year
       .filter(|_| same && now.year == self.look.year && !now.year_held);
@@ -294,6 +339,8 @@ pub struct Ended {
 pub struct Found {
   pub ask: Ask,
   pub songs: Vec<FoundSong>,
+  /// Songs somebody else was offered for, whose title and artist are right as they are.
+  pub names_right: Vec<String>,
   pub ended: Ended,
 }
 
@@ -307,6 +354,7 @@ pub struct LookupProgress {
   pub albums: usize,
   pub genres: usize,
   pub lyrics: usize,
+  pub names: usize,
 }
 
 /// Looks the songs up, the whole library or `fresh`, the files a download just brought, in order, on this thread.
@@ -343,12 +391,16 @@ pub fn look_up(
   if looked.stopped {
     ended.stopped = Some(cancelled());
     ended.not_reached = todo.len();
-    let songs = Vec::new();
-    return Ok(Found { ask, songs, ended });
+    return Ok(Found {
+      ask,
+      songs: Vec::new(),
+      names_right: Vec::new(),
+      ended,
+    });
   }
   let by_id: HashMap<&str, &SongLook> = todo.iter().map(|l| (l.rel.as_str(), *l)).collect();
   let songs_asked: Vec<SongFacts> = todo.iter().map(|l| facts(l)).collect();
-  let mut songs = Vec::new();
+  let (mut songs, mut names_right) = (Vec::new(), Vec::new());
   let mut progress = LookupProgress {
     asking: true,
     total: todo.len(),
@@ -357,11 +409,15 @@ pub fn look_up(
   on(progress);
   let report = enricher.run(&songs_asked, &ask, cancel, &mut |p, at| {
     progress.done = at.done;
+    if p.names == Part::AlreadyRight {
+      names_right.push(p.id.clone());
+    }
     if let Some(song) = by_id.get(p.id.as_str()).and_then(|look| FoundSong::of(look, p)) {
       progress.years += usize::from(song.year.is_some());
       progress.albums += usize::from(song.album.is_some());
       progress.genres += usize::from(song.genre.is_some());
       progress.lyrics += usize::from(song.lyrics.is_some());
+      progress.names += usize::from(song.names.is_some());
       songs.push(song);
     }
     on(progress);
@@ -369,7 +425,12 @@ pub fn look_up(
   ended.stopped = report.stopped;
   ended.notes = report.notes;
   ended.not_reached = report.not_reached;
-  Ok(Found { ask, songs, ended })
+  Ok(Found {
+    ask,
+    songs,
+    names_right,
+    ended,
+  })
 }
 
 fn cancelled() -> Stop {
@@ -389,6 +450,7 @@ pub fn restore(cache: &Cache, ask: Ask, songs: &[SongLook]) -> Found {
   Found {
     ask,
     songs: found,
+    names_right: Vec::new(),
     ended: Ended {
       total: songs.len(),
       restored: true,
@@ -409,6 +471,9 @@ pub struct Pick {
   pub genre: bool,
   #[serde(default)]
   pub lyrics: bool,
+  /// The title and the artist, both.
+  #[serde(default)]
+  pub names: bool,
 }
 
 /// The changes the picks stand for, and the songs whose words are gone from the cache.
@@ -420,6 +485,7 @@ fn changes(songs: &[FoundSong], picks: &[Pick], cache: Option<&Cache>) -> (Vec<S
     let Some(song) = by_path.get(pick.path.as_str()) else {
       continue;
     };
+    let names = song.names.as_ref().filter(|_| pick.names).map(|n| n.names.clone());
     let year = song.year.as_ref().filter(|_| pick.year).map(|y| YearWrite {
       year: y.year,
       replace: matches!(y.was, YearWas::Differs | YearWas::Unclear | YearWas::Upload),
@@ -431,7 +497,7 @@ fn changes(songs: &[FoundSong], picks: &[Pick], cache: Option<&Cache>) -> (Vec<S
     });
     let mut lyrics = None;
     if song.lyrics.is_some() && pick.lyrics {
-      lyrics = cache.and_then(|c| words(c, &song.look));
+      lyrics = cache.and_then(|c| words(c, &song.asked));
       if lyrics.is_none() {
         skipped.push(Skipped {
           path: pick.path.clone(),
@@ -439,9 +505,10 @@ fn changes(songs: &[FoundSong], picks: &[Pick], cache: Option<&Cache>) -> (Vec<S
         });
       }
     }
-    if year.is_some() || album.is_some() || genre.is_some() || lyrics.is_some() {
+    if names.is_some() || year.is_some() || album.is_some() || genre.is_some() || lyrics.is_some() {
       out.push(SongChange {
         seen: song.look.clone(),
+        names,
         year,
         album,
         genre,
@@ -453,12 +520,12 @@ fn changes(songs: &[FoundSong], picks: &[Pick], cache: Option<&Cache>) -> (Vec<S
 }
 
 /// The words the lookup found for the song, from the cache.
-fn words(cache: &Cache, look: &SongLook) -> Option<NewLyrics> {
+fn words(cache: &Cache, song: &SongFacts) -> Option<NewLyrics> {
   let ask = Ask {
     lyrics: true,
     ..Ask::default()
   };
-  match cache.known(&facts(look), &ask).lyrics {
+  match cache.known(song, &ask).lyrics {
     Part::Found { value, .. } => match value {
       Lyrics::Timed { lrc } => Some(NewLyrics::Timed(lrc)),
       Lyrics::Plain { text } => Some(NewLyrics::Plain(text)),
@@ -475,7 +542,8 @@ pub struct Writing<'a> {
 }
 
 /// Writes what was picked, as one change, and takes out of `songs` what is done or no longer fits. What is left of a
-/// song that got an album is kept in the cache under the song as it is now, so a restart finds it again.
+/// song that got a title or an album is kept in the cache under the song as it is now, so a restart finds it again. Not
+/// after names that were not sure: the rest was judged without them then, so a later lookup asks about it anew.
 pub fn apply(
   core: &Core,
   songs: &mut Vec<FoundSong>,
@@ -525,18 +593,30 @@ pub struct FoundView {
   pub albums: bool,
   pub genres: bool,
   pub lyrics: bool,
+  pub names: bool,
   pub recheck: bool,
 }
 
 #[derive(Serialize, Clone, Debug)]
 pub struct SongView {
   pub path: String,
+  /// What the song has now.
   pub title: String,
   pub artist: String,
+  pub names: Option<NamesView>,
   pub year: Option<YearView>,
   pub album: Option<AlbumView>,
   pub genre: Option<GenreView>,
   pub lyrics: Option<LyricsView>,
+}
+
+/// What it should have instead; one of the two can be as it is.
+#[derive(Serialize, Clone, Debug)]
+pub struct NamesView {
+  pub title: String,
+  pub artist: String,
+  pub sure: bool,
+  pub why: String,
 }
 
 #[derive(Serialize, Clone, Debug)]
@@ -583,6 +663,7 @@ impl Found {
       albums: self.ask.albums,
       genres: self.ask.genres,
       lyrics: self.ask.lyrics,
+      names: self.ask.names,
       recheck: self.ask.recheck_years,
     }
   }
@@ -594,6 +675,12 @@ impl FoundSong {
       path: self.look.rel.to_string(),
       title: self.look.title.clone(),
       artist: self.look.artist.clone(),
+      names: self.names.as_ref().map(|n| NamesView {
+        title: n.names.title.clone(),
+        artist: n.names.artist.clone(),
+        sure: n.sure,
+        why: n.why.clone(),
+      }),
       year: self.year.as_ref().map(|y| YearView {
         year: y.year,
         was: y.was,
@@ -630,10 +717,14 @@ pub struct Lacking {
   pub album: bool,
   pub genre: bool,
   pub lyrics: bool,
+  /// The title looks like another artist's song: a lookup can say who is right.
+  pub names: bool,
   pub kept_year: bool,
   pub kept_genre: bool,
   pub kept_lyrics: bool,
   pub kept_search: bool,
+  /// `names`, and that answer is kept: the other `kept` are then about the song with its right title and artist.
+  pub kept_names: bool,
   /// Songs with the same number share the question for their album; `None`: no such question is left.
   pub place: Option<usize>,
   pub songs: usize,
@@ -650,15 +741,19 @@ pub fn lacking(songs: &[SongLook], cache: Option<&Cache>) -> Vec<Lacking> {
     let (kept_year, kept_genre) = (is(|k| k.year), is(|k| k.genre));
     let album = kept.as_ref().map(|k| k.album.clone()).unwrap_or_default();
     let next = places.len();
+    // A lookup found its title and artist right: it is not counted among those that may be wrong again.
+    let names = lacks_names(s) && !is(|k| k.names_right);
     let key = Lacking {
       year: lacks_year(s),
       album: lacks_album(s),
       genre: lacks_genre(s),
       lyrics: !s.has_lyrics,
+      names,
       kept_year,
       kept_genre,
       kept_lyrics: is(|k| k.lyrics),
       kept_search: is(|k| k.search),
+      kept_names: names && is(|k| k.names),
       place: (!kept_year || !kept_genre).then(|| *places.entry(album).or_insert(next)),
       songs: 0,
     };

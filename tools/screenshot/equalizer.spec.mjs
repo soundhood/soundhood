@@ -345,7 +345,7 @@ test.describe("the player's button", () => {
       await expect(button(page)).toHaveAccessibleName("Equalizer, on");
       const m = await page.locator(".PlayerBar").evaluate((el) => {
         const box = (sel) => el.querySelector(sel).getBoundingClientRect();
-        const tools = [...el.querySelectorAll(".PlayerBar-tools > *")].map((n) => n.getBoundingClientRect()).filter((r) => r.width > 0);
+        const tools = [...el.querySelectorAll(".PlayerBar-tools > *")].map((n) => n.getBoundingClientRect()).filter((r) => r.width > 1);
         return { centre: box(".PlayerBar-centre").right, first: tools[0].left, last: tools[tools.length - 1].right, bar: el.getBoundingClientRect().right, apart: tools.every((r, i) => i === 0 || r.left >= tools[i - 1].right) };
       });
       expect(m.first, "clear of the transport").toBeGreaterThanOrEqual(m.centre);

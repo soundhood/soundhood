@@ -815,6 +815,14 @@ impl Person<'_> {
   }
 }
 
+/// Whether the first artist of the tag is in a credit list at all, as a guest or a second name too. `also`: names the
+/// credited title features.
+pub(crate) fn is_credited(ours: &Artists, credits: &[Credit], also: &[String]) -> bool {
+  let lead = name_key(ours.lead());
+  let named = credits.iter().any(|c| Person::new(c, false).answers_to(&lead));
+  !lead.is_empty() && (named || also.iter().any(|n| name_key(n) == lead))
+}
+
 /// Compares a tag (with the guests our title names) to a credit list. `phrase`: the credit as one
 /// text, `also`: names the credited title features.
 pub(crate) fn agree(ours: &Artists, our_feats: &[String], credits: &[Credit], phrase: &str, also: &[String]) -> Agreed {

@@ -71,7 +71,7 @@ fn enrich_child() {
 }
 
 fn write(lib: &Library, songs: &[RelPath], what: &str) -> EnrichReport {
-  let look = look_at_songs(lib, Some(songs), &|_, _| {}, &|| false).unwrap();
+  let look = look_at_songs(lib, Some(songs), &|| Ok(Vec::new()), &|_, _| {}, &|| false).unwrap();
   let mut todo: Vec<SongChange> = look
     .songs
     .into_iter()
@@ -81,6 +81,7 @@ fn write(lib: &Library, songs: &[RelPath], what: &str) -> EnrichReport {
         replace: false,
       }),
       seen,
+      names: None,
       year: (what == "tags").then_some(YearWrite {
         year: 1998,
         replace: false,

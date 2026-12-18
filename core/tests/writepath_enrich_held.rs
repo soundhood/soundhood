@@ -27,7 +27,14 @@ const ALBUM_HELD: &str = "the file holds an album the app cannot read whole, so 
 const NOT_EXACT: &str = "Undo could not put back exactly, so nothing was changed";
 
 fn seen(lib: &Library, r: &RelPath) -> SongLook {
-  let l = look_at_songs(lib, Some(std::slice::from_ref(r)), &|_, _| {}, &|| false).unwrap();
+  let l = look_at_songs(
+    lib,
+    Some(std::slice::from_ref(r)),
+    &|| Ok(Vec::new()),
+    &|_, _| {},
+    &|| false,
+  )
+  .unwrap();
   l.songs
     .into_iter()
     .next()
@@ -37,6 +44,7 @@ fn seen(lib: &Library, r: &RelPath) -> SongLook {
 fn enrich(lib: &Library, r: &RelPath, year: bool, album: bool, replace: bool) -> EnrichReport {
   let song = SongChange {
     seen: seen(lib, r),
+    names: None,
     year: year.then_some(YearWrite { year: 1998, replace }),
     album: album.then(|| "A Found Album".to_string()),
     genre: None,
@@ -367,6 +375,7 @@ fn give_genre(lib: &Library, r: &RelPath, genre: &str) -> EnrichReport {
 fn choose_genre(lib: &Library, r: &RelPath, genre: &str, replace: bool) -> EnrichReport {
   let song = SongChange {
     seen: seen(lib, r),
+    names: None,
     year: None,
     album: None,
     genre: Some(GenreWrite {
@@ -756,6 +765,7 @@ fn a_genre_that_cannot_be_written_stops_nothing_else() {
   }
   let song = SongChange {
     seen: seen(&lib, &r),
+    names: None,
     year: Some(YearWrite {
       year: 1998,
       replace: false,

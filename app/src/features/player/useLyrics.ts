@@ -31,11 +31,12 @@ const fromHost = (l: HostLyrics): SongLyrics => ({
  * they are being read, and the song before had lyrics (their place can stay, empty, meanwhile).
  * `read`: they have been read for this song (so null means it has none, or `failed` says why the host would not
  * read them; "" when it did). `reread`: read them again (lyrics that came without a change of the app's own, as the
- * Lyrics button of a song without any may find).
+ * Lyrics button of a song without any may find). They are also read again whenever `again` changes.
  */
 export function useLyrics(
   path: string,
   libraryDir: string,
+  again = false,
 ): { lyrics: SongLyrics | null; waiting: boolean; read: boolean; failed: string; reread: () => void } {
   const [read, setRead] = useState<{ path: string; lyrics: SongLyrics | null; failed: string } | null>(null);
   const [changes, setChanges] = useState(0);
@@ -64,7 +65,7 @@ export function useLyrics(
     return () => {
       cancelled = true;
     };
-  }, [path, libraryDir, changes]);
+  }, [path, libraryDir, changes, again]);
   const reread = useCallback(() => setChanges((n) => n + 1), []);
   if (!path || !read) return { lyrics: null, waiting: false, read: false, failed: "", reread };
   if (read.path === path) return { lyrics: read.lyrics, waiting: false, read: true, failed: read.failed, reread };

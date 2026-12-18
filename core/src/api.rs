@@ -265,19 +265,21 @@ impl Core {
 
   /// Tier 1, one batch: the songs a download has just brought get the titles and artists they are certain to have. To
   /// be called with exactly its files, once the program that wrote them has ended. Nothing certain, or no song, is no
-  /// change and no error.
+  /// change and no error. `unsure` names the songs that may be by somebody else than their tag says.
   pub fn correct_new_titles(&self, files: &[RelPath]) -> Result<NewTitles> {
     let _guard = self.lock();
     let others = self.index.artists_besides(files)?;
     let changes = ingest::new_titles(&self.lib, files, &others)?;
-    if changes.is_empty() {
-      return Ok(NewTitles::default());
+    let mut out = NewTitles::default();
+    if !changes.is_empty() {
+      // The songs are new: their date added is that of the files as they came, not of the corrected ones.
+      let _ = self.index.refresh(&self.lib);
+      out = ingest::correct_new_titles(&self.lib, &changes);
+      // As for a clean-up: the index's trouble must not lose the report.
+      let _ = self.refresh_after(&out.report);
     }
-    // The songs are new: their date added is that of the files as they came, not of the corrected ones.
-    let _ = self.index.refresh(&self.lib);
-    let out = ingest::correct_new_titles(&self.lib, &changes);
-    // As for a clean-up: the index's trouble must not lose the report.
-    let _ = self.refresh_after(&out.report);
+    // Said of the songs as they are now; what cannot be read for it must not lose the report either.
+    out.unsure = ingest::unsure_titles(&self.lib, files, &others).unwrap_or_default();
     Ok(out)
   }
 
@@ -286,15 +288,16 @@ impl Core {
     ingest::last_clean(&self.lib)
   }
 
-  /// "Enrich songs", the look: what the songs (the whole library, or `only` these) say about themselves.
-  /// Reads only.
+  /// "Enrich songs", the look: what the songs (the whole library, or `only` these) say about themselves, and the title
+  /// and artist they may have instead. Reads only.
   pub fn look_at_songs(
     &self,
     only: Option<&[RelPath]>,
     progress: &(dyn Fn(usize, usize) + Sync),
     stop: &(dyn Fn() -> bool + Sync),
   ) -> Result<SongsLook> {
-    ingest::look_at_songs(&self.lib, only, progress, stop)
+    let others = || self.index.artists_besides(only.unwrap_or_default());
+    ingest::look_at_songs(&self.lib, only, &others, progress, stop)
   }
 
   /// "Enrich songs", the writes: years and albums into the files, lyrics beside them, as one batch. Holds

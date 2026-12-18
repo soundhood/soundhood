@@ -5,6 +5,7 @@
 import { useCallback, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { BottomTabs, RightPane, Shell, useArtworkTint, type Tab } from "../design";
 import { DownloadNotice } from "../features/ingest/Refused";
+import { LyricsUiProvider } from "../features/player/LyricsUi";
 import { NowBar, NowMini } from "../features/player/PlayerSurfaces";
 import { QueueUiProvider, useQueueUi } from "../features/queue/QueueUi";
 import { QueueOverlays, QueuePane } from "../features/queue/QueueView";
@@ -73,11 +74,13 @@ function MainSlot() {
 
 type AppShellProps = { picker: Picker | null; closePicker: () => void; rightPane?: ReactNode };
 
-/** The queue's open or closed state (QueueUi) is shared by the player surfaces, the pane and the keys. */
+/** The queue's open or closed state (QueueUi) is shared by the player surfaces, the pane and the keys; the lyrics (LyricsUi) by the bar and Playing. */
 export function AppShell(props: AppShellProps) {
   return (
     <QueueUiProvider>
-      <ShellView {...props} />
+      <LyricsUiProvider>
+        <ShellView {...props} />
+      </LyricsUiProvider>
     </QueueUiProvider>
   );
 }

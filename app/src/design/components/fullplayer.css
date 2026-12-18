@@ -206,6 +206,22 @@
   text-overflow: ellipsis;
 }
 
+/* On the phone a name takes a finger: from the title's line to the time line's. */
+.FullPlayer-meta .FullPlayer-artist {
+  margin: calc(var(--sp-1) * -1) calc(var(--sp-2) * -1) -10px;
+  padding: var(--sp-1) var(--sp-2) 10px;
+}
+
+.FullPlayer-meta .ArtistLink {
+  position: relative;
+}
+
+.FullPlayer-meta .ArtistLink::before {
+  content: "";
+  position: absolute;
+  inset: calc(var(--sp-1) * -1) calc(var(--sp-2) * -1) -10px;
+}
+
 .FullPlayer-inner > .SliderRow {
   grid-area: slider;
   margin-top: calc(var(--air) + 2px);
@@ -235,38 +251,6 @@
 
 .FullPlayer-actions .IconButton.is-on {
   color: var(--aqua);
-}
-
-/* The Lyrics button of a song without lyrics: greyed, still pressed and focused (it says why). */
-.FullPlayer-actions .IconButton[aria-disabled="true"],
-.FullPlayer-actions .IconButton[aria-disabled="true"]:hover {
-  color: var(--fg-disabled);
-}
-
-/* While its lyrics are being looked up (LRCLIB may take seconds) it is no longer grey and its icon pulses, the
-   lookup's own indicator; with reduced motion it stands still, out of the grey. */
-.FullPlayer-actions .IconButton[aria-busy="true"],
-.FullPlayer-actions .IconButton[aria-busy="true"]:hover {
-  color: var(--fg-1);
-}
-
-.FullPlayer-actions .IconButton[aria-busy="true"] .Icon {
-  animation: lyrics-looking 1400ms var(--ease-standard) infinite alternate;
-}
-
-@keyframes lyrics-looking {
-  from {
-    opacity: 1;
-  }
-  to {
-    opacity: 0.35;
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .FullPlayer-actions .IconButton[aria-busy="true"] .Icon {
-    animation: none;
-  }
 }
 
 /* The current line and the next above the title of wider shells: off on the phone, which has its own. */

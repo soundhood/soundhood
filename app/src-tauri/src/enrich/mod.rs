@@ -291,6 +291,8 @@ pub struct StartArgs {
   #[serde(default)]
   lyrics: bool,
   #[serde(default)]
+  names: bool,
+  #[serde(default)]
   recheck: bool,
 }
 
@@ -301,6 +303,7 @@ impl StartArgs {
       albums: self.albums,
       lyrics: self.lyrics,
       genres: self.genres,
+      names: self.names,
       recheck_years: self.years && self.recheck,
     }
   }
@@ -357,7 +360,7 @@ fn take_turn(lookup: &Mutex<Lookup>, cancel: &AtomicBool, key: &str, patience: D
 
 /// Refused before anything could go online: nothing chosen, or a library whose songs are made up.
 fn may_look_up(core: &Core, ask: &Ask) -> Result<(), String> {
-  if !ask.years && !ask.albums && !ask.genres && !ask.lyrics {
+  if !ask.years && !ask.albums && !ask.genres && !ask.lyrics && !ask.names {
     return Err(NOTHING_ASKED.into());
   }
   if is_test_library(core) {
@@ -379,6 +382,7 @@ struct EndedNote {
   albums: usize,
   genres: usize,
   lyrics: usize,
+  names: usize,
   stopped: Option<Stop>,
   /// It could not run at all.
   error: Option<String>,
@@ -406,6 +410,7 @@ fn run_library(
     albums: 0,
     genres: 0,
     lyrics: 0,
+    names: 0,
     stopped: None,
     error: None,
   };
@@ -413,7 +418,7 @@ fn run_library(
     Ok(found) => {
       let at = lock(&state.lookup).progress;
       (note.years, note.albums) = (at.years, at.albums);
-      (note.genres, note.lyrics) = (at.genres, at.lyrics);
+      (note.genres, note.lyrics, note.names) = (at.genres, at.lyrics, at.names);
       note.stopped = found.ended.stopped.clone();
       if found.songs.is_empty() {
         forget_pending(&core);
@@ -615,6 +620,8 @@ pub struct NewArgs {
 pub struct NewFound {
   /// Songs something sure was found for; nothing is written yet.
   pub songs: Vec<SongView>,
+  /// Songs that looked like another artist's and are right as they are (`download_titles` named them `unsure`).
+  pub names_right: Vec<String>,
   /// Why the lookup ended early (offline, for instance): nobody is bothered with it.
   pub stopped: Option<Stop>,
 }
@@ -658,6 +665,7 @@ fn look_up_new(app: &AppHandle, core: &Core, args: &NewArgs) -> Result<NewFound,
   kept.extend(songs);
   Ok(NewFound {
     songs: view,
+    names_right: found.names_right,
     stopped: found.ended.stopped,
   })
 }
@@ -676,6 +684,7 @@ fn look_up_files(core: &Core, enricher: &Enricher, paths: &[String], cancel: &At
   // Switched off meanwhile: nothing of it is used, whatever was found before.
   if cancel.load(Ordering::SeqCst) {
     found.songs.clear();
+    found.names_right.clear();
     found.ended.stopped = Some(Stop {
       code: StopCode::SwitchedOff,
       text: String::new(),

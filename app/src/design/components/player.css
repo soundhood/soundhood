@@ -118,6 +118,24 @@
   color: var(--aqua);
 }
 
+/* ArtistNames: an artist's name that leads to the artist's songs. */
+.ArtistLink {
+  cursor: pointer;
+}
+
+@media (hover: hover) {
+  .ArtistLink:hover {
+    color: var(--fg-0);
+    text-decoration: underline;
+  }
+}
+
+/* The line clips what goes past it, a ring around the name too: the ring goes inside. */
+.ArtistLink:focus-visible {
+  outline-offset: -2px;
+  border-radius: var(--r-sm);
+}
+
 /* PlayerBar: left (now playing), centre (transport over the time line), right (queue, lyrics,
    volume, open the player). 80 px on the desktop, 72 on a tablet. */
 .PlayerBar {
@@ -144,13 +162,51 @@
   box-shadow: 0 0 18px 2px var(--tint);
 }
 
-/* Cover and text are one button (open or close the full player). */
-.PlayerBar-open {
+/* The cover and the text are one button (open or close the full player). The artist's names, links of their own, lie
+   over its second line: the same two lines again, with the title's left blank, so they sit right at any text size.
+   Beside the names a click reaches the button. */
+.PlayerBar-song {
+  display: grid;
+  grid-template-columns: minmax(0, auto);
+  align-items: center;
+  min-width: 0;
+}
+
+.PlayerBar-song > * {
+  grid-area: 1 / 1;
+}
+
+.PlayerBar-artists {
+  padding-left: calc(var(--thumb-lg) + var(--sp-3));
+  pointer-events: none;
+}
+
+.PlayerBar-artists::before,
+.PlayerBar-open .PlayerBar-text::after {
+  content: "\a0";
+}
+
+.PlayerBar-artists::before {
+  font: var(--t-body-strong);
+}
+
+.PlayerBar-open .PlayerBar-text::after {
+  font: var(--t-body-sm);
+}
+
+.PlayerBar-artists .ArtistLink {
+  pointer-events: auto;
+}
+
+.PlayerBar-face {
   display: flex;
   align-items: center;
   gap: var(--sp-3);
   min-width: 0;
   text-align: left;
+}
+
+.PlayerBar-open {
   cursor: pointer;
 }
 
@@ -221,6 +277,38 @@
 
   .PlayerBar-centre .SliderRow {
     grid-template-columns: 1fr;
+  }
+}
+
+/* The Lyrics button of a song without lyrics: greyed, still pressed and focused (it says why). */
+.IconButton.LyricsButton[aria-disabled="true"],
+.IconButton.LyricsButton[aria-disabled="true"]:hover {
+  color: var(--fg-disabled);
+}
+
+/* While its lyrics are being looked up (LRCLIB may take seconds) it is no longer grey and its icon pulses, the
+   lookup's own indicator; with reduced motion it stands still, out of the grey. */
+.IconButton.LyricsButton[aria-busy="true"],
+.IconButton.LyricsButton[aria-busy="true"]:hover {
+  color: var(--fg-1);
+}
+
+.IconButton.LyricsButton[aria-busy="true"] .Icon {
+  animation: lyrics-looking 1400ms var(--ease-standard) infinite alternate;
+}
+
+@keyframes lyrics-looking {
+  from {
+    opacity: 1;
+  }
+  to {
+    opacity: 0.35;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .IconButton.LyricsButton[aria-busy="true"] .Icon {
+    animation: none;
   }
 }
 

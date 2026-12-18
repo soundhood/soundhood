@@ -9,6 +9,7 @@ const GENRES: Ask = Ask {
   albums: false,
   lyrics: false,
   genres: true,
+  names: false,
   recheck_years: false,
 };
 
@@ -390,6 +391,8 @@ fn answers_from_before_there_were_genres_are_kept() {
       year: true,
       genre: false,
       lyrics: false,
+      names: true,
+      names_right: false,
       album: s.id.clone()
     }
   );

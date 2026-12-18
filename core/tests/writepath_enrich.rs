@@ -32,11 +32,18 @@ const ALBUM_CHANGED: &str = "the album changed since the lookup, so it was left 
 const FILE_THERE: &str = "there is a lyrics file already, so none was added";
 
 fn look(lib: &Library) -> SongsLook {
-  look_at_songs(lib, None, &|_, _| {}, &|| false).unwrap()
+  look_at_songs(lib, None, &|| Ok(Vec::new()), &|_, _| {}, &|| false).unwrap()
 }
 
 fn seen(lib: &Library, r: &RelPath) -> SongLook {
-  let l = look_at_songs(lib, Some(std::slice::from_ref(r)), &|_, _| {}, &|| false).unwrap();
+  let l = look_at_songs(
+    lib,
+    Some(std::slice::from_ref(r)),
+    &|| Ok(Vec::new()),
+    &|_, _| {},
+    &|| false,
+  )
+  .unwrap();
   l.songs
     .into_iter()
     .next()
@@ -81,6 +88,7 @@ fn year(year: i32) -> Option<YearWrite> {
 fn change(lib: &Library, r: &RelPath) -> SongChange {
   SongChange {
     seen: seen(lib, r),
+    names: None,
     year: None,
     album: None,
     genre: None,
@@ -158,6 +166,7 @@ fn the_look_reads_what_the_songs_say_and_writes_nothing() {
   let l = look_at_songs(
     &lib,
     None,
+    &|| Ok(Vec::new()),
     &|_, total| {
       assert_eq!(total, 30);
       steps.fetch_add(1, Ordering::Relaxed);
@@ -186,7 +195,11 @@ fn the_look_reads_what_the_songs_say_and_writes_nothing() {
   let l = look(&lib);
   assert_eq!((l.songs.len(), l.left.len(), l.left[0].files), (30, 1, 1));
   assert_eq!(l.left[0].path, "broken.mp3");
-  assert!(look_at_songs(&lib, None, &|_, _| {}, &|| true).unwrap().stopped);
+  assert!(
+    look_at_songs(&lib, None, &|| Ok(Vec::new()), &|_, _| {}, &|| true)
+      .unwrap()
+      .stopped
+  );
 }
 
 /// Lyrics into the song's own tags, with lofty directly.
@@ -229,6 +242,7 @@ fn a_run_is_one_change_in_every_format_and_one_undo_takes_it_all_back() {
       *got,
       EnrichedSong {
         path: song.to_string(),
+        names: None,
         year: Some(1998),
         album: Some("A Found Album".into()),
         genre: None,
@@ -549,6 +563,7 @@ fn lyrics_beside_a_name_in_another_unicode_form_count() {
   assert!(s.has_lyrics);
   let c = SongChange {
     seen: s,
+    names: None,
     year: None,
     album: None,
     genre: None,

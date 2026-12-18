@@ -1,6 +1,8 @@
 //! A download's own songs get the title and artist they are certain to have, on the PC and on the phone alike: the
 //! page calls this when the download is done, before its songs are listed, filed into playlists or looked up. The
 //! rules and the write are the core's (`Core::correct_new_titles`). Part of downloading: no setting, no network.
+//! A song that may be by somebody else than its uploader is only named (`unsure`): the page says so, and "Clean up and
+//! enrich new downloads" asks who is right (`enrich`).
 
 use crate::state::{emit_change, reason, with_core};
 use serde::Deserialize;
@@ -18,7 +20,7 @@ pub struct DownloadTitlesArgs {
   paths: Vec<String>,
 }
 
-/// What was changed; most downloads need nothing.
+/// What was changed, and what the user or a lookup has to say; most downloads need nothing.
 #[tauri::command]
 pub async fn download_titles(app: AppHandle, args: DownloadTitlesArgs) -> Result<NewTitles, String> {
   with_core(&app, args.library_dir, move |app, core| {

@@ -114,7 +114,7 @@ test.describe("the Lyrics button of a song without lyrics @desktop @phone", { ta
     const rel = await page.evaluate((title) => window.__soundhoodMock.tracks.find((x) => x.title === title).rel, SONG);
     expect(await enrichState(page, "lyricsAsks")).toEqual([rel]);
     const apply = (await enrichState(page, "applies")).at(-1);
-    expect(apply).toMatchObject({ libraryDir: app.data.root, one: true, picks: [{ path: rel, year: false, album: false, genre: false, lyrics: true }] });
+    expect(apply).toMatchObject({ libraryDir: app.data.root, one: true, picks: [{ path: rel, names: false, year: false, album: false, genre: false, lyrics: true }] });
     // They show: in their column, or behind the Lyrics button, which is no longer greyed.
     await expect(page.locator(".FullPlayer-lyricsButton.is-none")).toHaveCount(0);
     if (await lyricsButton(page).isVisible()) await lyricsButton(page).click();

@@ -1,6 +1,7 @@
 // "Edit tags": the title and artist of one song, typed or read from its file name ("From filename"
 // fills the fields without saving), under its file name, its year and the day it was added. Save writes them through the journaled tag writer and ends in
-// a report; a write the core refuses keeps the dialog open with the reason in an error row.
+// a report; a write the core refuses keeps the dialog open with the reason in an error row. Opened by the message that a
+// new song's artist may be wrong, the fields hold what they may be, and a line says so and what the song has.
 import { useRef } from "react";
 import { Button, ErrorRow, SettingRow, Sheet, TextField } from "../../design";
 import { useApp } from "../../app/context";
@@ -40,6 +41,11 @@ export function EditTagsDialog({ draft }: { draft: TagDraft }) {
         {edits.tagError && <ErrorRow title="Not saved" detail={edits.tagError} onCopyLog={() => void log.copyLog()} onRetry={save} />}
         <p className="SheetNote">{draft.track.name}</p>
         {dates && <p className="SheetNote">{dates}</p>}
+        {draft.suggested && (
+          <p className="SheetNote">
+            {`These are suggestions, read from the video's title. The song has "${draft.track.title || "no title"}" by ${draft.track.artist || "nobody"} now. Save writes the suggestions; if the song is right as it is, Cancel.`}
+          </p>
+        )}
         <SettingRow label="Title" stacked>
           <TextField
             ref={title}

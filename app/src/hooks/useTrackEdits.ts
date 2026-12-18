@@ -369,9 +369,10 @@ export function useTrackEdits({
     if (held) await reloadHeldTrack(held, to.path);
   }
 
-  function openTagEditor(t: Track) {
+  /** `suggested`: filled in already in place of what the song has; nothing is written until Save. */
+  function openTagEditor(t: Track, suggested?: { title: string; artist: string }) {
     setTagError("");
-    setEditTags({ track: t, title: t.title, artist: t.artist });
+    setEditTags({ track: t, title: suggested?.title ?? t.title, artist: suggested?.artist ?? t.artist, suggested: !!suggested });
   }
 
   async function saveTags() {

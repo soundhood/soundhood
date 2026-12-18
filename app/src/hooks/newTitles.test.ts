@@ -3,7 +3,7 @@
 import { describe, expect, it } from "vitest";
 import { heldPaths, newTitleLines, type NewTitles } from "./newTitles";
 
-const report = (more: Partial<NewTitles>): NewTitles => ({ batch: "b", applied: [], skipped: [], failed: [], aborted: false, titles: [], ...more });
+const report = (more: Partial<NewTitles>): NewTitles => ({ batch: "b", applied: [], skipped: [], failed: [], aborted: false, titles: [], unsure: [], ...more });
 
 describe("the log of a download's titles", () => {
   it("has one line per changed song, with what changed", () => {

@@ -420,9 +420,11 @@ stays when the next song's lyrics come or go, and the row never moves while they
 
 **PlayerBar** (tablet and desktop). 80 px (72 on a tablet) on `--bg-1`, three zones: now playing (56 px
 cover with the tint glow, title over artist, together one button that opens and closes the full
-player, its title underlined under the pointer; add to playlist); the transport (shuffle, previous, the
+player, its title underlined under the pointer; each artist's name over it a link of its own to that artist's songs,
+`ArtistNames`, underlined under the pointer, as on the Playing screen; add to playlist); the transport (shuffle, previous, the
 40 px aqua play button, next, repeat) over the position slider with times; tools (lyrics, equalizer, queue, volume
-icon and a 96 px volume slider, open the full player). On a tablet the times and the volume slider
+icon and a 96 px volume slider, open the full player). The Lyrics button is the full player's (`LyricsButton`): aqua
+while the lyrics are on screen, greyed for a song without any. On a tablet the times and the volume slider
 hide.
 
 **QueueSheet / Queue.** The play queue: a sticky "Now playing" row, then "Next from <source>" rows
