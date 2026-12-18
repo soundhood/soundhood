@@ -110,7 +110,11 @@ Those files need not settle for 10 s first, because the program that wrote them 
 those with a link in their tags are looked at: yt-dlp writes one into every song it wrote, and over the tags of a song that
 was there already it writes its own again (title, artist, date and link) while the file keeps its time. A file another
 program holds is tried again by the page, a few times, while nothing else works on song files.
-Nothing more is asked of yt-dlp for it: the title, the channel and the library's own artists are enough to be certain.
+Nothing more is asked of yt-dlp for it: the title, the channel and the library's own artists are enough to be certain, or
+to see that they are not. A song that may be another artist's than its channel's is named in the answer (`unsure`) and not
+written. With "Clean up and enrich new downloads" on, the lookup that follows asks MusicBrainz who is right, and what it confirms is written
+with the year, the album, the genre and the lyrics of that song as one change (`core/src/enrich/run.rs`). What it does not
+confirm, and every such song while lookups are off, the page shows with a way to check it.
 
 **A download YouTube refused** waits in the page (`app/src/lib/refusedWait.ts`: the clock, the VPN that goes off, at most three
 tries by itself; `app/src/hooks/refused.ts`: the queue and what the user presses). The host only says whether a VPN is on

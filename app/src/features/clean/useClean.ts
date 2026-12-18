@@ -17,7 +17,7 @@ import { takeWritten } from "../../lib/takeWritten";
 import type { HeldPlayback, Setter, Track } from "../../lib/types";
 import { cleanProgress, type CleanProgress } from "./cleanProgress";
 import { CLEANING, cleanOutcome, filesToClean, joinReports, PLAYING_NOW, type CleanKind, type CleanReport, type CleanScan } from "./cleanWords";
-import { sureTitles } from "./titleWords";
+import { ticksAfter } from "./titleWords";
 
 export type Clean = ReturnType<typeof useClean>;
 
@@ -139,7 +139,8 @@ export function useClean({
     setOpen(true);
   }
 
-  async function check() {
+  /** `before`: ticks set by hand in an earlier check, which stay. */
+  async function check(before: { scan: CleanScan; chosen: ReadonlySet<CleanKind>; ticked: ReadonlySet<string> } | null = null) {
     const lib = folderRef.current;
     if (!lib || stepRef.current !== "start") return;
     const mine = ++turn.current;
@@ -158,15 +159,32 @@ export function useClean({
       // A song that is still arriving gets its title when its download has ended.
       const titles = found.titles.filter((t) => !arriving.has(lib, t.path));
       setScan({ ...found, titles });
-      setChosen(new Set(found.kinds.map((k) => k.kind)));
-      setTicked(sureTitles(titles));
-      touched.current = false;
+      const unticked = new Set(before?.scan.kinds.map((k) => k.kind).filter((k) => !before.chosen.has(k)));
+      setChosen(new Set(found.kinds.map((k) => k.kind).filter((k) => !unticked.has(k))));
+      setTicked(ticksAfter(titles, before && { titles: before.scan.titles, ticked: before.ticked }));
+      touched.current = before !== null;
       goTo("choose");
     } catch (err) {
       if (turn.current !== mine) return;
       setError({ title: "The files could not be checked", detail: plain(err) });
       goTo("start");
     }
+  }
+
+  /**
+   * Opens it on a new check, since an earlier one lacks the songs that came since; ticks set by hand there stay. While
+   * it checks or cleans it is open already, and stays as it is.
+   */
+  function openAndCheck() {
+    const lib = folderRef.current;
+    if (!lib || stepRef.current === "cleaning" || stepRef.current === "scanning") return;
+    const waiting = stepRef.current === "choose" && touched.current && (kept.current?.lib ?? lib) === lib;
+    const before = waiting && scan ? { scan, chosen, ticked } : null;
+    kept.current = null;
+    turn.current++;
+    goTo("start");
+    openSheet();
+    void check(before);
   }
 
   function toggle(kind: CleanKind, on: boolean) {
@@ -292,6 +310,7 @@ export function useClean({
     last,
     blocked,
     openSheet,
+    openAndCheck,
     close,
     cancel,
     check,

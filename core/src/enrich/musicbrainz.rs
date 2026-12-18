@@ -7,8 +7,8 @@
 //! live recording dated by the studio album), so the dates of the releases are read instead.
 
 use super::genre::{Album, Evidence, VotedIn, Votes};
-use super::text::{self, same_guests, Agree, Agreed, Credit, Extra, Kind, Place, Reading, Title};
-use super::{Confidence, MbIds, Reason, ReasonCode};
+use super::text::{self, same_guests, Agree, Agreed, Artists, Credit, Extra, Kind, Place, Reading, Title};
+use super::{Confidence, MbIds, Reason, ReasonCode, SongFacts};
 use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -66,6 +66,41 @@ impl Search {
     let sane = page.recordings.len() <= MAX_RECORDINGS && page.recordings.iter().all(|r| releases(r) <= MAX_RELEASES);
     sane.then_some(page)
   }
+
+  /// What `artist` has to do with the recordings of this title here, in whatever version.
+  pub fn share(&self, title: &Title, artist: &Artists) -> Share {
+    let of = |r: &Recording| {
+      if text::too_long(&r.title) {
+        return Share::None;
+      }
+      let theirs = text::parse_title(&r.title);
+      let list = r.artist_credit.as_deref().unwrap_or_default();
+      match credits(list) {
+        Some(c) if theirs.key() == title.key() => {
+          if text::agree(artist, &[], &c, &phrase(list), &[]).level != Agree::No {
+            Share::Own
+          } else if text::is_credited(artist, &c, &theirs.feats) {
+            Share::Named
+          } else {
+            Share::None
+          }
+        }
+        _ => Share::None,
+      }
+    };
+    self.recordings.iter().map(of).max().unwrap_or_default()
+  }
+}
+
+/// What an artist has to do with a song.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, PartialOrd, Ord)]
+pub(crate) enum Share {
+  #[default]
+  None,
+  /// On somebody else's recording of it: a guest, or a second name.
+  Named,
+  /// Has a recording of their own of it.
+  Own,
 }
 
 #[derive(Deserialize)]
@@ -258,14 +293,17 @@ pub(crate) struct Wanted<'a> {
   pub duration_ms: u64,
   /// The song's own album; see [`text::album_key`].
   album: String,
+  /// The length is a video's: a few seconds of silence around the song say nothing against a recording.
+  from_link: bool,
 }
 
 impl<'a> Wanted<'a> {
-  pub fn new(reading: &'a Reading, album: &str, duration_ms: u64) -> Wanted<'a> {
+  pub fn new(reading: &'a Reading, song: &SongFacts) -> Wanted<'a> {
     Wanted {
       reading,
-      duration_ms,
-      album: text::album_key(album),
+      duration_ms: song.duration_ms,
+      album: text::album_key(&song.album),
+      from_link: song.from_link,
     }
   }
 
@@ -305,7 +343,7 @@ pub(crate) struct Pile {
 }
 
 impl Pile {
-  pub fn add(&mut self, want: &Wanted, page: Search) {
+  pub fn add(&mut self, want: &Wanted, page: &Search) {
     self.seen += page.recordings.len() as u64;
     for r in &page.recordings {
       match candidate(want, r) {
@@ -512,6 +550,7 @@ pub(crate) fn decide(want: &Wanted, found: Matched) -> std::result::Result<Found
   }
   elsewhere.retain(|c| !c.unknown_comment);
   let apart = first_years(&close);
+  let one_lot = first_years(close.iter().chain(&elsewhere)).len() == 1;
   if !plain {
     // Another live recording or remix says nothing about this one.
     near.clear();
@@ -566,7 +605,9 @@ pub(crate) fn decide(want: &Wanted, found: Matched) -> std::result::Result<Found
   sure &= elsewhere.iter().all(|c| c.first(&OWN).is_none_or(|y| y >= year));
 
   let releases: Vec<(&Candidate, &Release)> = close.iter().flat_map(|c| c.own().map(move |r| (c, r))).collect();
-  if close.iter().map(|c| c.diff).min().unwrap_or(u64::MAX) > VERSION_TOLERANCE_MS {
+  let off = close.iter().map(|c| c.diff).min().unwrap_or(u64::MAX);
+  // A video often has a little silence more than the song. With only one lot of recordings that fit, it is that one.
+  if off > VERSION_TOLERANCE_MS && !(want.from_link && plain && one_lot) {
     sure = false;
   }
   let Some((best, first)) = releases
@@ -615,7 +656,7 @@ fn live_proof(want: &Wanted, close: &mut Vec<Candidate>) -> std::result::Result<
 
 /// The first year of each lot of recordings that share an album, single or soundtrack. Recordings
 /// of one song that share none may be different performances.
-fn first_years(close: &[Candidate]) -> Vec<i32> {
+fn first_years<'a>(close: impl IntoIterator<Item = &'a Candidate>) -> Vec<i32> {
   let mut lots: Vec<(BTreeSet<&str>, i32)> = Vec::new();
   for c in close {
     let Some(mut year) = c.first(&OWN) else { continue };

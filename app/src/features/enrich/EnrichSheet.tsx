@@ -47,6 +47,7 @@ function StartPage() {
   const lack = look ? lackCounts(look.lacking) : null;
   const on = { on: prefs.lookups, musicbrainz: prefs.musicbrainz, lrclib: prefs.lrclib, new_downloads: prefs.newDownloads };
   const ask = look ? asking(look.lacking, choice, on) : null;
+  const maybeWrong = lack ? (lack.names ? ` ${songCount(lack.names)} may have the wrong artist.` : " No song seems to need it.") : "";
   const missing = (n: number | undefined, what: string) => (n === undefined ? "" : n === 0 ? ` Every song has ${what}.` : ` ${songCount(n)} ${n === 1 ? "has" : "have"} none.`);
   // Songs whose text must stay are under "No genre yet" in the lists too.
   const held = look?.genre_texts_held ?? 0;
@@ -55,7 +56,7 @@ function StartPage() {
   const off = (service: string) => ` ${service} is off in Settings.`;
   return (
     <>
-      <p className="SheetNote">Looks up what your songs lack and shows you what it found. Nothing is changed until you say so.</p>
+      <p className="SheetNote">Looks up what your songs lack, and artists that may be wrong, and shows you what it found. Nothing is changed until you say so.</p>
       {enrich.error && <ErrorRow title={enrich.error.title} detail={enrich.error.detail} />}
       {lib.fixtureOn ? (
         <p className="SheetNote" role="status">
@@ -65,6 +66,13 @@ function StartPage() {
         <LookupsSwitch />
       )}
       <div className="EnrichChoice" role="group" aria-label="What to look up">
+        <TickRow
+          label="Titles and artists"
+          help={`For songs from a video that have its title, and its channel as the artist. From MusicBrainz.${prefs.musicbrainz ? maybeWrong : off("MusicBrainz")}`}
+          checked={choice.names && prefs.musicbrainz}
+          onChange={(v) => enrich.choose("names", v)}
+          disabled={!prefs.musicbrainz}
+        />
         <TickRow
           label="Release year"
           help={`The year a song first came out, from MusicBrainz.${prefs.musicbrainz ? missing(lack?.years, "a year") : off("MusicBrainz")}`}

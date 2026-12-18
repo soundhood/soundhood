@@ -10,6 +10,7 @@ use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 mod genres;
+mod names;
 mod review;
 
 /// A clock that only moves when somebody sleeps. Past `cancel_at` it sets the flag.
@@ -114,6 +115,7 @@ const YEARS: Ask = Ask {
   albums: false,
   lyrics: false,
   genres: false,
+  names: false,
   recheck_years: false,
 };
 const YEARS_ALBUMS: Ask = Ask { albums: true, ..YEARS };
@@ -122,6 +124,7 @@ const LYRICS: Ask = Ask {
   albums: false,
   lyrics: true,
   genres: false,
+  names: false,
   recheck_years: false,
 };
 

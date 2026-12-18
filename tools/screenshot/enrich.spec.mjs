@@ -1,4 +1,4 @@
-// "Enrich songs" and "Enrich new downloads" on the mocked UI: the switches (off says so and offers them), the
+// "Enrich songs" and "Clean up and enrich new downloads" on the mocked UI: the switches (off says so and offers them), the
 // choice with counts and time, genres and the list they show in, the lookup (Stop, offline, closed and gone on, an error), the results in three
 // groups, the writes (what is left alone, the song that plays last and in the same change, Stop), the report
 // and its undo, results after a restart, nothing found; a download with and without the setting; what waits for
@@ -52,20 +52,21 @@ test.describe("both layouts", { tag: ["@desktop", "@phone"] }, () => {
     await expect(sheet(page).getByRole("heading", { name: "Enrich songs" })).toBeVisible();
     await expect(sheet(page)).toContainText("Nothing is changed until you say so.");
     await expect(sheet(page)).toContainText("A year of 1900 or older");
-    for (const name of ["Release year", "Album", "Genre", "Lyrics"]) await expect(tick(page, name)).toBeChecked();
+    for (const name of ["Titles and artists", "Release year", "Album", "Genre", "Lyrics"]) await expect(tick(page, name)).toBeChecked();
     await expect(tick(page, "Also show years that differ from mine")).not.toBeChecked();
     const help = sheet(page).locator(".EnrichChoice .SettingRow-help");
-    await expect(help.nth(0)).toContainText("28 songs have none.");
-    await expect(help.nth(2)).toContainText("18 songs have none.");
-    await expect(help.nth(3)).toHaveText("One genre per song, such as Rock or Jazz, from MusicBrainz. Every song has a genre.");
-    await expect(help.nth(4)).toContainText("48 songs have none.");
+    await expect(help.nth(0)).toContainText("No song seems to need it.");
+    await expect(help.nth(1)).toContainText("28 songs have none.");
+    await expect(help.nth(3)).toContainText("18 songs have none.");
+    await expect(help.nth(4)).toHaveText("One genre per song, such as Rock or Jazz, from MusicBrainz. Every song has a genre.");
+    await expect(help.nth(5)).toContainText("48 songs have none.");
     // 28 songs on 2 albums at 2.2 seconds, 48 at 1.5.
     await expect(sheet(page)).toContainText("About 2 minutes, at the pace the services allow.");
     await tick(page, "Also show years that differ from mine").click();
     await expect(sheet(page)).toContainText("About 3 minutes");
 
     await lookUp(app, page);
-    expect(await state(page, "starts")).toEqual([{ libraryDir: app.data.root, years: true, albums: true, genres: true, lyrics: true, recheck: true }]);
+    expect(await state(page, "starts")).toEqual([{ libraryDir: app.data.root, names: true, years: true, albums: true, genres: true, lyrics: true, recheck: true }]);
     await expect(sheet(page).getByRole("status").first()).toHaveText("Found something for 5 songs. Nothing is changed yet.");
     await expect(sheet(page).locator(".TickGroup h3")).toHaveText(["Sure", "Please check", "Different from yours"]);
     const [a, b, c, d, e] = await titles(page);
@@ -108,10 +109,10 @@ test.describe("both layouts", { tag: ["@desktop", "@phone"] }, () => {
     expect(call.libraryDir).toBe(app.data.root);
     expect(call.playing).toBe(null);
     expect(call.picks).toEqual([
-      { path: p[0], year: true, album: true, genre: false, lyrics: true },
-      { path: p[1], year: true, album: false, genre: false, lyrics: false },
-      { path: p[3], year: true, album: false, genre: false, lyrics: true },
-      { path: p[4], year: true, album: false, genre: false, lyrics: false },
+      { path: p[0], names: false, year: true, album: true, genre: false, lyrics: true },
+      { path: p[1], names: false, year: true, album: false, genre: false, lyrics: false },
+      { path: p[3], names: false, year: true, album: false, genre: false, lyrics: true },
+      { path: p[4], names: false, year: true, album: false, genre: false, lyrics: false },
     ]);
     const yearOf = (rel) => mock(page, (x) => window.__soundhoodMock.tracks.find((t) => t.rel === x).year, rel);
     expect(await yearOf(p[4])).toBe(1979);
@@ -167,9 +168,9 @@ test.describe("both layouts", { tag: ["@desktop", "@phone"] }, () => {
     await sw(page, "Online lookups").click();
     await expect(sw(page, "MusicBrainz")).toHaveAttribute("aria-checked", "true");
     await expect(sw(page, "LRCLIB")).toHaveAttribute("aria-checked", "true");
-    await expect(sw(page, "Enrich new downloads")).toHaveAttribute("aria-checked", "false");
+    await expect(sw(page, "Clean up and enrich new downloads")).toHaveAttribute("aria-checked", "false");
     await sw(page, "LRCLIB").click();
-    await sw(page, "Enrich new downloads").click();
+    await sw(page, "Clean up and enrich new downloads").click();
     expect(await storeOf(page)).toMatchObject({ online_lookups: true, lookups_lrclib: false, enrich_new_downloads: true });
     // A service that is off is off in the sheet too, and not counted in the time.
     await settingRow(page, "Enrich songs").getByRole("button", { name: "Open" }).click();
@@ -178,7 +179,7 @@ test.describe("both layouts", { tag: ["@desktop", "@phone"] }, () => {
     await expect(sheet(page)).toContainText("About 1 minute,");
     await button(page, "Cancel").click();
     await sw(page, "Online lookups").click();
-    await expect(sw(page, "Enrich new downloads")).toHaveCount(0);
+    await expect(sw(page, "Clean up and enrich new downloads")).toHaveCount(0);
     expect(await storeOf(page)).toMatchObject({ online_lookups: false, lookups_lrclib: false, enrich_new_downloads: true });
   });
 
@@ -426,7 +427,7 @@ test.describe("both layouts", { tag: ["@desktop", "@phone"] }, () => {
 
   test("genres: songs whose text must stay are named, never as songs that have a genre", async ({ app, page }) => {
     await open(app, page);
-    const help = () => sheet(page).locator(".EnrichChoice .SettingRow-help").nth(3);
+    const help = () => sheet(page).locator(".EnrichChoice .SettingRow-help").nth(4);
     const look = async (songs, textsHeld) => {
       await mock(page, ([n, held]) => {
         const { enrich } = window.__soundhoodMock;
@@ -468,17 +469,17 @@ test.describe("both layouts", { tag: ["@desktop", "@phone"] }, () => {
       return five.map((t) => t.rel);
     });
     await openEnrich(app, page);
-    await expect(sheet(page).locator(".EnrichChoice .SettingRow-help").nth(3)).toHaveText("One genre per song, such as Rock or Jazz, from MusicBrainz. 300 songs have none.");
+    await expect(sheet(page).locator(".EnrichChoice .SettingRow-help").nth(4)).toHaveText("One genre per song, such as Rock or Jazz, from MusicBrainz. 300 songs have none.");
     await expect(sheet(page)).toContainText("A genre that is only a video's category, such as Music, or a list of its keywords counts as missing too, even when the list names a genre.");
     await expect(sheet(page)).toContainText('A text that is no genre, such as "dj set", is looked up as well, and you choose. A real genre always stays as it is.');
-    for (const name of ["Release year", "Album", "Lyrics"]) await tick(page, name).click();
+    for (const name of ["Titles and artists", "Release year", "Album", "Lyrics"]) await tick(page, name).click();
     // 300 songs and 1 album at 2.2 seconds.
     await expect(sheet(page)).toContainText("About 11 minutes, at the pace the services allow.");
     await tick(page, "Genre").click();
     await expect(sheet(page)).toContainText("Nothing to look up with these ticks.");
     await tick(page, "Genre").click();
     await lookUp(app, page);
-    expect(await state(page, "starts")).toEqual([{ libraryDir: app.data.root, years: false, albums: false, genres: true, lyrics: false, recheck: false }]);
+    expect(await state(page, "starts")).toEqual([{ libraryDir: app.data.root, names: false, years: false, albums: false, genres: true, lyrics: false, recheck: false }]);
     await expect(sheet(page).locator(".TickGroup h3")).toHaveText(["Sure", "Please check"]);
     await expect(group(page, "Sure").locator(".EnrichRow-change")).toHaveText([
       "Genre Rock",
@@ -494,7 +495,7 @@ test.describe("both layouts", { tag: ["@desktop", "@phone"] }, () => {
     await expect(r.getByRole("heading").first()).toHaveText("Enriched 3 songs");
     await expect(r.locator(".BatchRow.is-done")).toContainText(["Added: genre Rock", "Added: genre Rock", "Added: genre Dub"]);
     await expect(r.locator(".BatchReport-reasons")).toContainText("Added 3 genres");
-    expect((await state(page, "applies"))[0].picks).toEqual(rels.slice(0, 3).map((path) => ({ path, year: false, album: false, genre: true, lyrics: false })));
+    expect((await state(page, "applies"))[0].picks).toEqual(rels.slice(0, 3).map((path) => ({ path, names: false, year: false, album: false, genre: true, lyrics: false })));
 
     // The list of genres has them without a restart, and without them again after the undo.
     const songsWith = (name) => mock(page, (n) => window.__soundhoodMock.tracks.filter((t) => t.genres.includes(n)).length, name);
@@ -523,6 +524,65 @@ test.describe("both layouts", { tag: ["@desktop", "@phone"] }, () => {
     const back = await entries();
     expect(back.some((t) => t.startsWith("Dub"))).toBe(false);
     expect(back.some((t) => t.startsWith("Rock") && t.includes(line(rock - 2)))).toBe(true);
+  });
+
+  test("titles and artists: counted, shown first with why, ticked when sure, in the lists at once, and undone", async ({ app, page }) => {
+    await page.addInitScript(() => {
+      const { tracks, enrich } = window.__soundhoodMock;
+      const why = "MusicBrainz has it by that artist, with this length.";
+      const named = (t, title, artist, sure, more = {}) => {
+        Object.assign(t, { title: `${artist} - ${title}`, artist: "Some Uploads" });
+        return { path: t.rel, title: t.title, artist: t.artist, names: { title, artist, sure, why }, year: null, album: null, genre: null, lyrics: null, ...more };
+      };
+      const year = { year: 1998, was: "missing", had: "", sure: true, why: "One recording, on an album from 1998." };
+      enrich.finds = [named(tracks[3], "Reed", "Salt Harbour", true, { year }), named(tracks[4], "Tide", "Nell Ode", false, { year })];
+      enrich.lacking = [
+        { ...enrich.lacking[0], lyrics: false, names: true, songs: 100, place: null },
+        { ...enrich.lacking[0], lyrics: false, names: true, kept_names: true, songs: 20, place: null },
+      ];
+    });
+    await open(app, page);
+    await openEnrich(app, page);
+    await expect(sheet(page).locator(".EnrichChoice .SettingRow-help").first()).toHaveText(
+      "For songs from a video that have its title, and its channel as the artist. From MusicBrainz. 120 songs may have the wrong artist.",
+    );
+    // Up to three searches for each of the 100 that were not looked up, at 2.2 seconds.
+    await expect(sheet(page)).toContainText("About 11 minutes, at the pace the services allow.");
+    await tick(page, "Titles and artists").click();
+    await expect(sheet(page)).toContainText("Nothing to look up with these ticks.");
+    await tick(page, "Titles and artists").click();
+    await lookUp(app, page);
+    const [reed, tide] = await titles(page);
+    const sure = group(page, "Sure").locator(".TickRow");
+    await expect(sure).toHaveCount(2);
+    await expect(sure.first().locator(".SettingRow-label")).toHaveText(reed);
+    await expect(sure.first().locator(".EnrichRow-change")).toHaveText(['Title and artist: "Reed" by Salt Harbour', "Year 1998"]);
+    await expect(sure.first()).toContainText("MusicBrainz has it by that artist, with this length. One recording, on an album from 1998.");
+    const check = group(page, "Please check").getByRole("checkbox", { name: tide });
+    await expect(group(page, "Please check").locator(".EnrichRow-change")).toHaveText(['Title and artist: "Tide" by Nell Ode']);
+    await expect(check).not.toBeChecked();
+
+    // The names of the second song stay unticked; its year is written all the same.
+    await button(page, "Enrich 2 songs").click();
+    const r = report(page);
+    await expect(r.getByRole("heading").first()).toHaveText("Enriched 2 songs");
+    await expect(r.locator(".BatchRow.is-done").first()).toContainText('Corrected to "Reed" by Salt Harbour, added year 1998');
+    await expect(r.locator(".BatchRow.is-done").nth(1)).toContainText("Added: year 1998");
+    await expect(r.locator(".BatchReport-reasons")).toContainText("Corrected 1 artist");
+    await expect(r.locator(".BatchReport-reasons")).toContainText("Added 2 years");
+    const [call] = await state(page, "applies");
+    expect(call.picks.map((p) => [p.names, p.year])).toEqual([[true, true], [false, true]]);
+    const names = () => mock(page, () => [3, 4].map((i) => `${window.__soundhoodMock.tracks[i].title} / ${window.__soundhoodMock.tracks[i].artist}`));
+    expect(await names()).toEqual(["Reed / Salt Harbour", "Nell Ode - Tide / Some Uploads"]);
+    await r.getByRole("button", { name: "Done" }).last().click();
+    await closeSettings(page);
+    await openPlaylist(page, "Late Night");
+    const row = page.locator(".TrackRow").filter({ has: page.locator(".TrackRow-title", { hasText: /^Reed$/ }) }).filter({ visible: true });
+    await expect(row).toContainText("Salt Harbour");
+    await openSettings(app, page);
+    await settingRow(page, "Undo last change").getByRole("button", { name: "Undo" }).click();
+    await expect(report(page).getByRole("heading").first()).toHaveText(/^Undone: Enriched /);
+    expect((await names())[0]).toBe("Salt Harbour - Reed / Some Uploads");
   });
 
   test("the year of a download is shown for a look, never ticked", async ({ app, page }) => {
@@ -610,7 +670,7 @@ test.describe("desktop layout (platform windows)", { tag: "@desktop" }, () => {
     expect(await state(page, "applies")).toHaveLength(1);
     expect(await state(page, "news")).toEqual([{ libraryDir: app.data.root, paths: [path] }]);
     const [call] = await state(page, "applies");
-    expect(call).toEqual({ libraryDir: app.data.root, picks: [{ path: rel, year: true, album: true, genre: false, lyrics: true }], fresh: true, playing: null });
+    expect(call).toEqual({ libraryDir: app.data.root, picks: [{ path: rel, names: false, year: true, album: true, genre: false, lyrics: true }], fresh: true, playing: null });
     await page.clock.runFor(500);
     await t.getByRole("button", { name: "Undo" }).click();
     await expect(toast(page, /^Undone: Enriched/)).toBeVisible();
@@ -628,7 +688,7 @@ test.describe("desktop layout (platform windows)", { tag: "@desktop" }, () => {
     await app.settled();
     expect(await state(page, "news")).toEqual([]);
 
-    await sw(page, "Enrich new downloads").click();
+    await sw(page, "Clean up and enrich new downloads").click();
     await mock(page, () => {
       window.__soundhoodMock.enrich.newFinds = {};
       window.__soundhoodMock.enrich.stopped = { code: "offline", text: "No internet connection." };
@@ -845,8 +905,8 @@ test.describe("desktop layout (platform windows)", { tag: "@desktop" }, () => {
     await expect(toast(page, "year 1998, album A Found Album")).toBeVisible();
     const calls = await state(page, "applies");
     expect(calls.map((c) => c.picks)).toEqual([
-      [{ path: rel, year: true, album: true, genre: false, lyrics: true }],
-      [{ path: rel, year: true, album: true, genre: false, lyrics: false }],
+      [{ path: rel, names: false, year: true, album: true, genre: false, lyrics: true }],
+      [{ path: rel, names: false, year: true, album: true, genre: false, lyrics: false }],
     ]);
     expect(calls.map((c) => c.batch)).toEqual([undefined, "fixture-batch-1"]);
   });
@@ -870,7 +930,7 @@ test.describe("desktop layout (platform windows)", { tag: "@desktop" }, () => {
     await expect(r.locator(".BatchRow.is-skipped")).toHaveCount(0);
     const [first, second] = await state(page, "applies");
     expect(first.playing).toBe(`${app.data.root}/${rel}`);
-    expect(second).toEqual({ libraryDir: app.data.root, picks: [{ path: rel, year: true, album: false, genre: false, lyrics: false }], batch: "fixture-batch-1" });
+    expect(second).toEqual({ libraryDir: app.data.root, picks: [{ path: rel, names: false, year: true, album: false, genre: false, lyrics: false }], batch: "fixture-batch-1" });
     await expect.poll(() => page.evaluate(() => decodeURIComponent(document.querySelector("audio").src))).toContain("Quiet Bloom");
     await r.getByRole("button", { name: "Undo this batch" }).click();
     await expect(report(page).getByRole("heading").first()).toHaveText(/^Undone: Enriched/);
@@ -990,9 +1050,9 @@ test.describe("desktop layout (platform windows)", { tag: "@desktop" }, () => {
     await page.keyboard.press("Tab");
     await expect(sheet(page).getByRole("switch", { name: "Online lookups" })).toBeFocused();
     await page.keyboard.press("Tab");
-    await expect(tick(page, "Release year")).toBeFocused();
+    await expect(tick(page, "Titles and artists")).toBeFocused();
     await page.keyboard.press("Space");
-    await expect(tick(page, "Release year")).not.toBeChecked();
+    await expect(tick(page, "Titles and artists")).not.toBeChecked();
     await page.keyboard.press("Space");
     await button(page, "Start").focus();
     await page.keyboard.press("Enter");
@@ -1124,7 +1184,7 @@ test.describe("phone layout (platform android)", { tag: "@phone" }, () => {
     expect((await state(page, "applies")).length).toBe(0);
     await page.evaluate(() => window.__soundhoodMock.check.finish());
     await expect.poll(async () => (await state(page, "applies")).length).toBe(1);
-    expect((await state(page, "applies"))[0].picks).toEqual([{ path: one, year: true, album: true, genre: false, lyrics: true }]);
+    expect((await state(page, "applies"))[0].picks).toEqual([{ path: one, names: false, year: true, album: true, genre: false, lyrics: true }]);
     const t = toast(page, "year 1998, album A Found Album, lyrics");
     await expect(t).toBeVisible();
     await page.getByRole("dialog", { name: "Check Proton Drive" }).getByRole("button", { name: "Done" }).click();

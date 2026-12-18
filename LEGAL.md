@@ -112,9 +112,10 @@ Only for:
   it sends rclone's built-in default identification;
 - online lookups, behind the **Online lookups** switch (off until the user turns it on; each service has
   a switch of its own under it). Only when the user starts **Enrich songs**, or after a download while
-  **Enrich new downloads** is on (off until the user turns it on):
+  **Clean up and enrich new downloads** is on (off until the user turns it on):
   - **MusicBrainz** (`https://musicbrainz.org`): the title, artist and length of a song, for its release
-    year, album and genre, and the public ids of albums and artists MusicBrainz itself answered with;
+    year, album and genre. When the title of a video names another artist than the song has, also that artist and title,
+    to find out who it is by. And the public ids of albums and artists MusicBrainz itself answered with;
   - **LRCLIB** (`https://lrclib.net`): the title, artist, album and length of a song, for its lyrics.
 
   Both also see the device's internet address and the app's name and version, as every web server does.

@@ -1,7 +1,7 @@
 // "Titles and artists" of a clean-up in words: the groups, what goes of a title, the lines of the report and the log.
 // @ts-expect-error vitest is installed in tools/, not in app/: tools/ runs this file.
 import { describe, expect, it } from "vitest";
-import { sureTitles, titledLine, titledName, titledNote, titleGroups, titleParts, titlesHelp, type TitleProposal } from "./titleWords";
+import { sureTitles, ticksAfter, titledLine, titledName, titledNote, titleGroups, titleParts, titlesHelp, type TitleProposal } from "./titleWords";
 
 const proposal = (path: string, more: Partial<TitleProposal> = {}): TitleProposal => ({
   path,
@@ -36,6 +36,14 @@ describe("the list", () => {
 
   it("says how many, how many are ticked and how many to check", () => {
     expect(titlesHelp(titles, sureTitles(titles))).toBe("3 songs, 2 ticked. 1 to check.");
+  });
+
+  it("keeps the ticks set by hand in a new check, for the same proposals only; new ones come as they would", () => {
+    const before = { titles, ticked: new Set(["b", "c"]) };
+    const now = [...titles, proposal("d"), proposal("e", { certain: false })];
+    expect([...ticksAfter(now, before)]).toEqual(["b", "c", "d"]);
+    expect([...ticksAfter(now, null)]).toEqual(["a", "c", "d"]);
+    expect([...ticksAfter([proposal("b", { certain: false, title: "Moss" })], before)]).toEqual([]);
     expect(titlesHelp([titles[0]], new Set())).toBe("1 song, 0 ticked.");
   });
 });

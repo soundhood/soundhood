@@ -35,7 +35,8 @@ pub use enrich::{
 };
 pub use tagwrite::ApplyOptions;
 pub use titles::{
-  correct_new_titles, new_titles, NewTitles, TitleChange, TitleProposal, TitledSong, DOWNLOAD_SOURCE, TITLES_SOURCE,
+  correct_new_titles, new_titles, unsure_titles, NewTitles, TitleChange, TitleProposal, TitledSong, UnsureTitle,
+  DOWNLOAD_SOURCE, TITLES_SOURCE,
 };
 
 /// One line of the journal. A pre-image line (`committed: false`) is written before a user file is

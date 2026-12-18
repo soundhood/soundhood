@@ -19,6 +19,7 @@ import type { HeldPlayback, Setter, Track } from "../../lib/types";
 import type { CleanProgress } from "../clean/cleanProgress";
 import { lookProgress, lookupProgress, NO_LOOKUP, writeProgress } from "./enrichProgress";
 import {
+  correctedLines,
   countsLine,
   endedText,
   ENRICHING,
@@ -27,6 +28,7 @@ import {
   joinEnrich,
   leftPlaying,
   picksOf,
+  renamed,
   tickedAtFirst,
   type Choice,
   type EndedNote,
@@ -88,7 +90,7 @@ export function useEnrich({
   const [open, setOpen] = useState(false);
   const [step, setStep] = useState<EnrichStep>("start");
   const [look, setLook] = useState<EnrichLook | null>(null);
-  const [choice, setChoice] = useState<Choice>({ years: true, albums: true, genres: true, lyrics: true, recheck: false });
+  const [choice, setChoice] = useState<Choice>({ names: true, years: true, albums: true, genres: true, lyrics: true, recheck: false });
   const [found, setFound] = useState<Found | null>(null);
   const [ticked, setTicked] = useState<ReadonlySet<string>>(new Set());
   const [last, setLast] = useState<ChangeSummary | null>(null);
@@ -231,7 +233,7 @@ export function useEnrich({
   /** On the results of a lookup that ended early: the same again. What is known comes from what was kept. */
   async function goOn() {
     if (stepRef.current !== "found" || !found) return;
-    const same = { years: found.years, albums: found.albums, genres: found.genres, lyrics: found.lyrics, recheck: found.recheck };
+    const same = { names: found.names, years: found.years, albums: found.albums, genres: found.genres, lyrics: found.lyrics, recheck: found.recheck };
     setChoice(same);
     await ask(same);
   }
@@ -353,6 +355,7 @@ export function useEnrich({
   async function apply() {
     const lib = folderRef.current;
     if (!lib || stepRef.current !== "found" || picks.length === 0 || blocked) return;
+    const before = new Map(found?.songs.map((s) => [s.path, s]));
     if (!edits.startWriting()) return; // a toast has said what is in the way
     busyRef.current = ENRICHING;
     stopRef.current = false;
@@ -382,7 +385,7 @@ export function useEnrich({
     }
     busyRef.current = "";
     edits.endWriting();
-    await takeWritten(lib, folderRef, setAllTracks);
+    await takeWritten(lib, folderRef, setAllTracks, renamed(whole?.enriched ?? []));
     await refreshLastChange(lib);
     if (!whole) {
       setError({ title: "Nothing was written", detail: failure });
@@ -391,7 +394,7 @@ export function useEnrich({
     }
     const out = enrichOutcome(whole);
     if (failure) out.reasons.push(`1 failed: ${failure}`);
-    appendLog([`[enrich] ${out.title}`, ...out.reasons.map((r) => `[enrich] ${r}`)]);
+    appendLog([`[enrich] ${out.title}`, ...correctedLines(whole.enriched, before), ...out.reasons.map((r) => `[enrich] ${r}`)]);
     const rest = whole.found?.songs.length ? whole.found : null;
     takeFound(rest);
     if (rest) out.reasons.push("What you did not tick is still there: open Enrich songs again.");

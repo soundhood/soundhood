@@ -36,7 +36,8 @@ const FIXTURE_ROOT =
  * - `downloadError`: a reason the next ytdlp_download_audio call is refused with, a plain string as
  *   the host's start errors arrive; `phoneDownloadError`: what the phone's downloads fail with while it is set;
  * - `newTitles`: { rel: { title, artist? } } a download of that file corrects (download_titles); `newTitlesError`: the
- *   reason it is refused with; `titleCalls`: every call; `heldTitles`: how often it still finds its files in use;
+ *   reason it is refused with; `unsureTitles`: { rel: { title, artist, reason? } } what a download's song may be, not
+ *   certain (its `unsure`), while the song is as it came; `titleCalls`: every call; `heldTitles`: how often it still finds its files in use;
  * - `vpn`: what vpn_state answers, `vpnLooks` how often it was asked; `downloaderPath`: the downloader's full path;
  * - `updates`: how often the phone's Update ran; with `holdUpdate` it runs until the test calls finishUpdate();
  * - `history`: the journal behind last_change / undo_last / undo_batch (core/CONTRACT.md "Host IPC"),
@@ -79,6 +80,7 @@ const mock = {
   phoneDownload: { exitCode: 0, files: [], log: "" },
   downloadError: "",
   newTitles: {},
+  unsureTitles: {},
   newTitlesError: "",
   titleCalls: [],
   heldTitles: 0,
@@ -190,6 +192,15 @@ function writeTags({ path, title: rawTitle, artist: rawArtist }) {
   return { ...shown, path };
 }
 
+/** The songs of a download whose artist may be wrong, as they are now; said of a file in use too, since it can be read. */
+const unsureOf = (paths) =>
+  paths.map(relOf).flatMap((rel) => {
+    const t = tracks.find((x) => x.rel === rel);
+    const is = mock.unsureTitles[rel];
+    if (!t || !is || is.artist === t.artist) return [];
+    return [{ path: rel, old_title: t.title, old_artist: t.artist, reason: "The title names another artist than the one the song has.", ...is }];
+  });
+
 /** The titles of a download's own songs, as one change; most need none. */
 function downloadTitles({ paths }) {
   mock.titleCalls.push(paths);
@@ -200,7 +211,7 @@ function downloadTitles({ paths }) {
   });
   if (songs.length && mock.heldTitles > 0) {
     mock.heldTitles--;
-    return { batch: "fixture-titles-none", applied: [], skipped: songs.map(({ rel }) => ({ path: rel, reason: "file in use" })), failed: [], aborted: false, titles: [] };
+    return { batch: "fixture-titles-none", applied: [], skipped: songs.map(({ rel }) => ({ path: rel, reason: "file in use" })), failed: [], aborted: false, titles: [], unsure: unsureOf(paths) };
   }
   const rows = songs.map(({ rel, is }) => ({ label: `Corrected the title of ${is.title}`, path_before: rel, path_after: rel }));
   if (songs.length) {
@@ -218,6 +229,7 @@ function downloadTitles({ paths }) {
     failed: [],
     aborted: false,
     titles: songs.map(({ rel, was, is }) => ({ path: rel, old_title: was.title, old_artist: was.artist, title: is.title, artist: is.artist })),
+    unsure: unsureOf(paths),
   };
 }
 

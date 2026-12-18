@@ -38,8 +38,8 @@ export type PhoneDownloadResult = { exitCode: number; files: string[]; log: stri
 /** The "Where should this go?" choices for a link that just arrived. */
 export type QueueDraft = { url: string; target: string; playlists: string[] };
 
-/** The tag editor's fields for one track. */
-export type TagDraft = { track: Track; title: string; artist: string };
+/** The tag editor's fields for one track. `suggested`: the app filled in what they may be, in place of what the song has. */
+export type TagDraft = { track: Track; title: string; artist: string; suggested?: boolean };
 
 /** The phone's Proton Drive session as the plugin reports it. */
 export type ProtonStatus = { bundled: boolean; connected: boolean; username: string };

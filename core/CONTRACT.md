@@ -75,8 +75,12 @@ search knows a broad genre by (`app/src/lib/genre-words.json`) are held to the t
 pub struct Known;                                         // who the library's songs are by
 impl Known { pub fn of<'a>(artists: impl IntoIterator<Item = &'a str>) -> Known } // every song's artist tag, the asked-about one's too
 pub struct SongText<'a> { pub title, pub artist, pub album, pub file_name: &'a str, pub from_link: bool }
-pub struct TitleFix { pub title: String, pub artist: String, pub certain: bool, pub reason: String /*plain words*/ }
+pub struct TitleFix { pub title: String, pub artist: String, pub certain: bool, pub reason: String /*plain words*/,
+                      pub other_way: Option<Names> /*never serialized*/ }
 pub fn suggest(song: &SongText, known: &Known) -> Option<TitleFix>; // None: right as it is, or nothing can be said
+pub struct Names { pub title: String, pub artist: String }
+pub struct Offer { pub names: Names, pub other_way: Option<Names> /*the two sides of the dash changed*/, pub reason: String }
+pub fn offer(song: &SongText, known: &Known) -> Option<Offer>;      // another artist that is not certain
 ```
 
 What a song's title and artist should be when its tags came from a video. Pure: no network, disk or index. Titles are read
@@ -104,6 +108,10 @@ with `src/text.rs` (inside the core, shared with `enrich`): one title reader, no
 Nothing is said about classical works ("Composer - Work"), three parts and more (unless all but two are versions),
 both sides the artist, and for a song that is not from a link anything that is not certain. A song that is right gives
 `None` again, so running it twice changes nothing more.
+
+**The offer** is for who can ask somebody (`enrich`): what `suggest` says when it is not certain and the artist is another
+one than the tag's. Words about the video that are certain to go are gone in it. `other_way` is there when neither side of
+the dash is the song's own artist: which one sings is then only the more likely one.
 
 ## fs: `src/fs/` (zone: core-foundation)
 
@@ -397,7 +405,9 @@ pub struct TitleProposal { pub path, pub old_title, pub old_artist, pub title, p
 impl TitleProposal { pub fn change(&self) -> Option<TitleChange> }
 pub struct TitleChange { pub rel: RelPath, pub old_title, pub old_artist, pub title, pub artist }
 pub struct TitledSong { pub path, pub old_title, pub old_artist, pub title, pub artist }  // what was changed
-pub struct NewTitles { /*flattened*/ pub report: BatchReport, pub titles: Vec<TitledSong> }
+pub struct NewTitles { /*flattened*/ pub report: BatchReport, pub titles: Vec<TitledSong>, pub unsure: Vec<UnsureTitle> }
+pub struct UnsureTitle { pub path, pub old_title, pub old_artist, pub title, pub artist, pub reason } // nothing written
+pub fn unsure_titles(lib, files: &[RelPath], others: &[String] /*artists of the other songs*/) -> Result<Vec<UnsureTitle>>;
 pub fn new_titles(lib, files: &[RelPath], others: &[String]) -> Result<Vec<TitleChange>>; // a download's own songs; reads only
 pub fn correct_new_titles(lib, &[TitleChange]) -> NewTitles;    // writes them, as one batch
 ```
@@ -410,7 +420,9 @@ pub fn correct_new_titles(lib, &[TitleChange]) -> NewTitles;    // writes them, 
   date (yt-dlp writes both into every song it wrote, also over the tags of one that was there, whose file time it keeps), and the
   files need not settle first. The index takes note of the new files before they are rewritten, so their date added is the
   download's. Other songs' artists come from the index; the download's own files count among the known artists too, so an uploader of several is
-  no unknown. Nothing certain, an unreadable or a missing file is no row and no error.
+  no unknown. Nothing certain, an unreadable or a missing file is no row and no error. `unsure` are the songs that may be
+  another artist's (`titles::offer`), read after the writes, so with the title they have then; nothing is written for them.
+  Not what the user typed, title or artist, and not a song whose title or artist was put back by an undo on this device.
 - **The way back** is the file's bytes (`ingest/back.rs`, `Recipe::between`): worked out between the checked copy and the
   original, rehearsed, kept in `removed`; a file it cannot be kept for is skipped. Undo of such an entry is byte exact and
   falls back to the tags when the stored bytes are gone. Undo counts by path and kind, so a song with two entries goes back
@@ -433,9 +445,12 @@ pub fn upload_date(text: &str) -> Option<i32>;                  // the year of a
 pub struct SongLook { pub rel, pub title, pub artist, pub album, pub year /*the tag's text*/, pub duration_ms, pub has_lyrics,
                       pub year_held, pub album_held /*there, but not whole in what the app reads: left alone*/,
                       pub genre /*all values, "; " between them*/, pub genre_tag: GenreTag, pub genre_held,
-                      pub uploaded /*a date of eight digits, and a comment that is nothing but a link: a download's*/ }
-pub fn look_at_songs(lib, only: Option<&[RelPath]>, progress, stop) -> Result<SongsLook>;   // reads only
-pub struct SongChange { pub seen: SongLook, pub year: Option<YearWrite { year, replace }>, pub album: Option<String>,
+                      pub uploaded /*a date of eight digits, and a comment that is nothing but a link: a download's*/,
+                      pub from_link /*one of the two, or a clean-up took the link out*/,
+                      pub offer: Option<titles::Offer> /*another title and artist it may have: to be asked, never written as it is*/ }
+pub fn look_at_songs(lib, only: Option<&[RelPath]>, others: &dyn Fn() -> Result<Vec<String>>, progress, stop) -> Result<SongsLook>;
+                                                                // reads only; `others`: artists of the songs that are not in `only`
+pub struct SongChange { pub seen: SongLook, pub names: Option<titles::Names>, pub year: Option<YearWrite { year, replace }>, pub album: Option<String>,
                         pub genre: Option<GenreWrite { genre /*one of BROAD_GENRES, else not written*/, replace }>,
                         pub lyrics: Option<NewLyrics /*Timed(lrc) | Plain(text)*/> }
 pub struct EnrichOptions { pub protected: Vec<RelPath>, pub batch: Option<String> }
@@ -444,6 +459,13 @@ pub fn last_enrich(lib) -> Result<Option<ChangeSummary>>;       // newest of thi
 pub fn enrichments_taken_back(lib) -> Result<TakenBack>;        // .has(&rel): undone on this device, from the journal
 ```
 
+- **The offer** of a look: what the user typed is theirs, title or artist. In a look at a download's own files (`only`) a
+  song whose title or artist was put back by an undo on this device has none; in a look at the whole library it has, since
+  the user asked. `others` is called only when one of the songs came from a link.
+- **Names** are the title and the artist, both, in the same tag edit and the same entry as the year, the album and the
+  genre. Written only while the song has the title and the artist `seen` says, like everything else. The lyrics of the same
+  change follow the new ones. Such an edit counts as the app's, not as typed by the user, and keeps the file's bytes as its way back
+  (`removed`, like a corrected title), so its Undo is byte exact; when they cannot be kept the song is skipped.
 - **Year.** 1900 or older, or a year that has not come yet (`NotReal`; a clock more than a little behind does not
   count), is a missing year. A real year, or a text that names none (`Unclear`), is replaced only with `replace`: the
   user chose it. An album goes only into an empty field.
@@ -620,19 +642,22 @@ impl Cache {
   pub fn in_memory() -> Result<Cache>;
   /// What an earlier lookup of exactly these facts kept: no request, no permission. Else `NotAsked`.
   pub fn known(&self, song: &SongFacts, ask: &Ask) -> Proposal;
-  /// What is kept about `was` is kept about `now` too (the same song with its album written).
+  /// What is kept about `was` is kept about `now` too (the same song with its album, or its
+  /// title and artist, written). Not after names that were not sure: the rest was judged without them, so it is asked anew.
   pub fn carry_over(&self, was: &SongFacts, now: &SongFacts);
   /// Forgets LRCLIB's answer about this song's lyrics, found or not: a lookup the user asks for by hand asks again.
   pub fn forget_lyrics(&self, song: &SongFacts);
   /// What a lookup of this song would not have to ask for again.
   pub fn kept(&self, song: &SongFacts) -> Kept;
 }
-pub struct Kept { pub search: bool, pub year: bool, pub genre: bool, pub lyrics: bool,
+pub struct Kept { pub search: bool, pub year: bool, pub genre: bool, pub lyrics: bool, pub names: bool /*or nothing to ask*/, pub names_right: bool /*right as they are*/,
   pub album: String /*songs with the same text share the one question for their album*/ }
 pub struct SongFacts { pub id: String, pub title: String, pub artist: String, pub album: String,
   pub duration_ms: u64, pub year: Option<i32>, pub keep_year: bool, pub keep_album: bool /*never asked about*/,
-  pub has_genre: bool /*it has one, or one that is left alone*/, pub has_lyrics: bool, pub file_name: String }
-pub struct Ask { pub years: bool, pub albums: bool, pub lyrics: bool, pub genres: bool,
+  pub has_genre: bool /*it has one, or one that is left alone*/, pub has_lyrics: bool, pub file_name: String,
+  pub from_link: bool, pub offer: Option<Offer> /*titles::Offer*/ }
+impl SongFacts { pub fn named(&self, names: &Names) -> SongFacts } // the same song with this title and artist, nothing offered
+pub struct Ask { pub years: bool, pub albums: bool, pub lyrics: bool, pub genres: bool, pub names: bool,
   pub recheck_years: bool } // Ask::missing(): all but the last
 pub struct Enricher;
 impl Enricher {
@@ -644,7 +669,7 @@ impl Enricher {
   /// One song, e.g. just downloaded. Ok(None): it has everything asked for, or its service is switched off.
   pub fn one(&self, song: &SongFacts, ask: &Ask, cancel: &AtomicBool) -> Result<Option<Proposal>, Stop>;
 }
-pub struct Proposal { pub id: String, pub year: Part<YearFound>, pub album: Part<String>,
+pub struct Proposal { pub id: String, pub names: Part<Names>, pub year: Part<YearFound>, pub album: Part<String>,
   pub lyrics: Part<Lyrics>, pub genre: Part<String> /*one of BROAD_GENRES*/, pub musicbrainz: Option<MbIds> }
 pub enum Part<T> { NotAsked, AlreadyRight, Found { value: T, source: Service, confidence: Confidence, why: String },
   Nothing { reason: Reason } }           // JSON: tagged by "state"
@@ -682,6 +707,20 @@ for off in state.lookups.lock().unwrap().iter() { off.apply(&state.switches()); 
   one, a place or year in the title or file name must agree. With neither, `Ambiguous`. A bare "Live" is never `High`.
 - **Artists that are nobody**: "Traditional", "[unknown]", "Various Artists" and the like are `NoArtist`; an artist
   MusicBrainz lists as a composer is `Ambiguous`.
+- **Names** (title and artist; only for a song with an `offer`, only from MusicBrainz). The song is asked for as it is; when
+  it is known like that, it is `AlreadyRight`. Else the offer is, and when nobody knows that, `other_way`. A recording
+  confirms it by the same rules as any other match (title, version, guests, length within `LENGTH_TOLERANCE_MS`), all
+  by one and the same artist, who is no composer. Then the **cover guard**: does the artist the tag names have a recording of that title, of
+  about that length or live? Then the song can be theirs, and it is `AlreadyRight`. When they are only on somebody's recording
+  of it, as a guest or a second name the offer does not have, it is `Medium`. Then the same is asked for the singer behind a channel's
+  name (`titles::singer_behind`: "Juna Vale" of "Juna Vale Music", "JunaValeVEVO", "Juna Vale Covers"): when they have a recording of
+  that title it is `Medium` too, since the channel may be theirs. The guard is left out only when the offer's
+  artist is the tag's own, spelled out ("BandVEVO"), and when there is no artist tag. `High` is a plain title with the guard
+  passed; a live recording, a remix, and a guest or a comment only the answer has are `Medium`. A title or
+  a file name that says cover, karaoke, instrumental, slowed and the like is not asked about at all. Title and artist are
+  given as the offer writes them, never as MusicBrainz does.
+- **After the names**: when they are `High`, the year, album, genre and lyrics are looked up and judged for the song with
+  that title and artist (`SongFacts::named`). In every other case they are what they are without `names`.
 - **Year**: the earliest dated official album, single, EP or soundtrack among the matching recordings, or among those
   on the song's own album when that is among the answers. Compilations, live, remix and DJ mix releases never give
   it. No year when only compilations are known; when a compilation, or a recording of the song up to 30 s longer
@@ -689,7 +728,9 @@ for off in state.lookups.lock().unwrap().iter() { off.apply(&state.switches()); 
   years older has the song, or the album's recording is a remaster; when no album is known and recordings on
   unrelated albums are more than 7 years apart; when two artists share the name; when a title many songs have
   ("Intro") comes without its album; when several live recordings or remixes fit with different years; when an
-  album behind the year first came out earlier (up to three albums are asked about).
+  album behind the year first came out earlier (up to three albums are asked about). A song `from_link` may be up to
+  `LENGTH_TOLERANCE_MS` off and still `High`, when its title is plain and all recordings that fit share an album, single or soundtrack: a
+  video often has a little silence more. Any other song more than 2 s off is `Medium` at most.
 - **Album**: the earliest album or EP with the song, at most two years after the song, when it is the only one.
 - **Genre** (`src/enrich/genre.rs`): one of the 25 broad genres, from votes MusicBrainz' users gave. *Song votes*: the
   tags of every recording that is the song, as for the year (the year's own doubts, such as two dates, do not matter),
@@ -731,10 +772,13 @@ for off in state.lookups.lock().unwrap().iter() { off.apply(&state.switches()); 
 - **Requests for a song**: one search (one page as a rule) for year, album and genre together, kept as it is
   (`search`: the year before its albums are asked about, and the votes), one `release-group/<id>?inc=genres+artist-credits`
   per album, which brings the votes of its artists too, and one `artist/<id>?inc=genres` per artist only when no album by
-  that artist was asked about. Nothing more for a remix.
+  that artist was asked about. Nothing more for a remix. For the names up to four searches more: the offer, the other way
+  round, and with that title the tag's own artist and the singer behind the channel's name. A question two parts share is asked once, also when nothing is kept.
 - **Cache**: answers 180 days, "not found", "no words" and an empty list of votes 30 days, trouble never. A second run
   asks only for what is new. Votes are kept, never the genre, so a change of the table or of the genre rules needs no
-  request. Raise `RULES` in `cache.rs` when the matching rules change, and `VOTE_RULES` for what came with the genres
+  request. The answer about the names is kept like any other, also "right as it is"; a temporary failure at any of its
+  questions keeps nothing. A song `from_link` has its own entries for all but the lyrics, so a year judged by the stricter
+  rule is asked for once more. Raise `RULES` in `cache.rs` when the matching rules change, and `VOTE_RULES` for what came with the genres
   (`search`, `album`, `artist`): years and lyrics of an earlier version stay, and their songs are searched again only
   when a genre is wanted.
 
@@ -845,12 +889,13 @@ New:
     that was written is never an error.
 - `lyrics {path, libraryDir}` → `{kind: "timed"|"plain", generated, lines: [{time: number|null, text}]} | null`: the
   track's lyrics (`lyrics::find`), null when it has none; an error for a path that is no song of that library.
-- `download_titles {args:{libraryDir, paths}}` → a `BatchReport` plus `titles: [{path, old_title, old_artist, title, artist}]`:
-  the songs a download has just brought (`paths` absolute, others are ignored) get the titles and artists that are certain
+- `download_titles {args:{libraryDir, paths}}` → a `BatchReport` plus `titles: [{path, old_title, old_artist, title, artist}]`
+  and `unsure: [{path, old_title, old_artist, title, artist, reason}]` (paths in the library, with "/"): the songs a download has just brought (`paths` absolute, others are ignored) get the titles and artists that are certain
   (`Core::correct_new_titles`). On both platforms, called by the page when a download ended, also with an error, before it
   lists, files or looks up its songs; `[]` when nothing was to do. Emits `core:batch` like every mutating command. Label "Corrected the
   title of <new title>"; its Undo is the history's (`undo_last`, `undo_batch`). The page asks again a few times for files
-  that were skipped with "file in use".
+  that were skipped with "file in use". `unsure`: songs that may be another artist's, which nobody has confirmed. Nothing
+  is written for them; the page says so, or leaves it to `enrich_new`. `[]` when there are none, also when they could not be read.
 - `clean_scan {libraryDir}` → `CleanScan {total, kinds:[{kind, files, bytes, examples:[{path, name, text}]}],
   combinations:[{kinds, files}], left:[{name, files, path}], kept:[{name, files, path}],
   titles:[{path /*in the library*/, old_title, old_artist, title, artist, certain, reason, kinds}], stopped}`; writes nothing.
@@ -878,23 +923,29 @@ New:
   else) are in the app data folder; no lyrics text is anywhere but in the cache, and none reaches the page.
   - `enrich_state {libraryDir}` → `{switches: {on, musicbrainz, lrclib, new_downloads}, testLibrary, running:
     LookupProgress | null, found: Found | null, last: ChangeSummary | null}`.
-  - `enrich_look {libraryDir}` → `{total, lacking: [{year, album, genre, lyrics, kept_year, kept_genre, kept_lyrics,
-    kept_search, place: number | null, songs}] (`Cache::kept`; `place`: songs that share an album's question),
+  - `enrich_look {libraryDir}` → `{total, lacking: [{year, album, genre, lyrics, names, kept_year, kept_genre, kept_lyrics,
+    kept_search, kept_names, place: number | null, songs}] (`Cache::kept`; `place`: songs that share an album's question;
+    `names`: the title looks like another artist's song and no kept answer says the present one is right, `kept_names`: that, and the answer is kept),
     genre_texts_held /*songs without a genre whose text could not be put back exactly: not asked about*/, left: [{name, files, path}], found,
     stopped}`: reads the songs; results that wait from before a restart are read from the cache (`found`, `restored`).
-    Events `enrich:look {done, total}`. `enrich_look_stop {}` ends it.
-  - `enrich_start {args: {libraryDir, years, albums, genres, lyrics, recheck}}` → void: a lookup on a thread of its own, one at a
-    time ("a lookup is running already"). Events `enrich:progress {asking, done, total, years, albums, genres, lyrics}` (at most one
-    per 100 ms) and, once it is over and its results are there, `enrich:ended {dir, years, albums, genres, lyrics, stopped: {code,
+    Events `enrich:look {done, total}`. `enrich_look_stop {}` ends it. For an estimate: a song with `names` and not
+    `kept_names` takes up to four searches at MusicBrainz more than the one without `kept_search`, so five at most, mostly
+    three. When its names are kept and sure, its other `kept_*` are about the song they name.
+  - `enrich_start {args: {libraryDir, years, albums, genres, lyrics, names, recheck}}` → void: a lookup on a thread of its own, one at a
+    time ("a lookup is running already"). Events `enrich:progress {asking, done, total, years, albums, genres, lyrics, names}` (at most one
+    per 100 ms) and, once it is over and its results are there, `enrich:ended {dir, years, albums, genres, lyrics, names, stopped: {code,
     text} | null, error}`. `enrich_stop {}` ends it, and only it. One of another library is ended and waited for first.
-  - `Found`: `{songs: [{path /*in the library*/, title, artist, year: {year, was: "missing"|"not_real"|"unclear"|"upload"|"differs",
+  - `Found`: `{songs: [{path /*in the library*/, title, artist /*what it has now*/, names: {title, artist, sure, why} | null
+    /*what it should have; one of the two can be the same*/, year: {year, was: "missing"|"not_real"|"unclear"|"upload"|"differs",
     had, sure, why} | null, album: {album, sure, why} | null, genre: {genre, was: "missing"|"placeholder"|"keywords"|"unclear", had, sure, why} | null,
     lyrics: {timed, sure, why} | null}], stopped, notes, total,
-    complete, not_reached, left, restored, years, albums, genres, lyrics, recheck}`. One per library; it stays until applied or
+    complete, not_reached, left, restored, years, albums, genres, lyrics, names, recheck}`. One per library; it stays until applied or
     `enrich_dismiss {libraryDir}`. A genre in place of an `unclear` text, or of keywords that name a real genre of another
-    broad one (`why` names it), is never `sure`.
-  - `enrich_apply {args: {libraryDir, picks: [{path, year, album, genre, lyrics}], fresh?, one?, playing?, batch?}}` → a `BatchReport`
-    plus `enriched: [{path, year, album, genre, lyrics}], total, stopped, found` (what is left). The page names songs and parts;
+    broad one (`why` names it), is never `sure`. With `names.sure` the other parts are about the song of that title and
+    artist, and stay when the names alone are written.
+  - `enrich_apply {args: {libraryDir, picks: [{path, year, album, genre, lyrics, names}], fresh?, one?, playing?, batch?}}` → a `BatchReport`
+    plus `enriched: [{path, names: {title, artist} | null, year, album, genre, lyrics}], total, stopped, found` (what is left).
+    A part a pick does not name is not written, `names` included; the rest can be written without them. The page names songs and parts;
     the values are the host's. Emits `core:batch` like every mutating command, and `enrich:writing {done, total}`.
     `playing` and `batch` as for `clean_run`; the song's lyrics do not wait. `fresh`: from `enrich_new`; songs whose
     enrichment was undone meanwhile are left out. `one`: from `enrich_lyrics`, written also for a song whose
@@ -909,10 +960,12 @@ New:
     or LRCLIB off ("LRCLIB is off in Settings."). It forgets LRCLIB's cached answer for the song first
     (`Cache::forget_lyrics`), and keeps what fits, `High` or not (never "no words"), for `enrich_apply` with `one`;
     nothing is written.
-  - `enrich_new {args: {libraryDir, paths}}` → `{songs, stopped}`: the files a download brought, looked up when both
+  - `enrich_new {args: {libraryDir, paths}}` → `{songs, names_right, stopped}`: the files a download brought, looked up when both
     switches are on, without those whose enrichment was undone on this device. Only `High` answers for missing parts are
-    kept and returned, and for a date of eight digits (`upload`), nothing is written. Off, offline or the test library:
-    `{songs: [], ...}` and nothing else. The page then calls `enrich_apply` with `fresh` while no download runs.
+    kept and returned, for a date of eight digits (`upload`) and for a title and artist that were not certain (`names`);
+    nothing is written. `names_right`: paths, as in `unsure`, of the files whose present title and artist are right after
+    all, so there is nothing left to check. A file of `unsure` that is neither in there nor has `names` was not
+    confirmed. Off, offline or the test library: `{songs: [], names_right: [], ...}` and nothing else. The page then calls `enrich_apply` with `fresh` while no download runs.
 - `rebuild_index {libraryDir}` → `{total, read, removed, millis}`
 - `dev_fixture_root {enable}` → `{root}` (enable: generate under `<app data>/fixture-library-<fixtures::VERSION>` if absent, remove
   an older version's, and return its path; disable: `""`)

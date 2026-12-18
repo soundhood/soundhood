@@ -36,6 +36,17 @@ export function titleGroups(titles: readonly TitleProposal[]): TitleGroup[] {
 /** What is ticked to begin with. */
 export const sureTitles = (titles: readonly TitleProposal[]): Set<string> => new Set(titles.filter((t) => t.certain).map((t) => t.path));
 
+/** Ticks as the user left them in a list of proposals. */
+export type TitleTicks = { titles: readonly TitleProposal[]; ticked: ReadonlySet<string> };
+
+/** What is ticked after a new check: a proposal that was in the list `before` as the user left it, a new one as to begin with. */
+export function ticksAfter(titles: readonly TitleProposal[], before: TitleTicks | null): Set<string> {
+  const sure = sureTitles(titles);
+  const old = new Map(before?.titles.map((t) => [t.path, t]));
+  const same = (t: TitleProposal) => old.get(t.path)?.title === t.title && old.get(t.path)?.artist === t.artist;
+  return new Set(titles.filter((t) => (same(t) ? before?.ticked.has(t.path) : sure.has(t.path))).map((t) => t.path));
+}
+
 /** The line under "Titles and artists": "12 songs, 10 ticked. 2 to check." */
 export function titlesHelp(titles: readonly TitleProposal[], ticked: ReadonlySet<string>): string {
   const n = titles.filter((t) => ticked.has(t.path)).length;

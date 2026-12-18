@@ -5,6 +5,8 @@ import { describe, expect, it } from "vitest";
 import { changeOf } from "../../coreIpc";
 import {
   asking,
+  cleanNewHelp,
+  correctedLines,
   countsLine,
   endedText,
   enrichOutcome,
@@ -18,6 +20,7 @@ import {
   newSongsText,
   notReached,
   picksOf,
+  renamed,
   resultNotes,
   songName,
   tickedAtFirst,
@@ -30,10 +33,12 @@ import {
 } from "./enrichWords";
 
 const lacks = (songs: number, more: Partial<Lacking>): Lacking => ({
+  names: false,
   year: false,
   album: false,
   genre: false,
   lyrics: false,
+  kept_names: false,
   kept_year: false,
   kept_genre: false,
   kept_lyrics: false,
@@ -50,10 +55,10 @@ const lacking = [
   lacks(5, { genre: true, place: 2 }),
 ];
 const on = { on: true, musicbrainz: true, lrclib: true, new_downloads: false };
-const all = { years: true, albums: true, genres: true, lyrics: true, recheck: false };
-const nothing = { years: false, albums: false, genres: false, lyrics: false, recheck: false };
+const all = { names: true, years: true, albums: true, genres: true, lyrics: true, recheck: false };
+const nothing = { names: false, years: false, albums: false, genres: false, lyrics: false, recheck: false };
 
-const song = (path: string, parts: Partial<FoundSong>): FoundSong => ({ path, title: "Song", artist: "Band", year: null, album: null, genre: null, lyrics: null, ...parts });
+const song = (path: string, parts: Partial<FoundSong>): FoundSong => ({ path, title: "Song", artist: "Band", names: null, year: null, album: null, genre: null, lyrics: null, ...parts });
 const found = (songs: FoundSong[], more: Partial<Found> = {}): Found => ({
   songs,
   stopped: null,
@@ -63,6 +68,7 @@ const found = (songs: FoundSong[], more: Partial<Found> = {}): Found => ({
   not_reached: 0,
   left: [],
   restored: false,
+  names: true,
   years: true,
   albums: true,
   genres: true,
@@ -92,7 +98,7 @@ describe("the year of a download", () => {
     const groups = groupsOf(found([song("a/One.m4a", { year: year(1998, "upload", "20190301", true) })]));
     expect(groups.map((g) => [g.id, g.rows[0].changes])).toEqual([["check", ["Year 1998 in place of 2019, the year it was put online"]]]);
     expect(tickedAtFirst(groups).size).toBe(0);
-    expect(picksOf(groups, new Set(["check:a/One.m4a"]))).toEqual([{ path: "a/One.m4a", year: true, album: false, genre: false, lyrics: false }]);
+    expect(picksOf(groups, new Set(["check:a/One.m4a"]))).toEqual([{ path: "a/One.m4a", names: false, year: true, album: false, genre: false, lyrics: false }]);
   });
 });
 
@@ -141,10 +147,10 @@ describe("a list of keywords", () => {
 
 describe("a run that was stopped", () => {
   it("names the songs it did not get to", () => {
-    const picks = ["a.mp3", "b.mp3", "c.mp3", "d.mp3"].map((path) => ({ path, year: true, album: false, genre: false, lyrics: false }));
+    const picks = ["a.mp3", "b.mp3", "c.mp3", "d.mp3"].map((path) => ({ path, names: false, year: true, album: false, genre: false, lyrics: false }));
     const r = report({
       stopped: true,
-      enriched: [{ path: "a.mp3", year: 1998, album: null, genre: null, lyrics: null }],
+      enriched: [{ path: "a.mp3", names: null, year: 1998, album: null, genre: null, lyrics: null }],
       skipped: [{ path: "b.mp3", reason: "read-only file" }],
       failed: [{ path: "c.mp3", error: "gone" }],
     });
@@ -154,7 +160,7 @@ describe("a run that was stopped", () => {
 
 describe("what a lookup asks", () => {
   it("counts the songs that lack something, and the questions: one for each song, one more for each album", () => {
-    expect(lackCounts(lacking)).toEqual({ years: 100, albums: 130, genres: 105, lyrics: 130 });
+    expect(lackCounts(lacking)).toEqual({ names: 0, years: 100, albums: 130, genres: 105, lyrics: 130 });
     expect(asking(lacking, all, on)).toEqual({ songs: 135, musicbrainz: 135 + 3, lrclib: 130 });
     expect(asking(lacking, { ...all, genres: false }, on)).toEqual({ songs: 130, musicbrainz: 130 + 2, lrclib: 130 });
     expect(asking(lacking, { ...nothing, genres: true }, on)).toEqual({ songs: 105, musicbrainz: 105 + 3, lrclib: 0 });
@@ -174,6 +180,18 @@ describe("what a lookup asks", () => {
     expect(asking([{ ...years[0], kept_search: true }], all, on)).toEqual({ songs: 10, musicbrainz: 1, lrclib: 0 });
     const known = { ...years[0], kept_search: true, kept_genre: true, place: null };
     expect(asking([known], all, on)).toEqual({ songs: 10, musicbrainz: 0, lrclib: 0 });
+  });
+
+  it("a song whose artist may be wrong takes three searches mostly, which find its year too; kept, none", () => {
+    const wrong = [lacks(4, { names: true, year: true, kept_year: true, place: null }), lacks(2, { names: true, year: true, lyrics: true, place: 1 }), lacks(3, { year: true, place: 1 })];
+    expect(lackCounts(wrong)).toMatchObject({ names: 6, years: 9 });
+    expect(asking(wrong, all, on)).toEqual({ songs: 9, musicbrainz: 3 * 6 + 3 + 1, lrclib: 2 });
+    expect(asking(wrong, { ...nothing, names: true }, on)).toEqual({ songs: 6, musicbrainz: 18, lrclib: 0 });
+    expect(asking(wrong, { ...all, names: false }, on)).toEqual({ songs: 9, musicbrainz: 5 + 1, lrclib: 2 });
+    expect(asking(wrong, { ...nothing, names: true }, { ...on, musicbrainz: false }).songs).toBe(0);
+    const kept = wrong.map((l) => ({ ...l, kept_names: true }));
+    expect(asking(kept, { ...nothing, names: true }, on)).toEqual({ songs: 6, musicbrainz: 0, lrclib: 0 });
+    expect(asking(kept, all, on).musicbrainz).toBe(5 + 1);
   });
 
   it("says about how long", () => {
@@ -219,14 +237,34 @@ describe("the results", () => {
     const ticked = tickedAtFirst(groups);
     expect([...ticked]).toEqual(["sure:a/One.mp3", "sure:a/Two.mp3"]);
     expect(picksOf(groups, ticked)).toEqual([
-      { path: "a/One.mp3", year: true, album: true, genre: false, lyrics: false },
-      { path: "a/Two.mp3", year: true, album: false, genre: false, lyrics: false },
+      { path: "a/One.mp3", names: false, year: true, album: true, genre: false, lyrics: false },
+      { path: "a/Two.mp3", names: false, year: true, album: false, genre: false, lyrics: false },
     ]);
     ticked.add("check:a/One.mp3");
     ticked.delete("sure:a/One.mp3");
     ticked.delete("sure:a/Two.mp3");
-    expect(picksOf(groups, ticked)).toEqual([{ path: "a/One.mp3", year: false, album: false, genre: false, lyrics: true }]);
+    expect(picksOf(groups, ticked)).toEqual([{ path: "a/One.mp3", names: false, year: false, album: false, genre: false, lyrics: true }]);
     expect(picksOf(groups, new Set())).toEqual([]);
+  });
+
+  it("a title and artist come first, with why; with the other parts of the same group they are one row", () => {
+    const names = (sure: boolean) => ({ title: "Glass", artist: "Salt Harbour", sure, why: "MusicBrainz has it by that artist." });
+    const both = groupsOf(
+      found([
+        song("a/One.mp3", { names: names(true), year: year(1998, "missing", "", true) }),
+        song("a/Two.mp3", { names: names(false), year: year(2004, "missing", "", true) }),
+      ]),
+    );
+    expect(both.map((g) => [g.id, g.rows.map((r) => [r.path, r.changes])])).toEqual([
+      ["sure", [["a/One.mp3", ['Title and artist: "Glass" by Salt Harbour', "Year 1998"]], ["a/Two.mp3", ["Year 2004"]]]],
+      ["check", [["a/Two.mp3", ['Title and artist: "Glass" by Salt Harbour']]]],
+    ]);
+    expect(both[0].rows[0].song).toBe("Song - Band"); // as it is now
+    expect(both[0].rows[0].why).toBe("MusicBrainz has it by that artist. Why 1998.");
+    // The names of the second one stay unticked, and its year can be written all the same.
+    expect(picksOf(both, tickedAtFirst(both)).map((p) => [p.path, p.names, p.year])).toEqual([["a/One.mp3", true, true], ["a/Two.mp3", false, true]]);
+    expect(picksOf(both, new Set(["check:a/Two.mp3"]))).toEqual([{ path: "a/Two.mp3", names: true, year: false, album: false, genre: false, lyrics: false }]);
+    expect(picksOf(both, new Set())).toEqual([]);
   });
 
   it("say what else there is to know", () => {
@@ -243,7 +281,7 @@ describe("the results", () => {
   });
 
   it("the notice at the end says what was found and why it ended early", () => {
-    const note = { dir: "", years: 3, albums: 1, genres: 0, lyrics: 2, stopped: null, error: null };
+    const note = { dir: "", names: 0, years: 3, albums: 1, genres: 0, lyrics: 2, stopped: null, error: null };
     expect(endedText(note)).toBe("Lookup done: found 3 years, 1 album and lyrics for 2 songs");
     expect(endedText({ ...note, years: 0, albums: 0, lyrics: 0 })).toBe("Lookup done: found nothing new");
     expect(endedText({ ...note, stopped: { code: "cancelled", text: "Stopped." } })).toBe("Lookup stopped: found 3 years, 1 album and lyrics for 2 songs");
@@ -251,15 +289,17 @@ describe("the results", () => {
       "Lookup ended early: found 3 years, 1 album and lyrics for 2 songs. No internet connection.",
     );
     expect(endedText({ ...note, error: "Music folder not found" })).toBe("The lookup could not be done: Music folder not found");
-    expect(countsLine({ years: 1, albums: 0, genres: 0, lyrics: 0 })).toBe("1 year");
-    expect(countsLine({ years: 0, albums: 0, genres: 1, lyrics: 0 })).toBe("1 genre");
-    expect(countsLine({ years: 2, albums: 3, genres: 9, lyrics: 1 })).toBe("2 years, 3 albums, 9 genres and lyrics for 1 song");
+    expect(countsLine({ names: 1, years: 2, albums: 0, genres: 0, lyrics: 0 })).toBe("1 artist and 2 years");
+    expect(countsLine({ names: 2, years: 0, albums: 0, genres: 0, lyrics: 0 })).toBe("2 artists");
+    expect(countsLine({ names: 0, years: 1, albums: 0, genres: 0, lyrics: 0 })).toBe("1 year");
+    expect(countsLine({ names: 0, years: 0, albums: 0, genres: 1, lyrics: 0 })).toBe("1 genre");
+    expect(countsLine({ names: 0, years: 2, albums: 3, genres: 9, lyrics: 1 })).toBe("2 years, 3 albums, 9 genres and lyrics for 1 song");
   });
 });
 
 describe("the report", () => {
-  const one = { path: "a/One.mp3", year: 1998, album: "X", genre: "Rock", lyrics: "One.lrc" };
-  const two = { path: "a/Two.mp3", year: null, album: null, genre: null, lyrics: "Two.lrc" };
+  const one = { path: "a/One.mp3", names: null, year: 1998, album: "X", genre: "Rock", lyrics: "One.lrc" };
+  const two = { path: "a/Two.mp3", names: null, year: null, album: null, genre: null, lyrics: "Two.lrc" };
 
   it("lists what each song got, what was left alone and why, and offers one undo", () => {
     const r = report({
@@ -288,6 +328,22 @@ describe("the report", () => {
     expect(newSongsText([{ ...two, genre: "Dub", lyrics: null }], new Map())).toBe("Added to Two: genre Dub");
   });
 
+  it("says first what was corrected, and the log what it was", () => {
+    const fixed = { ...one, names: { title: "Glass", artist: "Salt Harbour" } };
+    const only = { ...fixed, path: "a/Three.mp3", year: null, album: null, genre: null, lyrics: null };
+    expect(newSongsText([fixed], new Map([[one.path, "Salt Harbour - Glass"]]))).toBe('Corrected to "Glass" by Salt Harbour, added year 1998, album X, genre Rock, lyrics');
+    expect(newSongsText([only], new Map())).toBe('Corrected to "Glass" by Salt Harbour');
+    expect(newSongsText([fixed, only, two], new Map())).toBe("Enriched 3 songs: corrected 2 artists, added 1 year, 1 album, 1 genre and lyrics for 2 songs");
+    expect(newSongsText([only, only], new Map())).toBe("Enriched 2 songs: corrected 2 artists");
+    const out = enrichOutcome(report({ applied: [applied(one.path), applied(two.path)], enriched: [fixed, two] }));
+    expect(out.rows.map((r) => r.note)).toEqual(['Corrected to "Glass" by Salt Harbour, added year 1998, album X, genre Rock, lyrics', "Added: lyrics"]);
+    expect(out.reasons).toEqual(["Corrected 1 artist", "Added 1 year, 1 album, 1 genre and lyrics for 2 songs"]);
+    const was = new Map([[one.path, song(one.path, { title: "Salt Harbour - Glass", artist: "Some Uploads" })]]);
+    expect(correctedLines([fixed, two], was)).toEqual(["[titles] Title: Salt Harbour - Glass is now Glass. Artist: Some Uploads is now Salt Harbour"]);
+    expect(renamed([fixed, two])).toEqual([one.path]);
+    expect(joinEnrich(report({ enriched: [two] }), report({ enriched: [{ ...fixed, path: two.path, lyrics: null }] })).enriched).toEqual([{ ...fixed, path: two.path, lyrics: "Two.lrc" }]);
+  });
+
   it("takes the song that was playing, written last, into the first part", () => {
     const playing = { path: "a/One.mp3", reason: "playing now" };
     const first = report({ applied: [applied(two.path), applied(one.path)], enriched: [two, { ...one, year: null, album: null, genre: null }], skipped: [playing] });
@@ -305,5 +361,23 @@ describe("the report", () => {
   it("knows the songs that may work in a moment", () => {
     const r = report({ skipped: [{ path: "a", reason: "changed a few seconds ago, not changed; try again in a moment" }, { path: "b", reason: "file in use" }] });
     expect(leftArriving(r)).toEqual(["a"]);
+  });
+});
+
+describe("the switch in the download sheet", () => {
+  it("says what it does, and while something it needs is off, what turning it on turns on and sends", () => {
+    const does = "Puts a wrong title and artist right and adds year, album, genre and lyrics, when the answer is certain.";
+    expect(cleanNewHelp(on)).toBe(`${does} For every download; also in Settings.`);
+    expect(cleanNewHelp({ ...on, new_downloads: false, musicbrainz: false })).toBe(`${does} Turning it on turns MusicBrainz on.`);
+    expect(cleanNewHelp({ ...on, on: false })).toBe(
+      `${does} This turns Online lookups on: title, artist, album and length go to musicbrainz.org and lrclib.net, which also see your internet address.`,
+    );
+    expect(cleanNewHelp({ ...on, on: false, lrclib: false })).toContain("go to musicbrainz.org, which also sees your internet address.");
+  });
+
+  it("on without MusicBrainz, says what it does not do", () => {
+    const now = { ...on, new_downloads: true, musicbrainz: false };
+    expect(cleanNewHelp(now)).toBe("MusicBrainz is off in Settings, so only lyrics are looked up. Titles and artists are not checked.");
+    expect(cleanNewHelp({ ...now, lrclib: false })).toBe("MusicBrainz and LRCLIB are off in Settings, so nothing is looked up.");
   });
 });

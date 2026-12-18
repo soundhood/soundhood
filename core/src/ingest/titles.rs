@@ -6,16 +6,19 @@
 //!
 //! What the user wrote is theirs. A song whose title was typed in the app is never changed here, one whose artist was
 //! keeps that artist, and a title that was put back by Undo is not changed by itself again.
+//!
+//! A proposal that is not certain and names another artist is an [`Offer`]: nothing is written for it here. A download
+//! tells the user about it ([`unsure_titles`]), and "Enrich songs" asks MusicBrainz who is right (`enrich`).
 
 use super::clean::{online_only, ONLINE_ONLY};
 use super::companions::stem_key;
-use super::enrich::is_link;
+use super::enrich::{is_link, SongLook};
 use super::tagwrite::{audio_guard, settle_guard, write_tags_back, Batch, OpResult, Outcome, WayBack};
-use super::{journal, undo, upload_date, BatchReport, JournalEntry, Kind};
+use super::{journal, undo, upload_date, BatchReport, JournalEntry, Kind, ENRICH_SOURCE};
 use crate::error::Result;
 use crate::model::{Library, RelPath, TagSet};
 use crate::tags::{self, CleanKind, TagRead};
-use crate::titles::{suggest, Known, SongText, TitleFix};
+use crate::titles::{self, suggest, Known, Offer, SongText, TitleFix};
 use serde::Serialize;
 use std::collections::{HashMap, HashSet};
 use std::path::Path;
@@ -120,16 +123,34 @@ impl SongTags {
     }
   }
 
-  fn suggest(&self, known: &Known, by_hand: &ByHand) -> Option<TitleFix> {
-    let song = SongText {
+  /// From what a look at the song has read already.
+  pub(crate) fn seen(song: &SongLook) -> SongTags {
+    SongTags {
+      rel: song.rel.clone(),
+      title: song.title.clone(),
+      artist: song.artist.clone(),
+      album: song.album.clone(),
+      from_link: song.from_link,
+    }
+  }
+
+  /// Its link may be gone since a clean-up.
+  fn is_from_link(&self, by_hand: &ByHand) -> bool {
+    self.from_link || by_hand.linked.contains(&self.rel.key())
+  }
+
+  fn text(&self, by_hand: &ByHand) -> SongText<'_> {
+    SongText {
       title: &self.title,
       artist: &self.artist,
       album: &self.album,
       file_name: self.rel.file_name(),
-      // Its link may be gone since a clean-up.
-      from_link: self.from_link || by_hand.linked.contains(&self.rel.key()),
-    };
-    let fix = suggest(&song, known)?;
+      from_link: self.is_from_link(by_hand),
+    }
+  }
+
+  fn suggest(&self, known: &Known, by_hand: &ByHand) -> Option<TitleFix> {
+    let fix = suggest(&self.text(by_hand), known)?;
     match by_hand.wrote(self) {
       Wrote::Nothing => Some(fix),
       Wrote::Title => None,
@@ -140,6 +161,49 @@ impl SongTags {
         ..fix
       }),
     }
+  }
+}
+
+/// What is known beside the songs when their offers are read.
+pub(crate) struct Offers {
+  by_hand: ByHand,
+  known: Known,
+  /// The songs whose title was put back: nothing is offered for them by itself.
+  back: HashSet<String>,
+}
+
+impl Offers {
+  /// For the whole library, whose `songs` know each other: the user asked, so what was put back is offered again.
+  pub(crate) fn of_library(lib: &Library, songs: &[SongTags]) -> Result<Offers> {
+    Ok(Offers {
+      // The whole record: what clean-ups took out, too.
+      by_hand: ByHand::of(&journal::read_all(&lib.root)?),
+      known: Known::of(songs.iter().map(|s| s.artist.as_str())),
+      back: HashSet::new(),
+    })
+  }
+
+  /// For the `songs` a download has just brought. `others`: the artist tag of every other song of the library.
+  pub(crate) fn of_new(lib: &Library, songs: &[SongTags], others: &[String]) -> Result<Offers> {
+    let all = journal::read_all_light(&lib.root)?;
+    let own = songs.iter().map(|s| s.artist.as_str());
+    Ok(Offers {
+      by_hand: ByHand::of(&all),
+      known: Known::of(others.iter().map(String::as_str).chain(own)),
+      back: taken_back(lib, &all),
+    })
+  }
+
+  pub(crate) fn is_from_link(&self, s: &SongTags) -> bool {
+    s.is_from_link(&self.by_hand)
+  }
+
+  /// Another artist, and the title to go with it, that the song may have. Never against what the user typed.
+  pub(crate) fn offer(&self, s: &SongTags) -> Option<Offer> {
+    if self.back.contains(&stem_key(&s.rel)) || self.by_hand.wrote(s) != Wrote::Nothing {
+      return None;
+    }
+    titles::offer(&s.text(&self.by_hand), &self.known)
   }
 }
 
@@ -280,27 +344,30 @@ pub struct NewTitles {
   #[serde(flatten)]
   pub report: BatchReport,
   pub titles: Vec<TitledSong>,
+  /// Songs that may be by somebody else than their artist tag says. Nothing was written for them.
+  pub unsure: Vec<UnsureTitle>,
+}
+
+/// A song of a download, as it is now, and the title and artist it may have instead.
+#[derive(Serialize, Clone, Debug, PartialEq, Eq)]
+pub struct UnsureTitle {
+  pub path: String,
+  pub old_title: String,
+  pub old_artist: String,
+  pub title: String,
+  pub artist: String,
+  /// Why, in plain words.
+  pub reason: String,
 }
 
 /// What [`correct_new_titles`] would change: the titles and artists that are certain for the songs a download has just
 /// brought. `others`: the artist tag of every other song of the library. Reads only.
 pub fn new_titles(lib: &Library, files: &[RelPath], others: &[String]) -> Result<Vec<TitleChange>> {
-  let mut seen = HashSet::new();
-  // A download writes its link into every song, also over the tags of one that was there already (and keeps that
-  // file's time). Without a link the song is not one it wrote, whatever it was named for.
-  let songs: Vec<SongTags> = files
-    .iter()
-    .filter(|rel| seen.insert(rel.key()) && !online_only(&lib.abs(rel)))
-    .filter_map(|rel| SongTags::read(rel, &lib.abs(rel)))
-    .filter(|s| s.from_link)
-    .collect();
+  let songs = new_songs(lib, files);
   if songs.is_empty() {
     return Ok(Vec::new());
   }
-  let all = journal::read_all_light(&lib.root)?;
-  let (by_hand, back) = (ByHand::of(&all), taken_back(lib, &all));
-  let own = songs.iter().map(|s| s.artist.as_str());
-  let known = Known::of(others.iter().map(String::as_str).chain(own));
+  let Offers { by_hand, known, back } = Offers::of_new(lib, &songs, others)?;
   let mine = songs.iter().filter(|s| !back.contains(&stem_key(&s.rel)));
   let changes = mine.filter_map(|s| {
     let fix = s.suggest(&known, &by_hand).filter(|f| f.certain)?;
@@ -313,6 +380,40 @@ pub fn new_titles(lib: &Library, files: &[RelPath], others: &[String]) -> Result
     })
   });
   Ok(changes.collect())
+}
+
+/// The songs of a download that may be by somebody else, as they are after [`correct_new_titles`]. Reads only.
+pub fn unsure_titles(lib: &Library, files: &[RelPath], others: &[String]) -> Result<Vec<UnsureTitle>> {
+  let songs = new_songs(lib, files);
+  if songs.is_empty() {
+    return Ok(Vec::new());
+  }
+  let offers = Offers::of_new(lib, &songs, others)?;
+  let unsure = songs.iter().filter_map(|s| {
+    let offer = offers.offer(s)?;
+    Some(UnsureTitle {
+      path: s.rel.to_string(),
+      old_title: s.title.clone(),
+      old_artist: s.artist.clone(),
+      title: offer.names.title,
+      artist: offer.names.artist,
+      reason: offer.reason,
+    })
+  });
+  Ok(unsure.collect())
+}
+
+/// The tags of the files a download brought, those of them that it wrote.
+fn new_songs(lib: &Library, files: &[RelPath]) -> Vec<SongTags> {
+  let mut seen = HashSet::new();
+  // A download writes its link into every song, also over the tags of one that was there already (and keeps that
+  // file's time). Without a link the song is not one it wrote, whatever it was named for.
+  files
+    .iter()
+    .filter(|rel| seen.insert(rel.key()) && !online_only(&lib.abs(rel)))
+    .filter_map(|rel| SongTags::read(rel, &lib.abs(rel)))
+    .filter(|s| s.from_link)
+    .collect()
 }
 
 /// Writes what [`new_titles`] found, as one batch. The files need not be left alone for a while first: the program that
@@ -334,18 +435,31 @@ pub fn correct_new_titles(lib: &Library, changes: &[TitleChange]) -> NewTitles {
   out
 }
 
-/// The songs whose corrected title was undone on this device, by folder and name.
+/// The songs whose corrected title was undone on this device, by folder and name. An enrichment counts for the songs
+/// it gave a title or an artist.
 fn taken_back(lib: &Library, all: &[JournalEntry]) -> HashSet<String> {
+  let named = |e: &&JournalEntry| {
+    let wrote = e.tags_after.as_ref();
+    e.source == ENRICH_SOURCE && wrote.is_some_and(|t| t.title.is_some() || t.artist.is_some())
+  };
   let runs: HashSet<&str> = all
     .iter()
     .filter(|e| is_title_source(&e.source))
     .map(|e| e.batch.as_str())
     .collect();
+  let songs: HashSet<(&str, String)> = all
+    .iter()
+    .filter(named)
+    .filter_map(|e| Some((e.batch.as_str(), stem_key(e.path_after.as_ref()?))))
+    .collect();
   let undone = all.iter().filter(|e| e.committed && e.device == lib.device);
   undone
     .filter(|e| e.kind == Kind::Tags)
-    .filter(|e| e.source.strip_prefix("undo:").is_some_and(|b| runs.contains(b)))
-    .filter_map(undo::undone_path)
-    .map(stem_key)
+    .filter_map(|e| {
+      let batch = e.source.strip_prefix("undo:")?;
+      let song = stem_key(undo::undone_path(e)?);
+      let back = runs.contains(batch) || songs.contains(&(batch, song.clone()));
+      back.then_some(song)
+    })
     .collect()
 }

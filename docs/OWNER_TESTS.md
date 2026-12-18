@@ -197,7 +197,7 @@ For the first try, copy a few songs to a folder of their own and open that folde
     downloaded shows its upload year under Please check. After Undo everything is as before, and a lyrics
     file of your own was never changed.
 
-29. **Enrich new downloads.** Turn it on. Queue three links with different playlists.
+29. **Clean up and enrich new downloads** (before 0.3.13: Enrich new downloads). Turn it on. Queue three links with different playlists.
     *Expected:* all three finish, each song is only in its own playlists, and a message says what was added.
     Undo during a download says why it waits; after the queue it works (else Settings, Undo last change),
     and that song is not enriched by itself again.
@@ -330,5 +330,36 @@ For the first try, copy a few songs to a folder of their own and open that folde
     download a song from a YouTube link.
     *Expected:* the row says where ffmpeg comes from (on PATH, or got by Soundhood); Get ffmpeg shows how far it is and
     ends with ffmpeg ready; the song downloads, plays, and has its cover. If your PC already has ffmpeg, nothing is got.
+
+## 0.3.13: the right artist for a download
+
+55. **The switch where a download starts.** Phone and PC: paste or share a YouTube link. Look at **Clean up and enrich** in
+    the sheet that asks where it should go, switch it on, and press **Cancel**. Open Settings, Online lookups. Then switch it
+    off in the sheet of another link and look at Settings again.
+    *Expected:* while Online lookups are off, the line under the switch says that it turns them on, and what is sent to whom.
+    After switching it on, Online lookups and **Clean up and enrich new downloads** are on in Settings, though you pressed
+    Cancel. After switching it off in the sheet, only Clean up and enrich new downloads is off. On the phone nothing in the
+    sheet is cut off, and Cancel, Queue and Download can be reached.
+
+56. **A song from a channel that is not the artist.** With Clean up and enrich on, download a well known song from a video that
+    somebody else than the band put online (the title says "Band - Song", the channel has another name). Wait about 15
+    seconds. Press **Undo** in the message. Do it once on the PC and once on the phone, with two different songs.
+    *Expected:* one message such as 'Corrected to "Song" by Band, added year ..., album ...', and the lists and the player
+    show the new title and artist at once. Undo puts the title, the artist and the rest back together. If the message says
+    that the artist may be wrong instead, go on with test 57 and send the link.
+
+57. **The message with Check.** Switch Clean up and enrich off and download such a song again, another one. Press **Check**
+    in the message, then **Cancel**. Download the same link again, press Check, then **Save**. Then download a short
+    playlist of such songs.
+    *Expected:* right after the download a message says which artist may be wrong. Check opens the song's title and artist,
+    filled in with the right ones, and says that they are suggestions. Cancel changes nothing; Save writes them. For the
+    playlist there is one message for all songs, and Check opens Clean up song files, where they are under Please check.
+    Say so if the message goes away before you could press it.
+
+58. **Enrich songs, titles and artists.** Settings, Song tools, Enrich songs: leave only **Titles and artists** ticked and press
+    **Start**. Look through **Sure** and **Please check** before you press **Enrich**. Listen to a few songs you are not certain of.
+    *Expected:* the page says how many songs may have the wrong artist and about how long it takes. Every row under Sure
+    shows the right title and artist. Tell us each one under Sure that is wrong, above all a cover that would have got the
+    name of the first band. **Undo this batch** in the report puts all of them back.
 
 When a test fails, open Settings, Log, **Copy log** on that device and send the log with the test number.

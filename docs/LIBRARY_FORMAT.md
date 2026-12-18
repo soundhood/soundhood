@@ -316,6 +316,8 @@ its artist. The app puts the two tags right, offline, from what the file says an
   Nothing at all is said about versions ("2015 Remaster"), classical works, mixes, concerts, several dashes, a song named
   after its band, and a song from elsewhere whose artist is not in its title. A song counts as downloaded by its link or
   its upload date, or by a clean-up on record that took the link out.
+- **To check, and looked up**: when the proposal names another artist, MusicBrainz can be asked who is right. Only when it
+  confirms the title and the artist are they written, as part of an [enrichment](#enrichments).
 - **What the user typed is theirs.** A song whose title was edited in the app and still says so is left alone; one whose
   artist was keeps that artist and is only shown.
 
@@ -348,10 +350,12 @@ rest of the line.
 
 ### Enrichments
 
-"Enrich songs" and "Enrich new downloads" write what a lookup found: a release year, an album and a genre into a song's
-tags, lyrics into a new file beside it. A whole run is one batch, every entry with `source: "enrich"`:
+"Enrich songs" and "Clean up and enrich new downloads" write what a lookup found: a title with its artist, a release year, an
+album and a genre into a song's tags, lyrics into a new file beside it. A whole run is one batch, every entry with `source: "enrich"`:
 
-- one `tags` entry per song whose tags changed, exactly a tag edit (above), with the label "Enriched <file name>";
+- one `tags` entry per song whose tags changed, exactly a tag edit (above), with the label "Enriched <file name>"; all its
+  fields are in that one entry. When title and artist are among them its ready line has `removed` as well, as for a corrected
+  [title](#titles), and Undo gives the file back byte for byte;
 - one `lyrics` entry per new file: `path_after` its path, `path_before` null, `file_hash_after` the BLAKE3 of what
   is to be written, already on the pre-image. The words themselves are not in the journal.
 
@@ -359,6 +363,11 @@ A field is written only when it was empty, when its year cannot be (1900 or olde
 when the user ticked another year; one that changed since the lookup is left alone. The year keeps the field the
 format and the file have (`©day`, `TDRC`, `TYER`, `DATE`, `YEAR`). A date of exactly eight digits on a new download is
 the day it was put online: a certain answer may take its place.
+
+A title and an artist are written only together, and only for a song whose title reads like another artist's
+([to check](#titles)), when MusicBrainz has that song by that artist in about that length and no recording of it by whoever the
+artist tag names, or may be the channel of ("Juna Vale Music"). In a song already enriched by itself and undone nothing is written by itself again, and after such an undo its
+title and artist are not mentioned at a download either.
 
 A genre is one of the 25 [broad genres](#genres), one text, in the field the format has for it (`©gen`, `TCON`,
 `GENRE`). It is written where there is none yet: an empty field, a video category or a word for "unknown", or a list

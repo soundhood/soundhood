@@ -16,7 +16,7 @@ import { changeOf } from "../../coreIpc";
 import type { Notices } from "../../hooks/useNotices";
 import type { TrackEdits } from "../../hooks/useTrackEdits";
 import { journaled } from "../../lib/journal";
-import { newSongsText, type EnrichReport } from "./enrichWords";
+import { newSongsText, NO_PARTS, type EnrichReport } from "./enrichWords";
 import {
   ADDING_LYRICS,
   LOOK_UP,
@@ -186,7 +186,7 @@ export function useLyricsLookup(args: Args) {
       let report: EnrichReport | null = null;
       let failure = "";
       try {
-        const pick = { path: songPath, year: false, album: false, genre: false, lyrics: true };
+        const pick = { path: songPath, ...NO_PARTS, lyrics: true };
         const { value } = await journaled<EnrichReport>("enrich_apply", {
           args: { libraryDir: lib, picks: [pick], one: true, playing: a.currentPathRef.current || null },
         });

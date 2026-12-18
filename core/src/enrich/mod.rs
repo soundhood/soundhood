@@ -1,4 +1,5 @@
-//! Looking up what a song's file is missing: the first release year, the album, the genre and the lyrics.
+//! Looking up what a song's file is missing: the first release year, the album, the genre and the lyrics; and for a
+//! song whose title came from a video, who it is by ([`Offer`]).
 //! Zone: enrich. Contract: core/CONTRACT.md. Only in builds with the feature `online`.
 //!
 //! This module only proposes. It never reads or writes a user file, the index or the library: the
@@ -23,6 +24,8 @@ pub use cache::{Cache, CACHE_FILE, FOUND_DAYS, NOT_FOUND_DAYS};
 pub use musicbrainz::{year_of, LENGTH_TOLERANCE_MS, VERSION_TOLERANCE_MS};
 pub use net::{Clock, NetError, Reply, Request, Service, Transport};
 pub use run::{Enricher, Kept, Progress, RunReport};
+
+pub use crate::titles::{Names, Offer};
 
 use crate::error::{Error, Result};
 use crate::text;
@@ -135,6 +138,24 @@ pub struct SongFacts {
   pub has_lyrics: bool,
   /// Read here for hints like "(Live)" that the title lacks.
   pub file_name: String,
+  /// The song came from a link, so its length is a video's: often a little more than the recording's.
+  #[serde(default)]
+  pub from_link: bool,
+  /// Another artist, and the title to go with it, that the song may have. MusicBrainz is asked who is right.
+  #[serde(default)]
+  pub offer: Option<Offer>,
+}
+
+impl SongFacts {
+  /// The same song with this title and artist in its tags.
+  pub fn named(&self, names: &Names) -> SongFacts {
+    SongFacts {
+      title: names.title.clone(),
+      artist: names.artist.clone(),
+      offer: None,
+      ..self.clone()
+    }
+  }
 }
 
 /// What to look up. What a song already has is never looked up, except its year with `recheck_years`.
@@ -145,14 +166,18 @@ pub struct Ask {
   pub lyrics: bool,
   #[serde(default)]
   pub genres: bool,
+  /// The title and artist of songs that may be by somebody else ([`SongFacts::offer`]).
+  #[serde(default)]
+  pub names: bool,
   /// Also look up the year of songs that have one; another year is proposed marked `differs`.
   pub recheck_years: bool,
 }
 
 impl Ask {
-  /// Everything that is missing.
+  /// Everything that is missing, and the names that may be wrong.
   pub fn missing() -> Ask {
     Ask {
+      names: true,
       years: true,
       albums: true,
       lyrics: true,
@@ -167,6 +192,7 @@ impl Ask {
       album: self.albums && !s.keep_album && s.album.trim().is_empty(),
       lyrics: self.lyrics && !s.has_lyrics,
       genre: self.genres && !s.has_genre,
+      names: self.names && s.offer.is_some(),
     }
   }
 }
@@ -177,18 +203,19 @@ pub(crate) struct Needs {
   pub album: bool,
   pub lyrics: bool,
   pub genre: bool,
+  pub names: bool,
 }
 
 impl Needs {
   pub fn service(&self, s: Service) -> bool {
     match s {
-      Service::Musicbrainz => self.year || self.album || self.genre,
+      Service::Musicbrainz => self.year || self.album || self.genre || self.names,
       Service::Lrclib => self.lyrics,
     }
   }
 
   pub fn any(&self) -> bool {
-    self.year || self.album || self.lyrics || self.genre
+    self.year || self.album || self.lyrics || self.genre || self.names
   }
 }
 
@@ -197,6 +224,9 @@ impl Needs {
 pub struct Proposal {
   /// `SongFacts::id`.
   pub id: String,
+  /// The title and artist the song should have. `AlreadyRight`: those it has are right, whatever the title looks like.
+  /// When they are `High`, the other parts are about the song with this title and artist.
+  pub names: Part<Names>,
   pub year: Part<YearFound>,
   pub album: Part<String>,
   pub lyrics: Part<Lyrics>,
@@ -210,7 +240,8 @@ impl Proposal {
   /// Whether there is anything to apply.
   pub fn has_changes(&self) -> bool {
     let lyrics = matches!(&self.lyrics, Part::Found { value, .. } if *value != Lyrics::Instrumental);
-    matches!(self.year, Part::Found { .. })
+    matches!(self.names, Part::Found { .. })
+      || matches!(self.year, Part::Found { .. })
       || matches!(self.album, Part::Found { .. })
       || matches!(self.genre, Part::Found { .. })
       || lyrics
@@ -234,6 +265,20 @@ pub enum Part<T> {
   },
   /// No answer the app is sure of.
   Nothing { reason: Reason },
+}
+
+impl<T> Part<T> {
+  /// The answer when everything agrees.
+  pub fn sure(&self) -> Option<&T> {
+    match self {
+      Part::Found {
+        value,
+        confidence: Confidence::High,
+        ..
+      } => Some(value),
+      _ => None,
+    }
+  }
 }
 
 /// Both are safe to propose. `High`: everything agrees exactly. `Medium`: it agrees, with a detail

@@ -226,7 +226,7 @@ times are plain text to scroll. A "Generated" badge marks lyrics a speech recogn
   have their column too). A press says why in a message: there is no lyrics file beside the song and none in its tags,
   and, when a lookup found none before, that LRCLIB had none. Its one action is **Look up lyrics**, or **Settings**
   while Online lookups or LRCLIB are off, which opens Settings at Online lookups. Look up lyrics asks LRCLIB about this
-  song alone (also when an earlier lookup found none), whether Enrich new downloads is on or not. Lyrics it finds are
+  song alone (also when an earlier lookup found none), whether Clean up and enrich new downloads is on or not. Lyrics it finds are
   written beside the song at once, as one change, and a message says so with Undo ("Added to Paper Bloom: lyrics");
   they show at once. Otherwise a message says what happened: LRCLIB has no lyrics for the song, no internet
   connection, Enrich songs is looking up songs, or what else is being written (try again when it is over). Nothing is
@@ -296,8 +296,9 @@ order:
   is not. Downloads try without it. Install ffprobe so that it is on PATH too." See
   [When ffmpeg is missing](#when-ffmpeg-is-missing).
 - **Online lookups.** The **Online lookups** switch (off until the user turns it on), with what leaves the device in
-  one sentence. While it is on: **MusicBrainz** and **LRCLIB** (on, each can be switched off) and **Enrich new
-  downloads** (off). Switching off ends a lookup that is under way. While the main switch is off the others are not
+  one sentence. While it is on: **MusicBrainz** and **LRCLIB** (on, each can be switched off) and **Clean up and
+  enrich new downloads** (off): after a download it looks the song up, puts a wrong title and artist right, and adds the
+  year, album, genre and lyrics, when the answer is certain. The download sheet has the same switch. Switching off ends a lookup that is under way. While the main switch is off the others are not
   shown and keep what they were.
 - **Proton Drive** (phone only). The sync engine's state, then the login (email, a password used once
   and never stored, a 2FA code, **Connect**), or once connected the account with **Disconnect**, the line
@@ -356,7 +357,7 @@ the sidebar or the rail (an empty link field, with the focus in it), **Add** or 
 or a link shared to the phone app. Each opens **Where should this go?**: the link, the folder it lands
 in (a list of the folders and "New folder", whose name is checked before anything is made), the
 playlists every file it brings joins (a list that opens over the sheet and shows every playlist,
-however many: it scrolls inside when they do not all fit), and **Cancel**, **Queue** and
+however many: it scrolls inside when they do not all fit), the switch **Clean up and enrich**, and **Cancel**, **Queue** and
 **Download**. The folder and
 playlists start from the remembered choice, which each Download on the PC updates. Opened from
 Settings it comes over Settings, which dims under its backdrop (one dialog reads as open at a time)
@@ -364,6 +365,12 @@ and is back when it closes. A list or menu that is open when a link arrives clos
 floats over the sheet. A link shared to the phone while the first-launch setup is up waits, and the
 sheet opens when the setup closes (never under it).
 
+- **Clean up and enrich** is the setting **Clean up and enrich new downloads** itself (Settings, Online lookups), where a
+  download starts. It shows on when both that setting and Online lookups are on. Turned on, it turns on the setting,
+  and Online lookups and MusicBrainz when they were off; the line under it says so before, with what is sent and to whom.
+  On while MusicBrainz is off in Settings, the line says that titles and artists are not checked.
+  Turned off, it turns only the setting off. It applies at once, also when the sheet is cancelled, to every download from
+  then on.
 - **Download** on the PC starts at once and remembers the folder and playlists for the next link; on
   the phone the link is queued first and leaves the queue once it has downloaded.
 - **Queue** keeps the link for later, here or on the other device (the queue file travels with the
@@ -388,7 +395,8 @@ sheet opens when the setup closes (never under it).
   the songs that had come are in the lists at the next start with their raw titles, and the clean-up offers the right ones.
   It is part of downloading: no setting, no network, no question. The log has one line per song ("Title: Glass - Salt
   Harbour is now Glass"); the log of a queue goes on from link to link. Undo last change has it, and what was undone is not
-  changed by itself again. What is not certain waits for [Clean up song files](#clean-up-song-files). Trouble with it never
+  changed by itself again. What is not certain is not changed, and [said](#an-artist-that-may-be-wrong) when the
+  artist may be another one. Trouble with it never
   fails the download. File names keep the video's title; the lists, the player, what it plays and the messages of downloads show
   the song's title. Where a file itself is meant (Delete, Move, the rows of a report that was skipped or undone) its name is
   shown. The video's description is not written into the song; its link is. A link that is downloaded again writes the
@@ -404,14 +412,36 @@ sheet opens when the setup closes (never under it).
   toast says how many links still wait.
 - **YouTube refuses** a download: no failure, it waits ([below](#when-youtube-refuses-a-download)).
 - **The PC has no ffmpeg**: nothing runs, no failure; the link waits for it ([below](#when-ffmpeg-is-missing)).
-- **Enrich new downloads** (Settings, Online lookups). Once a download's songs are filed they are looked up in the
-  background, and the year, album, genre and lyrics they lack are added when the answer is certain: one change per download,
-  and a toast that says what ("Added to Paper Bloom: year 1998, album Sea Glass, genre Rock, lyrics", with the song's title; "Enriched 3 songs: ...") with
-  Undo. The download never waits for it and never fails because of it; nothing is said when it is off, offline, or
+- **Clean up and enrich new downloads** (Settings, Online lookups, and the switch in the sheet above). Once a download's songs
+  are filed they are looked up in the background. A title and an artist that came from the video are put right when
+  MusicBrainz has that song by that artist, and the year, album, genre and lyrics the songs lack are added, all only when
+  the answer is certain: one change per download, and one toast that says what, with Undo for all of it. The names come
+  first ('Corrected to "Reed" by Salt Harbour, added year 1998, album Sea Glass'); without them it is "Added to Paper Bloom:
+  year 1998, album Sea Glass, genre Rock, lyrics", with the song's title; for several songs "Enriched 3 songs: corrected 2 artists,
+  added ...". The lists, the player and the queue show the new names at once, and the log says what they were. The download never waits for it and never fails because of it; nothing is said when it is off, offline, or
   nothing certain was found. What was found is written about 11 seconds after the download, in a moment when no download,
   Proton Drive check, undo or other write goes (in a queue, between two links). A download pressed meanwhile starts right after. A song
   that plays gets its lyrics then and the rest, in the same change, when another song plays. Undo pressed while a download
   or a Proton Drive check runs: the toast comes back and says so. What was undone is not added by itself again.
+
+### An artist that may be wrong
+
+A video's title may name another artist than the channel it is on. When that is not certain nothing is changed, and the app
+says so once: 'The artist of "Salt Harbour - Reed" may be wrong: Some Uploads', with **Check**; for several songs "2 new songs
+may have the wrong artist", with **Check**.
+
+- **When.** With Clean up and enrich new downloads off, or Online lookups off: right after the download's own message. With it on: once the lookup
+  has answered, and only for the songs it did not settle. A song it can put right is not mentioned, nor one whose channel
+  turns out to be the artist. A lookup that fails, has no internet, or is switched off while it runs settles nothing, so
+  those songs are said too.
+- **Check, one song** opens [Edit tags](#dialogs) with the title and the artist the video's title suggests, and a
+  line that says they are suggestions, with what the song has now. **Save** writes them, with the usual report and Undo.
+  **Cancel** leaves the song as it is.
+- **Check, several songs** opens [Clean up song files](#clean-up-song-files) over Settings and checks the files at once; the
+  songs are under "Please check", unticked. Ticks set by hand in an earlier check that was closed stay.
+- **One message.** A playlist link has one for all its songs, and so has a queue, a few seconds after its last link. It never
+  takes the place of the message of the download, nor of the Undo of what was added. The log has one line per song ("To check: ...").
+  A song that is gone or has another artist by then is not mentioned.
 
 ### When YouTube refuses a download
 
@@ -482,7 +512,8 @@ a Retry) is turned away before yt-dlp runs. Only where Soundhood has no build to
 Every dialog is the same sheet: a bottom sheet on the phone, a centred panel on wider shells.
 
 - **Edit tags.** The file name, the dates ("Released 2019, added 3 Nov 2026", to read only), Title and Artist; **From filename** fills both from "Title - Artist"
-  in the file name without saving; Cancel, **Save**. A write the core refuses keeps the dialog open
+  in the file name without saving; Cancel, **Save**. Opened by the message about [an artist that may be
+  wrong](#an-artist-that-may-be-wrong) it is filled in with suggestions and says so, with what the song has now. A write the core refuses keeps the dialog open
   with the reason in a "Not saved" row (Copy log, Retry).
 - **Delete this song? / Delete N songs?** The songs (the first twelve, then "and N more"). The files
   go to the bin (the Recycle Bin on the PC, the bin on the phone) and playlists are updated; the
@@ -643,12 +674,13 @@ with the phone. It copies and changes nothing: not on Proton Drive, not in the m
 ## Enrich songs
 
 Settings, Song tools, **Enrich songs** (shown once a music folder is chosen) opens a sheet over Settings, the same on the
-phone and the PC. It looks up what songs lack and shows it; nothing is changed until the user says so.
+phone and the PC. It looks up what songs lack, and artists that may be wrong, and shows it; nothing is changed until the user says so.
 
-- **First page.** Ticks for **Release year**, **Album**, **Genre** and **Lyrics**, each with where it comes from and how many songs
-  have none, and **Also show years that differ from mine** (off). Genre says what it adds: "One genre per song, such as Rock
+- **First page.** Ticks for **Titles and artists**, **Release year**, **Album**, **Genre** and **Lyrics**, each with where it comes from and how many songs
+  have none, and **Also show years that differ from mine** (off). Titles and artists is for songs from a video that have its title, and
+  its channel as the artist; it says how many may have the wrong artist. Genre says what it adds: "One genre per song, such as Rock
   or Jazz, from MusicBrainz." About how long it takes, counted from the ticks: one question to MusicBrainz for each song
-  that is not known from an earlier lookup and one for each album, about 2 seconds each, and 1 to 2 seconds a song for lyrics. That a year of 1900 or older, or one that has not come yet,
+  that is not known from an earlier lookup, mostly two more for one whose artist may be wrong, and one for each album, about 2 seconds each, and 1 to 2 seconds a song for lyrics. That a year of 1900 or older, or one that has not come yet,
   counts as missing, and that the year of a download (a date of eight digits and a link as the comment) is looked up too.
   A genre that is only a video's category or a list of keywords counts as missing too, even when the list names a genre. A
   text that is no genre, such as "dj set", is looked up as well, and the user chooses; a real genre always stays. So every
@@ -661,7 +693,9 @@ phone and the PC. It looks up what songs lack and shows it; nothing is changed u
   Stop leaves writes alone. Opening another library ends it; its results wait in the library they are of.
 - **The results** in up to three groups: **Sure** (ticked), **Please check** (a detail does not quite agree, the tag
   holds a text that is no year, or the year of a download; unticked) and **Different from yours** (both years; unticked). One row per song with
-  what would change and why; a year that cannot be is named ("Year 2004 in place of 1900, which cannot be right"), and so is
+  what would change and why. A title and an artist come first ('Title and artist: "Reed" by Salt Harbour'), always the two
+  together; a song whose names are only to check can have its year and the rest under Sure all the same, and each is written
+  as it is ticked. A year that cannot be is named ("Year 2004 in place of 1900, which cannot be right"), and so is
   what a genre replaces, whole ("Genre Rock in place of Music", "Genre Dub in place of a list of keywords: ...", 'Genre Blues in
   place of "dj set"'). A genre is sure
   when at least 4 votes on MusicBrainz, most of them for it, and the artist's own agree, and the song's own votes do not say
@@ -677,7 +711,7 @@ phone and the PC. It looks up what songs lack and shows it; nothing is changed u
   undo starts. It shows how far it is; **Stop**, Esc and the close button end it after the song it is at, and the rest
   of the results stays. The song that is playing is written last, in the same change, and plays on where it was; the
   phone's screen stays on.
-- **The report** lists every song with what it got ("Added: year 1998, genre Rock"), and what was left alone and why: a field or a song that changed
+- **The report** lists every song with what it got ('Corrected to "Reed" by Salt Harbour, added year 1998', "Added: year 1998, genre Rock"), and what was left alone and why: a field or a song that changed
   since the lookup, a lyrics file that is there already, a file in use, read-only or online only. **Undo this batch**
   puts all of it back, the lyrics files to the bin; one changed since is left as it is. A lyrics file is never written
   over anything, and a song that has lyrics gets none. New genres are in the Genre list of every list of songs at once.

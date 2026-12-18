@@ -1,17 +1,20 @@
-//! "Enrich songs", the writes: a year, an album and a genre into the song's tags, lyrics into a new file beside it.
+//! "Enrich songs", the writes: a title with its artist, a year, an album and a genre into the song's tags, lyrics into
+//! a new file beside it.
 //! What to write was looked up elsewhere (`enrich`, feature `online`); nothing here reaches the network.
 //!
 //! A whole run is one batch. The tags are one journaled tag edit per song, decided from what the file says
-//! at that moment: a field that changed since the lookup is left alone, with a reason. Lyrics are one
+//! at that moment: a field that changed since the lookup is left alone, with a reason, and a song with another title or
+//! artist than it had is left alone as a whole. Lyrics are one
 //! journaled new file ([`Kind::Lyrics`]): pre-image with the hash of the words -> hidden temp beside the
 //! song, fsynced -> last look that nothing sits in any companion's place -> rename that never replaces ->
 //! commit line. Undo takes them to the bin while they are byte for byte what was written.
 
 use super::clean::{continues, online_only, still_undoable, NamedCount, Progress, Stop, ONLINE_ONLY};
 use super::tagwrite::{
-  audio_guard, check_there, commit, give_up, preimage, settle_guard, skip_or_fail, track_guard, write_tags_by, Batch,
-  OpResult, Outcome, NOT_CHECKED_OUT, UNREADABLE_TAGS,
+  audio_guard, check_there, commit, give_up, preimage, settle_guard, skip_or_fail, track_guard, write_tags_back, Batch,
+  OpResult, Outcome, WayBack, NOT_CHECKED_OUT, UNREADABLE_TAGS,
 };
+use super::titles::{Offers, SongTags};
 use super::{companions, fault, journal, undo, Applied, BatchReport, ChangeSummary, Kind};
 use crate::error::{Error, Result};
 use crate::fs;
@@ -20,6 +23,7 @@ use crate::index;
 use crate::lyrics;
 use crate::model::{Library, RelPath, TagSet};
 use crate::tags::{self, Closer, TagRead};
+use crate::titles::{Names, Offer};
 use rayon::prelude::*;
 use serde::Serialize;
 use std::collections::{BTreeMap, HashSet};
@@ -116,6 +120,12 @@ pub struct SongLook {
   /// The date tag looks like the day a download was put online, not like a year the user gave the song
   /// ([`upload_date`]), and the comment is the link it came from.
   pub uploaded: bool,
+  /// It came from a link, so its title can be a video's, its artist a channel and its length a little more than the
+  /// song's.
+  pub from_link: bool,
+  /// Another artist, and the title to go with it, that the song may have: to be confirmed, never written as it is.
+  /// Not against what the user typed, and for a download's own songs not what was put back by Undo.
+  pub offer: Option<Offer>,
 }
 
 impl SongLook {
@@ -136,6 +146,8 @@ impl SongLook {
       genre_tag: genre_of(t),
       genre_held: held.genre,
       uploaded: upload_date(&t.year).is_some() && is_link(&t.comment),
+      from_link: upload_date(&t.year).is_some() || is_link(&t.comment),
+      offer: None,
     }
   }
 
@@ -206,8 +218,15 @@ pub struct SongsLook {
   pub stopped: bool,
 }
 
-/// Reads what the songs say, of the whole library or of `only` these. Online-only files are not opened.
-pub fn look_at_songs(lib: &Library, only: Option<&[RelPath]>, progress: Progress, stop: Stop) -> Result<SongsLook> {
+/// Reads what the songs say, of the whole library or of `only` these. Online-only files are not opened. `others`: the
+/// artist tag of every song but `only` these, asked for when one of them can be somebody else's.
+pub fn look_at_songs(
+  lib: &Library,
+  only: Option<&[RelPath]>,
+  others: &dyn Fn() -> Result<Vec<String>>,
+  progress: Progress,
+  stop: Stop,
+) -> Result<SongsLook> {
   let files: Vec<RelPath> = match only {
     Some(only) => only.to_vec(),
     None => fs::scan(&lib.root)?.into_iter().map(|f| f.rel).collect(),
@@ -245,7 +264,29 @@ pub fn look_at_songs(lib: &Library, only: Option<&[RelPath]>, progress: Progress
     }
   }
   out.left = left.into_values().collect();
+  if !out.stopped {
+    // Without the record of what the user typed nothing is offered.
+    let _ = add_offers(lib, &mut out.songs, only.map(|_| others));
+  }
   Ok(out)
+}
+
+/// Who else the songs may be by. `others`: see [`look_at_songs`]; `None` for the whole library.
+fn add_offers(lib: &Library, songs: &mut [SongLook], others: Option<&dyn Fn() -> Result<Vec<String>>>) -> Result<()> {
+  // Only a song from a link is ever offered another artist; whose link is gone, the whole record says.
+  if others.is_some() && !songs.iter().any(|s| s.from_link) {
+    return Ok(());
+  }
+  let all: Vec<SongTags> = songs.iter().map(SongTags::seen).collect();
+  let offers = match others {
+    Some(others) => Offers::of_new(lib, &all, &others()?)?,
+    None => Offers::of_library(lib, &all)?,
+  };
+  for (song, s) in songs.iter_mut().zip(&all) {
+    song.from_link = offers.is_from_link(s);
+    song.offer = offers.offer(s);
+  }
+  Ok(())
 }
 
 /// The [`companions::stem_key`] of every file in a companion's place, for the folders of `files`: each is
@@ -312,6 +353,8 @@ pub enum NewLyrics {
 pub struct SongChange {
   /// The song as it was looked up.
   pub seen: SongLook,
+  /// Both are written, over what the song has.
+  pub names: Option<Names>,
   pub year: Option<YearWrite>,
   pub album: Option<String>,
   pub genre: Option<GenreWrite>,
@@ -332,6 +375,8 @@ pub struct EnrichOptions {
 #[derive(Serialize, Clone, Debug, PartialEq, Eq)]
 pub struct EnrichedSong {
   pub path: String,
+  /// The title and artist it has now, when they were written.
+  pub names: Option<Names>,
   pub year: Option<i32>,
   pub album: Option<String>,
   pub genre: Option<String>,
@@ -397,6 +442,7 @@ fn enrich_one(b: &mut Batch, c: &SongChange) -> Option<EnrichedSong> {
   let rel = &c.seen.rel;
   let mut got = EnrichedSong {
     path: rel.to_string(),
+    names: None,
     year: None,
     album: None,
     genre: None,
@@ -409,7 +455,7 @@ fn enrich_one(b: &mut Batch, c: &SongChange) -> Option<EnrichedSong> {
   };
   let before = (b.report.skipped.len(), b.report.failed.len());
   let mut tagged = false;
-  if c.year.is_some() || c.album.is_some() || c.genre.is_some() {
+  if c.names.is_some() || c.year.is_some() || c.album.is_some() || c.genre.is_some() {
     let mut notes = Vec::new();
     let outcome = write_fields(b, c, &row, &mut got, &mut notes);
     for reason in notes {
@@ -421,14 +467,19 @@ fn enrich_one(b: &mut Batch, c: &SongChange) -> Option<EnrichedSong> {
       b.record(outcome);
     }
     if !tagged {
-      (got.year, got.album, got.genre) = (None, None, None);
+      (got.names, got.year, got.album, got.genre) = (None, None, None, None);
     }
   }
   if b.stopped {
     return tagged.then_some(got);
   }
   if let Some(words) = &c.lyrics {
-    match add_lyrics(b, &c.seen, words, &row.label) {
+    // The song as it reads now that its tags are written.
+    let mut now = c.seen.clone();
+    if let Some(n) = &got.names {
+      (now.title, now.artist) = (n.title.clone(), n.artist.clone());
+    }
+    match add_lyrics(b, &now, words, &row.label) {
       Ok(name) => {
         got.lyrics = Some(name);
         // One row per song. Never through `record`: a new file says nothing about failed checks.
@@ -460,7 +511,7 @@ pub(super) fn said_once(report: &mut BatchReport, from: (usize, usize)) {
   }
 }
 
-/// The year, the album and the genre, as one tag edit. `notes`: why a single field was left alone.
+/// The title and artist, the year, the album and the genre, as one tag edit. `notes`: why a single field was left alone.
 fn write_fields(
   b: &mut Batch,
   c: &SongChange,
@@ -476,7 +527,13 @@ fn write_fields(
     return o;
   }
   let abs = b.lib.abs(rel);
-  write_tags_by(b, rel, row.label.clone(), None, |now| {
+  // A title goes back by the bytes of the file, as a clean-up's and a download's do.
+  let way_back = if c.names.is_some() {
+    WayBack::Bytes
+  } else {
+    WayBack::Tags
+  };
+  write_tags_back(b, rel, row.label.clone(), None, way_back, |now| {
     if !c.seen.same_song(now) {
       return Err(SONG_CHANGED.to_string());
     }
@@ -487,6 +544,15 @@ fn write_fields(
       Err(_) => return Err(UNREADABLE_TAGS.to_string()),
     };
     let mut changes = TagSet::default();
+    let full = |n: &&Names| !n.title.trim().is_empty() && !n.artist.trim().is_empty();
+    if let Some(n) = c.names.as_ref().filter(full) {
+      let names = Names {
+        title: n.title.trim().to_string(),
+        artist: n.artist.trim().to_string(),
+      };
+      (changes.title, changes.artist) = (Some(names.title.clone()), Some(names.artist.clone()));
+      got.names = Some(names);
+    }
     if let Some(y) = c.year {
       let missing = matches!(year_tag(&now.year), YearTag::Missing | YearTag::NotReal(_));
       if now.year != c.seen.year {

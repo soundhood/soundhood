@@ -20,6 +20,7 @@ import { invoke } from "@tauri-apps/api/core";
 import { CHANNEL_REFUSAL, isCancel, isChannelLink, lastErrorLine, progressIn, queueEndStatus, stopReason } from "../downloads";
 import { capLog } from "../coreIpc";
 import { ENRICHING_NEW } from "../features/enrich/enrichWords";
+import type { UnsureSong } from "../features/enrich/unsureWords";
 import type { NewSongs } from "../features/enrich/useNewSongs";
 import { needsFfmpeg } from "../features/ingest/ffmpegWords";
 import type { FfmpegNeeded } from "./useFfmpeg";
@@ -71,7 +72,7 @@ type DownloadsArgs = {
   busyRef: MutableRefObject<string>;
   /** The phone's downloader is being updated or checked. */
   helperBusyRef: MutableRefObject<boolean>;
-  /** "Enrich new downloads": told of every filed download; its short write is waited for. */
+  /** "Clean up and enrich new downloads": told of every filed download; its short write is waited for. */
   newSongsRef: MutableRefObject<NewSongs>;
   /** Told when the PC's host refused a download because ffmpeg is missing (useFfmpeg). */
   ffmpegRef: MutableRefObject<FfmpegNeeded>;
@@ -200,7 +201,7 @@ export function useDownloads({
     appendLog,
   });
   const busyNow = () => slot.taken() || busyRef.current !== "";
-  const titles = useNewTitles({ folderRef, setAllTracks, refreshLastChange, appendLog, busyNow, setTitling: slot.setTitling });
+  const titles = useNewTitles({ folderRef, setAllTracks, refreshLastChange, appendLog, busyNow, setTitling: slot.setTitling, sayUnsure: (lib, songs) => newSongsRef.current.unsure(lib, songs) });
   const [failure, setFailure] = useState<DownloadFailure | null>(null);
   // While "Download queue" runs: which link of how many (the download toast says "2 of 5").
   const [run, setRun] = useState<{ at: number; of: number } | null>(null);
@@ -426,27 +427,30 @@ export function useDownloads({
     const tried = waits || refused.broughtBefore(activeDlRef.current);
     const lib = folderRef.current;
     let next = false;
+    let unsure: UnsureSong[] = [];
     try {
-      next = await fileDownload(exitCode, filePaths, done, waits, tried);
+      ({ next, unsure } = await fileDownload(exitCode, filePaths, done, waits, tried));
     } finally {
       slot.release();
     }
-    if (exitCode === 0 || tried) newSongsRef.current.filed(lib, filePaths);
+    if (exitCode === 0 || tried) newSongsRef.current.filed(lib, filePaths, unsure);
+    else newSongsRef.current.unsure(lib, unsure);
     if (next) setTimeout(() => nextQueuedRef.current(), 300);
   }
   /**
    * Files what the download in flight produced (`waits`: its link is tried again; `tried`: it was refused, now or
-   * before); true when the queue's next link should start.
+   * before). `next`: the queue's next link should start; `unsure`: its songs whose artist may be wrong.
    */
-  async function fileDownload(exitCode: number, filePaths: string[], done: string[], waits: boolean, tried: boolean): Promise<boolean> {
+  async function fileDownload(exitCode: number, filePaths: string[], done: string[], waits: boolean, tried: boolean): Promise<{ next: boolean; unsure: UnsureSong[] }> {
     const lib = folderRef.current;
-    if (!lib) return false;
+    if (!lib) return { next: false, unsure: [] };
     const active = activeDlRef.current;
     let next = false;
     let added: string[] = [];
+    let unsure: UnsureSong[] = [];
     try {
       // Also of a download that failed: a playlist link with one video that is gone brought all the others.
-      await titles.correct(active.lib, filePaths);
+      unsure = await titles.correct(active.lib, filePaths);
       arriving.over();
       const found = await invoke<Track[]>("scan_music_folder", { dir: lib });
       // Another folder chosen meanwhile keeps its songs on screen; the download is filed where it was for.
@@ -478,7 +482,7 @@ export function useDownloads({
     if (exitCode === 0) refused.anew(active.url);
     else if (tried && done.length + filePaths.length + added.length) refused.brought(active, done, filePaths, added);
     await refreshLastChange(lib);
-    return next;
+    return { next, unsure };
   }
 
   /** A link of the queue, into the folder and the playlists the queue has for it now. */

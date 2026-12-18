@@ -14,7 +14,7 @@ mod words;
 pub use known::Known;
 
 use crate::text::{self, fold, is_stand_in, key, name_key, parse_title, too_long, Artists, Kind};
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 use std::collections::BTreeSet;
 use words::{
   is_composer, is_no_song, is_part, is_plain_song, is_uploader, is_version, is_work, is_year, may_be_version, pieces,
@@ -40,6 +40,27 @@ pub struct TitleFix {
   /// False: the user should look at it first.
   pub certain: bool,
   /// Why, in plain words.
+  pub reason: String,
+  /// "A - B" by somebody who is neither, read the other way round: a title does not say which side sings. Nothing to
+  /// show; only a lookup can tell.
+  #[serde(skip)]
+  pub other_way: Option<Names>,
+}
+
+/// A title and the artist that goes with it.
+#[derive(Serialize, Deserialize, Clone, Debug, Default, PartialEq, Eq)]
+pub struct Names {
+  pub title: String,
+  pub artist: String,
+}
+
+/// What a song's title and artist may be, with another artist than its tag has: not certain, so the user or a lookup
+/// has to say.
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq)]
+pub struct Offer {
+  pub names: Names,
+  /// [`TitleFix::other_way`].
+  pub other_way: Option<Names>,
   pub reason: String,
 }
 
@@ -92,6 +113,59 @@ pub fn suggest(song: &SongText, known: &Known) -> Option<TitleFix> {
   None
 }
 
+/// The proposal for `song` that is not certain and names another artist, if there is one. Words about the video that
+/// are certain to go are taken out of the title first, as a clean-up or a download does it: "Band - Song (Official
+/// Video)" is "Band - Song", and that can be read.
+pub fn offer(song: &SongText, known: &Known) -> Option<Offer> {
+  let artist = song.artist.trim();
+  let mut fix = suggest(song, known)?;
+  if fix.certain && fix.artist == artist {
+    let tidy = SongText {
+      title: &fix.title,
+      ..*song
+    };
+    fix = suggest(&tidy, known)?;
+  }
+  (!fix.certain && fix.artist != artist).then_some(Offer {
+    names: Names {
+      title: fix.title,
+      artist: fix.artist,
+    },
+    other_way: fix.other_way,
+    reason: fix.reason,
+  })
+}
+
+/// The title's own words say that it is somebody's own version of a song, a cover or a karaoke track above all, or no
+/// song at all: then the artist it names need not be who sings.
+pub(crate) fn is_own_version(title: &str) -> bool {
+  let read = parse_title(title);
+  let own = |k: &Kind| matches!(k, Kind::Cover | Kind::Instrumental | Kind::DjMix | Kind::Speed);
+  is_no_song(&read.base) || read.kinds.iter().any(own)
+}
+
+/// Who may be behind a channel's name, for a look at what they have recorded: "Juna Vale" of "Juna Vale Music",
+/// "JunaValeVEVO" and "Juna Vale Covers". `None` when the name has nothing that could go. A guess, never a proposal.
+pub(crate) fn singer_behind(artist: &str) -> Option<String> {
+  let artist = artist.trim();
+  if text::too_long(artist) {
+    return None;
+  }
+  let endings = || [ENDINGS, MAYBE_ENDINGS, SINGER_ENDINGS].into_iter().flatten();
+  let mut name = artist.to_string();
+  loop {
+    let cleaned = text::clean_channel(&name);
+    let shorter = match cleaned != name {
+      true => Some(cleaned),
+      false => endings().find_map(|e| without_ending(&name, e)),
+    };
+    let Some(shorter) = shorter else { break };
+    name = shorter.trim_end_matches([' ', '-', '|', ':']).to_string();
+  }
+  let name = split_words(&name);
+  (name != artist && !is_stand_in(&name)).then_some(name)
+}
+
 /// The file is named "Title - Artist" after the tags, as a download with the song's own details is: then the title is
 /// the song's and the artist is no channel. A long name may be cut.
 fn named_by_details(file_name: &str, title: &str, artist: &str) -> bool {
@@ -109,6 +183,8 @@ struct Parted {
   artist: Option<String>,
   certain: bool,
   why: &'static str,
+  /// [`TitleFix::other_way`].
+  other_way: Option<Names>,
 }
 
 impl Parted {
@@ -118,6 +194,7 @@ impl Parted {
       artist: None,
       certain,
       why,
+      other_way: None,
     }
   }
 }
@@ -164,6 +241,12 @@ const ENDINGS: &[&str] = &[
   " Official YouTube Channel", " Official YouTube", "Official",
 ];
 const MAYBE_ENDINGS: &[&str] = &[" Music", " TV", " Channel", " Records", " Band", " Musik", " Videos"];
+/// What singers add to their own name besides. Nothing is proposed from these: they only say whom to ask about.
+#[rustfmt::skip]
+const SINGER_ENDINGS: &[&str] = &[
+  " Covers", " Cover", " Sings", " Singer", " Vocals", " Songs", " Guitar", " Piano", " Acoustic", " Live", " Studio",
+  "Covers", "Cover", "Sings", "Songs", "Guitar", "Piano", "Music", "Musik", "Channel", "TV", "Band",
+];
 
 /// `s` without `ending`, ASCII case ignored; `None` when it does not end so or too little would be left. An ending
 /// without its space must start with a capital after a small letter: "Unofficial" is a word.
@@ -455,6 +538,7 @@ impl Song<'_> {
       artist,
       certain,
       why: if is == Is::More { MORE_ARTISTS } else { ARTIST_TWICE },
+      other_way: None,
     })
   }
 
@@ -474,10 +558,8 @@ impl Song<'_> {
 
   /// "A - B" by somebody who is neither.
   fn part_unknown(&self, a: &str, b: &str) -> Option<Parted> {
-    let read = parse_title(self.title);
-    let own_version = |k: &Kind| matches!(k, Kind::Cover | Kind::Instrumental | Kind::DjMix | Kind::Speed);
     let nobody = is_stand_in(a) || is_stand_in(b);
-    if !self.from_link || nobody || is_no_song(&read.base) || read.kinds.iter().any(own_version) {
+    if !self.from_link || nobody || is_own_version(self.title) {
       return None;
     }
     let count = |s: &str| {
@@ -489,14 +571,19 @@ impl Song<'_> {
     };
     let (left, right) = (count(a), count(b));
     let by = self.known.songs(self.artist, self.artist);
+    let with_guests = |name: &str, song: &str| Guests::of(name, &Artists::parse(name)).into_title(song);
     let fix = |name: &str, song: &str, certain: bool, why| {
       let fit = fits(song);
-      let (title, told) = Guests::of(name, &Artists::parse(name)).into_title(song);
+      let (title, told) = with_guests(name, song);
       (fit != Fits::No).then(|| Parted {
         title,
         artist: Some(self.written(name)),
         certain: certain && told && fit == Fits::Yes,
         why,
+        other_way: (self.is_name(song) && fits(name) == Fits::Yes).then(|| Names {
+          title: with_guests(song, name).0,
+          artist: self.written(song),
+        }),
       })
     };
     match (left >= KNOWN_FROM, right >= KNOWN_FROM) {
@@ -542,6 +629,7 @@ impl Song<'_> {
         artist: Some(self.own_artist(texts[at])),
         certain: certain && told,
         why: ARTIST_TWICE,
+        other_way: None,
       }
     };
     if tails.iter().all(|t| is_version(t.text)) {
@@ -641,6 +729,7 @@ impl Song<'_> {
         artist,
         certain,
         reason: CHANNEL.to_string(),
+        other_way: None,
       })
     };
     if self.own.ending == Ending::None || is_stand_in(&self.own.plain) {
@@ -688,6 +777,7 @@ impl Song<'_> {
       artist,
       certain: p.certain,
       reason: why.join(" "),
+      other_way: p.other_way.clone(),
     })
   }
 }

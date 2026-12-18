@@ -173,7 +173,8 @@ Good to know:
 
 ## Enrich songs
 
-Adds the release year, the album, the genre and the lyrics your songs lack. It asks two free services on the internet,
+Adds the release year, the album, the genre and the lyrics your songs lack, and puts right the title and artist of songs from
+videos. It asks two free services on the internet,
 MusicBrainz and LRCLIB. They get a song's title, artist, album and length, and see your internet address. MusicBrainz also
 gets back its own public numbers of albums and artists it just named. Nothing else is sent, and nothing until you turn it
 on.
@@ -198,8 +199,15 @@ older cannot be right, so it counts as missing. A song you downloaded has the ye
 shown under **Please check**. Some old files keep their year or album in a form the app cannot fully read. Those are left
 as they are.
 
-**Enrich new downloads** (Settings, Online lookups) does this by itself about 11 seconds after each download, only with
-answers that are certain; a message says what was added, with **Undo**. While a download or a check of Proton Drive runs, the Undo
+**Titles and artists** is for songs you downloaded from a channel that is not the band. The song then has the video's title
+("Band - Song") and the channel's name as its artist. When MusicBrainz has that song by that band, in that length, the row
+under **Sure** shows the right title and artist. When something does not quite agree, or it is a live recording or a remix,
+it waits under **Please check**. When the channel has recorded the song too, the app leaves the song alone: it may be a cover.
+
+**Clean up and enrich new downloads** (Settings, Online lookups) does all this by itself about 11 seconds after each download,
+only with answers that are certain; a message says what was changed and added, with **Undo**. The same switch is in the sheet
+that asks where a download should go, as **Clean up and enrich**: turn it on or off there, it counts for every download from then on.
+While a download or a check of Proton Drive runs, the Undo
 waits: the message comes back. A song you undid is not enriched by itself again.
 
 Sync is off for now ([below](#sync-on-the-phone-is-off-for-now)), so nothing that is added on one device reaches the
@@ -212,6 +220,13 @@ the name of the channel ("BandVEVO"). Right after a download the app puts both r
 phone, also for a playlist link and for the links of a queue. The log says what it changed ("Title: Song - Band is now Song"),
 and **Undo last change** puts it back. When it is not certain it changes nothing. A title you typed yourself is never
 changed, and file names stay as they are.
+
+Sometimes the channel is somebody who only put the song online. Then the artist may be wrong, and the app cannot be certain
+by itself. With **Clean up and enrich new downloads** on it asks MusicBrainz, and puts title and artist right when the answer is
+certain. When it is not, or while that switch is off, a message says which artist may be wrong. Press **Check**: the song's
+title and artist open, filled in with what the video's title says. Press **Save** if they are right, **Cancel** if not. For
+several songs Check opens **Clean up song files** with those songs under **Please check**. If the message is gone before you
+press it, open Clean up song files yourself: the songs are there.
 
 While a download runs, its songs are in no list. They come when it has ended, with their titles put right. For songs you
 downloaded earlier, use **Clean up song files** (below). Use it too when the app was closed, or the phone ended it, while a

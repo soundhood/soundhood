@@ -9,6 +9,7 @@ phase's number, and only Phase 7 sets 1.0.0 ([DEV](docs/DEV.md#versions-and-rele
 
 | Version | Phase | Tagged |
 |---|---|---|
+| 0.3.13 | the right artist for downloads from a channel that is not the band | not tagged yet |
 | 0.3.12 | the PC gets ffmpeg by itself; lyrics: a greyed button with Look up lyrics, two lines on the PC, notes in a break | not tagged yet |
 | 0.3.11 | Back on the phone goes to the page before | not tagged yet |
 | 0.3.10 | the equalizer in the playing song's menu, longer lock screen controls on the phone | not tagged yet |
@@ -27,6 +28,24 @@ phase's number, and only Phase 7 sets 1.0.0 ([DEV](docs/DEV.md#versions-and-rele
 | 0.1.0 | the app before the rebuild | never tagged |
 
 ## [Unreleased]
+
+## [0.3.13]
+
+### Added
+
+- Downloads: a song from a channel that is not the artist gets the right title and artist. With Clean up and enrich new downloads on, MusicBrainz is asked who the song is by. When it has that song by that artist, in that length, title and artist are put right together with the year, album, genre and lyrics: one change, one message ("Corrected to ..."), one Undo. A song the channel's own name has recorded too is left alone, since it may be a cover. When the channel only looks like a singer's who has recorded it ("Juna Vale Music"), the app asks you.
+- Downloads: when the artist may be wrong and nothing could settle it, or lookups are off, a message says so, with Check. For one song Check opens its title and artist, filled in with what the video's title says: Save writes them, Cancel leaves the song. For several songs it opens Clean up song files, which lists them under Please check. A playlist link or a queue has one such message.
+- The sheet that asks where a download should go has the switch **Clean up and enrich**. It is the same setting as in Settings, for every download from then on. Turning it on also turns on Online lookups and MusicBrainz, and the line under it says what is sent to whom.
+- Enrich songs: **Titles and artists**, for the songs from videos that are in the library already. Certain answers are ticked, the rest waits under Please check, and the report says what was corrected, with Undo.
+
+### Changed
+
+- Settings, Online lookups: Enrich new downloads is now called **Clean up and enrich new downloads**. Whoever had it on has it on.
+
+### Fixed
+
+- Downloads: an artist the app was not certain of was left wrong without a word.
+- Downloads: the release year was often not found, because a video has a few seconds of silence or a picture more than its song. Up to 5 seconds are allowed now, when every recording that fits has the same first year.
 
 ## [0.3.12]
 

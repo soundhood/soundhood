@@ -259,6 +259,7 @@ fn pick(path: &str) -> Pick {
     album: true,
     genre: true,
     lyrics: true,
+    names: true,
   }
 }
 
@@ -479,23 +480,28 @@ fn the_day_a_download_was_put_online_is_no_year_of_the_users() {
     assert_eq!(tags::read(&b.core.lib.abs(&song.rel)).unwrap().year, year);
   }
 
-  // No more than likely: nothing is written by itself.
-  let b = Bench::new();
-  let song = b.song();
-  b.set_year(&song, "20190301");
-  let (allowed, _held) = Permits::default().begin(|| ALL).unwrap();
-  let enricher = b.enricher(allowed, |r| match r {
-    Request::Recordings {
-      title, artist, to_ms, ..
-    } => reply(200, recordings(title, artist, length(*to_ms) + 3000, 1998)),
-    Request::ReleaseGroup { .. } => knows_all(r),
-    _ => reply(404, serde_json::json!({})),
-  });
-  let paths = [b.core.lib.abs(&song.rel).to_string_lossy().into_owned()];
-  assert!(look_up_files(&b.core, &enricher, &paths, &never)
-    .unwrap()
-    .songs
-    .is_empty());
+  // A video a little off in length still gets it. No more than likely: nothing is written by itself.
+  for (comment, want) in [("", Some(1998)), ("another take", None)] {
+    let b = Bench::new();
+    let song = b.song();
+    b.set_year(&song, "20190301");
+    let (allowed, _held) = Permits::default().begin(|| ALL).unwrap();
+    let enricher = b.enricher(allowed, move |r| match r {
+      Request::Recordings {
+        title, artist, to_ms, ..
+      } => {
+        let mut found = recordings(title, artist, length(*to_ms) + 3000, 1998);
+        found["recordings"][0]["disambiguation"] = comment.into();
+        reply(200, found)
+      }
+      Request::ReleaseGroup { .. } => knows_all(r),
+      _ => reply(404, serde_json::json!({})),
+    });
+    let paths = [b.core.lib.abs(&song.rel).to_string_lossy().into_owned()];
+    let found = look_up_files(&b.core, &enricher, &paths, &never).unwrap().view();
+    let year = found.songs.first().and_then(|s| s.year.as_ref()).map(|y| y.year);
+    assert_eq!(year, want, "{comment}");
+  }
 }
 
 /// A year or an album the file holds and the app does not read whole counts as there: nobody is asked about it, and
@@ -727,6 +733,7 @@ fn the_test_library_and_an_empty_choice_are_refused() {
     albums: false,
     genres: true,
     lyrics: true,
+    names: false,
     recheck,
   };
   assert!(args(true, true).ask().recheck_years);
@@ -857,6 +864,7 @@ const GENRES: Ask = Ask {
   albums: false,
   lyrics: false,
   genres: true,
+  names: false,
   recheck_years: false,
 };
 
@@ -1175,6 +1183,233 @@ fn a_write_says_where_its_songs_come_from() {
   assert!(args(false, false).source() == Source::Library);
   assert!(args(true, false).source() == Source::Fresh);
   assert!(args(false, true).source() == Source::One && args(true, true).source() == Source::One);
-  let wire: ApplyArgs = serde_json::from_value(serde_json::json!({"libraryDir": "x", "picks": [], "one": true})).unwrap();
+  let wire: ApplyArgs =
+    serde_json::from_value(serde_json::json!({"libraryDir": "x", "picks": [], "one": true})).unwrap();
   assert!(wire.source() == Source::One);
+}
+
+const UPLOADER: &str = "Some Uploader 77";
+const VIDEO: &str = "Nell Ode - Glass";
+
+/// The services know "Glass" by Nell Ode, 3 seconds shorter than the video, and nothing of the uploader.
+fn knows_nell(r: &Request) -> Answer {
+  match r {
+    Request::Recordings {
+      title, artist, to_ms, ..
+    } if title == "Glass" && artist == "Nell Ode" => reply(200, recordings(title, artist, length(*to_ms) - 3000, 1998)),
+    Request::Recordings { .. } => reply(200, serde_json::json!({"count": 0, "recordings": []})),
+    Request::LyricsGet { artist, .. } if artist != "Nell Ode" => not_found(),
+    _ => knows_all(r),
+  }
+}
+
+impl Bench {
+  /// Makes a song look as a video by somebody else leaves it.
+  fn video(&self, n: usize) -> SongLook {
+    use soundhood_core::ingest::tagwrite;
+    let song = self.songs().into_iter().filter(|s| !s.title.is_empty()).nth(n).unwrap();
+    let changes = soundhood_core::TagSet {
+      title: Some(VIDEO.into()),
+      artist: Some(UPLOADER.into()),
+      album: Some(String::new()),
+      genre: Some(String::new()),
+      year: Some(String::new()),
+      comment: Some("https://www.youtube.com/watch?v=AbCdEfGhIjK".into()),
+      ..Default::default()
+    };
+    let op = soundhood_core::ingest::Op::WriteTags {
+      rel: song.rel.clone(),
+      changes,
+    };
+    // As a download leaves it: not typed by the user.
+    let opts = tagwrite::ApplyOptions {
+      source: "test".into(),
+      ..Default::default()
+    };
+    let r = tagwrite::apply(&self.core.lib, vec![op], &opts);
+    assert!(r.failed.is_empty() && r.skipped.is_empty());
+    self.now(&song)
+  }
+
+  fn now(&self, song: &SongLook) -> SongLook {
+    self.songs().into_iter().find(|s| s.rel == song.rel).unwrap()
+  }
+
+  fn new_files(&self, song: &SongLook, answer: impl Fn(&Request) -> Answer + Send + Sync + 'static) -> Found {
+    let (allowed, _held) = Permits::default().begin(|| ALL).unwrap();
+    let enricher = self.enricher(allowed, answer);
+    let path = self.core.lib.abs(&song.rel).to_string_lossy().into_owned();
+    look_up_files(&self.core, &enricher, &[path], &AtomicBool::new(false)).unwrap()
+  }
+}
+
+/// A download by somebody else than its artist: one lookup, one change, one Undo, and no second try by itself.
+#[test]
+fn a_new_download_gets_its_artist_and_what_goes_with_it() {
+  let b = Bench::new();
+  let song = b.video(0);
+  let was = tags::read(&b.core.lib.abs(&song.rel)).unwrap();
+  let found = b.new_files(&song, knows_nell);
+  assert!(found.names_right.is_empty());
+  let view = found.view();
+  let v = view_of(&view, song.rel.as_str());
+  assert_eq!(
+    (v.title.as_str(), v.artist.as_str()),
+    (VIDEO, UPLOADER),
+    "what it has now"
+  );
+  let names = v.names.as_ref().unwrap();
+  assert_eq!(
+    (names.title.as_str(), names.artist.as_str(), names.sure),
+    ("Glass", "Nell Ode", true)
+  );
+  assert!(v.year.as_ref().unwrap().sure && v.genre.is_some() && v.lyrics.is_some());
+  let wire = serde_json::to_value(v).unwrap();
+  assert_eq!(
+    (&wire["names"]["artist"], &wire["names"]["sure"]),
+    (&"Nell Ode".into(), &true.into())
+  );
+
+  let mut songs = found.songs;
+  let r = b.apply(&mut songs, &[pick(song.rel.as_str())]).unwrap();
+  let got = &r.enriched[0];
+  let wrote = got.names.as_ref().unwrap();
+  assert_eq!((wrote.title.as_str(), wrote.artist.as_str()), ("Glass", "Nell Ode"));
+  assert_eq!((got.year, got.album.as_deref()), (Some(1998), Some("An Album")));
+  assert!(got.genre.is_some() && got.lyrics.is_some() && songs.is_empty());
+  let asked = b.asked.load(Ordering::SeqCst);
+  let again = b.look_up(Ask::missing(), knows_nell);
+  assert!(
+    !again.songs.iter().any(|s| s.path() == song.rel.as_str()),
+    "nothing is left of it"
+  );
+  assert!(b.asked.load(Ordering::SeqCst) >= asked);
+
+  b.core.undo_batch(&r.report.batch).unwrap();
+  assert_eq!(tags::read(&b.core.lib.abs(&song.rel)).unwrap(), was);
+  // Taken back: not by itself again, and the user may still ask.
+  let found = b.new_files(&song, knows_nell);
+  assert!(found.songs.iter().all(|s| s.path() != song.rel.as_str()) && found.names_right.is_empty());
+  assert!(b.now(&song).offer.is_some());
+}
+
+#[test]
+fn an_artist_nobody_confirms_is_not_written_and_one_who_is_right_is_named() {
+  let b = Bench::new();
+  let song = b.video(0);
+  let none = |r: &Request| match r {
+    Request::Recordings { .. } => reply(200, serde_json::json!({"count": 0, "recordings": []})),
+    _ => not_found(),
+  };
+  let found = b.new_files(&song, none);
+  assert!(found.songs.is_empty() && found.names_right.is_empty());
+  // The uploader sings it too: it stays theirs, and the page may stop asking.
+  let song = b.video(1);
+  let found = b.new_files(&song, |r| match r {
+    Request::Recordings {
+      title, artist, to_ms, ..
+    } if title == "Glass" => reply(200, recordings(title, artist, length(*to_ms), 1998)),
+    Request::Recordings { .. } => reply(200, serde_json::json!({"count": 0, "recordings": []})),
+    _ => not_found(),
+  });
+  assert_eq!(found.names_right, [song.rel.as_str()]);
+  assert!(found.songs.iter().all(|s| s.view().names.is_none()));
+}
+
+/// The boxes are the user's: the rest can be written without the names and the names without the rest.
+#[test]
+fn names_and_the_rest_are_ticked_each_on_their_own() {
+  let b = Bench::new();
+  let (one, two) = (b.video(0), b.video(1));
+  let found = b.look_up(Ask::missing(), knows_nell);
+  assert!(found.view().names, "it was asked for");
+  let mut songs = found.songs;
+  let only = |song: &SongLook, names: bool| Pick {
+    names,
+    year: !names,
+    album: false,
+    genre: false,
+    lyrics: !names,
+    ..pick(song.rel.as_str())
+  };
+  let r = b.apply(&mut songs, &[only(&one, true), only(&two, false)]).unwrap();
+  assert_eq!(r.enriched.len(), 2, "{:?}", r.report.skipped);
+  let of = |song: &SongLook| r.enriched.iter().find(|e| e.path == song.rel.as_str()).unwrap();
+  assert!(of(&one).names.is_some() && of(&one).year.is_none());
+  assert!(of(&two).names.is_none() && of(&two).year == Some(1998) && of(&two).lyrics.is_some());
+  // What was not ticked is still there, for the song as it is now.
+  let left = |song: &SongLook| songs.iter().find(|s| s.path() == song.rel.as_str()).unwrap().view();
+  let (first, second) = (left(&one), left(&two));
+  assert_eq!((first.title.as_str(), first.artist.as_str()), ("Glass", "Nell Ode"));
+  assert!(first.names.is_none() && first.year.is_some() && first.album.is_some() && first.lyrics.is_some());
+  assert!(second.names.is_some() && second.year.is_none() && second.album.is_some());
+  // A restart finds both again without a question.
+  let asked = b.asked.load(Ordering::SeqCst);
+  let again = restore(&b.cache(), Ask::missing(), &b.songs());
+  let of = |song: &SongLook| {
+    again
+      .songs
+      .iter()
+      .find(|s| s.path() == song.rel.as_str())
+      .unwrap()
+      .view()
+  };
+  assert!(of(&one).names.is_none() && of(&one).year.is_some() && of(&one).lyrics.is_some());
+  assert!(of(&two).names.is_some_and(|n| n.sure) && of(&two).album.is_some());
+  assert_eq!(b.asked.load(Ordering::SeqCst), asked);
+  // The rest of the first goes on as if it had always been called so.
+  let mut songs = again.songs;
+  let r = b
+    .apply(&mut songs, &[pick(one.rel.as_str()), pick(two.rel.as_str())])
+    .unwrap();
+  assert_eq!(r.enriched.len(), 2, "{:?}", r.report.skipped);
+  assert!(r.enriched.iter().all(|e| e.album.is_some()));
+  let t = tags::read(&b.core.lib.abs(&two.rel)).unwrap();
+  assert_eq!(
+    (t.title.as_str(), t.artist.as_str(), t.year.as_str()),
+    ("Glass", "Nell Ode", "1998")
+  );
+}
+
+#[test]
+fn songs_with_an_unclear_artist_are_counted() {
+  let b = Bench::new();
+  let song = b.video(0);
+  let names = Ask {
+    names: true,
+    ..Ask::default()
+  };
+  assert_eq!(may_look_up(&b.core, &names), Ok(()));
+  let mine = |cache: &Cache| lacking(&[b.now(&song)], Some(cache))[0];
+  let l = mine(&b.cache());
+  assert!(l.names && !l.kept_names);
+  let found = b.look_up(names, knows_nell);
+  assert_eq!((found.songs.len(), found.view().lyrics), (1, false));
+  let l = mine(&b.cache());
+  assert!(l.names && l.kept_names && l.kept_search && !l.kept_lyrics);
+  let wire = serde_json::to_value(l).unwrap();
+  assert_eq!((&wire["names"], &wire["kept_names"]), (&true.into(), &true.into()));
+  // Right as it is, whatever its title looks like: not counted again.
+  let right = b.video(1);
+  let mine = |cache: &Cache| lacking(&[b.now(&right)], Some(cache))[0];
+  assert!(mine(&b.cache()).names);
+  b.look_up(names, |r| match r {
+    Request::Recordings { title, artist, to_ms, .. } if title == "Glass" => {
+      reply(200, recordings(title, artist, length(*to_ms), 1998))
+    }
+    Request::Recordings { .. } => reply(200, serde_json::json!({"count": 0, "recordings": []})),
+    _ => not_found(),
+  });
+  let l = mine(&b.cache());
+  assert!(!l.names && !l.kept_names);
+  // Only the songs somebody else is offered for have it.
+  let videos = [&song.rel, &right.rel];
+  let rest: Vec<SongLook> = b.songs().into_iter().filter(|s| !videos.contains(&&s.rel)).collect();
+  assert!(lacking(&rest, Some(&b.cache()))
+    .iter()
+    .all(|l| !l.names && !l.kept_names));
+  // The page's words: a pick and a question without `names` mean no.
+  let p: Pick = serde_json::from_value(serde_json::json!({"path": "a.mp3", "year": true})).unwrap();
+  let a: StartArgs = serde_json::from_value(serde_json::json!({"library_dir": "x", "years": true})).unwrap();
+  assert!(!p.names && !a.ask().names);
 }

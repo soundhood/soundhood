@@ -28,6 +28,7 @@ import { useProton } from "../hooks/useProton";
 import { useSelection } from "../hooks/useSelection";
 import { useStartup } from "../hooks/useStartup";
 import { useTrackEdits } from "../hooks/useTrackEdits";
+import { useUnsureArtists } from "../hooks/useUnsureArtists";
 import { forgetCovers } from "../lib/covers";
 import { forgetPlaylistCovers } from "../lib/playlistCovers";
 import type { Track } from "../lib/types";
@@ -57,7 +58,7 @@ function AppRoot() {
   const busyRef = useRef("");
   // The phone's downloader is being updated or checked (useProton says it).
   const helperBusyRef = useRef(false);
-  // "Enrich new downloads", for the downloads (useNewSongs fills it in).
+  // "Clean up and enrich new downloads", for the downloads (useNewSongs fills it in).
   const newSongsRef = useRef(NO_NEW_SONGS);
   // The download or the sync an undo of many files waits for, "" when none runs.
   const goingRef = useRef<() => string>(() => "");
@@ -218,6 +219,23 @@ function AppRoot() {
     appendLog: log.appendLog,
     lookups: prefs.lookups,
   });
+  const { openAndCheck } = clean;
+  const { setMSettings, setSettingsGroup } = phone;
+  // A queue that waits because YouTube refused a link is not downloading.
+  const inQueue = !!dl.run && !dl.refused.waiting();
+  const sayUnsure = useUnsureArtists({
+    folder: lib.folder,
+    allTracks: lib.allTracks,
+    downloading: dl.dlBusy || inQueue,
+    inQueue,
+    notices,
+    edits,
+    openCleanUp: () => {
+      setMSettings(true);
+      openAndCheck();
+    },
+    appendLog: log.appendLog,
+  });
   useNewSongs({
     newSongsRef,
     wanted: prefs.lookups && prefs.newDownloads,
@@ -235,8 +253,8 @@ function AppRoot() {
     setAllTracks: lib.setAllTracks,
     refreshLastChange: lib.refreshLastChange,
     appendLog: log.appendLog,
+    sayUnsure,
   });
-  const { setMSettings, setSettingsGroup } = phone;
   const openSettingsAt = useCallback(
     (group: string) => {
       setSettingsGroup(group);

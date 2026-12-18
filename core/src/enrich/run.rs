@@ -1,15 +1,18 @@
 //! One run over many songs: cache first, then the services, one request at a time.
 
 use super::cache::{self, Cache};
+use super::musicbrainz::Share;
 use super::net::{CallError, Gate, HttpTransport, Net, SystemClock, PAGE};
-use super::text::{self, Extra, Kind, Place, Reading};
+use super::text::{self, Agree, Artists, Extra, Kind, Place, Reading};
 use super::{genre, lrclib, musicbrainz};
 use super::{Allowed, Ask, Clock, Needs, Part, Proposal, Reason, ReasonCode, Request, Service, SongFacts};
-use super::{Stop, StopCode, Transport, YearFound};
+use super::{Confidence, Names, Stop, StopCode, Transport, YearFound};
 use crate::error::Result;
+use crate::titles::{is_own_version, singer_behind};
 use serde::{Deserialize, Serialize};
 use std::cell::Cell;
 use std::collections::{BTreeSet, HashMap};
+use std::rc::Rc;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
 
@@ -28,6 +31,7 @@ pub struct Progress {
   pub albums: usize,
   pub lyrics: usize,
   pub genres: usize,
+  pub names: usize,
 }
 
 /// How a run ended.
@@ -63,6 +67,16 @@ pub struct Enricher {
 type YearAnswer = std::result::Result<musicbrainz::Found, Reason>;
 type LyricsAnswer = std::result::Result<lrclib::Found, Reason>;
 type GenreAnswer = std::result::Result<genre::Found, Reason>;
+type NamesAnswer = std::result::Result<NamesFound, Reason>;
+
+/// What was said about who a song is by.
+#[derive(Serialize, Deserialize)]
+struct NamesFound {
+  /// `None`: the title and artist the song has are right.
+  names: Option<Names>,
+  confidence: Confidence,
+  why: String,
+}
 
 /// What the search for one song gave: the year before the albums it rests on are asked about, and the votes.
 #[derive(Serialize, Deserialize)]
@@ -120,6 +134,7 @@ impl Enricher {
       net,
       out: HashMap::new(),
       failed: HashMap::new(),
+      pages: Vec::new(),
     };
     let mut report = RunReport {
       progress: Progress {
@@ -168,6 +183,7 @@ impl Enricher {
           progress.albums += usize::from(matches!(p.album, Part::Found { .. }));
           progress.lyrics += usize::from(matches!(p.lyrics, Part::Found { .. }));
           progress.genres += usize::from(matches!(p.genre, Part::Found { .. }));
+          progress.names += usize::from(matches!(p.names, Part::Found { .. }));
           report.from_cache += usize::from(requests.get() == before && run.out.is_empty());
           on(&p, &report.progress);
         }
@@ -231,6 +247,8 @@ struct Run<'a> {
   out: HashMap<Service, String>,
   /// Albums and artists the service did not answer about, by cache key: not asked about again in this run.
   failed: HashMap<String, Reason>,
+  /// What was asked about the song at hand: a title and an artist read in two ways can be one question.
+  pages: Vec<(Request, Rc<musicbrainz::Search>)>,
 }
 
 /// Why a song's question has no answer yet.
@@ -245,10 +263,12 @@ impl Run<'_> {
   }
 
   fn song(&mut self, song: &SongFacts, needs: &Needs) -> std::result::Result<Proposal, Stop> {
+    self.pages.clear();
     let mut p = Proposal::nothing_asked(song);
-    let readings = match readings(song) {
+    let mut all = match readings(song) {
       Ok(readings) => readings,
       Err(reason) => {
+        p.names = nothing(needs.names, &reason);
         p.year = nothing(needs.year, &reason);
         p.album = nothing(needs.album, &reason);
         p.lyrics = nothing(needs.lyrics, &reason);
@@ -256,8 +276,25 @@ impl Run<'_> {
         return Ok(p);
       }
     };
+    let named;
+    let mut song = song;
+    if needs.names {
+      p.names = match self.kept(&names_key(song), |_| true, |run| run.names(song, &all)) {
+        Ok(answer) => names_part(answer),
+        Err(Halt::Reason(reason)) => Part::Nothing { reason },
+        Err(Halt::Stop(stop)) => return Err(stop),
+      };
+      // The rest is about the song as it is now known to be.
+      if let Some(names) = p.names.sure() {
+        named = song.named(names);
+        if let Ok(readings) = readings(&named) {
+          (song, all) = (&named, readings);
+        }
+      }
+    }
+    let readings = all;
     if needs.year || needs.album {
-      match self.kept(song, "year", |_| true, |run| run.year(song, &readings)) {
+      match self.kept(&answer_key(song, "year"), |_| true, |run| run.year(song, &readings)) {
         Ok(Ok(found)) => fill_year(&mut p, found, song, needs),
         Ok(Err(reason)) | Err(Halt::Reason(reason)) => {
           p.year = nothing(needs.year, &reason);
@@ -276,7 +313,7 @@ impl Run<'_> {
     if needs.lyrics {
       // "No words" is asked again sooner: somebody may add them.
       let lasting = |f: &lrclib::Found| f.lyrics != super::Lyrics::Instrumental;
-      p.lyrics = match self.kept(song, "lyrics", lasting, |run| run.lyrics(song, &readings)) {
+      p.lyrics = match self.kept(&answer_key(song, "lyrics"), lasting, |run| run.lyrics(song, &readings)) {
         Ok(answer) => lyrics_part(answer),
         Err(Halt::Reason(reason)) => Part::Nothing { reason },
         Err(Halt::Stop(stop)) => return Err(stop),
@@ -288,20 +325,18 @@ impl Run<'_> {
   /// The answer from the cache, or `ask`ed for and kept: 180 days when it is `lasting`, else 30.
   fn kept<T: Serialize + for<'d> Deserialize<'d>>(
     &mut self,
-    song: &SongFacts,
-    what: &str,
+    key: &str,
     lasting: impl Fn(&T) -> bool,
     ask: impl FnOnce(&mut Self) -> std::result::Result<std::result::Result<T, Reason>, Halt>,
   ) -> std::result::Result<std::result::Result<T, Reason>, Halt> {
-    let key = answer_key(song, what);
     let now = self.enricher.clock.unix();
-    if let Some(answer) = self.enricher.cache.get(&key, now) {
+    if let Some(answer) = self.enricher.cache.get(key, now) {
       return Ok(answer);
     }
     let answer = ask(self)?;
     if !matches!(&answer, Err(r) if r.code.is_temporary()) {
       let lasting = answer.as_ref().is_ok_and(lasting);
-      self.enricher.cache.put(&key, lasting, &answer, now);
+      self.enricher.cache.put(key, lasting, &answer, now);
     }
     Ok(answer)
   }
@@ -370,6 +405,128 @@ impl Run<'_> {
     }
   }
 
+  /// Whether the title and artist the song may have instead ([`SongFacts::offer`]) are right. Two things have to be
+  /// known for that: MusicBrainz has that song, and the artist tag is nobody who could have sung it, nor somebody's
+  /// own channel who could. At most five searches.
+  fn names(&mut self, song: &SongFacts, as_it_is: &[Reading]) -> std::result::Result<NamesAnswer, Halt> {
+    let Some(offer) = &song.offer else {
+      return Ok(Err(not_known()));
+    };
+    let tag = Artists::parse(&song.artist);
+    // The artist of the offer can be the tag's own, spelled out or with more names: then nobody else is in question.
+    let uploader = (!tag.is_empty() && !is_by(&tag, &offer.names)).then(|| Uploader::new(tag, &song.artist));
+    if uploader.is_some() {
+      if is_own_version(&song.title) {
+        let text = "The title says it is a version of its own, so who sings is not certain.";
+        return Ok(Err(Reason::new(ReasonCode::Unsure, text)));
+      }
+      if let Some(reading) = as_it_is.iter().find(|r| r.sure) {
+        match self.matched(&musicbrainz::Wanted::new(reading, song))? {
+          Ok(_) => {
+            return Ok(Ok(right_as_it_is(
+              "MusicBrainz knows the song by this title and artist.",
+            )))
+          }
+          Err(r) if is_miss(&r) => {}
+          Err(r) => return Ok(Err(r)),
+        }
+      }
+    }
+    let mut first_miss = None;
+    for names in [Some(&offer.names), offer.other_way.as_ref()].into_iter().flatten() {
+      let named = song.named(names);
+      let Ok(readings) = readings(&named) else { continue };
+      let found = match self.searched(&named, &readings)?.genre {
+        // Found with another dash of the title read as the artist's: not what was asked.
+        Ok(found) if !found.sure && readings.len() > 1 => continue,
+        Ok(found) => found,
+        Err(r) if is_miss(&r) => {
+          first_miss.get_or_insert(r);
+          continue;
+        }
+        Err(r) => return Ok(Err(r)),
+      };
+      return self.judge(&named, names, &found, uploader.as_ref());
+    }
+    Ok(Err(first_miss.unwrap_or_else(not_known)))
+  }
+
+  /// MusicBrainz has the song under `names`: how sure they are. `named`: the song with them.
+  fn judge(
+    &mut self,
+    named: &SongFacts,
+    names: &Names,
+    found: &genre::Evidence,
+    uploader: Option<&Uploader>,
+  ) -> std::result::Result<NamesAnswer, Halt> {
+    if found.composer {
+      let text = "The artist is a composer, so the recording could be anyone's.";
+      return Ok(Err(Reason::new(ReasonCode::Ambiguous, text)));
+    }
+    let says = format!("MusicBrainz has \"{}\" by {}", names.title, names.artist);
+    let answer = |confidence, why| {
+      Ok(Ok(NamesFound {
+        names: Some(names.clone()),
+        confidence,
+        why,
+      }))
+    };
+    if !found.plain {
+      return answer(Confidence::Medium, format!("{says}, in this version."));
+    }
+    // A guest only the answer names, or a comment nobody can read.
+    if !found.sure {
+      let why = format!("{says}, but says more about it than the title does.");
+      return answer(Confidence::Medium, why);
+    }
+    let too_many = || answer(Confidence::Medium, format!("{says}, and too many others to be sure."));
+    if let Some(uploader) = uploader {
+      match self.share(named, &uploader.tag)? {
+        // A singer who put their own version online: the title only says whose song it was first.
+        Some(Share::Own) => return Ok(Ok(right_as_it_is("The artist has a version of their own of the song."))),
+        // Written, the tag's artist would be gone from a song they may be on.
+        Some(Share::Named) if !names_too(names, &uploader.tag) => {
+          let why = format!("{says}, and also with {} on it.", uploader.tag.lead());
+          return answer(Confidence::Medium, why);
+        }
+        Some(_) => {}
+        None => return too_many(),
+      }
+      // "Juna Vale Music" may be Juna Vale, or not. So their own version is neither kept nor written over unasked.
+      if let Some(singer) = uploader.singer.as_ref().filter(|s| !is_by(s, names)) {
+        match self.share(named, singer)? {
+          Some(Share::None) => {}
+          Some(Share::Named) if names_too(names, singer) => {}
+          Some(_) => {
+            let why = format!(
+              "{says}, but {} has recorded it too, and this may be theirs.",
+              singer.lead()
+            );
+            return answer(Confidence::Medium, why);
+          }
+          None => return too_many(),
+        }
+      }
+    }
+    answer(Confidence::High, format!("{says} in this length."))
+  }
+
+  /// What `artist` has to do with `song`'s title, in whatever version. `None`: too many recordings to say.
+  fn share(&mut self, song: &SongFacts, artist: &Artists) -> std::result::Result<Option<Share>, Halt> {
+    let title = text::parse_title(&song.title);
+    let asked = Request::Recordings {
+      title: title.base.clone(),
+      artist: artist.lead().to_string(),
+      from_ms: song.duration_ms.saturating_sub(musicbrainz::NEARBY_MS),
+      to_ms: song.duration_ms + musicbrainz::NEARBY_MS,
+      studio: false,
+      offset: 0,
+    };
+    let mut share = Share::None;
+    let all = self.pages(&asked, &mut |page| share = share.max(page.share(&title, artist)))?;
+    Ok((share != Share::None || all).then_some(share))
+  }
+
   fn genre(&mut self, song: &SongFacts, readings: &[Reading]) -> std::result::Result<GenreAnswer, Halt> {
     let e = match self.searched(song, readings)?.genre {
       Ok(e) => e,
@@ -400,12 +557,8 @@ impl Run<'_> {
     };
     let mut first_miss = None;
     for reading in readings {
-      let want = musicbrainz::Wanted::new(reading, &song.album, song.duration_ms);
-      let matched = match self.recordings(&want)? {
-        Ok(pile) => musicbrainz::matched(&want, pile),
-        Err(reason) => Err(reason),
-      };
-      match matched {
+      let want = musicbrainz::Wanted::new(reading, song);
+      match self.matched(&want)? {
         Ok(matched) => {
           return Ok(Searched {
             genre: Ok(matched.evidence(&want)),
@@ -413,7 +566,7 @@ impl Run<'_> {
           })
         }
         // Only a song that is not there is worth a second reading; an unsure one stays unsure.
-        Err(r) if matches!(r.code, ReasonCode::NotKnown | ReasonCode::NoMatch) => {
+        Err(r) if is_miss(&r) => {
           first_miss.get_or_insert(r);
         }
         Err(r) => return Ok(nothing(r)),
@@ -448,6 +601,15 @@ impl Run<'_> {
     })
   }
 
+  /// The recordings that are the song as `want` reads it.
+  fn matched(
+    &mut self,
+    want: &musicbrainz::Wanted,
+  ) -> std::result::Result<std::result::Result<musicbrainz::Matched, Reason>, Halt> {
+    let pile = self.recordings(want)?;
+    Ok(pile.and_then(|pile| musicbrainz::matched(want, pile)))
+  }
+
   /// Every recording that fits the question, over as many pages as it takes. Of each page only what
   /// the decision needs is kept.
   fn recordings(
@@ -455,30 +617,50 @@ impl Run<'_> {
     want: &musicbrainz::Wanted,
   ) -> std::result::Result<std::result::Result<musicbrainz::Pile, Reason>, Halt> {
     let mut all = musicbrainz::Pile::default();
-    for page in 0..MAX_PAGES {
-      let request = Request::Recordings {
-        title: want.reading.title.base.clone(),
-        artist: want.reading.artist.lead().to_string(),
-        from_ms: want.duration_ms.saturating_sub(want.window()),
-        to_ms: want.duration_ms + want.window(),
-        studio: want.reading.title.is_plain(),
-        offset: page * PAGE,
-      };
-      let found = self.call(&request, musicbrainz::Search::read)?;
-      let Some(found) = found else { break };
-      let (empty, count) = (found.recordings.is_empty(), found.count);
-      all.add(want, found);
-      if empty || all.seen >= count {
-        return Ok(Ok(all));
-      }
-    }
-    if all.seen == 0 {
+    let asked = Request::Recordings {
+      title: want.reading.title.base.clone(),
+      artist: want.reading.artist.lead().to_string(),
+      from_ms: want.duration_ms.saturating_sub(want.window()),
+      to_ms: want.duration_ms + want.window(),
+      studio: want.reading.title.is_plain(),
+      offset: 0,
+    };
+    if self.pages(&asked, &mut |page| all.add(want, page))? || all.seen == 0 {
       return Ok(Ok(all));
     }
     Ok(Err(Reason::new(
       ReasonCode::Ambiguous,
       "MusicBrainz has too many recordings of this song to be sure.",
     )))
+  }
+
+  /// The pages of an answer from its first on, each asked for once per song; false when there are more than are read.
+  fn pages(&mut self, asked: &Request, on: &mut dyn FnMut(&musicbrainz::Search)) -> std::result::Result<bool, Halt> {
+    let mut seen = 0;
+    for page in 0..MAX_PAGES {
+      let mut request = asked.clone();
+      if let Request::Recordings { offset, .. } = &mut request {
+        *offset = page * PAGE;
+      }
+      let known = self.pages.iter().find(|p| p.0 == request).map(|p| p.1.clone());
+      let found = match known {
+        Some(found) => found,
+        None => {
+          let Some(found) = self.call(&request, musicbrainz::Search::read)? else {
+            break;
+          };
+          let found = Rc::new(found);
+          self.pages.push((request, found.clone()));
+          found
+        }
+      };
+      seen += found.recordings.len() as u64;
+      on(&found);
+      if found.recordings.is_empty() || seen >= found.count {
+        return Ok(true);
+      }
+    }
+    Ok(false)
   }
 
   /// The albums a year rests on are compared with their own first year: a song that first shows up on
@@ -571,16 +753,64 @@ impl Cache {
   }
 
   /// What is kept about `was` is kept about `now` too: the same song after a part of its answer was written into
-  /// it. What was not used yet is found again that way. An answer already kept about `now` stays.
+  /// it, its title and artist above all. What was not used yet is found again that way. An answer already kept about
+  /// `now` stays. When the names written were not sure, the rest was judged without them, for another artist's song: that
+  /// is not carried over, and a later lookup asks anew.
   pub fn carry_over(&self, was: &SongFacts, now: &SongFacts) {
-    for what in ["year", "search", "lyrics"] {
-      self.copy(&answer_key(was, what), &answer_key(now, what));
+    // What was offered, and where the song came from, is as true as before.
+    let now = SongFacts {
+      from_link: was.from_link,
+      offer: was.offer.clone(),
+      ..now.clone()
+    };
+    let copy = |from: &SongFacts, to: &SongFacts| {
+      for what in ["year", "search", "lyrics"] {
+        self.copy(&answer_key(from, what), &answer_key(to, what));
+      }
+    };
+    let unnamed = was.title == now.title && was.artist == now.artist;
+    if unnamed {
+      copy(was, &now);
+      self.copy(&names_key(was), &names_key(&now));
     }
+    for names in was
+      .offer
+      .iter()
+      .flat_map(|o| [Some(&o.names), o.other_way.as_ref()])
+      .flatten()
+    {
+      if unnamed || (now.title == names.title && now.artist == names.artist) {
+        copy(&was.named(names), &now.named(names));
+      }
+    }
+  }
+
+  /// `song` as a lookup that also asks for names goes on with it: with the title and artist that are kept for it and
+  /// sure. `None`: as it is.
+  fn named(&self, song: &SongFacts, now: i64) -> Option<SongFacts> {
+    match self.names(song, now)? {
+      Ok(NamesFound {
+        names: Some(names),
+        confidence: Confidence::High,
+        ..
+      }) => Some(song.named(&names)),
+      _ => None,
+    }
+  }
+
+  fn names(&self, song: &SongFacts, now: i64) -> Option<NamesAnswer> {
+    song.offer.as_ref()?;
+    self.get(&names_key(song), now)
   }
 
   pub(crate) fn known_at(&self, song: &SongFacts, ask: &Ask, now: i64) -> Proposal {
     let needs = ask.needs(song);
     let mut p = Proposal::nothing_asked(song);
+    let named = self.named(song, now).filter(|_| needs.names);
+    if let Some(answer) = self.names(song, now).filter(|_| needs.names) {
+      p.names = names_part(answer);
+    }
+    let song = named.as_ref().unwrap_or(song);
     if needs.year || needs.album {
       match self.get::<YearAnswer>(&answer_key(song, "year"), now) {
         Some(Ok(found)) => fill_year(&mut p, found, song, &needs),
@@ -632,7 +862,7 @@ impl Cache {
       .or_else(|| self.get(&cache::key(&["group", id]), now))
   }
 
-  /// What a lookup of `song` would not have to ask for again.
+  /// What a lookup of `song`, its names too, would not have to ask for again.
   pub fn kept(&self, song: &SongFacts) -> Kept {
     self.kept_at(song, SystemClock.unix())
   }
@@ -644,9 +874,16 @@ impl Cache {
         year: true,
         genre: true,
         lyrics: true,
+        names: true,
+        names_right: false,
         album: String::new(),
       };
     }
+    let answer = self.names(song, now);
+    let names = song.offer.is_none() || answer.is_some();
+    let names_right = matches!(&answer, Some(Ok(found)) if found.names.is_none());
+    let named = self.named(song, now);
+    let song = named.as_ref().unwrap_or(song);
     let search = self.get::<Searched>(&answer_key(song, "search"), now);
     let genre = self.genre(song, now).is_some();
     let checked = |f: &musicbrainz::Found| f.check_groups.iter().all(|id| self.group_year(id, now).is_some());
@@ -664,19 +901,27 @@ impl Cache {
       year,
       genre,
       lyrics,
+      names,
+      names_right,
       album,
     }
   }
 }
 
 /// What is kept about a song ([`Cache::kept`]). Without `search` a lookup asks for the song once; what is needed
-/// and not kept then takes one more question per `album`.
+/// and not kept then takes one more question per `album`. Without `names` it first asks who the song is by: at most
+/// three questions more (the offer, the other way round, and the tag's own name with that title). With them kept the
+/// rest is said of the song they name.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Kept {
   pub search: bool,
   pub year: bool,
   pub genre: bool,
   pub lyrics: bool,
+  /// True too when nobody else is offered.
+  pub names: bool,
+  /// The title and artist are right as they are, whatever the title looks like.
+  pub names_right: bool,
   /// Songs with the same text here share that question.
   pub album: String,
 }
@@ -685,6 +930,7 @@ impl Proposal {
   fn nothing_asked(song: &SongFacts) -> Proposal {
     Proposal {
       id: song.id.clone(),
+      names: Part::NotAsked,
       year: Part::NotAsked,
       album: Part::NotAsked,
       lyrics: Part::NotAsked,
@@ -699,6 +945,23 @@ fn nothing<T>(asked: bool, reason: &Reason) -> Part<T> {
   match asked {
     true => Part::Nothing { reason: reason.clone() },
     false => Part::NotAsked,
+  }
+}
+
+fn names_part(answer: NamesAnswer) -> Part<Names> {
+  match answer {
+    Ok(NamesFound { names: None, .. }) => Part::AlreadyRight,
+    Ok(NamesFound {
+      names: Some(value),
+      confidence,
+      why,
+    }) => Part::Found {
+      value,
+      source: Service::Musicbrainz,
+      confidence,
+      why,
+    },
+    Err(reason) => Part::Nothing { reason },
   }
 }
 
@@ -727,10 +990,80 @@ fn genre_part(answer: GenreAnswer) -> Part<String> {
 }
 
 /// The key of one answer about a song. The file name is in it because its "(Live)" can change the answer; a
-/// key is a hash.
+/// key is a hash. A song from a link may be a little longer than its recording, so its year is another answer.
 pub(super) fn answer_key(song: &SongFacts, what: &str) -> String {
   let seconds = (song.duration_ms / 1000).to_string();
-  cache::key(&[what, &song.title, &song.artist, &song.album, &seconds, &song.file_name])
+  let mut parts = vec![what, &song.title, &song.artist, &song.album, &seconds, &song.file_name];
+  if song.from_link && what != "lyrics" {
+    parts.push("link");
+  }
+  cache::key(&parts)
+}
+
+/// The key of the answer to who a song is by: it depends on who else was offered.
+fn names_key(song: &SongFacts) -> String {
+  let seconds = (song.duration_ms / 1000).to_string();
+  let mut parts = vec![
+    "names",
+    &song.title,
+    &song.artist,
+    &song.album,
+    &seconds,
+    &song.file_name,
+  ];
+  let ways = song.offer.iter().flat_map(|o| [Some(&o.names), o.other_way.as_ref()]);
+  for names in ways.flatten() {
+    parts.extend([names.title.as_str(), names.artist.as_str()]);
+  }
+  cache::key(&parts)
+}
+
+/// Whom the artist tag names, when the title names somebody else.
+struct Uploader {
+  tag: Artists,
+  /// Who the tag's channel may be besides ([`singer_behind`]), when that is another name to search for.
+  singer: Option<Artists>,
+}
+
+impl Uploader {
+  fn new(tag: Artists, artist: &str) -> Uploader {
+    let singer = singer_behind(artist).map(|s| Artists::parse(&s));
+    let singer = singer.filter(|s| !s.is_empty() && text::fold(s.lead()) != text::fold(tag.lead()));
+    Uploader { tag, singer }
+  }
+}
+
+/// Whether `names` are a song of `artist`'s.
+fn is_by(artist: &Artists, names: &Names) -> bool {
+  text::agree_text(artist, &[], &names.artist, &[]).level != Agree::No
+}
+
+/// Whether `names` say that `artist` is on the song, as a second name or a guest too.
+fn names_too(names: &Names, artist: &Artists) -> bool {
+  let theirs = Artists::parse(&names.artist);
+  let feats = text::parse_title(&names.title).feats;
+  let lead = text::name_key(artist.lead());
+  let is = |n: &String| text::name_key(n) == lead;
+  [&theirs.main, &theirs.split, &theirs.feats, &feats]
+    .iter()
+    .any(|all| all.iter().any(is))
+}
+
+fn right_as_it_is(why: &str) -> NamesFound {
+  NamesFound {
+    names: None,
+    confidence: Confidence::High,
+    why: why.into(),
+  }
+}
+
+/// The service does not have the song so: another way to read it may be the right one.
+fn is_miss(r: &Reason) -> bool {
+  matches!(r.code, ReasonCode::NotKnown | ReasonCode::NoMatch)
+}
+
+fn not_known() -> Reason {
+  Reason::new(ReasonCode::NotKnown, "MusicBrainz does not know this song.")
 }
 
 fn no_artist() -> Reason {

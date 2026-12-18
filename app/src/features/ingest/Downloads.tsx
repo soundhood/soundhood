@@ -3,11 +3,12 @@
 // item with an empty link), the running download's own toast (progress line, Cancel on the
 // phone), and the help after YouTube refused one. Mounted once in the shell's overlays.
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
-import { Button, Dropdown, ErrorRow, MultiSelect, SettingRow, Sheet, TextField, sheetMayOpen, useToast } from "../../design";
+import { Button, Dropdown, ErrorRow, MultiSelect, SettingRow, Sheet, SwitchRow, TextField, sheetMayOpen, useToast } from "../../design";
 import { useApp } from "../../app/context";
 import { firstUrl } from "../../lib/links";
 import { NEW_FOLDER_SENTINEL } from "../../lib/store";
 import type { QueueDraft } from "../../lib/types";
+import { cleanNewHelp } from "../enrich/enrichWords";
 import { RefusedHelp } from "./Refused";
 import "../settings/settings.css";
 
@@ -85,6 +86,24 @@ function DownloadToast() {
     [toast],
   );
   return null;
+}
+
+/**
+ * "Clean up and enrich new downloads" where a download starts: the setting itself, for this download and those after it.
+ * On, it turns on what it needs too (usePrefs).
+ */
+function CleanSwitch() {
+  const { prefs } = useApp();
+  const on = { on: prefs.lookups, musicbrainz: prefs.musicbrainz, lrclib: prefs.lrclib, new_downloads: prefs.newDownloads };
+  const help = cleanNewHelp(on);
+  return (
+    <SwitchRow
+      label="Clean up and enrich"
+      help={prefs.unreadable ? `Off: the settings could not be read (see the log). ${help}` : help}
+      checked={prefs.lookups && prefs.newDownloads}
+      onChange={prefs.setCleanDownloads}
+    />
+  );
 }
 
 function WhereSheet({ draft }: { draft: QueueDraft }) {
@@ -167,6 +186,7 @@ function WhereSheet({ draft }: { draft: QueueDraft }) {
         <SettingRow label="Playlists" help="Every file it brings joins these">
           <MultiSelect label="Playlists" options={lists} values={draft.playlists} onChange={(v) => dl.setQueueDraft({ ...draft, playlists: v })} />
         </SettingRow>
+        <CleanSwitch />
         <p className="SheetNote">
           A playlist link brings several files; all of them get the same folder and playlists. Queue keeps the link for later (or for
           your other device); Download starts now, here.

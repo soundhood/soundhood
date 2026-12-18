@@ -7,7 +7,7 @@
 // - Downloader: the download UI shows only while it is on. Off on a new install until the setup
 //   (or Settings) turns it on; an existing install keeps downloading exactly as before.
 // - Online lookups: off until the user turns it on, in the setup or in Settings; under it each service (on)
-//   and "Enrich new downloads" (off). The host reads the same keys from the store before anything goes
+//   and "Clean up and enrich new downloads" (off), which the download sheet switches too. The host reads the same keys from the store before anything goes
 //   online (app/src-tauri/src/enrich/switches.rs); what is here only decides what the page shows.
 // - "Keep download helper updated": asked by the setup and stored; nothing uses it yet, so Settings shows
 //   no row for it.
@@ -157,6 +157,16 @@ export function usePrefs() {
     setNewDownloads(v: boolean) {
       setNewDownloadsState(v);
       void save({ [KEY_NEW_DOWNLOADS]: v });
+    },
+    /** The download sheet's switch: on, with the lookups the artist's check needs; off, that setting alone. */
+    setCleanDownloads(v: boolean) {
+      setNewDownloadsState(v);
+      const more: Record<string, boolean> = {};
+      if (v && !lookups) more[KEY_LOOKUPS] = true;
+      if (v && !musicbrainz) more[KEY_MUSICBRAINZ] = true;
+      if (more[KEY_LOOKUPS]) setLookupsState(true);
+      if (more[KEY_MUSICBRAINZ]) setMusicbrainzState(true);
+      void save({ [KEY_NEW_DOWNLOADS]: v, ...more });
     },
     setHelperUpdates(v: boolean) {
       setHelperUpdatesState(v);

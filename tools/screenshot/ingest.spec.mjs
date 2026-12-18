@@ -9,6 +9,7 @@
 // second end while the first is filed files nothing); a playlist that refuses the song (the toast says
 // the download worked and which playlist missed it); a queued run that stops on a channel link (the
 // links left still wait); the titles of downloads are in new-titles.spec.mjs;
+// "Clean up and enrich" in the sheet, the setting itself, with what it turns on and sends;
 // Enter in the New folder field; the links waiting with copy and remove; the narrow window. On the
 // phone: a shared link, a failed queue, Cancel, a Retry tapped while another download runs.
 import { readFileSync } from "node:fs";
@@ -149,6 +150,48 @@ test.describe("desktop layout (platform windows)", { tag: "@desktop" }, () => {
     await page.getByRole("option", { name: "New folder" }).click();
     await expect(where(page).getByRole("textbox", { name: "New folder name" })).toBeVisible();
     expect(await overflow(".WhereSheet .Sheet-body")).toEqual({ page: 0, sheet: 0 });
+  });
+
+  test("Clean up and enrich in the sheet: the setting itself; on it turns on what it needs, off it alone", async ({ app, page }) => {
+    await beforeLoad(page, () => window.__soundhoodMock.store.set("lookups_musicbrainz", false));
+    await app.open();
+    await paste(page, VIDEO);
+    const sw = where(page).getByRole("switch", { name: "Clean up and enrich", exact: true });
+    const help = where(page).locator(".SettingRow").filter({ has: page.getByRole("switch") }).locator(".SettingRow-help");
+    await expect(sw).toHaveAttribute("aria-checked", "false");
+    await expect(help).toContainText("This turns Online lookups on: title, artist, album and length go to musicbrainz.org and lrclib.net, which also see your internet address.");
+    await sw.click();
+    await expect(sw).toHaveAttribute("aria-checked", "true");
+    await expect(help).toHaveText("Puts a wrong title and artist right and adds year, album, genre and lyrics, when the answer is certain. For every download; also in Settings.");
+    expect(await storeOf(page)).toMatchObject({ online_lookups: true, lookups_musicbrainz: true, enrich_new_downloads: true });
+    await where(page).getByRole("button", { name: "Cancel" }).click();
+
+    // It applied at once, and Settings shows the same.
+    await openSettings(app, page);
+    for (const name of ["Online lookups", "MusicBrainz", "Clean up and enrich new downloads"]) {
+      await expect(sheet(page).getByRole("switch", { name, exact: true })).toHaveAttribute("aria-checked", "true");
+    }
+    // Lookups off there: off here, whatever the setting is. Back on here, all of it is.
+    await sheet(page).getByRole("switch", { name: "Online lookups", exact: true }).click();
+    await paste(page, VIDEO);
+    await expect(sw).toHaveAttribute("aria-checked", "false");
+    await sw.click();
+    expect(await storeOf(page)).toMatchObject({ online_lookups: true, enrich_new_downloads: true });
+    await sw.click();
+    await expect(sw).toHaveAttribute("aria-checked", "false");
+    expect(await storeOf(page)).toMatchObject({ online_lookups: true, lookups_musicbrainz: true, enrich_new_downloads: false });
+    await where(page).getByRole("button", { name: "Cancel" }).click();
+    await expect(sheet(page).getByRole("switch", { name: "Clean up and enrich new downloads" })).toHaveAttribute("aria-checked", "false");
+  });
+
+  test("Clean up and enrich is on, but MusicBrainz is off: the sheet says that titles and artists are not checked", async ({ app, page }) => {
+    await beforeLoad(page, () => {
+      for (const [k, v] of Object.entries({ online_lookups: true, enrich_new_downloads: true, lookups_musicbrainz: false })) window.__soundhoodMock.store.set(k, v);
+    });
+    await app.open();
+    await paste(page, VIDEO);
+    await expect(where(page).getByRole("switch", { name: "Clean up and enrich", exact: true })).toHaveAttribute("aria-checked", "true");
+    await expect(where(page)).toContainText("MusicBrainz is off in Settings, so only lyrics are looked up. Titles and artists are not checked.");
   });
 
   test("a failed download stops the queue with an error row; the link stays queued", async ({ app, page }) => {
@@ -706,5 +749,24 @@ test.describe("phone layout (platform android)", { tag: "@phone" }, () => {
     await page.evaluate(() => window.__soundhoodMock.finishPhoneDownload());
     await expect(page.locator(".Toast").filter({ hasText: /^Downloading/ })).toHaveCount(0);
     await expect.poll(async () => (await storeOf(page)).share_queue).toEqual([]);
+  });
+});
+
+test.describe("both layouts", { tag: ["@desktop", "@phone"] }, () => {
+  test("the download sheet with the switch fits: nothing cropped, the footer in reach", async ({ app, page }, testInfo) => {
+    const small = testInfo.project.name.startsWith("desktop") ? { width: 760, height: 520 } : { width: 360, height: 640 };
+    await page.setViewportSize(small);
+    await app.open();
+    await paste(page, VIDEO);
+    const body = where(page).locator(".Sheet-body");
+    const sw = where(page).getByRole("switch", { name: "Clean up and enrich", exact: true });
+    for (const name of ["Cancel", "Queue", "Download"]) await expect(where(page).getByRole("button", { name, exact: true })).toBeInViewport({ ratio: 1 });
+    await sw.scrollIntoViewIfNeeded();
+    await expect(sw).toBeInViewport({ ratio: 1 });
+    const help = where(page).locator(".SettingRow").filter({ has: page.getByRole("switch") }).locator(".SettingRow-help");
+    expect(await body.evaluate((el) => el.scrollWidth - el.clientWidth)).toBe(0);
+    expect(await help.evaluate((el) => [el.scrollWidth - el.clientWidth, el.scrollHeight - el.clientHeight])).toEqual([0, 0]);
+    await body.evaluate((el) => el.scrollTo(0, el.scrollHeight));
+    await expect(where(page).locator(".SheetNote").last()).toBeInViewport({ ratio: 1 });
   });
 });
