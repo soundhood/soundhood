@@ -50,8 +50,10 @@ Undo.
 thin progress line on its top edge. A tap or a swipe up opens Playing.
 
 **Player bar** (tablet and desktop). On the left the cover, title and artist, and Add to playlist
-(desktop). In the middle shuffle, previous, play/pause, next and repeat (off, all, one) over the time
-line. On the right the [equalizer](#equalizer) button, the queue button, mute and the volume slider (desktop), and
+(desktop). A click on the cover or the title opens or closes Playing; one on an artist's name opens that artist's
+songs in Artists (a song by two artists has two names to click), as Go to artist does. In the middle shuffle, previous, play/pause, next and repeat (off, all, one) over the time
+line. On the right, while a song is loaded, the Lyrics button, which opens Playing with the lyrics in view and closes it
+again (greyed for a song without any, where a press says why: [Playing](#playing)); the [equalizer](#equalizer) button, the queue button, mute and the volume slider (desktop), and
 the button that opens or closes Playing while a song is loaded. On a tablet the times, the volume and Add to playlist are
 left out. Play with nothing loaded starts the queue, or else the list on screen.
 
@@ -180,7 +182,7 @@ together with its Genre list, and a song played from it plays on through the son
 
 **Phone.** The full player fills the screen above the tabs, with Playing the current one: a close
 button and "Playing from" with the list's kind and name, the artwork as large as the room allows, the
-title (two lines at most) and the artist, the time line with its times, shuffle, previous, the large
+title (two lines at most) and the artist (a tap on a name opens that artist's songs, and Back returns to Playing), the time line with its times, shuffle, previous, the large
 play/pause, next and repeat, then the queue button, Lyrics (greyed when the song has none), the [equalizer](#equalizer), Add to playlist and
 a "more" menu for the playing song: Add to playlist, Go to artist (which leaves the player for the
 artist's songs), Edit tags, Equalizer (which opens its sheet) and Delete song: the row menu's items less the ones about the queue and the
@@ -190,7 +192,7 @@ tab leaves it for that tab's screen. On a very low screen (split screen) it scro
 
 **Tablet and desktop.** Playing fills the main area, its background from edge to edge: the artwork
 beside "Playing from" with the list's kind and name, worded as on the phone, the title in large type,
-the artist, its facts (length, format, folder, and its place in the queue, "4 of 12"), and the queue,
+the artist (a click or tap on a name opens that artist's songs, on the phone too), its facts (length, format, folder, and its place in the queue, "4 of 12"), and the queue,
 Lyrics (where the lyrics have no column of their own; greyed for a song without any), Add to playlist and "more"
 buttons, in the middle and growing with the area. In an area higher than
 wide (a tablet held upright, or a small window with the queue open) the text is under the artwork. The

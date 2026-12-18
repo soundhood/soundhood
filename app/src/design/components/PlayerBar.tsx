@@ -1,13 +1,15 @@
 // PlayerBar (tablet and desktop): 80 px (72 on a tablet) on --bg-1, three zones. Now playing: the
 // 56 px cover with the tint glow, title over artist (one button: the full player, as the expand
-// button does), add to playlist. The transport over the
-// position slider with times. Tools: lyrics, equalizer, queue, the volume icon and a 96 px volume slider, open
+// button does; each artist's name in it is a link of its own, to the artist's songs), add to playlist. The transport
+// over the position slider with times. Tools: lyrics, equalizer, queue, the volume icon and a 96 px volume slider, open
 // the full player. On a tablet shell the times and the volume hide (player.css).
 import type { ReactNode } from "react";
 import { cx } from "../lib/cx";
 import { formatTime } from "../lib/time";
+import { ArtistNames, type ArtistLink } from "./ArtistNames";
 import { EqualizerButton } from "./EqualizerButton";
 import { IconButton } from "./IconButton";
+import { LyricsButton } from "./LyricsButton";
 import { Slider, SliderRow } from "./Slider";
 import { Thumb } from "./Thumb";
 import { Transport, type RepeatMode } from "./Transport";
@@ -36,8 +38,14 @@ export interface PlayerBarProps {
   onShuffle?: () => void;
   onRepeat?: () => void;
   onAddToPlaylist?: () => void;
-  /** Shows the lyrics; the button is there only with it. */
+  /** The names in `artist` as links; without them it is plain text. */
+  artistLinks?: readonly ArtistLink[];
+  /** Shows or hides the lyrics, or says why there are none; the button is there only with it. */
   onLyrics?: () => void;
+  /** The song has lyrics (else the button is greyed), they are on screen, they are being looked up. */
+  hasLyrics?: boolean;
+  lyricsShown?: boolean;
+  lyricsLooking?: boolean;
   onQueue?: () => void;
   /** The queue pane is open: the queue button is on. */
   queueOpen?: boolean;
@@ -62,26 +70,32 @@ export function PlayerBar(p: PlayerBarProps) {
         <span className="PlayerBar-title" aria-live="polite">
           {p.title}
         </span>
-        <span className="PlayerBar-artist">{p.artist}</span>
       </span>
     </>
   );
   return (
     <div className={cx("PlayerBar", p.className)} role="region" aria-label="Player">
       <div className="PlayerBar-now">
-        {p.onToggleFull ? (
-          <button
-            type="button"
-            className="PlayerBar-open"
-            aria-label={`${p.fullOpen ? "Hide" : "Show"} Playing: ${p.title}, ${p.artist}`}
-            // A double click would open and close it again.
-            onClick={(e) => e.detail < 2 && p.onToggleFull?.()}
-          >
-            {now}
-          </button>
-        ) : (
-          now
-        )}
+        <div className="PlayerBar-song">
+          {p.onToggleFull ? (
+            <button
+              type="button"
+              className="PlayerBar-face PlayerBar-open"
+              aria-label={`${p.fullOpen ? "Hide" : "Show"} Playing: ${p.title}, ${p.artist}`}
+              // A double click would open and close it again.
+              onClick={(e) => e.detail < 2 && p.onToggleFull?.()}
+            >
+              {now}
+            </button>
+          ) : (
+            <span className="PlayerBar-face">{now}</span>
+          )}
+          <span className="PlayerBar-text PlayerBar-artists">
+            <span className="PlayerBar-artist">
+              <ArtistNames artist={p.artist} links={p.artistLinks} />
+            </span>
+          </span>
+        </div>
         {p.onAddToPlaylist && (
           <IconButton icon="playlistAdd" size={20} label="Add to playlist" className="is-wide-only" onClick={p.onAddToPlaylist} />
         )}
@@ -110,7 +124,10 @@ export function PlayerBar(p: PlayerBarProps) {
         </SliderRow>
       </div>
       <div className="PlayerBar-tools">
-        {p.onLyrics && <IconButton icon="lyrics" size={20} label="Lyrics" className="is-wide-only" onClick={p.onLyrics} />}
+        {p.onLyrics && (
+          // A double click would show and hide them again.
+          <LyricsButton has={!!p.hasLyrics} shown={p.lyricsShown} looking={p.lyricsLooking} size={20} onClick={(e) => e.detail < 2 && p.onLyrics?.()} />
+        )}
         {p.onEqualizer && <EqualizerButton on={!!p.equalizerOn} size={20} onClick={p.onEqualizer} />}
         {p.onQueue && <IconButton icon="queue" size={20} label="Queue" pressed={!!p.queueOpen} onClick={p.onQueue} />}
         {p.tools}

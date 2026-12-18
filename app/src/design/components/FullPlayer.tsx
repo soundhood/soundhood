@@ -25,21 +25,25 @@
 // heading, so the button pressed never takes Space and opens it again. Opened, the focus goes to the
 // title shown (h2 or h1, tabindex -1: focusMainArea), never to a control, so Space stays play and
 // pause.
-import { useEffect, useEffectEvent, useId, useLayoutEffect, useRef, type ReactNode } from "react";
+import { useCallback, useEffect, useEffectEvent, useLayoutEffect, useRef, type ReactNode } from "react";
 import { cssVars, cx } from "../lib/cx";
 import { focusIfAble, focusMainArea } from "../lib/dom";
 import { formatTime } from "../lib/time";
 import { useFocusReturn } from "../lib/useFocusReturn";
 import { useSwipe } from "../lib/useSwipe";
+import { ArtistNames, type ArtistLink } from "./ArtistNames";
 import { EqualizerButton } from "./EqualizerButton";
 import { Icon } from "./Icon";
 import { IconButton } from "./IconButton";
+import { LyricsButton } from "./LyricsButton";
 import { Slider, SliderRow } from "./Slider";
 import { Transport, type RepeatMode } from "./Transport";
 
 export interface FullPlayerProps {
   title: string;
   artist: string;
+  /** The names in `artist` as links; without them it is plain text. */
+  artistLinks?: readonly ArtistLink[];
   cover?: string | null;
   /** Where the music plays from: kind ("playlist", "artist", "folder") and its name. */
   source: { kind: string; name: string };
@@ -66,6 +70,8 @@ export interface FullPlayerProps {
   lyricsOpen?: boolean;
   /** The current lyrics line and the next, above the title (timed lyrics). */
   lines?: ReactNode;
+  /** The lyrics came on screen or went, in a column or in the artwork's place. */
+  onLyricsShown?: (shown: boolean) => void;
   /** Shows or hides the lyrics; the button is there only with this and `lyrics`. */
   onLyrics?: () => void;
   /** A song without lyrics: the Lyrics button is there, greyed, and a press says why (this). */
@@ -97,9 +103,22 @@ export function FullPlayer(p: FullPlayerProps) {
 
   const hasLyrics = p.lyrics != null;
   const valueText = (s: number) => `${formatTime(s)} of ${formatTime(p.duration)}`;
-  const noneId = useId();
   const onLyricsButton = hasLyrics ? p.onLyrics : p.onNoLyrics;
-  const none = p.lyricsLooking ? "Looking up lyrics for this song" : "No lyrics for this song";
+
+  // Where the lyrics show is up to the styles (a column, the artwork's place, or not at all), so their box is watched.
+  const { onLyricsShown } = p;
+  const lyricsBox = useCallback(
+    (el: HTMLDivElement | null) => {
+      if (!el || !onLyricsShown || typeof ResizeObserver !== "function") return;
+      const watch = new ResizeObserver(() => onLyricsShown(el.getClientRects().length > 0));
+      watch.observe(el);
+      return () => {
+        watch.disconnect();
+        onLyricsShown(false);
+      };
+    },
+    [onLyricsShown],
+  );
 
   // The two lines open the lyrics, and go as they open (display: none). A focus the keyboard put on them would fall
   // to the page, and Tab would start again from its top: it goes to the Lyrics button, which closes them again.
@@ -144,7 +163,9 @@ export function FullPlayer(p: FullPlayerProps) {
           <h2 className="FullPlayer-title" aria-live="polite" tabIndex={-1}>
             {p.title}
           </h2>
-          <div className="FullPlayer-artist">{p.artist}</div>
+          <div className="FullPlayer-artist">
+            <ArtistNames artist={p.artist} links={p.artistLinks} />
+          </div>
         </div>
         <div className="FullPlayer-desk">
           {p.lines && <div className="FullPlayer-peek">{p.lines}</div>}
@@ -157,7 +178,9 @@ export function FullPlayer(p: FullPlayerProps) {
             <h1 aria-live="polite" tabIndex={-1}>
               {p.title}
             </h1>
-            <div className="FullPlayer-artist">{p.artist}</div>
+            <div className="FullPlayer-artist">
+              <ArtistNames artist={p.artist} links={p.artistLinks} />
+            </div>
           </div>
           {p.facts && p.facts.length > 0 && (
             <div className="FullPlayer-facts">
@@ -193,24 +216,7 @@ export function FullPlayer(p: FullPlayerProps) {
           {p.onQueue && <IconButton icon="queue" label="Queue" onClick={p.onQueue} />}
           {onLyricsButton && (
             // One button, greyed or not, in one place: a focus on it stays when the song's lyrics come or go.
-            <IconButton
-              icon="lyrics"
-              label="Lyrics"
-              className={cx("FullPlayer-lyricsButton", !hasLyrics && "is-none")}
-              pressed={hasLyrics ? !!p.lyricsOpen : undefined}
-              title={hasLyrics ? undefined : none}
-              aria-disabled={hasLyrics ? undefined : "true"}
-              aria-describedby={hasLyrics ? undefined : noneId}
-              aria-busy={!hasLyrics && p.lyricsLooking ? "true" : undefined}
-              // A click leaves the focus where it was, as on a lyrics line: Space stays play and pause.
-              onMouseDown={(e) => e.preventDefault()}
-              onClick={onLyricsButton}
-            />
-          )}
-          {!hasLyrics && p.onNoLyrics && (
-            <span id={noneId} className="visually-hidden">
-              {none}
-            </span>
+            <LyricsButton has={hasLyrics} shown={p.lyricsOpen} looking={p.lyricsLooking} className="FullPlayer-lyricsButton" onClick={onLyricsButton} />
           )}
           {p.onEqualizer && <EqualizerButton on={!!p.equalizerOn} size={24} className="FullPlayer-equalizer" onClick={p.onEqualizer} />}
           {p.onAddToPlaylist && <IconButton icon="playlistAdd" label="Add to playlist" onClick={p.onAddToPlaylist} />}
@@ -218,7 +224,7 @@ export function FullPlayer(p: FullPlayerProps) {
         </div>
         {hasLyrics && (
           // A finger on the lyrics scrolls them; it never starts the swipe that closes the player.
-          <div className="FullPlayer-lyrics" onPointerDown={(e) => e.stopPropagation()}>
+          <div ref={lyricsBox} className="FullPlayer-lyrics" onPointerDown={(e) => e.stopPropagation()}>
             {p.lyrics}
           </div>
         )}

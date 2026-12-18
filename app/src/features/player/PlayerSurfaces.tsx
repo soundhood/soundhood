@@ -2,16 +2,18 @@
 // Playing), the player bar (tablet and desktop) and the Playing screen (the full player: over
 // everything on the phone, two columns in the main area on wider shells). Shuffle, Repeat (off, all,
 // one) and the queue button (the right pane where it fits, else the queue sheet: QueueUi) are live.
-// The full player's "more" is the song rows' menu for the playing song (RowMenu's items). The song's
-// lyrics come with the Playing screen (useLyrics, SongLyrics); a song without any has the Lyrics button
-// greyed, and a press says why and offers to look them up (useLyricsLookup); it pulses while they are looked up.
+// The full player's "more" is the song rows' menu for the playing song (RowMenu's items). An artist's name, in the bar
+// and on Playing, opens that artist's songs, as Go to artist does. The song's lyrics (LyricsUi, SongLyrics) show on the Playing screen,
+// and the bar's Lyrics button opens it there; a song without any has the button greyed, and a press says why and
+// offers to look them up (useLyricsLookup); it pulses while they are looked up.
 // The position and the length come from the player's clock (usePlaybackTime), so a tick re-renders
 // these surfaces and nothing else; the hairline reads the audio element itself.
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type MouseEvent } from "react";
 import { FullPlayer, MenuButton, MiniPlayer, PlayerBar } from "../../design";
 import { useApp } from "../../app/context";
 import { useBackStep } from "../../hooks/useBack";
 import { libraryView, type Detail } from "../../hooks/useNavigation";
+import { UNTAGGED, artistParts } from "../../lib/tracks";
 import type { Track } from "../../lib/types";
 import { reducedMotion } from "../../design/lib/dom";
 import { onSecondPress } from "../../design/lib/secondPress";
@@ -20,8 +22,8 @@ import { upcomingCount } from "../queue/queueModel";
 import { useSongMenuItems } from "../library/RowMenu";
 import { folderLabel, songCount, trackArtist, trackFormat, trackLength, trackTitle } from "../library/trackInfo";
 import { usePlaybackTime } from "./playbackClock";
+import { useLyricsUi } from "./LyricsUi";
 import { LyricsPeek, PlayingLyrics } from "./SongLyrics";
-import { useLyrics } from "./useLyrics";
 import "./player.css";
 
 /** What the player surfaces show for the song that is loaded. */
@@ -78,17 +80,40 @@ export function NowMini() {
   );
 }
 
+/**
+ * The playing song's artists as links to their songs. The name an untagged song shows comes from its file's name: it
+ * leads to that artist if there is one, else to the untagged songs, where the song is.
+ */
+function useArtistLinks(artist: string) {
+  const { player, nav, lib } = useApp();
+  const t = player.currentTrack;
+  if (!t || !artist) return [];
+  const known = !!t.artist || lib.artists.some((a) => a.name === artist);
+  const parts = t.artist ? artistParts(t.artist) : [{ before: "", name: artist }];
+  return parts.map((p) => ({
+    ...p,
+    onOpen: (press?: MouseEvent<HTMLElement>) => {
+      nav.openDetail({ kind: "artist", name: known ? p.name : UNTAGGED });
+      // The artist's songs come up where Playing was: a second tap presses none of them.
+      if (press) onSecondPress(press.nativeEvent);
+    },
+  }));
+}
+
 export function NowBar() {
   const { player, nav, actions, equalizer } = useApp();
   const queue = useQueueUi();
+  const lyrics = useLyricsUi();
   const time = usePlaybackTime(player.clock);
   const now = useNowPlaying();
   const playPause = usePlayPause();
+  const artistLinks = useArtistLinks(now.artist);
   const t = player.currentTrack;
   return (
     <PlayerBar
       title={now.title}
       artist={now.artist}
+      artistLinks={artistLinks}
       cover={now.cover}
       playing={player.isPlaying}
       shuffle={player.shuffle}
@@ -108,6 +133,10 @@ export function NowBar() {
       onNext={player.playNext}
       onShuffle={() => player.setShuffle((s) => !s)}
       onRepeat={player.cycleRepeat}
+      onLyrics={player.currentPath ? lyrics.press : undefined}
+      hasLyrics={!!lyrics.lyrics || lyrics.waiting}
+      lyricsShown={lyrics.onScreen}
+      lyricsLooking={lyrics.looking}
       onQueue={queue.toggle}
       queueOpen={queue.shown}
       onAddToPlaylist={t ? () => actions.addToPlaylist([t]) : undefined}
@@ -129,10 +158,11 @@ function PlayerMore({ track }: { track: Track }) {
 const PHONE = "(max-width: 719px)";
 
 export function PlayingScreen() {
-  const { player, nav, lib, actions, equalizer, lyricsLookup } = useApp();
+  const { player, nav, actions, equalizer } = useApp();
   const queue = useQueueUi();
   const time = usePlaybackTime(player.clock);
   const now = useNowPlaying();
+  const artistLinks = useArtistLinks(now.artist);
   const t = player.currentTrack;
   const q = player.queue;
   const total = q.past.length + (q.now ? 1 : 0) + upcomingCount(q);
@@ -140,16 +170,11 @@ export function PlayingScreen() {
 
   // The lyrics of this song and of no other. While the next song's are being read, the place the
   // last ones had stays (empty), so the screen does not jump between two songs that have them.
-  const { lyrics, waiting, read, failed, reread } = useLyrics(player.currentPath, lib.folder);
-  const [lyricsOpen, setLyricsOpen] = useState(false);
-  const toggleLyrics = useCallback(() => setLyricsOpen((o) => !o), []);
+  const { lyrics, waiting, open: lyricsOpen, setOpen: setLyricsOpen, toggleOpen: toggleLyrics, setOnScreen, why, looking } = useLyricsUi();
   const pane = lyrics ? <PlayingLyrics key={player.currentPath} lyrics={lyrics} /> : waiting ? <></> : undefined;
   // None for this song: the greyed button says why, or that the host could not read them. While the lyrics of a
   // song that follows one without any are being read it stays greyed in its place, so the row does not jump on
   // every change between two such songs, and a press in that moment says they are still being read.
-  const path = player.currentPath;
-  const title = now.title;
-  const noLyrics = () => !lyrics && lyricsLookup.why(path, title, reread, { read, failed });
 
   // On the phone the full player slides back down before it goes (swipe down, Esc, Close).
   const [leaving, setLeaving] = useState(false);
@@ -173,6 +198,7 @@ export function PlayingScreen() {
       className={leaving ? "is-leaving" : undefined}
       title={now.title}
       artist={now.artist}
+      artistLinks={artistLinks}
       cover={now.cover}
       source={sourceLabel(nav.source)}
       facts={facts.filter(Boolean)}
@@ -191,8 +217,9 @@ export function PlayingScreen() {
       lyrics={pane}
       lyricsOpen={lyricsOpen}
       onLyrics={toggleLyrics}
-      onNoLyrics={player.currentPath ? noLyrics : undefined}
-      lyricsLooking={!!path && lyricsLookup.looking === path}
+      onLyricsShown={setOnScreen}
+      onNoLyrics={player.currentPath ? why : undefined}
+      lyricsLooking={looking}
       lines={lyrics?.timed ? <LyricsPeek lyrics={lyrics} onOpen={toggleLyrics} /> : undefined}
       onClose={close}
       onAddToPlaylist={t ? () => actions.addToPlaylist([t]) : undefined}
