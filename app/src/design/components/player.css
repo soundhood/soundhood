@@ -182,7 +182,7 @@
 }
 
 .PlayerBar-artists::before,
-.PlayerBar-face .PlayerBar-text::after {
+.PlayerBar-open .PlayerBar-text::after {
   content: "\a0";
 }
 
@@ -190,7 +190,7 @@
   font: var(--t-body-strong);
 }
 
-.PlayerBar-face .PlayerBar-text::after {
+.PlayerBar-open .PlayerBar-text::after {
   font: var(--t-body-sm);
 }
 
